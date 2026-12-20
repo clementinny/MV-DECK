@@ -1,0 +1,19 @@
+[package]
+name = "mv-deck"
+version = "0.1.0"
+edition = "2021"
+publish = false
+default-run = "replay"
+description = "Offline engineering tools for the MV-DECK handheld"
+
+[[bin]]
+name = "replay"
+path = "replay.rs"
+
+[[bin]]
+name = "runtime"
+path = "runtime.rs"
+
+[[bin]]
+name = "fixture"
+path = "fixture.rs"

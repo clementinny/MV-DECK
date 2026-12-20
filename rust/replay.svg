@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="498" viewBox="0 0 1200 498" role="img">
+<title>MV-DECK replay. SYNTHETIC DATA. 4 missed messages. Minimum voltage 2.810 V.</title>
+<rect width="1200" height="498" rx="20" fill="#0b2228"/>
+<g font-family="DejaVu Sans, sans-serif" fill="#f3f5e9">
+<path stroke="#60e1c2" stroke-width="4" fill="none" d="M40 53h10l5 -15 8 30 7 -22 5 7h10"/>
+<text x="104" y="61" font-size="26" font-weight="bold">Signal replay</text>
+<text x="1155" y="59" font-size="18" text-anchor="end" fill="#ffb57d" letter-spacing="2">SYNTHETIC DATA</text>
+<path d="M42 89H1158" stroke="#38545a"/>
+<text x="42" y="129" font-size="19" fill="#61e2c2">Supply voltage</text>
+<text x="1156" y="129" font-size="20" text-anchor="end">Minimum   2.810 V</text>
+<text x="42" y="368" font-size="19" fill="#c6d6d6">Expected messages</text>
+<text x="1156" y="368" font-size="20" text-anchor="end" fill="#ffb57d">4 missed</text>
+<path d="M142 162H1140" stroke="#244149"/>
+<text x="116" y="168" fill="#b3c9cb" font-size="16" text-anchor="end">3.320 V</text>
+<path d="M142 199H1140" stroke="#244149"/>
+<text x="116" y="205" fill="#b3c9cb" font-size="16" text-anchor="end">3.192 V</text>
+<path d="M142 236H1140" stroke="#244149"/>
+<text x="116" y="242" fill="#b3c9cb" font-size="16" text-anchor="end">3.065 V</text>
+<path d="M142 273H1140" stroke="#244149"/>
+<text x="116" y="279" fill="#b3c9cb" font-size="16" text-anchor="end">2.938 V</text>
+<path d="M142 310H1140" stroke="#244149"/>
+<text x="116" y="316" fill="#b3c9cb" font-size="16" text-anchor="end">2.810 V</text>
+<rect x="130.69" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>0 ms · 3300 mV · received</title></rect>
+<rect x="163.96" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>100 ms · 3310 mV · received</title></rect>
+<rect x="197.22" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>200 ms · 3290 mV · received</title></rect>
+<rect x="230.49" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>300 ms · 3300 mV · received</title></rect>
+<rect x="263.76" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>400 ms · 3320 mV · received</title></rect>
+<rect x="297.02" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>500 ms · 3295 mV · received</title></rect>
+<rect x="330.29" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>600 ms · 3300 mV · received</title></rect>
+<rect x="363.56" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>700 ms · 3280 mV · received</title></rect>
+<rect x="396.82" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>800 ms · 3300 mV · received</title></rect>
+<rect x="430.09" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>900 ms · 3310 mV · received</title></rect>
+<rect x="463.36" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>1000 ms · 3290 mV · received</title></rect>
+<rect x="496.62" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>1100 ms · 3300 mV · received</title></rect>
+<rect x="529.89" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>1200 ms · 3280 mV · received</title></rect>
+<rect x="563.16" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>1300 ms · 3090 mV · received</title></rect>
+<rect x="591.10" y="148" width="33.27" height="179" fill="#ff884d" opacity=".14"/>
+<rect x="596.42" y="390" width="22.62" height="25" rx="2" fill="#ff8850"><title>1400 ms · 2940 mV · missed</title></rect>
+<rect x="624.37" y="148" width="33.27" height="179" fill="#ff884d" opacity=".14"/>
+<rect x="629.69" y="390" width="22.62" height="25" rx="2" fill="#ff8850"><title>1500 ms · 2810 mV · missed</title></rect>
+<rect x="657.63" y="148" width="33.27" height="179" fill="#ff884d" opacity=".14"/>
+<rect x="662.96" y="390" width="22.62" height="25" rx="2" fill="#ff8850"><title>1600 ms · 2850 mV · missed</title></rect>
+<rect x="690.90" y="148" width="33.27" height="179" fill="#ff884d" opacity=".14"/>
+<rect x="696.22" y="390" width="22.62" height="25" rx="2" fill="#ff8850"><title>1700 ms · 3020 mV · missed</title></rect>
+<rect x="729.49" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>1800 ms · 3250 mV · received</title></rect>
+<rect x="762.76" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>1900 ms · 3320 mV · received</title></rect>
+<rect x="796.02" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>2000 ms · 3290 mV · received</title></rect>
+<rect x="829.29" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>2100 ms · 3300 mV · received</title></rect>
+<rect x="862.56" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>2200 ms · 3310 mV · received</title></rect>
+<rect x="895.82" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>2300 ms · 3280 mV · received</title></rect>
+<rect x="929.09" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>2400 ms · 3300 mV · received</title></rect>
+<rect x="962.36" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>2500 ms · 3290 mV · received</title></rect>
+<rect x="995.62" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>2600 ms · 3310 mV · received</title></rect>
+<rect x="1028.89" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>2700 ms · 3300 mV · received</title></rect>
+<rect x="1062.16" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>2800 ms · 3290 mV · received</title></rect>
+<rect x="1095.42" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>2900 ms · 3310 mV · received</title></rect>
+<rect x="1128.69" y="390" width="22.62" height="25" rx="2" fill="#61e2c2"><title>3000 ms · 3300 mV · received</title></rect>
+<polyline fill="none" stroke="#61e2c2" stroke-linejoin="round" stroke-width="4" points="142.00,167.80 175.27,164.90 208.53,170.71 241.80,167.80 275.07,162.00 308.33,169.25 341.60,167.80 374.87,173.61 408.13,167.80 441.40,164.90 474.67,170.71 507.93,167.80 541.20,173.61 574.47,228.75 607.73,272.27 641.00,310.00 674.27,298.39 707.53,249.06 740.80,182.31 774.07,162.00 807.33,170.71 840.60,167.80 873.87,164.90 907.13,173.61 940.40,167.80 973.67,170.71 1006.93,164.90 1040.20,167.80 1073.47,170.71 1106.73,164.90 1140.00,167.80 "/>
+<circle cx="142.00" cy="167.80" r="4" fill="#61e2c2"><title>0 ms · 3300 mV</title></circle>
+<circle cx="175.27" cy="164.90" r="4" fill="#61e2c2"><title>100 ms · 3310 mV</title></circle>
+<circle cx="208.53" cy="170.71" r="4" fill="#61e2c2"><title>200 ms · 3290 mV</title></circle>
+<circle cx="241.80" cy="167.80" r="4" fill="#61e2c2"><title>300 ms · 3300 mV</title></circle>
+<circle cx="275.07" cy="162.00" r="4" fill="#61e2c2"><title>400 ms · 3320 mV</title></circle>
+<circle cx="308.33" cy="169.25" r="4" fill="#61e2c2"><title>500 ms · 3295 mV</title></circle>
+<circle cx="341.60" cy="167.80" r="4" fill="#61e2c2"><title>600 ms · 3300 mV</title></circle>
+<circle cx="374.87" cy="173.61" r="4" fill="#61e2c2"><title>700 ms · 3280 mV</title></circle>
+<circle cx="408.13" cy="167.80" r="4" fill="#61e2c2"><title>800 ms · 3300 mV</title></circle>
+<circle cx="441.40" cy="164.90" r="4" fill="#61e2c2"><title>900 ms · 3310 mV</title></circle>
+<circle cx="474.67" cy="170.71" r="4" fill="#61e2c2"><title>1000 ms · 3290 mV</title></circle>
+<circle cx="507.93" cy="167.80" r="4" fill="#61e2c2"><title>1100 ms · 3300 mV</title></circle>
+<circle cx="541.20" cy="173.61" r="4" fill="#61e2c2"><title>1200 ms · 3280 mV</title></circle>
+<circle cx="574.47" cy="228.75" r="4" fill="#61e2c2"><title>1300 ms · 3090 mV</title></circle>
+<circle cx="607.73" cy="272.27" r="4" fill="#ff8850"><title>1400 ms · 2940 mV</title></circle>
+<circle cx="641.00" cy="310.00" r="4" fill="#ff8850"><title>1500 ms · 2810 mV</title></circle>
+<circle cx="674.27" cy="298.39" r="4" fill="#ff8850"><title>1600 ms · 2850 mV</title></circle>
+<circle cx="707.53" cy="249.06" r="4" fill="#ff8850"><title>1700 ms · 3020 mV</title></circle>
+<circle cx="740.80" cy="182.31" r="4" fill="#61e2c2"><title>1800 ms · 3250 mV</title></circle>
+<circle cx="774.07" cy="162.00" r="4" fill="#61e2c2"><title>1900 ms · 3320 mV</title></circle>
+<circle cx="807.33" cy="170.71" r="4" fill="#61e2c2"><title>2000 ms · 3290 mV</title></circle>
+<circle cx="840.60" cy="167.80" r="4" fill="#61e2c2"><title>2100 ms · 3300 mV</title></circle>
+<circle cx="873.87" cy="164.90" r="4" fill="#61e2c2"><title>2200 ms · 3310 mV</title></circle>
+<circle cx="907.13" cy="173.61" r="4" fill="#61e2c2"><title>2300 ms · 3280 mV</title></circle>
+<circle cx="940.40" cy="167.80" r="4" fill="#61e2c2"><title>2400 ms · 3300 mV</title></circle>
+<circle cx="973.67" cy="170.71" r="4" fill="#61e2c2"><title>2500 ms · 3290 mV</title></circle>
+<circle cx="1006.93" cy="164.90" r="4" fill="#61e2c2"><title>2600 ms · 3310 mV</title></circle>
+<circle cx="1040.20" cy="167.80" r="4" fill="#61e2c2"><title>2700 ms · 3300 mV</title></circle>
+<circle cx="1073.47" cy="170.71" r="4" fill="#61e2c2"><title>2800 ms · 3290 mV</title></circle>
+<circle cx="1106.73" cy="164.90" r="4" fill="#61e2c2"><title>2900 ms · 3310 mV</title></circle>
+<circle cx="1140.00" cy="167.80" r="4" fill="#61e2c2"><title>3000 ms · 3300 mV</title></circle>
+<g fill="#b3c9cb" font-size="17">
+<text x="43" y="462">0 ms</text>
+<text x="600" y="462" text-anchor="middle">31 of 31 samples shown</text>
+<text x="1157" y="462" text-anchor="end">3000 ms</text>
+</g></g></svg>
