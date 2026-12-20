@@ -2,8 +2,9 @@ name: Design checks
 on: [push, pull_request]
 permissions:
   contents: read
+
 jobs:
-  checks:
+  hardware:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -11,3 +12,23 @@ jobs:
           persist-credentials: false
       - run: python3 tools/check_design.py
       - run: python3 -m unittest discover -s tests -v
+
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo fmt --check
+      - run: cargo test --locked --offline
+      - run: cargo build --release --locked --offline
+      - name: Reproduce the published SVG
+        run: target/release/replay | diff -u replay.svg -
+      - name: Replay one million rows from a pipe
+        run: |
+          set -o pipefail
+          target/release/fixture 1000000 | target/release/replay - > report.svg
+          grep -q '256 of 1000000 samples shown' report.svg
