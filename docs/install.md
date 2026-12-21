@@ -144,11 +144,25 @@ In MV-DECK ZERO, open **Settings** (the gear button, or key 6) while the ESP32 i
 
 This is check B8. **Send:** the multimeter reading, the app's reading before and after, and the shunt value used.
 
-## 11. Start full screen at login
+## 11. RTL-SDR receiver (optional)
+
+```bash
+sudo apt install librtlsdr2
+echo 'blacklist dvb_usb_rtl28xxu' | sudo tee /etc/modprobe.d/rtl-sdr.conf
+```
+
+Unplug and replug the receiver, run `mv-deck-doctor` (the `rtl-sdr` lines should be OK), then open **Spectrum → RTL-SDR**. **Send:** a photo of the spectrum at 433.92 MHz and the receiver name shown in the badge.
+
+## 12. Language and recordings
+
+- **Settings → Language → Română** switches the whole interface to Romanian.
+- Every live session is saved under `~/.local/share/mv-deck/captures/sessions/`. **Sources → Recorded session → Play…** plays one back in every application, read-only. Send me a session folder zipped when something looks wrong: it holds what the controller sent and what the app asked.
+
+## 13. Start full screen at login
 
 **Settings → Start-up → Full screen at login → On.** It writes `~/.config/autostart/mv-deck.desktop`; **Off** removes it. The Linux desktop stays underneath. **Windowed**, **Quit**, F11 or Esc on the dashboard returns to it.
 
-## 12. Small-screen comfort
+## 14. Small-screen comfort
 
 At 1024 × 600 the LXQt panel and other applications are small for touch. In **Preferences → LXQt Settings → Appearance** raise the font size, and in the panel settings raise its height. MV-DECK ZERO itself is already laid out for this resolution.
 

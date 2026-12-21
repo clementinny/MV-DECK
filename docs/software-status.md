@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Software status
 
-Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi, M6 compare, report export and session replay, M7 paging through long files, M8 settings and calibration, M9 bring-up kit, M10 launcher, hardware abstraction layer and device applications (requested as "M2: launcher and apps"). Nothing has run on the target hardware yet.
+Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi, M6 compare, report export and session replay, M7 paging through long files, M8 settings and calibration, M9 bring-up kit, M10 launcher, hardware abstraction layer and device applications (requested as "M2: launcher and apps"), M11 several links, sent-request logs and recorded playback, an RTL-SDR backend and a Romanian interface. Nothing has run on the target hardware yet.
 
 ## Working now
 
@@ -15,6 +15,12 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 | **Generator** application (AD9833), separate from the DC supply: waveforms the controller lists, frequency with step selection and the dial, output switch, a calculated shape preview labelled as such | `desktop/src/ui/generator.rs` | UI test: square, 4 kHz via buttons and dial, output on |
 | **Sensors** application: every sample channel except those with their own app, with calibration, quality, age and a 60 s sparkline; unknown channels shown raw | `desktop/src/ui/sensors.rs` | UI test with synthetic distance, temperature, humidity |
 | **Spectrum** application: synthetic sweeps with peak hold, peak readout and waterfall, three presets, pause; marked SYNTHETIC on the badge, plot and footer | `desktop/src/ui/spectrum.rs`, `SyntheticSpectrum` | Spectrum tests: bounded values, carrier at its frequency, presets only; UI test retunes and pauses |
+| **Several controller links at once**: a main link plus up to three more (**Add** beside each port in Sources, or `--serial` given again). The DC supply and generator use whichever link reports them; Sensors and Diagnostics show every link | `desktop/src/ui/mod.rs`, `desktop/src/ui/sources.rs` | UI test: a pseudo-terminal controller without a supply as the main link and the simulator as an extra link; the supply app sets 1 V on the extra link and sends nothing to the main one |
+| **Sent requests logged** beside the received bytes, as `tx-NNNN.bin` and `.idx` in the session folder; `linkmon --frames` decodes them | `rust/rawlog.rs`, `desktop/src/live.rs`, `rust/linkmon.rs` | UI test finds the exact SET bytes on disk |
+| **Recorded sessions played back in every application** with their original timing: **Sources → Recorded session → Play…** or `--play DIR`. Labelled RECORDED, read-only: nothing is requested, automatically or by hand, and supply and generator show "settings as recorded" instead of controls | `RecordingTransport` in [`rust/hal.rs`](../rust/hal.rs) | HAL test plays a session back in time and refuses writes; UI test plays a logged supply session with no requests sent |
+| **RTL-SDR spectrum** through librtlsdr loaded at run time, so the app builds and runs without it and says what is missing. 512-bin Hann-windowed FFT averaged over 16 blocks at 2.048 MS/s, automatic gain, levels uncalibrated dBFS. The tuner accepts or refuses a frequency; nothing about its range is assumed | [`sdr/`](../sdr/) (all `unsafe` FFI in one file), [`rust/dsp.rs`](../rust/dsp.rs), `desktop/src/sdr.rs` | FFT and estimator tests (a tone lands in its bin at the right level); worker test with a test tone and a refused tune; the real librtlsdr 2.0.1 loads here and reports no receiver; UI test falls back to synthetic and says why |
+| **Doctor checks for the RTL-SDR**: librtlsdr present, and the DVB-T driver that would claim the receiver | [`rust/hostcheck.rs`](../rust/hostcheck.rs) | Test with a fake tree |
+| **Romanian interface**: Settings → Language. English stays the default; about 480 strings translated, buttons shrink their font rather than overflow | `desktop/src/i18n.rs`, `desktop/src/i18n_ro.rs` | Every template keeps its placeholders; UI test renders every view in Romanian with every button on screen, and reads the language back after a restart |
 | **Diagnostics** application: this computer (the `mv-deck-doctor` checks, now a library module), controller identity and capabilities, link counters, request outcomes, controller log, app memory and frame interval | `desktop/src/ui/diagnostics.rs`, [`rust/hostcheck.rs`](../rust/hostcheck.rs) | UI test runs the checks; doctor tests moved with the module |
 | Bundled synthetic demo, always labelled DEMO | `desktop/src/model.rs` | Opens on the first miss at 1400 ms |
 | Replay application (Dashboard, Replay and Compare tabs), Power monitor, Sources and Settings, with honest capability status | `desktop/src/ui/` | Only Replay is marked available; power, distance and panel input are marked "not on hardware yet" |
@@ -70,7 +76,8 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `python3 -m unittest discover -s tests -v` | 10 passed, including the UF2 converter |
 | `cd rust && cargo fmt --check` | clean |
 | `cd rust && cargo clippy --locked --offline --all-targets -- -D warnings` | clean |
-| `cd rust && cargo test --locked --offline` | 79 passed (67 library, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
+| `cd rust && cargo test --locked --offline` | 85 passed (73 library, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
+| `cd sdr && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked` | clean; 2 passed, one against the installed librtlsdr 2.0.1 |
 | `cd protocol && cargo test --locked` and `cargo build --target thumbv6m-none-eabi` | 5 passed; builds without std |
 | `cd firmware/panel-logic && cargo test --locked` | 8 passed |
 | `cd firmware/panel-rp2040 && cargo build --locked --release`, then `tools/uf2.py` | 24 KB, 95 UF2 blocks |
@@ -80,9 +87,9 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `target/release/fixture 1000000 \| target/release/replay - > report.svg` and grep | `256 of 1000000 samples shown` found |
 | `cd desktop && cargo fmt --check` | clean |
 | `cd desktop && cargo clippy --locked --all-targets -- -D warnings` | clean |
-| `cd desktop && cargo test --locked` | 74 passed, headless, including the pseudo-terminal tests; five runs in a row, two of them with four cores busy |
+| `cd desktop && cargo test --locked` | 82 passed, headless, including the pseudo-terminal, two-link, recorded-playback and Romanian tests |
 | `cd desktop && cargo build --release --locked` | built, 9.1 MB |
-| `cargo build --release --locked --target aarch64-unknown-linux-gnu` with `aarch64-linux-gnu-gcc` | built, 7.8 MB, needs only libc, libm, libgcc_s. Not run on the target. |
+| `cargo build --release --locked --target aarch64-unknown-linux-gnu` with `aarch64-linux-gnu-gcc` | built, 7.9 MB, still needs only libc, libm, libgcc_s: librtlsdr is opened at run time. Not run on the target. |
 | `cargo check --release --locked --target x86_64-pc-windows-msvc` | type-checks. Vasi ran an M1 build on Windows and it opened correctly. |
 | `firmware/panel-rp2040` and `firmware/sensor-esp32`: clippy and release builds against protocol draft 0.6 | clean; both answer SET and GET_STATE with ACK unsupported |
 
@@ -109,10 +116,10 @@ With the launcher and device applications, 20 s of the simulated stream, Xvfb an
 - Corrections apply to new samples. Points already on screen keep the values they arrived with, and the raw log always keeps the controller's own values. A CSV saved from Live holds the corrected supply.
 - The supply correction is a gain from one point. An offset or a second point needs a bench comparison first (B8).
 - The host sends requests only for SET and GET_STATE. It does not retry on its own. Clock drift is not corrected within an epoch.
-- Only one controller link is open at a time. The panel's input arrives as HID anyway (P-04), so this matters only for the CDC status link while the ESP32 is connected.
 - No hardware controller reports a DC supply or a generator yet. Both applications have been tested only against the simulator, whose limits are illustrative and labelled as the simulator's.
-- The spectrum is synthetic only. There is no RTL-SDR backend.
-- Outgoing requests are not written to the raw session log, which records what the controller sent.
+- The RTL-SDR backend has run only against a test signal and against librtlsdr with no receiver plugged in. Gain is automatic and the dB scale is uncalibrated.
+- Recorded playback reads the whole session into memory; sessions are bounded to 256 MiB by the log rotation. Only what the controller sent is played; the sent-request log is for reading with `linkmon --frames`.
+- In Romanian, the `mv-deck-doctor` findings, controller names reported by the library and Compare's verdict sentence stay in English.
 - The DC supply's encoder dial does nothing on purpose, so a bump cannot change a voltage; setpoints change only by buttons and Apply.
 - The dip rule is a fixed median minus 150 mV over the loaded window. It is not configurable in the UI yet.
 - Not run on the NanoPi R76S. The wiki says the GPU and official desktop images should support the app, but the display mode, touch device and DPI are unverified on the board.
@@ -138,7 +145,7 @@ Codex was not available, so the software session reviewed the transport question
 | HW-07 | AD9833 generator: master clock frequency, the output stage (amplitude, offset, load), whether the MCP4725 sets amplitude or something else, and which controller drives it | Frequency limits and resolution, and whether amplitude and offset controls exist | open · the app offers no amplitude or offset until answered |
 | HW-08 | Programmable DC supply PCB: which controller runs it (ESP32, RP2040 or its own MCU) and over which link; voltage and current range and resolution; which protections exist (over-voltage, over-current, over-temperature, input low) and whether they latch and can be cleared; what happens to the output on link loss | The DC supply application shows only what the controller reports, so the answers go into that controller's firmware, not into the app | open · protocol fields defined in [protocol.md](protocol.md#subsystems-and-state-fields); nothing assumed |
 | HW-09 | TH06 temperature and humidity sensor: mux channel and address (it may share 0x40 with the INA226), placement relative to heat sources | Sensor channels 4 and 5 | open |
-| HW-10 | RTL-SDR: receiver model and tuner, antenna, and whether it fits the R76S's single USB-A port alongside the RP2040 | A real `SpectrumSource` and its tuning range | open · synthetic only |
+| HW-10 | RTL-SDR: receiver model and tuner, antenna, and whether it fits the R76S's single USB-A port alongside the RP2040 | Which receiver to test the backend with; the backend itself assumes no tuning range | open · backend written, untested with a receiver |
 | P-01…P-05 | Baud rate and flow control, RP2040 resource budget, tick source, no input on CDC, FN as home | Firmware design and navigation | proposed in [protocol.md](protocol.md#transport-decisions); bench checks listed there |
 
 The product name is **MV-DECK ZERO** from 21 December 2026. Software shows it in the window title, top bar, `--version` and documentation. Technical identifiers stay `mv-deck` (binary, Cargo packages, app id) so scripts and CI keep working. The root README uses the new name too. Hardware documents and published PDFs are left for you.

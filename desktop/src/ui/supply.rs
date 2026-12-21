@@ -271,8 +271,23 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             &[
                 (tr("Voltage setpoint"), opt(dc::VOLTAGE_SET, volts)),
                 (tr("Current limit"), opt(dc::CURRENT_SET, amps)),
-                (tr("Output"), raw(dc::OUTPUT)),
-                (tr("Mode"), raw(dc::MODE)),
+                (
+                    tr("Output"),
+                    match d.value(SUB, dc::OUTPUT) {
+                        Some(1) => tr("On").to_owned(),
+                        Some(_) => tr("Off").to_owned(),
+                        None => raw(dc::OUTPUT),
+                    },
+                ),
+                (
+                    tr("Mode"),
+                    match d.value(SUB, dc::MODE) {
+                        Some(0) => tr("REGULATOR OFF").to_owned(),
+                        Some(1) => tr("CONSTANT VOLTAGE").to_owned(),
+                        Some(2) => tr("CONSTANT CURRENT").to_owned(),
+                        _ => raw(dc::MODE),
+                    },
+                ),
                 (
                     tr("Protection"),
                     d.value(SUB, dc::PROTECTION).map_or_else(
