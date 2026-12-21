@@ -1273,3 +1273,62 @@ fn spectrum_without_a_receiver_says_why_and_stays_synthetic() {
     h.run_steps(2);
     assert!(h.state().spectrum.receiver_error.is_none());
 }
+
+/// The whole interface in Romanian: every view renders at 1024 x 600, the
+/// main labels are translated, every button stays on screen, and the
+/// language survives a restart through the settings file.
+#[test]
+fn romanian_interface_renders_every_view_on_screen() {
+    use crate::i18n::Lang;
+    use crate::model::SettingsCommand as C;
+    use egui::accesskit::Role;
+    let dir = temp_settings("lang");
+    let file = dir.join("settings.conf");
+    let mut h = home_harness();
+    h.state_mut().use_settings_file(Some(file.clone()), None);
+    h.state_mut().live.log_root = None;
+    h.state_mut().settings_command(C::Language(Lang::Ro));
+    h.run_steps(2);
+    for label in [
+        "Acasă",
+        "Monitor alimentare",
+        "Sursă DC",
+        "Senzori",
+        "Diagnoză",
+        "Setări",
+    ] {
+        assert!(h.query_all_by_label(label).count() > 0, "{label}");
+    }
+    let ctx = h.ctx.clone();
+    h.state_mut()
+        .start_source(&ctx, crate::live::SourceSpec::Simulator);
+    wait_for(&mut h, 3_000, |s| s.live.devices.requests.accepted >= 2);
+    for v in View::EVERY {
+        h.state_mut().app.apply(Action::Show(v));
+        h.run_steps(3);
+        for b in h.get_all_by_role(Role::Button) {
+            let r = b.rect();
+            assert!(
+                SCREEN.contains_rect(r.shrink(0.5)),
+                "{:?} button {:?} at {r:?} is off screen in Romanian",
+                v,
+                b.accesskit_node().label()
+            );
+        }
+    }
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    on_screen(&h, "Pornește ieșirea…");
+    h.get_by_label_contains("FLUX SIMULAT");
+    h.state_mut().live.stop();
+    // A new start reads the language back.
+    let mut again = home_harness();
+    again
+        .state_mut()
+        .use_settings_file(Some(file.clone()), None);
+    assert_eq!(again.state().prefs.settings.language, Lang::Ro);
+    again.run_steps(2);
+    again.get_by_label("Acasă");
+    crate::i18n::set(Lang::En);
+    let _ = std::fs::remove_dir_all(&dir);
+}

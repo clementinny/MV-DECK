@@ -1,6 +1,7 @@
 //! Dashboard: the headline fault, the active source and honest device status.
 use super::chart;
 use super::widgets::{self, button, chip, eyebrow, paragraph, paragraph_strong, status_dot, Tone};
+use crate::i18n::t as tr;
 use crate::model::{Action, App, View};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, Rect, Ui, UiBuilder};
@@ -34,27 +35,31 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
     // Hero.
     let a = widgets::card(ui, hero);
     let tag = if c.source.is_synthetic() {
-        "LATEST CAPTURE · SYNTHETIC DEMO"
+        tr("LATEST CAPTURE · SYNTHETIC DEMO")
     } else {
-        "LATEST CAPTURE · IMPORTED FILE"
+        tr("LATEST CAPTURE · IMPORTED FILE")
     };
     eyebrow(ui, a.left_top(), tag, AMBER);
     let w = c.window;
     let lead = c.analysis.first_lead();
     let title = match w.missed {
-        0 => "Every expected report arrived.".to_owned(),
-        1 => "One expected report went missing.".to_owned(),
-        n => format!("{} expected reports went missing.", spelled(n as usize)),
+        0 => tr("Every expected report arrived.").to_owned(),
+        1 => tr("One expected report went missing.").to_owned(),
+        n if crate::i18n::get() == crate::i18n::Lang::En => {
+            format!("{} expected reports went missing.", spelled(n as usize))
+        }
+        n => crate::tf!("{} expected reports went missing.", n),
     };
     let mut y = a.top() + 24.0;
     widgets::announce(ui, hero, "headline", &title);
     y += paragraph_strong(ui, pos2(a.left(), y), a.width(), &title, 27.0, TEXT) + 6.0;
     let sub = match lead {
-        Some((_, Some((_, ms)))) if ms > 0 => format!(
-            "The supply started falling {ms} ms earlier. Rewind and check whether power explains the fault. The records show timing, not cause."
+        Some((_, Some((_, ms)))) if ms > 0 => crate::tf!(
+            "The supply started falling {} ms earlier. Rewind and check whether power explains the fault. The records show timing, not cause.",
+            ms
         ),
-        Some(_) => "No supply dip leads the first miss. Look at radio conditions or the sender next.".to_owned(),
-        None => "No misses recorded in the loaded window.".to_owned(),
+        Some(_) => tr("No supply dip leads the first miss. Look at radio conditions or the sender next.").to_owned(),
+        None => tr("No misses recorded in the loaded window.").to_owned(),
     };
     y += paragraph(ui, pos2(a.left(), y), a.width(), &sub, 15.0, MUTED) + 14.0;
 
@@ -70,8 +75,8 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
         (
             w.missed.to_string(),
             "",
-            "missed reports".to_owned(),
-            format!("of {} expected", w.records),
+            tr("missed reports").to_owned(),
+            crate::tf!("of {} expected", w.records),
             ORANGE,
         ),
         (
@@ -79,23 +84,24 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
                 format!("{}.{:03}", mv / 1000, mv % 1000)
             }),
             "V",
-            "lowest supply".to_owned(),
-            w.min.map_or(String::new(), |(_, ms)| format!("at {ms} ms")),
+            tr("lowest supply").to_owned(),
+            w.min
+                .map_or(String::new(), |(_, ms)| crate::tf!("at {} ms", ms)),
             MINT,
         ),
         match lead {
             Some((_, Some((_, ms)))) => (
                 ms.to_string(),
                 "ms",
-                "supply lead".to_owned(),
-                "dip before first miss".to_owned(),
+                tr("supply lead").to_owned(),
+                tr("dip before first miss").to_owned(),
                 AMBER,
             ),
             _ => (
                 "—".to_owned(),
                 "",
-                "supply lead".to_owned(),
-                "no leading dip".to_owned(),
+                tr("supply lead").to_owned(),
+                tr("no leading dip").to_owned(),
                 MUTED,
             ),
         },
@@ -152,7 +158,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
     let mut cu = ui.new_child(UiBuilder::new().max_rect(cta));
     if button(
         &mut cu,
-        "Investigate in Replay  →",
+        tr("Investigate in Replay  →"),
         Tone::Primary,
         cta.size(),
     )
@@ -165,7 +171,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
     let h1 = 190.0;
     let r1 = Rect::from_min_size(side.min, vec2(side.width(), h1));
     let a = widgets::card(ui, r1);
-    eyebrow(ui, a.left_top(), "ACTIVE SOURCE", MUTED);
+    eyebrow(ui, a.left_top(), tr("ACTIVE SOURCE"), MUTED);
     let badge = c.source.badge();
     chip(
         ui,
@@ -185,14 +191,14 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
         TEXT,
     ) + 4.0;
     let span = match (c.total.first_ms, c.total.last_ms) {
-        (Some(f), Some(l)) => format!("{} records · {f}–{l} ms", c.total.records),
+        (Some(f), Some(l)) => crate::tf!("{} records · {}–{} ms", c.total.records, f, l),
         _ => String::new(),
     };
     y += paragraph(ui, pos2(a.left(), y), a.width(), &span, 13.5, MUTED) + 2.0;
     let kind = if c.source.is_synthetic() {
-        "Synthetic sample bundled with the app. Not a live source."
+        tr("Synthetic sample bundled with the app. Not a live source.")
     } else {
-        "Imported file. Not a live source."
+        tr("Imported file. Not a live source.")
     };
     paragraph(ui, pos2(a.left(), y), a.width(), kind, 13.5, MUTED);
     let row = Rect::from_min_max(pos2(a.left(), a.bottom() - TOUCH), a.max);
@@ -202,17 +208,17 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
     let bw = (row.width() - 8.0) / 2.0;
-    if button(&mut ru, "Open CSV…", Tone::Normal, vec2(bw, TOUCH)).clicked() {
+    if button(&mut ru, tr("Open CSV…"), Tone::Normal, vec2(bw, TOUCH)).clicked() {
         actions.push(Action::OpenBrowser);
     }
-    if button(&mut ru, "Load demo", Tone::Normal, vec2(bw, TOUCH)).clicked() {
+    if button(&mut ru, tr("Load demo"), Tone::Normal, vec2(bw, TOUCH)).clicked() {
         actions.push(Action::LoadDemo);
     }
 
     // Controllers.
     let r2 = Rect::from_min_max(pos2(side.left(), r1.bottom() + 10.0), side.max);
     let a = widgets::card(ui, r2);
-    eyebrow(ui, a.left_top(), "HARDWARE LINKS", MUTED);
+    eyebrow(ui, a.left_top(), tr("HARDWARE LINKS"), MUTED);
     let mut y = a.top() + 28.0;
     for (name, detail, status) in CONTROLLERS {
         status_dot(ui, pos2(a.left() + 5.0, y + 9.0), false);
@@ -243,7 +249,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
         ui,
         pos2(a.left(), a.bottom() - 34.0),
         a.width(),
-        "No device readings are shown until a controller is connected and validated.",
+        tr("No device readings are shown until a controller is connected and validated."),
         12.5,
         Color32::from_gray(140),
     );

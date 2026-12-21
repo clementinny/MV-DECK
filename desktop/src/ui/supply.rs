@@ -4,6 +4,7 @@
 use super::apps::Drafts;
 use super::trend::{self, Series};
 use super::widgets::{self, button, chip, eyebrow, paragraph, Tone};
+use crate::i18n::t as tr;
 use crate::live::Live;
 use crate::model::{Action, DeviceCommand as Dev, LiveCommand};
 use crate::theme::*;
@@ -42,11 +43,11 @@ pub fn cal_name(c: Calibration) -> (&'static str, Color32) {
 
 pub fn protection_names(bits: i32) -> Vec<&'static str> {
     [
-        (protection::OVER_VOLTAGE, "OVER-VOLTAGE"),
-        (protection::OVER_CURRENT, "OVER-CURRENT"),
-        (protection::OVER_TEMPERATURE, "OVER-TEMPERATURE"),
-        (protection::INPUT_LOW, "INPUT LOW"),
-        (protection::FAULT, "FAULT"),
+        (protection::OVER_VOLTAGE, tr("OVER-VOLTAGE")),
+        (protection::OVER_CURRENT, tr("OVER-CURRENT")),
+        (protection::OVER_TEMPERATURE, tr("OVER-TEMPERATURE")),
+        (protection::INPUT_LOW, tr("INPUT LOW")),
+        (protection::FAULT, tr("FAULT")),
     ]
     .iter()
     .filter(|(b, _)| bits & b != 0)
@@ -57,7 +58,7 @@ pub fn protection_names(bits: i32) -> Vec<&'static str> {
 /// The status line under a setting: sending, accepted, refused, no answer.
 pub fn request_status(d: &Devices, sub: u8, f: u8) -> Option<(String, Color32)> {
     if d.pending_for(sub, f).is_some() {
-        return Some(("Sending…".into(), AMBER));
+        return Some((tr("Sending…").into(), AMBER));
     }
     let r = d.result_for(sub, f)?;
     let color = if r.outcome == Outcome::Ok {
@@ -65,7 +66,10 @@ pub fn request_status(d: &Devices, sub: u8, f: u8) -> Option<(String, Color32)> 
     } else {
         ORANGE
     };
-    Some((format!("Last request {}", r.outcome.describe()), color))
+    Some((
+        crate::tf!("Last request {}", crate::i18n::td(&r.outcome.describe())),
+        color,
+    ))
 }
 
 pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action> {
@@ -74,16 +78,16 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         return widgets::missing(
             ui,
             area,
-            "No DC supply connected",
-            "Start a source to use the DC supply. The supply board's interface, limits and protection features are not specified yet, so no hardware controller reports a DC supply today. The simulator has one, with illustrative limits, so this application can be tried.",
+            tr("No DC supply connected"),
+            tr("Start a source to use the DC supply. The supply board's interface, limits and protection features are not specified yet, so no hardware controller reports a DC supply today. The simulator has one, with illustrative limits, so this application can be tried."),
         );
     }
     if d.epoch.is_some() && !d.has(capability::DC_SUPPLY) {
         return widgets::missing(
             ui,
             area,
-            "This controller has no DC supply",
-            "The connected controller does not report a DC supply subsystem in its HELLO. Controls appear only for subsystems a controller reports.",
+            tr("This controller has no DC supply"),
+            tr("The connected controller does not report a DC supply subsystem in its HELLO. Controls appear only for subsystems a controller reports."),
         );
     }
     if !d.state.contains_key(&SUB) {
@@ -92,7 +96,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             ui,
             a.left_top(),
             a.width(),
-            "Waiting for the controller to report its DC supply…",
+            tr("Waiting for the controller to report its DC supply…"),
             15.0,
             MUTED,
         );
@@ -107,7 +111,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     // Measured output.
     let r1 = Rect::from_min_size(left.min, vec2(left.width(), 196.0));
     let a = widgets::card(ui, r1);
-    eyebrow(ui, a.left_top(), "MEASURED OUTPUT", MUTED);
+    eyebrow(ui, a.left_top(), tr("MEASURED OUTPUT"), MUTED);
     let v = d.sensor(channel::DC_VOLTAGE, Unit::Microvolt);
     let i = d.sensor(channel::DC_CURRENT, Unit::Microamp);
     let fresh = v
@@ -149,7 +153,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             f64::from(v) / 1e6 * f64::from(i) / 1e6
         ),
         (_, Some(i)) => amps(i),
-        _ => "no current reading".into(),
+        _ => tr("no current reading").into(),
     };
     p.text(
         a.left_top() + vec2(0.0, 88.0),
@@ -163,16 +167,16 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     let y = a.top() + 128.0;
     let output = d.value(SUB, dc::OUTPUT);
     let (otext, ocol, filled) = match output {
-        Some(1) => ("OUTPUT ON", MINT, true),
-        Some(_) => ("OUTPUT OFF", MUTED, false),
-        None => ("OUTPUT ?", FAINT, false),
+        Some(1) => (tr("OUTPUT ON"), MINT, true),
+        Some(_) => (tr("OUTPUT OFF"), MUTED, false),
+        None => (tr("OUTPUT ?"), FAINT, false),
     };
     x = chip(ui, pos2(x, y), Align2::LEFT_TOP, otext, ocol, filled).right() + 8.0;
     let mode = match d.value(SUB, dc::MODE) {
-        Some(1) => Some("CONSTANT VOLTAGE"),
-        Some(2) => Some("CONSTANT CURRENT"),
-        Some(0) => Some("REGULATOR OFF"),
-        Some(_) => Some("MODE ?"),
+        Some(1) => Some(tr("CONSTANT VOLTAGE")),
+        Some(2) => Some(tr("CONSTANT CURRENT")),
+        Some(0) => Some(tr("REGULATOR OFF")),
+        Some(_) => Some(tr("MODE ?")),
         None => None,
     };
     if let Some(m) = mode {
@@ -184,7 +188,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
                 ui,
                 pos2(x, y),
                 Align2::LEFT_TOP,
-                "NO PROTECTION ACTIVE",
+                tr("NO PROTECTION ACTIVE"),
                 FAINT,
                 false,
             );
@@ -199,7 +203,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
                 ui,
                 pos2(x, y),
                 Align2::LEFT_TOP,
-                "PROTECTION NOT REPORTED",
+                tr("PROTECTION NOT REPORTED"),
                 FAINT,
                 false,
             );
@@ -209,7 +213,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         ui.painter().text(
             a.left_bottom(),
             Align2::LEFT_BOTTOM,
-            "No reading for 1.5 s: values are not current.",
+            tr("No reading for 1.5 s: values are not current."),
             body(12.5),
             AMBER,
         );
@@ -218,7 +222,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     // Trend.
     let r2 = Rect::from_min_max(pos2(left.left(), r1.bottom() + 10.0), left.max);
     let b = widgets::card(ui, r2);
-    eyebrow(ui, b.left_top(), "OUTPUT · LAST 60 s", MUTED);
+    eyebrow(ui, b.left_top(), tr("OUTPUT · LAST 60 s"), MUTED);
     let empty = Vec::new();
     let vp: Vec<_> = v.map_or_else(|| empty.clone(), |s| s.points.iter().copied().collect());
     let ip: Vec<_> = i.map_or_else(|| empty.clone(), |s| s.points.iter().copied().collect());
@@ -253,25 +257,26 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
 
     if live.source.is_recording() {
         let opt = |f: u8, fmt: fn(i32) -> String| {
-            d.value(SUB, f).map_or_else(|| "not reported".into(), fmt)
+            d.value(SUB, f)
+                .map_or_else(|| tr("not reported").into(), fmt)
         };
         let raw = |f: u8| {
             d.value(SUB, f)
-                .map_or_else(|| "not reported".into(), |v| v.to_string())
+                .map_or_else(|| tr("not reported").into(), |v| v.to_string())
         };
         widgets::recorded_panel(
             ui,
             right,
-            "SETTINGS AS RECORDED",
+            tr("SETTINGS AS RECORDED"),
             &[
-                ("Voltage setpoint", opt(dc::VOLTAGE_SET, volts)),
-                ("Current limit", opt(dc::CURRENT_SET, amps)),
-                ("Output", raw(dc::OUTPUT)),
-                ("Mode", raw(dc::MODE)),
+                (tr("Voltage setpoint"), opt(dc::VOLTAGE_SET, volts)),
+                (tr("Current limit"), opt(dc::CURRENT_SET, amps)),
+                (tr("Output"), raw(dc::OUTPUT)),
+                (tr("Mode"), raw(dc::MODE)),
                 (
-                    "Protection",
+                    tr("Protection"),
                     d.value(SUB, dc::PROTECTION).map_or_else(
-                        || "not reported".into(),
+                        || tr("not reported").into(),
                         |b| {
                             let n = protection_names(b);
                             if n.is_empty() {
@@ -283,7 +288,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
                     ),
                 ),
                 (
-                    "Voltage range",
+                    tr("Voltage range"),
                     format!(
                         "{} to {}",
                         opt(dc::VOLTAGE_MIN, volts),
@@ -291,7 +296,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
                     ),
                 ),
                 (
-                    "Current range",
+                    tr("Current range"),
                     format!(
                         "{} to {}",
                         opt(dc::CURRENT_MIN, amps),
@@ -306,19 +311,19 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     // Setpoints.
     let r3 = Rect::from_min_size(right.min, vec2(right.width(), 292.0));
     let c = widgets::card(ui, r3);
-    eyebrow(ui, c.left_top(), "SETPOINTS", MUTED);
+    eyebrow(ui, c.left_top(), tr("SETPOINTS"), MUTED);
     let mut y = c.top() + 24.0;
     for (f, name, step_f, unit, fmt) in [
         (
             dc::VOLTAGE_SET,
-            "Voltage",
+            tr("Voltage"),
             dc::VOLTAGE_STEP,
             "V",
             volts as fn(i32) -> String,
         ),
         (
             dc::CURRENT_SET,
-            "Current limit",
+            tr("Current limit"),
             dc::CURRENT_STEP,
             "A",
             amps,
@@ -331,7 +336,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     // Output switch.
     let r4 = Rect::from_min_max(pos2(right.left(), r3.bottom() + 10.0), right.max);
     let e = widgets::card(ui, r4);
-    eyebrow(ui, e.left_top(), "OUTPUT SWITCH", MUTED);
+    eyebrow(ui, e.left_top(), tr("OUTPUT SWITCH"), MUTED);
     let mut y = e.top() + 22.0;
     let row = |y: f32| Rect::from_min_size(pos2(e.left(), y), vec2(e.width(), TOUCH));
     let latched = d.value(SUB, dc::PROTECTION).is_some_and(|b| b != 0);
@@ -341,7 +346,10 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
                 ui,
                 pos2(e.left(), y),
                 e.width(),
-                &format!("Output switch not offered: {err}."),
+                &crate::tf!(
+                    "Output switch not offered: {}.",
+                    crate::i18n::td(&err.to_string())
+                ),
                 13.0,
                 MUTED,
             );
@@ -350,7 +358,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             let mut u = ui.new_child(UiBuilder::new().max_rect(row(y)));
             if button(
                 &mut u,
-                "Switch output off",
+                tr("Switch output off"),
                 Tone::Normal,
                 vec2(e.width(), TOUCH),
             )
@@ -369,7 +377,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             ui.painter().text(
                 pos2(e.left(), y),
                 Align2::LEFT_TOP,
-                format!("Switch on at {vs}, limit {is}?"),
+                crate::tf!("Switch on at {}, limit {}?", vs, is),
                 strong(14.0),
                 AMBER,
             );
@@ -382,7 +390,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             u.spacing_mut().item_spacing.x = 8.0;
             if button(
                 &mut u,
-                "Confirm: switch on",
+                tr("Confirm: switch on"),
                 Tone::Primary,
                 vec2(220.0, TOUCH),
             )
@@ -390,7 +398,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             {
                 out.push(Action::Device(Dev::Output(SUB, true)));
             }
-            if button(&mut u, "Cancel", Tone::Normal, vec2(100.0, TOUCH)).clicked() {
+            if button(&mut u, tr("Cancel"), Tone::Normal, vec2(100.0, TOUCH)).clicked() {
                 out.push(Action::Device(Dev::CancelArm));
             }
         }
@@ -400,7 +408,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             if u.add_enabled_ui(enabled, |u| {
                 button(
                     u,
-                    "Switch output on…",
+                    tr("Switch output on…"),
                     Tone::Primary,
                     vec2(e.width(), TOUCH),
                 )
@@ -418,7 +426,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         let mut u = ui.new_child(UiBuilder::new().max_rect(row(y)));
         if button(
             &mut u,
-            "Clear protection",
+            tr("Clear protection"),
             Tone::Normal,
             vec2(e.width(), TOUCH),
         )
@@ -431,7 +439,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         let mut u = ui.new_child(UiBuilder::new().max_rect(row(y)));
         if button(
             &mut u,
-            "Trip over-current (simulated)",
+            tr("Trip over-current (simulated)"),
             Tone::Quiet,
             vec2(e.width(), TOUCH),
         )
@@ -449,12 +457,12 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         (m.clone(), ORANGE)
     } else if hardware {
         (
-            "Limits and features as reported by the controller.".into(),
+            tr("Limits and features as reported by the controller.").into(),
             FAINT,
         )
     } else {
         (
-            "Simulated supply. Its limits are the simulator's, not the supply board's, which are not specified yet.".into(),
+            tr("Simulated supply. Its limits are the simulator's, not the supply board's, which are not specified yet.").into(),
             FAINT,
         )
     };
@@ -496,9 +504,9 @@ fn setpoint(
     ui.painter().text(
         pos2(c.right(), y + 2.0),
         Align2::RIGHT_TOP,
-        format!(
+        crate::tf!(
             "Controller: {}",
-            reported.map_or_else(|| "not reported".into(), fmt)
+            reported.map_or_else(|| tr("not reported").into(), fmt)
         ),
         body(12.5),
         MUTED,
@@ -520,7 +528,7 @@ fn setpoint(
                 ui,
                 pos2(c.left(), y2),
                 c.width(),
-                &format!("Not adjustable: {e}."),
+                &crate::tf!("Not adjustable: {}.", crate::i18n::td(&e.to_string())),
                 13.0,
                 MUTED,
             );
@@ -531,7 +539,7 @@ fn setpoint(
                 ui,
                 pos2(c.left(), y2),
                 c.width(),
-                "Not adjustable: the controller has not reported a step.",
+                tr("Not adjustable: the controller has not reported a step."),
                 13.0,
                 MUTED,
             );
@@ -592,7 +600,7 @@ fn setpoint(
     let status = request_status(d, SUB, f);
     let (t, col) = status.unwrap_or_else(|| {
         if changed {
-            ("Not applied yet".into(), AMBER)
+            (tr("Not applied yet").into(), AMBER)
         } else {
             (String::new(), MUTED)
         }
@@ -607,7 +615,9 @@ fn setpoint(
     let br = Rect::from_min_size(pos2(c.right() - 110.0, y3), vec2(110.0, 40.0));
     let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
     if bu
-        .add_enabled_ui(changed, |u| button(u, "Apply", Tone::Primary, br.size()))
+        .add_enabled_ui(changed, |u| {
+            button(u, tr("Apply"), Tone::Primary, br.size())
+        })
         .inner
         .on_hover_text(format!("Send the {} setpoint", name.to_lowercase()))
         .clicked()

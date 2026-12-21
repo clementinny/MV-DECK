@@ -39,7 +39,11 @@ pub fn draw(ui: &Ui, rect: Rect, series: &[Series], end_us: u64, span_us: u64) {
             plot.left(),
             Align2::LEFT_TOP,
         ),
-        ("now".to_owned(), plot.right(), Align2::RIGHT_TOP),
+        (
+            crate::i18n::t("now").to_owned(),
+            plot.right(),
+            Align2::RIGHT_TOP,
+        ),
     ] {
         p.text(
             pos2(px, plot.bottom() + 4.0),

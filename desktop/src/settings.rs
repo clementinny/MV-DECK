@@ -23,6 +23,8 @@ pub struct Settings {
     pub captures_dir: Option<PathBuf>,
     /// View shown at start when no option names one.
     pub start_view: View,
+    /// Interface language.
+    pub language: crate::i18n::Lang,
 }
 
 impl Default for Settings {
@@ -32,6 +34,7 @@ impl Default for Settings {
             correction: Correction::default(),
             captures_dir: None,
             start_view: View::Home,
+            language: crate::i18n::Lang::En,
         }
     }
 }
@@ -97,6 +100,9 @@ impl Settings {
                     (!value.is_empty()).then(|| s.captures_dir = Some(PathBuf::from(value)));
                     true
                 }
+                "language" => crate::i18n::Lang::from_key(value)
+                    .map(|l| s.language = l)
+                    .is_some(),
                 "start_view" => View::from_key(value).map(|v| s.start_view = v).is_some(),
                 _ => {
                     notes.push(format!("line {}: unknown setting {key:?}", n + 1));
@@ -114,6 +120,7 @@ impl Settings {
         let mut t = String::from("# MV-DECK ZERO settings. Edited by the Settings view.\n");
         let _ = writeln!(t, "baud = {}", self.baud);
         let _ = writeln!(t, "start_view = {}", self.start_view.key());
+        let _ = writeln!(t, "language = {}", self.language.key());
         if let Some(g) = self.correction.supply_gain {
             let _ = writeln!(t, "supply_gain = {g}");
         }
@@ -175,6 +182,7 @@ mod tests {
             },
             captures_dir: Some(PathBuf::from("/media/card/captures")),
             start_view: View::Live,
+            language: crate::i18n::Lang::Ro,
         };
         let (back, notes) = Settings::parse(&s.to_text());
         assert!(notes.is_empty(), "{notes:?}");

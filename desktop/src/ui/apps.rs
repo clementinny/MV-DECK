@@ -3,6 +3,7 @@
 //! here as drafts until they are sent; what the controller reports lives in
 //! [`mv_deck::hal::Devices`] and is never overwritten by a draft.
 use super::Shell;
+use crate::i18n::t as tr;
 use crate::model::DeviceCommand;
 use mv_deck::hal::{SpectrumSource, Sweep, SyntheticSpectrum, SYNTHETIC_PRESETS};
 use mv_deck::hostcheck::Finding;
@@ -253,7 +254,7 @@ impl Shell {
                 };
                 let (Some(step), Some(lo), Some(hi)) = (step, lo, hi) else {
                     self.drafts.message =
-                        Some("The controller has not reported its limits.".into());
+                        Some(tr("The controller has not reported its limits.").into());
                     return;
                 };
                 let Some(slot) = self.drafts.slot(sub, f) else {
@@ -270,7 +271,8 @@ impl Shell {
                 };
                 let what = format!("set field {f:#04x} to {v}");
                 if let Err(e) = link.set(sub, f, v, &what) {
-                    self.drafts.message = Some(format!("Not sent: {e}."));
+                    self.drafts.message =
+                        Some(crate::tf!("Not sent: {}.", crate::i18n::td(&e.to_string())));
                 }
             }
             DeviceCommand::ArmOutput => self.drafts.armed_until = Some(Instant::now() + ARM_FOR),
@@ -279,7 +281,7 @@ impl Shell {
                 // Switching a DC output on needs the confirmation step.
                 if sub == subsystem::DC_SUPPLY && on && !self.drafts.armed() {
                     self.drafts.message =
-                        Some("Confirm within 5 s to switch the output on.".into());
+                        Some(tr("Confirm within 5 s to switch the output on.").into());
                     return;
                 }
                 self.drafts.armed_until = None;
@@ -288,9 +290,14 @@ impl Shell {
                 } else {
                     field::generator::OUTPUT
                 };
-                let what = if on { "output on" } else { "output off" };
+                let what = if on {
+                    tr("output on")
+                } else {
+                    tr("output off")
+                };
                 if let Err(e) = link.set(sub, f, i32::from(on), what) {
-                    self.drafts.message = Some(format!("Not sent: {e}."));
+                    self.drafts.message =
+                        Some(crate::tf!("Not sent: {}.", crate::i18n::td(&e.to_string())));
                 }
             }
             DeviceCommand::ClearProtection => {
@@ -298,9 +305,10 @@ impl Shell {
                     subsystem::DC_SUPPLY,
                     field::dc::PROTECTION,
                     0,
-                    "clear protection",
+                    tr("clear protection"),
                 ) {
-                    self.drafts.message = Some(format!("Not sent: {e}."));
+                    self.drafts.message =
+                        Some(crate::tf!("Not sent: {}.", crate::i18n::td(&e.to_string())));
                 }
             }
             DeviceCommand::Waveform(w) => {
@@ -310,7 +318,8 @@ impl Shell {
                     w,
                     "waveform",
                 ) {
-                    self.drafts.message = Some(format!("Not sent: {e}."));
+                    self.drafts.message =
+                        Some(crate::tf!("Not sent: {}.", crate::i18n::td(&e.to_string())));
                 }
             }
             DeviceCommand::FrequencyStep(i) => {

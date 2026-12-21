@@ -2,6 +2,7 @@
 //! health and fault injection. Every number comes from decoded frames.
 use super::chart::{hatch, nice_step};
 use super::widgets::{self, button, chip, eyebrow, icon_button, paragraph, Icon, Tone};
+use crate::i18n::t as tr;
 use crate::live::Live;
 use crate::model::{Action, LiveCommand};
 use crate::theme::*;
@@ -121,14 +122,19 @@ fn plot(ui: &Ui, rect: Rect, points: &[&Point], origin: i64, (lo, hi): (f64, f64
 fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
     let inner = widgets::card(ui, rect);
     let p = ui.painter().clone();
-    eyebrow(ui, inner.left_top(), "SUPPLY AND LOAD · LAST 30 s", MINT);
+    eyebrow(
+        ui,
+        inner.left_top(),
+        tr("SUPPLY AND LOAD · LAST 30 s"),
+        MINT,
+    );
     p.text(
         inner.right_top(),
         Align2::RIGHT_TOP,
         if lower_is_distance_label(live) {
-            "distance m"
+            tr("distance m")
         } else {
-            "load A"
+            tr("load A")
         },
         body(12.5),
         MUTED,
@@ -143,7 +149,7 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
     p.text(
         inner.right_top() + vec2(-82.0, 0.0),
         Align2::RIGHT_TOP,
-        "supply V",
+        tr("supply V"),
         body(12.5),
         MUTED,
     );
@@ -193,9 +199,9 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
 
     if supply.is_empty() {
         let msg = if live.running() {
-            "Waiting for the first frames…"
+            tr("Waiting for the first frames…")
         } else {
-            "Press Start to stream from the simulated controller."
+            tr("Press Start to stream from the simulated controller.")
         };
         p.text(
             v_rect.center(),
@@ -236,7 +242,7 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
     p.text(
         pos2(inner.left(), lane.center().y),
         Align2::LEFT_CENTER,
-        "REPORTS",
+        tr("REPORTS"),
         strong(11.5),
         MUTED,
     );
@@ -269,7 +275,7 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
     for k in 0..=3 {
         let lx = lane.left() + lane.width() * k as f32 / 3.0;
         let label = if k == 3 {
-            "now".to_owned()
+            tr("now").to_owned()
         } else {
             format!("−{} s", (3 - k) * 10)
         };
@@ -285,7 +291,7 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
         p.text(
             pos2(v_rect.left() + 6.0, v_rect.bottom() - 6.0),
             Align2::LEFT_BOTTOM,
-            "SYNTHETIC DATA",
+            tr("SYNTHETIC DATA"),
             strong(11.0),
             AMBER.gamma_multiply(0.7),
         );
@@ -294,7 +300,7 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
         p.text(
             i_rect.center(),
             Align2::CENTER_CENTER,
-            "No load current or distance from this controller",
+            tr("No load current or distance from this controller"),
             body(13.5),
             MUTED,
         );
@@ -305,11 +311,11 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
 /// meaning; colour only repeats it.
 pub fn cal_label(cal: Calibration) -> (&'static str, Color32) {
     match cal {
-        Calibration::Uncalibrated => ("UNCAL", AMBER),
-        Calibration::Factory => ("FACTORY", MUTED),
-        Calibration::User => ("USER", MINT),
-        Calibration::Synthetic => ("SYNTHETIC", MUTED),
-        Calibration::Other(_) => ("CAL ?", AMBER),
+        Calibration::Uncalibrated => (tr("UNCAL"), AMBER),
+        Calibration::Factory => (tr("FACTORY"), MUTED),
+        Calibration::User => (tr("USER"), MINT),
+        Calibration::Synthetic => (tr("SYNTHETIC"), MUTED),
+        Calibration::Other(_) => (tr("CAL ?"), AMBER),
     }
 }
 
@@ -319,10 +325,10 @@ fn cal_chip(ui: &mut Ui, at: egui::Pos2, cal: Option<Calibration>, what: &str) {
     let r = chip(ui, at, Align2::RIGHT_CENTER, text, color, false);
     let spoken = match cal {
         Calibration::Uncalibrated => "uncalibrated",
-        Calibration::Factory => "factory calibrated",
-        Calibration::User => "user calibrated",
+        Calibration::Factory => tr("factory calibrated"),
+        Calibration::User => tr("user calibrated"),
         Calibration::Synthetic => "synthetic",
-        Calibration::Other(_) => "of unknown calibration",
+        Calibration::Other(_) => tr("of unknown calibration"),
     };
     widgets::announce(ui, r, &format!("cal-{what}"), &format!("{what} {spoken}"));
 }
@@ -339,12 +345,12 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
     // Latest reading.
     let r1 = Rect::from_min_size(rect.min, vec2(w, 146.0));
     let a = widgets::card(ui, r1);
-    eyebrow(ui, a.left_top(), "LATEST READING", MUTED);
+    eyebrow(ui, a.left_top(), tr("LATEST READING"), MUTED);
     let (label, color, filled) = match state {
-        Some(LinkState::Live) => ("LIVE", MINT, false),
-        Some(LinkState::Stale) => ("STALE", AMBER, true),
-        Some(LinkState::Waiting) => ("WAITING", MUTED, false),
-        None => ("STOPPED", MUTED, false),
+        Some(LinkState::Live) => (tr("LIVE"), MINT, false),
+        Some(LinkState::Stale) => (tr("STALE"), AMBER, true),
+        Some(LinkState::Waiting) => (tr("WAITING"), MUTED, false),
+        None => (tr("STOPPED"), MUTED, false),
     };
     let cr = chip(
         ui,
@@ -404,9 +410,12 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
                 );
             } else if let Some(d) = live.recorder.distance.last() {
                 let text = if d.valid {
-                    format!("{:.0} mm distance", f64::from(d.value) / 1000.0)
+                    crate::tf!(
+                        "{} mm distance",
+                        format!("{:.0}", f64::from(d.value) / 1000.0)
+                    )
                 } else {
-                    "distance out of range".to_owned()
+                    tr("distance out of range").to_owned()
                 };
                 p.text(
                     a.left_top() + vec2(0.0, 70.0),
@@ -432,20 +441,20 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
         .last_rx_us()
         .map(|t| live.now_us().saturating_sub(t));
     let note = match (state, age) {
-        (None, _) if last_v.is_some() => "Stream stopped. Last values shown dimmed.".to_owned(),
-        (None, _) => "Not streaming.".to_owned(),
+        (None, _) if last_v.is_some() => tr("Stream stopped. Last values shown dimmed.").to_owned(),
+        (None, _) => tr("Not streaming.").to_owned(),
         (Some(LinkState::Stale), Some(a)) => format!(
             "No frames for {:.1} s. Values are not current.",
             a as f64 / 1e6
         ),
-        _ if live.session.stats.frames == 0 => "No data from the controller yet.".to_owned(),
+        _ if live.session.stats.frames == 0 => tr("No data from the controller yet.").to_owned(),
         _ if live.source.is_hardware() && last_v.is_none() => {
-            "This controller sends no supply samples.".to_owned()
+            tr("This controller sends no supply samples.").to_owned()
         }
         _ if live.source.is_hardware() => {
-            "Controller values. Each label shows its calibration.".to_owned()
+            tr("Controller values. Each label shows its calibration.").to_owned()
         }
-        _ => "Synthetic values, calibration: synthetic.".to_owned(),
+        _ => tr("Synthetic values, calibration: synthetic.").to_owned(),
     };
     p.text(
         a.left_bottom(),
@@ -465,7 +474,7 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
     // Window statistics.
     let r2 = Rect::from_min_size(pos2(rect.left(), r1.bottom() + 10.0), vec2(w, 132.0));
     let a = widgets::card(ui, r2);
-    eyebrow(ui, a.left_top(), "LAST 30 s · SESSION", MUTED);
+    eyebrow(ui, a.left_top(), tr("LAST 30 s · SESSION"), MUTED);
     let start = end.saturating_sub(SPAN_US);
     let vs: Vec<f64> = live
         .recorder
@@ -485,7 +494,7 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
     let e = &live.recorder.energy;
     let rows = [
         (
-            "Supply min / max",
+            tr("Supply min / max"),
             if vs.is_empty() {
                 "—".to_owned()
             } else {
@@ -497,16 +506,16 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
             },
         ),
         (
-            "Reports missed",
+            tr("Reports missed"),
             if reports.is_empty() {
                 "—".to_owned()
             } else {
-                format!("{missed} of {}", reports.len())
+                crate::tf!("{} of {}", missed, reports.len())
             },
         ),
-        ("Energy, session", format!("{:.4} Wh", e.watt_hours())),
+        (tr("Energy, session"), format!("{:.4} Wh", e.watt_hours())),
         (
-            "Integrated / gaps",
+            tr("Integrated / gaps"),
             format!("{:.1} s / {:.1} s", e.covered_s, e.gap_s),
         ),
     ];
@@ -531,11 +540,11 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
     // Link health.
     let r3 = Rect::from_min_max(pos2(rect.left(), r2.bottom() + 10.0), rect.max);
     let a = widgets::card(ui, r3);
-    eyebrow(ui, a.left_top(), "LINK", MUTED);
+    eyebrow(ui, a.left_top(), tr("LINK"), MUTED);
     let s = &live.session.stats;
     let who = match live.session.epoch() {
         Some(e) => format!("{} · boot {:08x}", e.device.name(), e.boot_id),
-        None => "No controller identified".to_owned(),
+        None => tr("No controller identified").to_owned(),
     };
     paragraph(
         ui,
@@ -552,27 +561,27 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
             format!("±{:.1} ms", us as f64 / 1000.0)
         });
     let cells = [
-        ("Frames", s.frames.to_string(), false),
+        (tr("Frames"), s.frames.to_string(), false),
         (
-            "Lost (sequence)",
+            tr("Lost (sequence)"),
             s.lost_frames.to_string(),
             s.lost_frames > 0,
         ),
-        ("CRC errors", s.crc_errors.to_string(), s.crc_errors > 0),
+        (tr("CRC errors"), s.crc_errors.to_string(), s.crc_errors > 0),
         (
-            "Framing errors",
+            tr("Framing errors"),
             s.framing_errors.to_string(),
             s.framing_errors > 0,
         ),
         (
-            "Queue drops",
+            tr("Queue drops"),
             live.host_drops().to_string(),
             live.host_drops() > 0,
         ),
-        ("Epochs", s.epochs.to_string(), s.epochs > 1),
-        ("Alignment", spread, false),
+        (tr("Epochs"), s.epochs.to_string(), s.epochs > 1),
+        (tr("Alignment"), spread, false),
         (
-            "Firmware",
+            tr("Firmware"),
             live.session.epoch().map_or("—".to_owned(), |e| {
                 format!("{}.{}.{}", e.firmware[0], e.firmware[1], e.firmware[2])
             }),
@@ -581,14 +590,19 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
         if live.source.is_hardware() {
             let open = live.port.open.load(std::sync::atomic::Ordering::Relaxed);
             (
-                "Port",
+                tr("Port"),
                 if open { "open" } else { "closed" }.to_owned(),
                 !open,
             )
         } else {
             (
-                "Cable",
-                if live.cable { "connected" } else { "unplugged" }.to_owned(),
+                tr("Cable"),
+                if live.cable {
+                    tr("connected")
+                } else {
+                    tr("unplugged")
+                }
+                .to_owned(),
                 !live.cable,
             )
         },
@@ -597,16 +611,16 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
                 .port
                 .reconnects
                 .load(std::sync::atomic::Ordering::Relaxed);
-            ("Reconnects", n.to_string(), n > 0)
+            (tr("Reconnects"), n.to_string(), n > 0)
         } else {
             match live.log_status() {
                 Some((_, bytes, None)) => (
-                    "Logged",
+                    tr("Logged"),
                     crate::browser::human_bytes(bytes),
                     live.log_drops > 0,
                 ),
-                Some((_, _, Some(_))) => ("Logged", "failed".to_owned(), true),
-                None => ("Logged", "off".to_owned(), false),
+                Some((_, _, Some(_))) => (tr("Logged"), "failed".to_owned(), true),
+                None => (tr("Logged"), "off".to_owned(), false),
             }
         },
     ];
@@ -645,9 +659,9 @@ fn controls(ui: &mut Ui, bar: Rect, live: &Live) -> Vec<Action> {
     u.spacing_mut().item_spacing.x = 6.0;
     let running = live.running();
     let (icon, text) = if running {
-        (Icon::Pause, "Stop")
+        (Icon::Pause, tr("Stop"))
     } else {
-        (Icon::Play, "Start")
+        (Icon::Play, tr("Start"))
     };
     if icon_button(u, icon, Some(text), text, Tone::Primary, vec2(108.0, h))
         .on_hover_text("Start or stop the simulated stream (Space)")
@@ -660,10 +674,10 @@ fn controls(ui: &mut Ui, bar: Rect, live: &Live) -> Vec<Action> {
         let (text, color) = match live.port.error() {
             Some(e) => (e, AMBER),
             None if live.port.open.load(std::sync::atomic::Ordering::Relaxed) => {
-                (format!("{} · open", live.source.label()), TEXT)
+                (crate::tf!("{} · open", live.source.label()), TEXT)
             }
-            None if running => (format!("{} · opening…", live.source.label()), MUTED),
-            None => (format!("{} · stopped", live.source.label()), MUTED),
+            None if running => (crate::tf!("{} · opening…", live.source.label()), MUTED),
+            None => (crate::tf!("{} · stopped", live.source.label()), MUTED),
         };
         let log = match live.log_status() {
             Some((dir, bytes, None)) => format!(
@@ -671,8 +685,8 @@ fn controls(ui: &mut Ui, bar: Rect, live: &Live) -> Vec<Action> {
                 crate::browser::human_bytes(bytes),
                 dir.display()
             ),
-            Some((_, _, Some(e))) => format!("Log failed: {e}"),
-            None => "Raw log off".to_owned(),
+            Some((_, _, Some(e))) => crate::tf!("Log failed: {}", e),
+            None => tr("Raw log off").to_owned(),
         };
         let x = u.min_rect().right() + 10.0;
         let w = inner.right() - 178.0 - x;
@@ -688,27 +702,31 @@ fn controls(ui: &mut Ui, bar: Rect, live: &Live) -> Vec<Action> {
         u.add_enabled_ui(running, |u| {
             for (label, cmd, tip, wide) in [
                 (
-                    "Reboot device",
+                    tr("Reboot device"),
                     LiveCommand::Reboot,
-                    "The controller restarts: new boot id and clock",
+                    tr("The controller restarts: new boot id and clock"),
                     132.0,
                 ),
                 (
-                    "Corrupt 5",
+                    tr("Corrupt 5"),
                     LiveCommand::Corrupt,
-                    "Flip a bit in the next five frames",
+                    tr("Flip a bit in the next five frames"),
                     108.0,
                 ),
                 (
-                    "Drop 20",
+                    tr("Drop 20"),
                     LiveCommand::Drop,
-                    "Lose the next twenty frames on the wire",
+                    tr("Lose the next twenty frames on the wire"),
                     96.0,
                 ),
                 (
-                    if live.cable { "Unplug" } else { "Replug" },
+                    if live.cable {
+                        tr("Unplug")
+                    } else {
+                        tr("Replug")
+                    },
                     LiveCommand::ToggleCable,
-                    "Disconnect or reconnect the simulated cable",
+                    tr("Disconnect or reconnect the simulated cable"),
                     96.0,
                 ),
             ] {
@@ -723,7 +741,7 @@ fn controls(ui: &mut Ui, bar: Rect, live: &Live) -> Vec<Action> {
     }
     let save = Rect::from_min_max(pos2(inner.right() - 168.0, inner.top()), inner.max);
     let mut su = ui.new_child(UiBuilder::new().max_rect(save));
-    if button(&mut su, "Save and replay", Tone::Normal, save.size())
+    if button(&mut su, tr("Save and replay"), Tone::Normal, save.size())
         .on_hover_text("Export the recorded history as CSV and open it in Replay")
         .clicked()
     {

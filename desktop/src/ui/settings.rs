@@ -2,6 +2,7 @@
 //! serial speed, the captures folder and start-up. Every change is saved at
 //! once; nothing here invents a reading.
 use super::widgets::{self, button, chip, eyebrow, paragraph, toggle, Tone};
+use crate::i18n::t as tr;
 use crate::live::{Live, BAUDS};
 use crate::model::{Action, SettingsCommand as Cmd, View};
 use crate::settings::Settings;
@@ -68,10 +69,15 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
 
     // Supply voltage: one-point check against a multimeter.
     let a = widgets::card(ui, left);
-    eyebrow(ui, a.left_top(), "SUPPLY VOLTAGE · MULTIMETER CHECK", MUTED);
+    eyebrow(
+        ui,
+        a.left_top(),
+        tr("SUPPLY VOLTAGE · MULTIMETER CHECK"),
+        MUTED,
+    );
     let (state, color) = match correction.supply_gain {
         Some(g) => (format!("USER ×{g:.4}"), MINT),
-        None => ("NO CORRECTION".to_owned(), FAINT),
+        None => (tr("NO CORRECTION").to_owned(), FAINT),
     };
     chip(
         ui,
@@ -88,8 +94,8 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
             "The controller reads {} before correction. Measure the same point with a multimeter and set its reading below.",
             millivolts(mv / 1000)
         ),
-        None if live.running() && !live.source.is_hardware() => "The simulated stream is synthetic and is never corrected. Connect a controller in Sources to calibrate.".to_owned(),
-        None => "No live supply reading. Connect a controller in Sources, then compare it with a multimeter at the same point.".to_owned(),
+        None if live.running() && !live.source.is_hardware() => tr("The simulated stream is synthetic and is never corrected. Connect a controller in Sources to calibrate.").to_owned(),
+        None => tr("No live supply reading. Connect a controller in Sources, then compare it with a multimeter at the same point.").to_owned(),
     };
     y += paragraph(ui, pos2(a.left(), y), a.width(), &line, 13.0, MUTED) + 10.0;
     let reference = st.reference_mv.or(raw.map(|uv| uv / 1000));
@@ -118,7 +124,7 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
                 egui::Stroke::new(1.0, BORDER),
                 egui::StrokeKind::Inside,
             );
-            let shown = reference.map_or_else(|| "– V".to_owned(), millivolts);
+            let shown = reference.map_or_else(|| tr("– V").to_owned(), millivolts);
             u.painter().text(
                 r.center(),
                 Align2::CENTER_CENTER,
@@ -138,7 +144,7 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
         |u| {
             let can = raw.is_some() && reference.is_some();
             if u.add_enabled_ui(can, |u| {
-                button(u, "Apply correction", Tone::Primary, vec2(170.0, TOUCH))
+                button(u, tr("Apply correction"), Tone::Primary, vec2(170.0, TOUCH))
             })
             .inner
             .clicked()
@@ -146,7 +152,7 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
                 out.push(Action::Settings(Cmd::ApplyGain));
             }
             if u.add_enabled_ui(correction.supply_gain.is_some(), |u| {
-                button(u, "Remove", Tone::Normal, vec2(96.0, TOUCH))
+                button(u, tr("Remove"), Tone::Normal, vec2(96.0, TOUCH))
             })
             .inner
             .on_hover_text("Show supply values exactly as the controller sends them")
@@ -161,7 +167,7 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
         ui,
         pos2(a.left(), y),
         a.width(),
-        "Limited to ±10 %. Applies to new samples, labelled USER; the raw log keeps the controller's values.",
+        tr("Limited to ±10 %. Applies to new samples, labelled USER; the raw log keeps the controller's values."),
         12.0,
         FAINT,
     ) + 10.0;
@@ -172,17 +178,17 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
     eyebrow(
         ui,
         pos2(a.left(), y),
-        "LOAD CURRENT · SHUNT RESISTANCE",
+        tr("LOAD CURRENT · SHUNT RESISTANCE"),
         MUTED,
     );
     y += 20.0;
     let line = match correction.shunt_milliohm {
-        Some(r) => format!("{r} mΩ. Current is the channel 3 shunt voltage divided by {r} mΩ, labelled USER."),
+        Some(r) => crate::tf!("{} mΩ. Current is the channel 3 shunt voltage divided by {} mΩ, labelled USER.", r, r),
         None if rec.shunt_unconverted > 0 => format!(
             "Not set. {} shunt-voltage samples arrived and are not shown as current until you enter the resistance.",
             rec.shunt_unconverted
         ),
-        None => "Not set. Enter the shunt resistor value printed on the board, for example R010 is 10 mΩ.".to_owned(),
+        None => tr("Not set. Enter the shunt resistor value printed on the board, for example R010 is 10 mΩ.").to_owned(),
     };
     y += paragraph(ui, pos2(a.left(), y), a.width(), &line, 13.0, MUTED) + 8.0;
     row(
@@ -208,17 +214,17 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
         Rect::from_min_size(pos2(a.left(), y), vec2(a.width(), TOUCH)),
         |u| {
             let edit = egui::TextEdit::singleline(&mut st.shunt_text)
-                .hint_text("other mΩ")
+                .hint_text(tr("other mΩ"))
                 .font(body(15.0))
                 .desired_width(110.0)
                 .align(Align2::LEFT_CENTER);
             let r = u.add_sized(vec2(110.0, TOUCH), edit);
             let enter = r.lost_focus() && u.input(|i| i.key_pressed(egui::Key::Enter));
-            if button(u, "Set", Tone::Normal, vec2(64.0, TOUCH)).clicked() || enter {
+            if button(u, tr("Set"), Tone::Normal, vec2(64.0, TOUCH)).clicked() || enter {
                 out.push(Action::Settings(Cmd::ShuntFromText));
             }
             if u.add_enabled_ui(correction.shunt_milliohm.is_some(), |u| {
-                button(u, "Clear", Tone::Normal, vec2(80.0, TOUCH))
+                button(u, tr("Clear"), Tone::Normal, vec2(80.0, TOUCH))
             })
             .inner
             .clicked()
@@ -230,19 +236,19 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
     y += TOUCH + 16.0;
     rule(ui, a, y);
     y += 12.0;
-    eyebrow(ui, pos2(a.left(), y), "LATEST LIVE VALUES", MUTED);
+    eyebrow(ui, pos2(a.left(), y), tr("LATEST LIVE VALUES"), MUTED);
     y += 20.0;
     let latest = |ring: &mv_deck::record::Ring<mv_deck::record::Point>| {
         ring.iter().rev().find(|p| p.valid).map(|p| p.value)
     };
     let values = [
         (
-            "Supply",
+            tr("Supply"),
             latest(&rec.supply).map(|uv| format!("{:.3} V", f64::from(uv) / 1e6)),
             rec.supply_cal,
         ),
         (
-            "Current",
+            tr("Current"),
             latest(&rec.current).map(|ua| format!("{:.3} A", f64::from(ua) / 1e6)),
             rec.current_cal,
         ),
@@ -289,7 +295,12 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
 
     // Connection and storage.
     let b = widgets::card(ui, right);
-    eyebrow(ui, b.left_top(), "SERIAL SPEED · NEXT CONNECTION", MUTED);
+    eyebrow(
+        ui,
+        b.left_top(),
+        tr("SERIAL SPEED · NEXT CONNECTION"),
+        MUTED,
+    );
     let mut y = b.top() + 22.0;
     row(
         ui,
@@ -310,7 +321,7 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
         },
     );
     y += TOUCH + 12.0;
-    eyebrow(ui, pos2(b.left(), y), "CAPTURES FOLDER", MUTED);
+    eyebrow(ui, pos2(b.left(), y), tr("CAPTURES FOLDER"), MUTED);
     y += 18.0;
     let current = st
         .settings
@@ -321,7 +332,7 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
         "{}{}",
         super::truncate_left(&current.display().to_string(), 54),
         if st.settings.captures_dir.is_none() {
-            "  (default)"
+            tr("  (default)")
         } else {
             ""
         }
@@ -345,11 +356,11 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
             let w = (u.available_width() - 2.0 * 6.0 - 76.0 - 92.0).max(80.0);
             let r = u.add_sized(vec2(w, TOUCH), edit);
             let enter = r.lost_focus() && u.input(|i| i.key_pressed(egui::Key::Enter));
-            if button(u, "Use", Tone::Normal, vec2(76.0, TOUCH)).clicked() || enter {
+            if button(u, tr("Use"), Tone::Normal, vec2(76.0, TOUCH)).clicked() || enter {
                 out.push(Action::Settings(Cmd::CapturesFromText));
             }
             if u.add_enabled_ui(st.settings.captures_dir.is_some(), |u| {
-                button(u, "Default", Tone::Normal, vec2(92.0, TOUCH))
+                button(u, tr("Default"), Tone::Normal, vec2(92.0, TOUCH))
             })
             .inner
             .clicked()
@@ -363,56 +374,57 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
         ui,
         pos2(b.left(), y),
         b.width(),
-        "Session logs, saved captures and reports go here. A new folder applies from the next live session.",
+        tr("Session logs, saved captures and reports go here. A new folder applies from the next live session."),
         12.0,
         FAINT,
     ) + 10.0;
     rule(ui, b, y);
     y += 12.0;
 
-    eyebrow(ui, pos2(b.left(), y), "START-UP", MUTED);
+    eyebrow(ui, pos2(b.left(), y), tr("START-UP"), MUTED);
     y += 18.0;
-    ui.painter().text(
+    let lab = ui.painter().text(
         pos2(b.left(), y + TOUCH / 2.0),
         Align2::LEFT_CENTER,
-        "Open on",
+        tr("Open on"),
         body(13.5),
         MUTED,
     );
     row(
         ui,
-        Rect::from_min_size(pos2(b.left() + 70.0, y), vec2(b.width() - 70.0, TOUCH)),
+        Rect::from_min_max(pos2(lab.right() + 10.0, y), pos2(b.right(), y + TOUCH)),
         |u| {
             u.spacing_mut().item_spacing.x = 4.0;
+            let w = (u.available_width() - 12.0) / 4.0;
             for v in [View::Home, View::Dashboard, View::Live, View::Supply] {
-                if toggle(u, v.title(), st.settings.start_view == v, vec2(94.0, TOUCH)).clicked() {
+                if toggle(u, v.title(), st.settings.start_view == v, vec2(w, TOUCH)).clicked() {
                     out.push(Action::Settings(Cmd::SetStartView(v)));
                 }
             }
         },
     );
     y += TOUCH + 8.0;
-    ui.painter().text(
+    let lab = ui.painter().text(
         pos2(b.left(), y + TOUCH / 2.0),
         Align2::LEFT_CENTER,
-        "Full screen at login",
+        tr("Full screen at login"),
         body(13.5),
         MUTED,
     );
     let on = st.autostart_on();
     row(
         ui,
-        Rect::from_min_size(pos2(b.left() + 150.0, y), vec2(b.width() - 150.0, TOUCH)),
+        Rect::from_min_max(pos2(lab.right() + 12.0, y), pos2(b.right(), y + TOUCH)),
         |u| {
             u.add_enabled_ui(st.autostart.is_some(), |u| {
-                if toggle(u, "On", on, vec2(64.0, TOUCH))
+                if toggle(u, tr("On"), on, vec2(64.0, TOUCH))
                     .on_hover_text("Start MV-DECK ZERO full screen when the desktop starts")
                     .clicked()
                     && !on
                 {
                     out.push(Action::Settings(Cmd::Autostart(true)));
                 }
-                if toggle(u, "Off", !on, vec2(64.0, TOUCH)).clicked() && on {
+                if toggle(u, tr("Off"), !on, vec2(64.0, TOUCH)).clicked() && on {
                     out.push(Action::Settings(Cmd::Autostart(false)));
                 }
             });
@@ -420,36 +432,53 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
     );
     y += TOUCH + 4.0;
     let note = match &st.autostart {
-        Some(p) => format!(
+        Some(p) => crate::tf!(
             "Entry: {}",
             super::truncate_left(&p.display().to_string(), 58)
         ),
-        None => "Offered on Linux desktops only.".to_owned(),
+        None => tr("Offered on Linux desktops only.").to_owned(),
     };
     ui.painter()
         .text(pos2(b.left(), y), Align2::LEFT_TOP, note, body(12.0), FAINT);
+
+    // Interface language, beside the keys button.
+    let ly = b.bottom() - 26.0 - TOUCH;
+    eyebrow(ui, pos2(b.left(), ly - 18.0), tr("LANGUAGE"), MUTED);
+    row(
+        ui,
+        Rect::from_min_size(pos2(b.left(), ly), vec2(b.width() - 200.0, TOUCH)),
+        |u| {
+            u.spacing_mut().item_spacing.x = 4.0;
+            for l in crate::i18n::Lang::ALL {
+                if toggle(u, l.name(), st.settings.language == l, vec2(110.0, TOUCH)).clicked() {
+                    out.push(Action::Settings(Cmd::Language(l)));
+                }
+            }
+        },
+    );
 
     let kr = Rect::from_min_size(
         pos2(b.right() - 190.0, b.bottom() - 26.0 - TOUCH),
         vec2(190.0, TOUCH),
     );
     let mut ku = ui.new_child(UiBuilder::new().max_rect(kr));
-    if button(&mut ku, "Keys and controls", Tone::Normal, kr.size())
+    if button(&mut ku, tr("Keys and controls"), Tone::Normal, kr.size())
         .on_hover_text("Shortcuts and panel controls (H)")
         .clicked()
     {
         out.push(Action::ToggleHelp);
     }
     let footer = match (&st.path, st.notes.len()) {
-        (Some(p), 0) => format!(
+        (Some(p), 0) => crate::tf!(
             "Saved to {}",
             super::truncate_left(&p.display().to_string(), 60)
         ),
-        (Some(p), n) => format!(
-            "Saved to {} · {n} line(s) in the file were skipped",
-            super::truncate_left(&p.display().to_string(), 40)
+        (Some(p), n) => crate::tf!(
+            "Saved to {} · {} line(s) in the file were skipped",
+            super::truncate_left(&p.display().to_string(), 40),
+            n
         ),
-        (None, _) => "Not saved: these settings last for this run only.".to_owned(),
+        (None, _) => tr("Not saved: these settings last for this run only.").to_owned(),
     };
     ui.painter().text(
         pos2(b.left(), b.bottom()),

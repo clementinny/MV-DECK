@@ -3,6 +3,7 @@
 //! the system or counted by the app; nothing is estimated.
 use super::apps::{resident_kib, DiagState};
 use super::widgets::{self, button, chip, eyebrow, Tone};
+use crate::i18n::t as tr;
 use crate::live::Live;
 use crate::model::{Action, DeviceCommand as Dev};
 use crate::theme::*;
@@ -21,16 +22,16 @@ pub fn level_color(l: Level) -> Color32 {
 
 pub fn capability_names(bits: u32) -> Vec<&'static str> {
     [
-        (capability::HID_INPUT, "HID input"),
+        (capability::HID_INPUT, tr("HID input")),
         (capability::STATUS, "status"),
         (capability::SAMPLES, "samples"),
-        (capability::REPORTS, "radio reports"),
-        (capability::DC_SUPPLY, "DC supply"),
+        (capability::REPORTS, tr("radio reports")),
+        (capability::DC_SUPPLY, tr("DC supply")),
         (capability::GENERATOR, "generator"),
     ]
     .iter()
     .filter(|(b, _)| bits & b != 0)
-    .map(|(_, n)| *n)
+    .map(|(_, n)| tr(n))
     .collect()
 }
 
@@ -61,12 +62,12 @@ pub fn show(
     eyebrow(
         ui,
         a.left_top(),
-        "THIS COMPUTER · SAME CHECKS AS mv-deck-doctor",
+        tr("THIS COMPUTER · SAME CHECKS AS mv-deck-doctor"),
         MUTED,
     );
     let br = Rect::from_min_size(pos2(a.right() - 110.0, a.top() - 6.0), vec2(110.0, 36.0));
     let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
-    if button(&mut bu, "Run again", Tone::Normal, br.size()).clicked() {
+    if button(&mut bu, tr("Run again"), Tone::Normal, br.size()).clicked() {
         out.push(Action::Device(Dev::RunChecks));
     }
     let mut y = a.top() + 38.0;
@@ -108,14 +109,14 @@ pub fn show(
     }
     let count = |l: Level| diag.findings.iter().filter(|f| f.level == l).count();
     let summary = match diag.at {
-        Some(t) => format!(
-            "{} OK · {} WARN · {} FAIL · checked {:.0} s ago",
+        Some(t) => crate::tf!(
+            "{} OK · {} WARN · {} FAIL · checked {} s ago",
             count(Level::Ok),
             count(Level::Warn),
             count(Level::Fail),
-            t.elapsed().as_secs_f32()
+            format!("{:.0}", t.elapsed().as_secs_f32())
         ),
-        None => "Not checked yet".into(),
+        None => tr("Not checked yet").into(),
     };
     ui.painter().text(
         a.left_bottom(),
@@ -138,14 +139,14 @@ pub fn show(
     // This application.
     let r2 = Rect::from_min_max(pos2(right.left(), r1.bottom() + 10.0), right.max);
     let c = widgets::card(ui, r2);
-    eyebrow(ui, c.left_top(), "THIS APPLICATION", MUTED);
+    eyebrow(ui, c.left_top(), tr("THIS APPLICATION"), MUTED);
     rows(
         ui,
         c,
         c.top() + 22.0,
         &[
             (
-                "Version",
+                tr("Version"),
                 format!(
                     "{} {} · {}",
                     crate::PRODUCT,
@@ -154,15 +155,15 @@ pub fn show(
                 ),
             ),
             (
-                "Resident memory",
+                tr("Resident memory"),
                 resident_kib().map_or_else(
-                    || "not reported".into(),
+                    || tr("not reported").into(),
                     |k| format!("{:.1} MiB", k as f64 / 1024.0),
                 ),
             ),
-            ("Frame interval", format!("{frame_ms:.1} ms")),
+            (tr("Frame interval"), format!("{frame_ms:.1} ms")),
             (
-                "Link bytes · queue drops",
+                tr("Link bytes · queue drops"),
                 format!(
                     "{} · {}",
                     links.iter().map(|l| l.bytes).sum::<u64>(),
@@ -177,18 +178,18 @@ pub fn show(
 /// One link in detail, with the controller's log.
 fn link_card(ui: &mut Ui, r1: Rect, live: &Live) {
     let b = widgets::card(ui, r1);
-    eyebrow(ui, b.left_top(), "CONTROLLER LINK", MUTED);
+    eyebrow(ui, b.left_top(), tr("CONTROLLER LINK"), MUTED);
     let d = &live.devices;
     let s = live.session.stats;
     let origin = if !live.running() {
-        "not streaming".to_owned()
+        tr("not streaming").to_owned()
     } else if live.source.is_hardware() {
-        format!("hardware · {}", live.source.label())
+        crate::tf!("hardware · {}", live.source.label())
     } else {
-        "simulated controller".to_owned()
+        tr("simulated controller").to_owned()
     };
     let ident = d.epoch.map_or_else(
-        || "no HELLO yet".to_owned(),
+        || tr("no HELLO yet").to_owned(),
         |e| {
             format!(
                 "{} · fw {}.{}.{} · boot {:08x}",
@@ -210,42 +211,45 @@ fn link_card(ui: &mut Ui, r1: Rect, live: &Live) {
         b,
         b.top() + 22.0,
         &[
-            ("Source", origin),
-            ("Controller", super::truncate(&ident, 44)),
+            (tr("Source"), origin),
+            (tr("Controller"), super::truncate(&ident, 44)),
             (
-                "Capabilities",
+                tr("Capabilities"),
                 if caps.is_empty() {
                     "—".into()
                 } else {
                     super::truncate(&caps, 44)
                 },
             ),
-            ("Frames · epochs", format!("{} · {}", s.frames, s.epochs)),
             (
-                "CRC · framing · lost",
+                tr("Frames · epochs"),
+                format!("{} · {}", s.frames, s.epochs),
+            ),
+            (
+                tr("CRC · framing · lost"),
                 format!(
                     "{} · {} · {}",
                     s.crc_errors, s.framing_errors, s.lost_frames
                 ),
             ),
             (
-                "Heartbeat",
+                tr("Heartbeat"),
                 if d.heartbeat_flags & 1 != 0 {
-                    "DEGRADED".into()
+                    tr("DEGRADED").into()
                 } else {
                     "ok".into()
                 },
             ),
             (
-                "Requests sent · accepted",
+                tr("Requests sent · accepted"),
                 format!("{} · {}", r.sent, r.accepted),
             ),
             (
-                "Refused · no answer",
+                tr("Refused · no answer"),
                 format!("{} · {}", r.refused, r.timeouts),
             ),
             (
-                "Write errors",
+                tr("Write errors"),
                 live.write_errors
                     .load(std::sync::atomic::Ordering::Relaxed)
                     .to_string(),
@@ -253,13 +257,13 @@ fn link_card(ui: &mut Ui, r1: Rect, live: &Live) {
         ],
     );
     let mut y = y + 6.0;
-    eyebrow(ui, pos2(b.left(), y), "CONTROLLER LOG", MUTED);
+    eyebrow(ui, pos2(b.left(), y), tr("CONTROLLER LOG"), MUTED);
     y += 18.0;
     if d.logs.is_empty() {
         ui.painter().text(
             pos2(b.left(), y),
             Align2::LEFT_TOP,
-            "No LOG frames.",
+            tr("No LOG frames."),
             body(12.0),
             FAINT,
         );
@@ -283,7 +287,7 @@ fn links_card(ui: &mut Ui, r1: Rect, links: &[&Live]) {
     eyebrow(
         ui,
         b.left_top(),
-        &format!("CONTROLLER LINKS · {}", links.len()),
+        &crate::tf!("CONTROLLER LINKS · {}", links.len()),
         MUTED,
     );
     let mut y = b.top() + 22.0;
@@ -299,7 +303,7 @@ fn links_card(ui: &mut Ui, r1: Rect, links: &[&Live]) {
         let source = if live.source.is_hardware() {
             live.source.label()
         } else {
-            "simulated controller".into()
+            tr("simulated controller").into()
         };
         ui.painter().text(
             pos2(b.left(), y),
@@ -307,7 +311,7 @@ fn links_card(ui: &mut Ui, r1: Rect, links: &[&Live]) {
             super::truncate(
                 &format!(
                     "{} · {source} · {state}",
-                    if k == 0 { "MAIN" } else { "EXTRA" }
+                    if k == 0 { tr("MAIN") } else { tr("EXTRA") }
                 ),
                 56,
             ),
@@ -316,7 +320,7 @@ fn links_card(ui: &mut Ui, r1: Rect, links: &[&Live]) {
         );
         y += 19.0;
         let ident = d.epoch.map_or_else(
-            || "no HELLO yet".to_owned(),
+            || tr("no HELLO yet").to_owned(),
             |e| {
                 format!(
                     "{} · fw {}.{}.{} · {}",
@@ -333,16 +337,16 @@ fn links_card(ui: &mut Ui, r1: Rect, links: &[&Live]) {
             b,
             y,
             &[
-                ("Controller", super::truncate(&ident, 48)),
+                (tr("Controller"), super::truncate(&ident, 48)),
                 (
-                    "Frames · CRC · framing · lost",
+                    tr("Frames · CRC · framing · lost"),
                     format!(
                         "{} · {} · {} · {}",
                         s.frames, s.crc_errors, s.framing_errors, s.lost_frames
                     ),
                 ),
                 (
-                    "Requests · refused · no answer",
+                    tr("Requests · refused · no answer"),
                     format!(
                         "{} · {} · {}",
                         d.requests.sent, d.requests.refused, d.requests.timeouts

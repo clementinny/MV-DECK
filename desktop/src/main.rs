@@ -5,6 +5,8 @@
 #![forbid(unsafe_code)]
 
 mod browser;
+pub mod i18n;
+mod i18n_ro;
 mod input;
 mod live;
 mod loader;
