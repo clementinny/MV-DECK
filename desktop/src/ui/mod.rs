@@ -1,14 +1,16 @@
 //! The application shell: top bar, views, overlays and the frame loop.
 pub mod chart;
 pub mod dashboard;
+pub mod live_view;
 pub mod replay;
 pub mod sources;
 pub mod widgets;
 
 use crate::browser::{human_bytes, Browser};
 use crate::input::{self, Detents};
+use crate::live::Live;
 use crate::loader::{Event as LoadEvent, Loader};
-use crate::model::{Action, App, Capture, Effect, View};
+use crate::model::{Action, App, Capture, Effect, LiveCommand, SourceKind, View};
 use crate::theme::{self, *};
 use egui::{pos2, vec2, Align2, Color32, Key, Modifiers, Rect, Sense, Ui, UiBuilder};
 use std::path::PathBuf;
@@ -25,6 +27,7 @@ pub struct Shell {
     start_dir: PathBuf,
     had_focus: bool,
     notice_since: Option<(u64, f64)>,
+    pub live: Live,
 }
 
 impl Shell {
@@ -47,6 +50,7 @@ impl Shell {
             start_dir,
             had_focus: false,
             notice_since: None,
+            live: Live::default(),
         };
         if let Some(path) = initial {
             shell.load(path);
@@ -55,13 +59,17 @@ impl Shell {
     }
 
     pub fn load(&mut self, path: PathBuf) {
+        self.load_as(path, SourceKind::Imported);
+    }
+
+    fn load_as(&mut self, path: PathBuf, kind: fn(PathBuf) -> SourceKind) {
         let name = path.file_name().map_or_else(
             || path.display().to_string(),
             |n| n.to_string_lossy().into_owned(),
         );
         let g = self.app.begin_load(name);
         self.browser = None;
-        self.loader.load(g, path);
+        self.loader.load(g, path, kind);
     }
 
     fn act(&mut self, ctx: &egui::Context, a: Action) {
@@ -69,6 +77,7 @@ impl Shell {
             Effect::SetFullscreen(on) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(on))
             }
+            Effect::Live(c) => self.live_command(ctx, c),
             Effect::None => {}
         }
         if a == Action::LoadDemo {
@@ -76,6 +85,55 @@ impl Shell {
             self.loader.cancel(self.app.generation());
         }
         self.sync_browser();
+    }
+
+    pub fn start_simulation(&mut self, ctx: &egui::Context) {
+        if !self.live.running() {
+            self.live_command(ctx, LiveCommand::Toggle);
+        }
+    }
+
+    fn live_command(&mut self, ctx: &egui::Context, c: LiveCommand) {
+        match c {
+            LiveCommand::Toggle if self.live.running() => self.live.stop(),
+            LiveCommand::Toggle => {
+                let wake = ctx.clone();
+                self.live.start(move || wake.request_repaint());
+            }
+            LiveCommand::Export => self.export_live(),
+            other => self.live.command(other),
+        }
+    }
+
+    /// Save the recorded simulated history and open it in Replay.
+    fn export_live(&mut self) {
+        let Some((csv, skipped)) = self.live.recorder.to_csv() else {
+            self.app.notify("Record at least two reports before saving");
+            return;
+        };
+        let dir = crate::live::captures_dir();
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let path = dir.join(format!("simulated-{secs}.csv"));
+        let written = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, csv));
+        match written {
+            Ok(()) => {
+                let note = if skipped > 0 {
+                    format!(
+                        "Saved {} ({skipped} reports had no supply reading)",
+                        path.display()
+                    )
+                } else {
+                    format!("Saved {}", path.display())
+                };
+                self.app.notify(note);
+                self.load_as(path, SourceKind::Simulated);
+            }
+            Err(e) => self
+                .app
+                .notify(format!("Could not save {}: {e}", path.display())),
+        }
     }
 
     /// The model owns whether the picker is open; the shell owns its listing.
@@ -131,6 +189,11 @@ impl Shell {
         if self.app.playback.playing || self.app.loading.is_some() {
             ctx.request_repaint();
         }
+        self.live.poll();
+        if self.live.running() {
+            // Keep the rolling chart moving and catch the stale transition.
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
 
         let full = ui.max_rect();
         ui.painter().rect_filled(full, 0, BG);
@@ -145,6 +208,7 @@ impl Shell {
         actions.extend(match self.app.view {
             View::Dashboard => dashboard::show(ui, content, &self.app),
             View::Replay => replay::show(ui, content, &self.app, &mut self.detents),
+            View::Live => live_view::show(ui, content, &self.live),
             View::Sources => sources::show(ui, content, &self.app),
         });
         self.notice(ui, full);
@@ -186,8 +250,8 @@ impl Shell {
         widgets::announce(ui, name, "product-name", crate::PRODUCT);
 
         let tabs = Rect::from_min_max(
-            pos2(name.right() + 70.0, bar.top() + 5.0),
-            pos2(bar.left() + 540.0, bar.bottom() - 5.0),
+            pos2(name.right() + 66.0, bar.top() + 5.0),
+            pos2(bar.left() + 640.0, bar.bottom() - 5.0),
         );
         let mut tu = ui.new_child(
             UiBuilder::new()
@@ -196,7 +260,7 @@ impl Shell {
         );
         tu.spacing_mut().item_spacing.x = 4.0;
         for (k, v) in View::ALL.iter().enumerate() {
-            let r = widgets::toggle(&mut tu, v.title(), self.app.view == *v, vec2(104.0, TOUCH))
+            let r = widgets::toggle(&mut tu, v.title(), self.app.view == *v, vec2(92.0, TOUCH))
                 .on_hover_text(format!("Key {}", k + 1));
             if r.clicked() {
                 actions.push(Action::Show(*v));
@@ -220,13 +284,9 @@ impl Shell {
             {
                 ru.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
-            if button(
-                &mut ru,
-                "Exit full screen",
-                Tone::Normal,
-                vec2(140.0, TOUCH),
-            )
-            .clicked()
+            if button(&mut ru, "Windowed", Tone::Normal, vec2(104.0, TOUCH))
+                .on_hover_text("Leave full screen (F11)")
+                .clicked()
             {
                 actions.push(Action::ToggleFullscreen);
             }
@@ -243,20 +303,42 @@ impl Shell {
             actions.push(Action::ToggleHelp);
         }
         let c = &self.app.capture;
-        let anchor = pos2(ru.min_rect().left() - 12.0, bar.center().y);
-        let label = if c.source.is_synthetic() {
-            "DEMO · SYNTHETIC DATA".to_owned()
+        let anchor = pos2(ru.min_rect().left() - 10.0, bar.center().y);
+        let tabs_end = tu.min_rect().right() + 10.0;
+        let (prefix, name, filled) = if self.app.view == View::Live {
+            let state = if self.live.running() {
+                "LIVE"
+            } else {
+                "STOPPED"
+            };
+            (format!("SIMULATED STREAM · {state}"), String::new(), true)
         } else {
-            format!("IMPORTED · {}", truncate(&c.source.label(), 22))
+            match &c.source {
+                SourceKind::Demo => ("DEMO DATA".to_owned(), String::new(), true),
+                SourceKind::Simulated(_) => ("SIMULATED · ".to_owned(), c.source.label(), true),
+                SourceKind::Imported(_) => ("IMPORTED · ".to_owned(), c.source.label(), false),
+            }
         };
-        let r = chip(
-            ui,
-            anchor,
-            Align2::RIGHT_CENTER,
-            &label,
-            AMBER,
-            c.source.is_synthetic(),
-        );
+        // Shorten the file name until the badge fits beside the tabs.
+        let mut keep = name.chars().count();
+        let label = loop {
+            let l = if keep == name.chars().count() {
+                format!("{prefix}{name}")
+            } else {
+                format!("{prefix}{}", truncate(&name, keep.max(2)))
+            };
+            let w = ui
+                .painter()
+                .layout_no_wrap(l.clone(), strong(12.0), AMBER)
+                .size()
+                .x
+                + 20.0;
+            if anchor.x - w >= tabs_end || keep <= 4 {
+                break l;
+            }
+            keep -= 1;
+        };
+        let r = chip(ui, anchor, Align2::RIGHT_CENTER, &label, AMBER, filled);
         widgets::announce(ui, r, "source-badge", &label);
         actions
     }

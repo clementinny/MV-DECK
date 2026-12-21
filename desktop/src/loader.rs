@@ -37,7 +37,7 @@ impl Loader {
         }
     }
 
-    pub fn load(&self, generation: u64, path: PathBuf) {
+    pub fn load(&self, generation: u64, path: PathBuf, kind: fn(PathBuf) -> SourceKind) {
         self.current.store(generation, Ordering::Relaxed);
         let tx = self.tx.clone();
         let current = Arc::clone(&self.current);
@@ -45,7 +45,7 @@ impl Loader {
         std::thread::Builder::new()
             .name("capture-loader".into())
             .spawn(move || {
-                let source = SourceKind::Imported(path.clone());
+                let source = kind(path.clone());
                 let result = match File::open(&path) {
                     Err(e) => Err(LoadError::open(&source, &e)),
                     Ok(file) => Capture::read(
@@ -116,7 +116,7 @@ mod tests {
         for i in 0..20_000 {
             body.push_str(&format!("{i},3300,1\n"));
         }
-        l.load(3, temp("big.csv", &body));
+        l.load(3, temp("big.csv", &body), SourceKind::Imported);
         let (g, r) = wait(&l);
         assert_eq!(g, 3);
         let c = r.unwrap();
@@ -127,10 +127,18 @@ mod tests {
     #[test]
     fn reports_missing_file_and_parse_line() {
         let l = Loader::new(|| {});
-        l.load(1, PathBuf::from("/nonexistent/mv-deck.csv"));
+        l.load(
+            1,
+            PathBuf::from("/nonexistent/mv-deck.csv"),
+            SourceKind::Imported,
+        );
         let (_, r) = wait(&l);
         assert!(r.unwrap_err().to_string().contains("cannot open"));
-        l.load(2, temp("bad.csv", "ms,mv,received\n0,1,1\n1,1,7\n"));
+        l.load(
+            2,
+            temp("bad.csv", "ms,mv,received\n0,1,1\n1,1,7\n"),
+            SourceKind::Imported,
+        );
         let (_, r) = wait(&l);
         let e = r.unwrap_err();
         assert_eq!(e.line(), Some(3));

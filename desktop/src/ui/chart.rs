@@ -88,7 +88,7 @@ pub fn nice_step(span: f64, max: usize) -> f64 {
     10.0 * mag
 }
 
-fn dashed(ui: &Ui, a: Pos2, b: Pos2, color: Color32) {
+pub fn dashed(ui: &Ui, a: Pos2, b: Pos2, color: Color32) {
     ui.painter().extend(Shape::dashed_line(
         &[a, b],
         Stroke::new(1.5, color),
@@ -97,7 +97,7 @@ fn dashed(ui: &Ui, a: Pos2, b: Pos2, color: Color32) {
     ));
 }
 
-fn hatch(ui: &Ui, r: Rect, color: Color32) {
+pub fn hatch(ui: &Ui, r: Rect, color: Color32) {
     ui.painter().rect_filled(r, 0, color.gamma_multiply(0.08));
     let step = 9.0;
     let mut x = r.left() - r.height();

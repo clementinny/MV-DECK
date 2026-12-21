@@ -18,6 +18,8 @@ pub enum SourceKind {
     Demo,
     /// A CSV file read from disk.
     Imported(PathBuf),
+    /// A CSV exported from the simulated live stream.
+    Simulated(PathBuf),
 }
 
 impl SourceKind {
@@ -25,13 +27,14 @@ impl SourceKind {
         match self {
             Self::Demo => "DEMO",
             Self::Imported(_) => "IMPORTED",
+            Self::Simulated(_) => "SIMULATED",
         }
     }
 
     pub fn label(&self) -> String {
         match self {
             Self::Demo => "Bundled synthetic capture".into(),
-            Self::Imported(p) => p.file_name().map_or_else(
+            Self::Imported(p) | Self::Simulated(p) => p.file_name().map_or_else(
                 || p.display().to_string(),
                 |n| n.to_string_lossy().into_owned(),
             ),
@@ -39,7 +42,7 @@ impl SourceKind {
     }
 
     pub fn is_synthetic(&self) -> bool {
-        matches!(self, Self::Demo)
+        matches!(self, Self::Demo | Self::Simulated(_))
     }
 }
 
@@ -201,16 +204,18 @@ impl fmt::Display for LoadError {
 pub enum View {
     Dashboard,
     Replay,
+    Live,
     Sources,
 }
 
 impl View {
-    pub const ALL: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Sources];
+    pub const ALL: [Self; 4] = [Self::Dashboard, Self::Replay, Self::Live, Self::Sources];
 
     pub fn title(self) -> &'static str {
         match self {
             Self::Dashboard => "Dashboard",
             Self::Replay => "Replay",
+            Self::Live => "Live",
             Self::Sources => "Sources",
         }
     }
@@ -245,6 +250,7 @@ pub enum Action {
     DismissError,
     ToggleFullscreen,
     ToggleHelp,
+    Live(LiveCommand),
     /// Back or cancel: closes the topmost layer.
     Back,
 }
@@ -254,6 +260,24 @@ pub enum Action {
 pub enum Effect {
     None,
     SetFullscreen(bool),
+    Live(LiveCommand),
+}
+
+/// Requests for the simulated live source, which the shell owns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LiveCommand {
+    /// Start or stop the stream.
+    Toggle,
+    /// The simulated controller restarts: new boot id and clock.
+    Reboot,
+    /// Corrupt the next five frames on the wire.
+    Corrupt,
+    /// Drop the next twenty frames on the wire.
+    Drop,
+    /// Unplug or replug the simulated cable.
+    ToggleCable,
+    /// Save the recorded history as CSV and open it in Replay.
+    Export,
 }
 
 /// A short message shown briefly near the transport controls.
@@ -347,7 +371,7 @@ impl App {
         self.capture.samples.len() - 1
     }
 
-    fn notify(&mut self, text: impl Into<String>) {
+    pub fn notify(&mut self, text: impl Into<String>) {
         self.notices += 1;
         self.notice = Some(Notice {
             text: text.into(),
@@ -365,6 +389,10 @@ impl App {
     pub fn apply(&mut self, action: Action) -> Effect {
         let cursor = self.playback.cursor;
         match action {
+            Action::TogglePlay if self.view == View::Live => {
+                return Effect::Live(LiveCommand::Toggle);
+            }
+            Action::Live(c) => return Effect::Live(c),
             Action::TogglePlay => self.toggle_play(),
             Action::StepBack => self.seek(cursor.saturating_sub(1)),
             Action::StepForward => self.seek(cursor + 1),
@@ -792,6 +820,25 @@ mod tests {
         let all = App::new(capture("ms,mv,received\n0,1,0\n1,1,0\n").unwrap());
         assert_eq!(all.playback.cursor, 0);
         assert_eq!(all.capture.total.missed, 2);
+    }
+
+    #[test]
+    fn live_commands_reach_the_shell_and_space_toggles_the_stream() {
+        let mut app = App::new(Capture::demo());
+        app.apply(Action::Show(View::Live));
+        assert_eq!(
+            app.apply(Action::TogglePlay),
+            Effect::Live(LiveCommand::Toggle)
+        );
+        assert!(!app.playback.playing, "Space in Live must not start replay");
+        assert_eq!(
+            app.apply(Action::Live(LiveCommand::Reboot)),
+            Effect::Live(LiveCommand::Reboot)
+        );
+        let sim = SourceKind::Simulated("simulated-1.csv".into());
+        assert_eq!(sim.badge(), "SIMULATED");
+        assert!(sim.is_synthetic());
+        assert_eq!(sim.label(), "simulated-1.csv");
     }
 
     #[test]

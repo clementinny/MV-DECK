@@ -1,13 +1,15 @@
 //! Sources and capabilities. Every status here is what this build can do,
 //! not what the hardware plan intends.
 use super::widgets::{self, button, chip, eyebrow, paragraph, status_dot, Tone};
-use crate::model::{Action, App, SourceKind};
+use crate::model::{Action, App, SourceKind, View};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Rect, Ui, UiBuilder};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Status {
     Available,
+    /// Works against the simulated controller only.
+    Simulated,
     Planned(&'static str),
 }
 
@@ -22,8 +24,8 @@ pub const CAPABILITIES: &[(&str, &str, &str, Status)] = &[
     (
         "power",
         "Power and DC meter",
-        "INA226, DC board",
-        Status::Planned("M2 simulator"),
+        "INA226, DC board · simulated stream in Live",
+        Status::Simulated,
     ),
     (
         "serial",
@@ -100,9 +102,9 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
         ),
         (
             "Simulated live stream",
-            "Planned for M2 with the protocol draft.",
-            false,
-            None,
+            "Synthetic controller over the real wire format.",
+            true,
+            Some(("Open Live", Action::Show(View::Live))),
         ),
         (
             "Panel and ESP32 links",
@@ -114,7 +116,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
     let mut y = a.top() + 26.0;
     for (k, (name, detail, ok, act)) in rows.iter().enumerate() {
         status_dot(ui, pos2(a.left() + 5.0, y + 10.0), *ok);
-        ui.painter().text(
+        let nr = ui.painter().text(
             pos2(a.left() + 20.0, y),
             Align2::LEFT_TOP,
             *name,
@@ -128,7 +130,12 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
             body(12.5),
             MUTED,
         );
-        let active = (k == 0 && active_demo) || (k == 1 && !active_demo);
+        let active = match k {
+            0 => active_demo,
+            1 => matches!(app.capture.source, SourceKind::Imported(_)),
+            2 => matches!(app.capture.source, SourceKind::Simulated(_)),
+            _ => false,
+        };
         if let Some((label, action)) = act {
             let br = Rect::from_min_size(pos2(a.right() - 120.0, y - 4.0), vec2(120.0, TOUCH));
             let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
@@ -138,8 +145,8 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
             if active {
                 chip(
                     ui,
-                    pos2(br.left() - 8.0, y + 8.0),
-                    Align2::RIGHT_TOP,
+                    pos2(nr.right() + 10.0, nr.center().y),
+                    Align2::LEFT_CENTER,
                     "ACTIVE",
                     MINT,
                     false,
@@ -238,6 +245,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
         );
         let (text, color) = match status {
             Status::Available => ("AVAILABLE", MINT),
+            Status::Simulated => ("SIMULATED", AMBER),
             Status::Planned(m) => (*m, FAINT),
         };
         chip(

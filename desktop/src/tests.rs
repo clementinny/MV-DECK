@@ -222,6 +222,7 @@ fn tab_cycle_reaches_every_replay_control() {
     let wanted = [
         "Dashboard",
         "Replay",
+        "Live",
         "Sources",
         "Keys",
         "Full screen",
@@ -247,4 +248,70 @@ fn tab_cycle_reaches_every_replay_control() {
     }
     let missing: Vec<_> = wanted.iter().filter(|l| !seen.contains(*l)).collect();
     assert!(missing.is_empty(), "not reachable by Tab: {missing:?}");
+}
+
+#[test]
+fn live_view_streams_counts_faults_and_exports_to_replay() {
+    let data = std::env::temp_dir().join(format!("mv-deck-live-{}", std::process::id()));
+    std::env::set_var("XDG_DATA_HOME", &data);
+    let mut h = harness();
+    h.key_press(Key::Num3);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Live);
+    for label in [
+        "Start",
+        "Reboot device",
+        "Corrupt 5",
+        "Drop 20",
+        "Unplug",
+        "Save and replay",
+    ] {
+        assert!(on_screen(&h, label).height() >= 44.0, "{label}");
+    }
+    h.get_by_label_contains("SIMULATED STREAM · STOPPED");
+    // Saving with nothing recorded explains why instead of writing a file.
+    h.get_by_label("Save and replay").click();
+    h.run_steps(2);
+    assert!(h
+        .state()
+        .app
+        .notice
+        .as_ref()
+        .unwrap()
+        .text
+        .contains("at least two"));
+
+    h.key_press(Key::Space);
+    h.run_steps(1);
+    assert!(h.state().live.running());
+    let wait = |h: &mut Harness<'_, Shell>, ms: u64| {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+        while std::time::Instant::now() < end {
+            h.run_steps(1);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    };
+    wait(&mut h, 800);
+    h.get_by_label("Link LIVE");
+    assert!(h.state().live.session.stats.frames > 10);
+    h.get_by_label("Corrupt 5").click();
+    wait(&mut h, 500);
+    let s = h.state().live.session.stats;
+    assert_eq!(s.crc_errors + s.framing_errors, 5);
+    h.get_by_label("Reboot device").click();
+    wait(&mut h, 400);
+    assert_eq!(h.state().live.session.stats.epochs, 2);
+
+    h.get_by_label("Save and replay").click();
+    wait(&mut h, 600);
+    let app = &h.state().app;
+    assert!(
+        matches!(app.capture.source, SourceKind::Simulated(_)),
+        "{:?}",
+        app.capture.source
+    );
+    assert_eq!(app.view, View::Replay);
+    assert!(app.capture.total.records >= 5);
+    h.get_by_label_contains("SIMULATED · simulated-");
+    let _ = std::fs::remove_dir_all(&data);
 }
