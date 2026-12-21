@@ -225,6 +225,9 @@ mod tests {
         assert_eq!(live.session.stats.epochs, 2);
         live.command(Command::ToggleCable);
         assert!(!live.cable);
+        // Bytes already in the queue were sent before the unplug; let them
+        // arrive, then nothing more may come.
+        wait(&mut live, 150);
         let before = live.session.stats.frames;
         wait(&mut live, 300);
         assert_eq!(
