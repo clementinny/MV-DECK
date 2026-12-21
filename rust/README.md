@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Rust tools
 
-Three small binaries share one Cargo package with the `mv_deck` library. All use the standard library and forbid unsafe code. The library ([`lib.rs`](lib.rs)) holds the streaming CSV reader, the 256-record window, whole-file statistics and timing analysis. The [desktop replay app](../desktop/) reuses it. Run these commands from this directory with a recent stable Rust toolchain. The examples below use a POSIX shell.
+Three small binaries share one Cargo package with the `mv_deck` library. All use the standard library and forbid unsafe code. The library ([`lib.rs`](lib.rs)) holds the streaming CSV reader, the 256-record window, whole-file statistics, timing analysis, and the [controller protocol](../docs/protocol.md) codec with its link session, simulator and recorder. The [desktop replay app](../desktop/) reuses it. Run these commands from this directory with a recent stable Rust toolchain. The examples below use a POSIX shell.
 
 ## Replay a capture
 

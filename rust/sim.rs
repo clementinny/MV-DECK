@@ -124,10 +124,12 @@ impl SimDevice {
             self.faults.corrupt -= 1;
             let i = 1 + (self.random() as usize) % (bytes.len() - 2);
             // Flip a bit but keep the byte non-zero so framing survives.
-            bytes[i] ^= 0x04;
-            if bytes[i] == 0 {
-                bytes[i] = 0x04;
-            }
+            let flipped = bytes[i] ^ 0x04;
+            bytes[i] = if flipped == 0 {
+                bytes[i] ^ 0x08
+            } else {
+                flipped
+            };
         }
         out.extend(bytes);
     }
@@ -286,6 +288,22 @@ mod tests {
         drive(&mut dev, 3_000_000, &mut s, &mut d, &mut ev);
         assert_eq!(s.stats.lost_frames, 8);
         assert_eq!(s.stats.frames + 8, dev.emitted);
+    }
+
+    #[test]
+    fn every_corrupted_frame_is_rejected() {
+        for seed in 0..200 {
+            let mut dev = SimDevice::new(seed);
+            let (mut s, mut d, mut ev) = (Session::default(), Deframer::default(), Vec::new());
+            drive(&mut dev, 300_000, &mut s, &mut d, &mut ev);
+            dev.faults.corrupt = 5;
+            drive(&mut dev, 900_000, &mut s, &mut d, &mut ev);
+            assert_eq!(
+                s.stats.crc_errors + s.stats.framing_errors,
+                5,
+                "seed {seed}"
+            );
+        }
     }
 
     #[test]
