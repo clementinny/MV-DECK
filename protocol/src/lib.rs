@@ -32,6 +32,32 @@ pub mod command {
     pub const GET_HELLO: u8 = 0x02;
 }
 
+/// HELLO capability bits.
+pub mod capability {
+    /// Sends user input as USB HID (keyboard and mouse).
+    pub const HID_INPUT: u32 = 1 << 0;
+    /// Sends HELLO, HEARTBEAT and LOG on this link.
+    pub const STATUS: u32 = 1 << 1;
+    /// Sends SAMPLE frames.
+    pub const SAMPLES: u32 = 1 << 2;
+    /// Sends REPORT frames for radio links.
+    pub const REPORTS: u32 = 1 << 3;
+}
+
+/// HEARTBEAT flag bits.
+pub mod heartbeat {
+    /// A peripheral the controller needs is not responding. A LOG frame
+    /// names it when the condition starts.
+    pub const DEGRADED: u8 = 1 << 0;
+}
+
+/// LOG levels.
+pub mod level {
+    pub const INFO: u8 = 1;
+    pub const WARNING: u8 = 2;
+    pub const ERROR: u8 = 3;
+}
+
 /// ACK status codes.
 pub mod status {
     pub const OK: u8 = 0;
