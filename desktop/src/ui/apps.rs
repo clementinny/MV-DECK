@@ -192,8 +192,34 @@ pub fn resident_kib() -> Option<u64> {
 }
 
 impl Shell {
+    /// Which link carries subsystem `sub`: `None` for the main link.
+    fn link_index(&self, sub: u8) -> Option<usize> {
+        let cap = if sub == subsystem::GENERATOR {
+            mv_deck::protocol::capability::GENERATOR
+        } else {
+            mv_deck::protocol::capability::DC_SUPPLY
+        };
+        if self.live.running() && self.live.devices.has(cap) {
+            return None;
+        }
+        self.extra
+            .iter()
+            .position(|l| l.running() && l.devices.has(cap))
+    }
+
     pub(super) fn device_command(&mut self, c: DeviceCommand) {
-        let d = &self.live.devices;
+        let sub = match c {
+            DeviceCommand::Nudge(s, ..)
+            | DeviceCommand::Apply(s, _)
+            | DeviceCommand::Output(s, _) => s,
+            DeviceCommand::Waveform(_) | DeviceCommand::FrequencyStep(_) => subsystem::GENERATOR,
+            _ => subsystem::DC_SUPPLY,
+        };
+        let link = match self.link_index(sub) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        let d = &link.devices;
         self.drafts.message = None;
         match c {
             DeviceCommand::Nudge(sub, f, n) => {
@@ -236,7 +262,7 @@ impl Shell {
                     return;
                 };
                 let what = format!("set field {f:#04x} to {v}");
-                if let Err(e) = self.live.set(sub, f, v, &what) {
+                if let Err(e) = link.set(sub, f, v, &what) {
                     self.drafts.message = Some(format!("Not sent: {e}."));
                 }
             }
@@ -256,12 +282,12 @@ impl Shell {
                     field::generator::OUTPUT
                 };
                 let what = if on { "output on" } else { "output off" };
-                if let Err(e) = self.live.set(sub, f, i32::from(on), what) {
+                if let Err(e) = link.set(sub, f, i32::from(on), what) {
                     self.drafts.message = Some(format!("Not sent: {e}."));
                 }
             }
             DeviceCommand::ClearProtection => {
-                if let Err(e) = self.live.set(
+                if let Err(e) = link.set(
                     subsystem::DC_SUPPLY,
                     field::dc::PROTECTION,
                     0,
@@ -271,7 +297,7 @@ impl Shell {
                 }
             }
             DeviceCommand::Waveform(w) => {
-                if let Err(e) = self.live.set(
+                if let Err(e) = link.set(
                     subsystem::GENERATOR,
                     field::generator::WAVEFORM,
                     w,

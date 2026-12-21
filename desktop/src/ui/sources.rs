@@ -90,7 +90,15 @@ pub const CAPABILITIES: &[(&str, &str, &str, Status)] = &[
     ),
 ];
 
-pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> Vec<Action> {
+/// `extra` lists the additional links: (label, state).
+pub fn show(
+    ui: &mut Ui,
+    area: Rect,
+    app: &App,
+    ports: &[String],
+    baud: u32,
+    extra: &[(String, &'static str)],
+) -> Vec<Action> {
     let mut actions = Vec::new();
     let left = Rect::from_min_max(area.min, pos2(area.center().x - 5.0, area.bottom()));
     let right = Rect::from_min_max(pos2(area.center().x + 5.0, area.top()), area.max);
@@ -235,7 +243,37 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
         {
             actions.push(Action::Live(LiveCommand::UsePort(i as u8)));
         }
+        let ar = Rect::from_min_size(pos2(a.right() - 206.0, y), vec2(80.0, TOUCH));
+        let mut au = ui.new_child(UiBuilder::new().max_rect(ar));
+        if button(&mut au, "Add", Tone::Quiet, ar.size())
+            .on_hover_text(format!(
+                "Open {port} as another link, keeping the current one"
+            ))
+            .clicked()
+        {
+            actions.push(Action::Live(LiveCommand::AddPort(i as u8)));
+        }
         y += TOUCH + 4.0;
+    }
+    for (k, (label, state)) in extra.iter().enumerate() {
+        let live = *state == "LIVE";
+        status_dot(ui, pos2(a.left() + 5.0, y + 18.0), live);
+        ui.painter().text(
+            pos2(a.left() + 20.0, y + 18.0),
+            Align2::LEFT_CENTER,
+            super::truncate(&format!("Also open: {label} · {state}"), 44),
+            body(13.0),
+            if live { TEXT } else { AMBER },
+        );
+        let cr = Rect::from_min_size(pos2(a.right() - 120.0, y), vec2(120.0, 38.0));
+        let mut cu = ui.new_child(UiBuilder::new().max_rect(cr));
+        if button(&mut cu, "Close", Tone::Quiet, cr.size())
+            .on_hover_text(format!("Close the additional link {label}"))
+            .clicked()
+        {
+            actions.push(Action::Live(LiveCommand::CloseLink(k as u8)));
+        }
+        y += 42.0;
     }
     if ports.len() > shown {
         ui.painter().text(

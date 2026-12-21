@@ -30,7 +30,8 @@ Opens the bundled synthetic demo, or the given capture.
                  (default: the start view chosen in Settings, normally home)
   --simulate     start the simulated controller stream and open Live
   --compare FILE open Compare with this capture as B
-  --serial PORT  stream from a controller, e.g. /dev/ttyACM0, /dev/ttyS6@921600 or COM5";
+  --serial PORT  stream from a controller, e.g. /dev/ttyACM0, /dev/ttyS6@921600 or COM5;
+                 give it again to open more links at once";
 
 struct Args {
     path: Option<PathBuf>,
@@ -38,7 +39,8 @@ struct Args {
     size: [f32; 2],
     view: Option<model::View>,
     simulate: bool,
-    serial: Option<live::SourceSpec>,
+    /// Serial sources: the first is the main link, the rest are added.
+    serial: Vec<live::SourceSpec>,
     compare: Option<PathBuf>,
 }
 
@@ -49,7 +51,7 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
         size: [1024.0, 600.0],
         view: None,
         simulate: false,
-        serial: None,
+        serial: Vec::new(),
         compare: None,
     };
     let mut it = args.into_iter();
@@ -62,7 +64,8 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
             }
             Some("--serial") => {
                 let v = it.next().ok_or("--serial needs a port")?;
-                out.serial = Some(live::SourceSpec::parse_serial(&v.to_string_lossy())?);
+                out.serial
+                    .push(live::SourceSpec::parse_serial(&v.to_string_lossy())?);
                 out.view = Some(model::View::Live);
             }
             Some("--simulate") => {
@@ -142,8 +145,12 @@ fn main() -> ExitCode {
                 shell.app.apply(model::Action::OpenCompare);
                 shell.load(file);
             }
-            if let Some(source) = serial {
+            let mut serial = serial.into_iter();
+            if let Some(source) = serial.next() {
                 shell.start_source(&cc.egui_ctx, source);
+                for more in serial {
+                    shell.add_source(&cc.egui_ctx, more);
+                }
             } else if simulate {
                 shell.start_simulation(&cc.egui_ctx);
             }
@@ -198,11 +205,13 @@ mod arg_tests {
         let a = p(&["--serial", "/dev/ttyACM0@921600"]).unwrap();
         assert_eq!(
             a.serial,
-            Some(live::SourceSpec::Serial {
+            [live::SourceSpec::Serial {
                 path: "/dev/ttyACM0".into(),
                 baud: 921_600
-            })
+            }]
         );
+        let two = p(&["--serial", "/dev/ttyS6", "--serial", "/dev/ttyACM0"]).unwrap();
+        assert_eq!(two.serial.len(), 2, "--serial can be given more than once");
         assert!(p(&["--serial"]).is_err());
         let a = p(&["--compare", "after.csv"]).unwrap();
         assert_eq!(a.compare, Some(PathBuf::from("after.csv")));

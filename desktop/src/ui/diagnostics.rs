@@ -45,7 +45,13 @@ fn rows(ui: &Ui, a: Rect, mut y: f32, items: &[(&str, String)]) -> f32 {
     y
 }
 
-pub fn show(ui: &mut Ui, area: Rect, diag: &DiagState, live: &Live, frame_ms: f32) -> Vec<Action> {
+pub fn show(
+    ui: &mut Ui,
+    area: Rect,
+    diag: &DiagState,
+    links: &[&Live],
+    frame_ms: f32,
+) -> Vec<Action> {
     let mut out = Vec::new();
     let left = Rect::from_min_max(area.min, pos2(area.left() + 560.0, area.bottom()));
     let right = Rect::from_min_max(pos2(left.right() + 10.0, area.top()), area.max);
@@ -119,8 +125,57 @@ pub fn show(ui: &mut Ui, area: Rect, diag: &DiagState, live: &Live, frame_ms: f3
         MUTED,
     );
 
-    // Controller link.
+    // Controller links.
     let r1 = Rect::from_min_size(right.min, vec2(right.width(), 330.0));
+    if links.len() <= 1 {
+        if let Some(live) = links.first() {
+            link_card(ui, r1, live);
+        }
+    } else {
+        links_card(ui, r1, links);
+    }
+
+    // This application.
+    let r2 = Rect::from_min_max(pos2(right.left(), r1.bottom() + 10.0), right.max);
+    let c = widgets::card(ui, r2);
+    eyebrow(ui, c.left_top(), "THIS APPLICATION", MUTED);
+    rows(
+        ui,
+        c,
+        c.top() + 22.0,
+        &[
+            (
+                "Version",
+                format!(
+                    "{} {} · {}",
+                    crate::PRODUCT,
+                    env!("CARGO_PKG_VERSION"),
+                    std::env::consts::ARCH
+                ),
+            ),
+            (
+                "Resident memory",
+                resident_kib().map_or_else(
+                    || "not reported".into(),
+                    |k| format!("{:.1} MiB", k as f64 / 1024.0),
+                ),
+            ),
+            ("Frame interval", format!("{frame_ms:.1} ms")),
+            (
+                "Link bytes · queue drops",
+                format!(
+                    "{} · {}",
+                    links.iter().map(|l| l.bytes).sum::<u64>(),
+                    links.iter().map(|l| l.host_drops()).sum::<u64>()
+                ),
+            ),
+        ],
+    );
+    out
+}
+
+/// One link in detail, with the controller's log.
+fn link_card(ui: &mut Ui, r1: Rect, live: &Live) {
     let b = widgets::card(ui, r1);
     eyebrow(ui, b.left_top(), "CONTROLLER LINK", MUTED);
     let d = &live.devices;
@@ -220,38 +275,83 @@ pub fn show(ui: &mut Ui, area: Rect, diag: &DiagState, live: &Live, frame_ms: f3
         );
         y += 17.0;
     }
+}
 
-    // This application.
-    let r2 = Rect::from_min_max(pos2(right.left(), r1.bottom() + 10.0), right.max);
-    let c = widgets::card(ui, r2);
-    eyebrow(ui, c.left_top(), "THIS APPLICATION", MUTED);
-    rows(
+/// Several links, one compact block each.
+fn links_card(ui: &mut Ui, r1: Rect, links: &[&Live]) {
+    let b = widgets::card(ui, r1);
+    eyebrow(
         ui,
-        c,
-        c.top() + 22.0,
-        &[
-            (
-                "Version",
-                format!(
-                    "{} {} · {}",
-                    crate::PRODUCT,
-                    env!("CARGO_PKG_VERSION"),
-                    std::env::consts::ARCH
-                ),
-            ),
-            (
-                "Resident memory",
-                resident_kib().map_or_else(
-                    || "not reported".into(),
-                    |k| format!("{:.1} MiB", k as f64 / 1024.0),
-                ),
-            ),
-            ("Frame interval", format!("{frame_ms:.1} ms")),
-            (
-                "Link bytes · queue drops",
-                format!("{} · {}", live.bytes, live.host_drops()),
-            ),
-        ],
+        b.left_top(),
+        &format!("CONTROLLER LINKS · {}", links.len()),
+        MUTED,
     );
-    out
+    let mut y = b.top() + 22.0;
+    for (k, live) in links.iter().enumerate() {
+        let d = &live.devices;
+        let s = live.session.stats;
+        let state = match live.state() {
+            None => "stopped",
+            Some(mv_deck::link::LinkState::Waiting) => "waiting",
+            Some(mv_deck::link::LinkState::Stale) => "stale",
+            Some(mv_deck::link::LinkState::Live) => "live",
+        };
+        let source = if live.source.is_hardware() {
+            live.source.label()
+        } else {
+            "simulated controller".into()
+        };
+        ui.painter().text(
+            pos2(b.left(), y),
+            Align2::LEFT_TOP,
+            super::truncate(
+                &format!(
+                    "{} · {source} · {state}",
+                    if k == 0 { "MAIN" } else { "EXTRA" }
+                ),
+                56,
+            ),
+            strong(12.5),
+            if state == "live" { MINT } else { AMBER },
+        );
+        y += 19.0;
+        let ident = d.epoch.map_or_else(
+            || "no HELLO yet".to_owned(),
+            |e| {
+                format!(
+                    "{} · fw {}.{}.{} · {}",
+                    e.device.name(),
+                    e.firmware[0],
+                    e.firmware[1],
+                    e.firmware[2],
+                    capability_names(e.capabilities).join(", ")
+                )
+            },
+        );
+        y = rows(
+            ui,
+            b,
+            y,
+            &[
+                ("Controller", super::truncate(&ident, 48)),
+                (
+                    "Frames · CRC · framing · lost",
+                    format!(
+                        "{} · {} · {} · {}",
+                        s.frames, s.crc_errors, s.framing_errors, s.lost_frames
+                    ),
+                ),
+                (
+                    "Requests · refused · no answer",
+                    format!(
+                        "{} · {} · {}",
+                        d.requests.sent, d.requests.refused, d.requests.timeouts
+                    ),
+                ),
+            ],
+        ) + 8.0;
+        if y > b.bottom() - 40.0 {
+            break;
+        }
+    }
 }

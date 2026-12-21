@@ -28,6 +28,8 @@ use std::path::PathBuf;
 use widgets::{button, chip, Tone};
 
 const TOP_H: f32 = 56.0;
+/// Links beside the main one.
+pub const MAX_EXTRA_LINKS: usize = 3;
 const NOTICE_SECONDS: f64 = 2.5;
 
 pub struct Shell {
@@ -43,6 +45,9 @@ pub struct Shell {
     pub ports: Vec<String>,
     /// Settings, their file and the Settings view's drafts.
     pub prefs: settings::SettingsState,
+    /// Links opened beside the main one, for example the panel's CDC
+    /// status port while the ESP32 streams on UART6.
+    pub extra: Vec<Live>,
     /// Values being edited in the device applications.
     pub drafts: apps::Drafts,
     pub spectrum: apps::SpectrumState,
@@ -73,6 +78,7 @@ impl Shell {
             live: Live::default(),
             ports: crate::live::list_ports(),
             prefs: settings::SettingsState::default(),
+            extra: Vec::new(),
             drafts: apps::Drafts::default(),
             spectrum: apps::SpectrumState::default(),
             diag: apps::DiagState::default(),
@@ -302,8 +308,62 @@ impl Shell {
                 let next = b[(b.iter().position(|&x| x == now).unwrap_or(0) + 1) % b.len()];
                 self.settings_command(crate::model::SettingsCommand::SetBaud(next));
             }
+            LiveCommand::AddPort(i) => {
+                let Some(path) = self.ports.get(usize::from(i)).cloned() else {
+                    return;
+                };
+                let open = self.links().any(|l| {
+                    l.running()
+                        && matches!(&l.source, crate::live::SourceSpec::Serial { path: p, .. } if *p == path)
+                });
+                if open {
+                    self.app.notify(format!("{path} is already open"));
+                } else if self.extra.len() >= MAX_EXTRA_LINKS {
+                    self.app
+                        .notify(format!("At most {MAX_EXTRA_LINKS} additional links"));
+                } else {
+                    let mut l = Live::default();
+                    l.log_root = self.live.log_root.clone();
+                    l.source = crate::live::SourceSpec::Serial {
+                        path: path.clone(),
+                        baud: self.prefs.settings.baud,
+                    };
+                    start(&mut l);
+                    self.extra.push(l);
+                    self.app.notify(format!("{path} added as another link"));
+                }
+            }
+            LiveCommand::CloseLink(i) => {
+                if usize::from(i) < self.extra.len() {
+                    let mut l = self.extra.remove(usize::from(i));
+                    l.stop();
+                }
+            }
             other => self.live.command(other),
         }
+    }
+
+    /// Every link, the main one first.
+    pub fn links(&self) -> impl Iterator<Item = &Live> {
+        std::iter::once(&self.live).chain(self.extra.iter())
+    }
+
+    /// The link whose controller reports `cap`, or the main link.
+    pub fn link_for(&self, cap: u32) -> &Live {
+        self.links()
+            .find(|l| l.running() && l.devices.has(cap))
+            .unwrap_or(&self.live)
+    }
+
+    /// Open more serial ports as additional links, as `--serial` does when
+    /// given more than once.
+    pub fn add_source(&mut self, ctx: &egui::Context, source: crate::live::SourceSpec) {
+        let mut l = Live::default();
+        l.log_root = self.live.log_root.clone();
+        l.source = source;
+        let wake = ctx.clone();
+        l.start(move || wake.request_repaint());
+        self.extra.push(l);
     }
 
     /// Start streaming from a source given on the command line.
@@ -444,7 +504,10 @@ impl Shell {
             ctx.request_repaint();
         }
         self.live.poll();
-        if self.live.running() {
+        for l in &mut self.extra {
+            l.poll();
+        }
+        if self.links().any(Live::running) {
             // Rolling charts move at 20 Hz; elsewhere four updates a second
             // are enough to show values and the stale transition.
             let ms = match self.app.view {
@@ -491,24 +554,54 @@ impl Shell {
                 let status = self.tile_status();
                 home::show(ui, content, &self.app, &status)
             }
-            View::Supply => supply::show(ui, content, &self.live, &self.drafts),
-            View::Generator => generator::show(ui, content, &self.live, &self.drafts),
-            View::Sensors => sensors::show(ui, content, &self.live),
+            View::Supply => supply::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::DC_SUPPLY),
+                &self.drafts,
+            ),
+            View::Generator => generator::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::GENERATOR),
+                &self.drafts,
+            ),
+            View::Sensors => {
+                let links: Vec<&Live> = self.links().filter(|l| l.running()).collect();
+                sensors::show(ui, content, &self.live, &links)
+            }
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
             View::Diagnostics => {
-                diagnostics::show(ui, content, &self.diag, &self.live, self.frame_ms)
+                let links: Vec<&Live> = self.links().collect();
+                diagnostics::show(ui, content, &self.diag, &links, self.frame_ms)
             }
             View::Dashboard => dashboard::show(ui, content, &self.app),
             View::Replay => replay::show(ui, content, &self.app, &mut self.detents),
             View::Live => live_view::show(ui, content, &self.live),
             View::Compare => compare::show(ui, content, &self.app),
-            View::Sources => sources::show(
-                ui,
-                content,
-                &self.app,
-                &self.ports,
-                self.prefs.settings.baud,
-            ),
+            View::Sources => {
+                let extra: Vec<(String, &'static str)> = self
+                    .extra
+                    .iter()
+                    .map(|l| {
+                        let state = match l.state() {
+                            None => "STOPPED",
+                            Some(mv_deck::link::LinkState::Waiting) => "WAITING",
+                            Some(mv_deck::link::LinkState::Stale) => "STALE",
+                            Some(mv_deck::link::LinkState::Live) => "LIVE",
+                        };
+                        (l.source.label(), state)
+                    })
+                    .collect();
+                sources::show(
+                    ui,
+                    content,
+                    &self.app,
+                    &self.ports,
+                    self.prefs.settings.baud,
+                    &extra,
+                )
+            }
             View::Settings => settings::show(ui, content, &mut self.prefs, &self.live),
         });
         self.notice(ui, full);
@@ -763,7 +856,11 @@ impl Shell {
                             field::generator::OUTPUT,
                         )
                     };
-                    if !running {
+                    let link = self.link_for(cap);
+                    let d = &link.devices;
+                    let sim = !link.source.is_hardware();
+                    let origin = if sim { "SIMULATED" } else { "HARDWARE" };
+                    if !self.links().any(Live::running) {
                         return st("NO CONTROLLER", FAINT, None);
                     }
                     if !d.has(cap) {

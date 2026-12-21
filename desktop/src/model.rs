@@ -546,6 +546,10 @@ pub enum LiveCommand {
     UseSimulator,
     /// Stream from the serial port at this index of the shell's port list.
     UsePort(u8),
+    /// Open that port as an additional link, keeping the current one.
+    AddPort(u8),
+    /// Close additional link n.
+    CloseLink(u8),
     /// List serial ports again.
     RefreshPorts,
     /// Switch between the supported baud rates.

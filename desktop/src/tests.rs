@@ -1023,3 +1023,142 @@ fn diagnostics_runs_the_computer_checks() {
     h.run_steps(2);
     assert!(h.state().diag.at.unwrap() > first);
 }
+
+/// A controller on a pseudo-terminal that sends HELLO with `caps` and a
+/// temperature every 100 ms for a few seconds. Returns the feeder and the
+/// port path.
+#[cfg(unix)]
+fn pty_controller(caps: u32) -> (std::process::Child, String) {
+    use mv_deck::protocol::{Calibration, Device, Frame, Message, Quality, Unit};
+    use std::io::{BufRead, Write};
+    use std::process::{Command as Proc, Stdio};
+    let mut bytes = Vec::new();
+    let mut seq = 0u16;
+    let mut put = |ticks: u32, message: Message| {
+        bytes.extend(
+            Frame {
+                seq,
+                ticks,
+                message,
+            }
+            .encode(),
+        );
+        seq = seq.wrapping_add(1);
+    };
+    put(
+        0,
+        Message::Hello {
+            device: Device::RadioSensor,
+            hw_rev: 1,
+            firmware: [0, 1, 0],
+            boot_id: 11,
+            tick_hz: 1_000_000,
+            capabilities: caps,
+        },
+    );
+    for k in 1..600u32 {
+        put(
+            k * 100_000,
+            Message::Sample {
+                channel: mv_deck::protocol::channel::TEMPERATURE,
+                unit: Unit::MilliCelsius,
+                quality: Quality::Valid,
+                calibration: Calibration::Factory,
+                value: 21_000,
+            },
+        );
+    }
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../tools/ptyfeed.py");
+    let mut feeder = Proc::new("python3")
+        .arg(script)
+        .arg("6")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("python3 is needed for this test");
+    feeder.stdin.take().unwrap().write_all(&bytes).unwrap();
+    let mut path = String::new();
+    std::io::BufReader::new(feeder.stdout.take().unwrap())
+        .read_line(&mut path)
+        .unwrap();
+    (feeder, path.trim().to_owned())
+}
+
+/// Two links at once: a hardware-like controller without a DC supply as
+/// the main link, and the simulator as an extra link. The DC supply app
+/// finds the supply on the extra link and sends its requests there.
+#[cfg(unix)]
+#[test]
+fn two_links_at_once_and_apps_use_the_link_that_has_the_subsystem() {
+    use mv_deck::protocol::capability;
+    use mv_deck::protocol::field::dc;
+    use mv_deck::protocol::subsystem::DC_SUPPLY;
+    let (mut feeder, path) = pty_controller(capability::STATUS | capability::SAMPLES);
+    let mut h = home_harness();
+    h.state_mut().live.log_root = None;
+    let ctx = h.ctx.clone();
+    h.state_mut().start_source(
+        &ctx,
+        crate::live::SourceSpec::Serial {
+            path,
+            baud: 115_200,
+        },
+    );
+    h.state_mut()
+        .add_source(&ctx, crate::live::SourceSpec::Simulator);
+    h.state_mut().extra[0].log_root = None;
+    wait_for(&mut h, 3_000, |s| {
+        s.live.devices.epoch.is_some() && s.extra[0].devices.requests.accepted >= 2
+    });
+    assert!(!h.state().live.devices.has(capability::DC_SUPPLY));
+    assert!(h.state().extra[0].devices.has(capability::DC_SUPPLY));
+    // The DC supply app picks the extra link.
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    on_screen(&h, "+1 V");
+    h.get_by_label("+1 V").click();
+    h.run_steps(2);
+    assert_eq!(
+        h.state().drafts.dc_voltage,
+        Some(1_000_000),
+        "{:?}",
+        h.state().drafts.message
+    );
+    h.get_all_by_label("Apply")
+        .find(|n| !n.accesskit_node().is_disabled())
+        .unwrap()
+        .click();
+    h.run_steps(2);
+    wait_for(&mut h, 2_000, |s| {
+        s.extra[0].devices.value(DC_SUPPLY, dc::VOLTAGE_SET) == Some(1_000_000)
+    });
+    assert_eq!(
+        h.state().live.devices.requests.sent,
+        0,
+        "nothing went to the main link"
+    );
+    // Sensors list both links; diagnostics shows both.
+    h.state_mut().app.apply(Action::Show(View::Sensors));
+    let temp = |l: &crate::live::Live| {
+        l.devices
+            .sensor(
+                mv_deck::protocol::channel::TEMPERATURE,
+                mv_deck::protocol::Unit::MilliCelsius,
+            )
+            .is_some()
+    };
+    wait_for(&mut h, 3_000, |s| temp(&s.live) && temp(&s.extra[0]));
+    h.run_steps(2);
+    assert_eq!(h.get_all_by_label_contains("Temperature").count(), 2);
+    h.state_mut().app.apply(Action::Show(View::Diagnostics));
+    h.run_steps(2);
+    // An extra link closes on its own.
+    h.state_mut().app.apply(Action::Show(View::Sources));
+    h.run_steps(2);
+    h.get_by_label("Close").click();
+    h.run_steps(2);
+    assert!(h.state().extra.is_empty());
+    h.state_mut().live.stop();
+    let _ = feeder.kill();
+    let _ = feeder.wait();
+}
