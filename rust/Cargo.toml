@@ -6,6 +6,10 @@ publish = false
 default-run = "replay"
 description = "Offline engineering tools for the MV-DECK handheld"
 
+[lib]
+name = "mv_deck"
+path = "lib.rs"
+
 [[bin]]
 name = "replay"
 path = "replay.rs"

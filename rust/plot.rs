@@ -1,5 +1,5 @@
 //! Write SVG directly to a stream. Only parsed numbers enter the markup.
-use super::Window;
+use mv_deck::Window;
 use std::io::{self, Write};
 
 pub(super) fn render(mut out: impl Write, w: &Window, demo: bool) -> io::Result<()> {
@@ -93,6 +93,6 @@ pub(super) fn render(mut out: impl Write, w: &Window, demo: bool) -> io::Result<
 <text x="600" y="462" text-anchor="middle">{count} of {} samples shown</text>
 <text x="1157" y="462" text-anchor="end">{last} ms</text>
 </g></g></svg>"##,
-        w.seen
+        w.seen()
     )
 }
