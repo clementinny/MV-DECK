@@ -1,4 +1,4 @@
-//! MV-DECK desktop replay instrument.
+//! MV-DECK ZERO desktop replay instrument.
 //!
 //! Runs as a normal Linux window at 1024 x 600, or full screen on the
 //! handheld display. Works offline with no hardware attached.
@@ -12,6 +12,9 @@ mod theme;
 mod ui;
 
 use std::path::PathBuf;
+
+/// Product name shown to people. Binaries and packages keep the `mv-deck` id.
+pub const PRODUCT: &str = "MV-DECK ZERO";
 use std::process::ExitCode;
 
 const USAGE: &str =
@@ -59,7 +62,7 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
                     .ok_or("--view must be dashboard, replay or sources")?;
             }
             Some("-h" | "--help") => return Err(USAGE.into()),
-            Some("--version") => return Err(format!("mv-deck {}", env!("CARGO_PKG_VERSION"))),
+            Some("--version") => return Err(format!("{PRODUCT} {}", env!("CARGO_PKG_VERSION"))),
             Some(s) if s.starts_with("--") => return Err(format!("unknown option {s}\n{USAGE}")),
             _ if out.path.is_none() => out.path = Some(PathBuf::from(a)),
             _ => return Err(USAGE.into()),
@@ -72,12 +75,19 @@ fn main() -> ExitCode {
     let args = match parse(std::env::args_os().skip(1)) {
         Ok(a) => a,
         Err(msg) => {
-            println!("{msg}");
+            // --help and --version are requests, not errors.
+            let asked =
+                std::env::args().any(|a| matches!(a.as_str(), "-h" | "--help" | "--version"));
+            if asked {
+                println!("{msg}");
+                return ExitCode::SUCCESS;
+            }
+            eprintln!("{msg}");
             return ExitCode::from(2);
         }
     };
     let viewport = egui::ViewportBuilder::default()
-        .with_title("MV-DECK")
+        .with_title(PRODUCT)
         .with_app_id("mv-deck")
         .with_inner_size(args.size)
         .with_min_inner_size([800.0, 480.0])
@@ -88,7 +98,7 @@ fn main() -> ExitCode {
     };
     let (path, fullscreen, view) = (args.path, args.fullscreen, args.view);
     let result = eframe::run_native(
-        "MV-DECK",
+        PRODUCT,
         options,
         Box::new(move |cc| {
             let mut shell = ui::Shell::new(&cc.egui_ctx, path, fullscreen);

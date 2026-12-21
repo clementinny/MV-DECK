@@ -258,7 +258,7 @@ pub fn status_dot(ui: &Ui, center: egui::Pos2, available: bool) {
     }
 }
 
-/// MV-DECK pulse mark, echoing the published chart.
+/// MV-DECK ZERO pulse mark, echoing the published chart.
 pub fn logo(ui: &Ui, origin: egui::Pos2, color: Color32) {
     let pts = [
         (0.0, 8.0),

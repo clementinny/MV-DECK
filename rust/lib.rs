@@ -1,4 +1,4 @@
-//! Shared, dependency-free core for MV-DECK captures.
+//! Shared, dependency-free core for MV-DECK ZERO captures.
 //!
 //! `capture` parses the aligned `ms,mv,received` CSV contract one record at a
 //! time and keeps a fixed tail window. `analysis` derives facts from records

@@ -47,6 +47,7 @@ fn click_at(h: &mut Harness<'_, Shell>, pos: egui::Pos2) {
 fn dashboard_shows_demo_fault_and_route_to_replay() {
     let mut h = harness();
     assert_eq!(h.state().app.view, View::Dashboard);
+    on_screen(&h, "MV-DECK ZERO");
     h.get_by_label_contains("DEMO");
     let cta = on_screen(&h, "Investigate in Replay  →");
     assert!(cta.height() >= 44.0);

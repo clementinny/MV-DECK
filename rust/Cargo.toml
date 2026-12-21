@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 default-run = "replay"
-description = "Offline engineering tools for the MV-DECK handheld"
+description = "Offline engineering tools for the MV-DECK ZERO handheld"
 
 [lib]
 name = "mv_deck"

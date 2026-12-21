@@ -1,6 +1,6 @@
-# MV-DECK · Desktop replay
+# MV-DECK ZERO · Desktop replay
 
-A native Rust application for the handheld's 1024 × 600 display. It also runs as an ordinary Linux window and needs no hardware. It opens on a **synthetic** capture, always labelled DEMO, in which four expected wireless reports go missing. Turn the dial or scrub back and the supply voltage can be seen falling 100 ms before the first miss. The records show timing. They do not prove that power caused the fault.
+The replay application of **MV-DECK ZERO**, a native Rust program for the handheld's 1024 × 600 display. It also runs as an ordinary Linux window and needs no hardware. It opens on a **synthetic** capture, always labelled DEMO, in which four expected wireless reports go missing. Turn the dial or scrub back and the supply voltage can be seen falling 100 ms before the first miss. The records show timing. They do not prove that power caused the fault.
 
 ![Replay view at 1024 × 600 with the synthetic demo](screenshots/replay-1024x600.png)
 

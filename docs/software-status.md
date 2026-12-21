@@ -1,4 +1,4 @@
-# Software status
+# MV-DECK ZERO · Software status
 
 Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026, milestone M1.
 
@@ -79,5 +79,7 @@ M2: draft `docs/protocol.md` with golden frames, a simulator source behind the s
 | HW-04 | Which interface carries each panel action: HID keyboard, HID mouse wheel or CDC | Prevents a detent or click arriving twice | proposal: dial as HID wheel, J2 as arrows and Enter, J5 ESC as Escape, all over HID; CDC for status only |
 | HW-05 | UART6 path, logic levels and console conflicts for U20 ↔ U10 | Transport for the ESP32 protocol | simulator unblocked · waiting for bench |
 | HW-06 | Supply monitor for real captures: INA226 on CH1 or the DC board | Source of the `mv` column in live sessions | waiting for decision |
+
+The product name is **MV-DECK ZERO** from 21 December 2026. Software now shows it in the window title, top bar, `--version` and documentation. Technical identifiers stay `mv-deck` (binary, Cargo packages, app id) so scripts and CI keep working. The root README, hardware documents and published PDFs are left for you.
 
 Desktop CI was added as a separate `desktop` job in `.github/workflows/design.yml`. The existing hardware and Rust jobs are unchanged. Nothing under `hardware/`, KiCad files, published PDFs or enclosure assets was touched.

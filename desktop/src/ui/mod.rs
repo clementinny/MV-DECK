@@ -169,17 +169,25 @@ impl Shell {
             egui::Stroke::new(1.0, BORDER),
         );
         widgets::logo(ui, pos2(bar.left() + 16.0, bar.center().y - 8.0), MINT);
-        p.text(
+        let name = p.text(
             pos2(bar.left() + 54.0, bar.center().y),
             Align2::LEFT_CENTER,
             "MV-DECK",
             strong(18.0),
             TEXT,
         );
+        p.text(
+            pos2(name.right() + 6.0, bar.center().y),
+            Align2::LEFT_CENTER,
+            "ZERO",
+            strong(18.0),
+            MINT,
+        );
+        widgets::announce(ui, name, "product-name", crate::PRODUCT);
 
         let tabs = Rect::from_min_max(
-            pos2(bar.left() + 150.0, bar.top() + 5.0),
-            pos2(bar.left() + 520.0, bar.bottom() - 5.0),
+            pos2(name.right() + 70.0, bar.top() + 5.0),
+            pos2(bar.left() + 540.0, bar.bottom() - 5.0),
         );
         let mut tu = ui.new_child(
             UiBuilder::new()
@@ -188,7 +196,7 @@ impl Shell {
         );
         tu.spacing_mut().item_spacing.x = 4.0;
         for (k, v) in View::ALL.iter().enumerate() {
-            let r = widgets::toggle(&mut tu, v.title(), self.app.view == *v, vec2(112.0, TOUCH))
+            let r = widgets::toggle(&mut tu, v.title(), self.app.view == *v, vec2(104.0, TOUCH))
                 .on_hover_text(format!("Key {}", k + 1));
             if r.clicked() {
                 actions.push(Action::Show(*v));
@@ -207,7 +215,7 @@ impl Shell {
         ru.spacing_mut().item_spacing.x = 6.0;
         if self.app.fullscreen {
             if button(&mut ru, "Quit", Tone::Quiet, vec2(64.0, TOUCH))
-                .on_hover_text("Close MV-DECK")
+                .on_hover_text(format!("Close {}", crate::PRODUCT))
                 .clicked()
             {
                 ru.ctx().send_viewport_cmd(egui::ViewportCommand::Close);

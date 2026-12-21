@@ -19,7 +19,7 @@ pub(super) fn render(mut out: impl Write, w: &Window, demo: bool) -> io::Result<
     writeln!(
         out,
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="498" viewBox="0 0 1200 498" role="img">
-<title>MV-DECK replay. {kind}. {missed} missed messages. Minimum voltage {low:.3} V.</title>
+<title>MV-DECK ZERO replay. {kind}. {missed} missed messages. Minimum voltage {low:.3} V.</title>
 <rect width="1200" height="498" rx="20" fill="#0b2228"/>
 <g font-family="DejaVu Sans, sans-serif" fill="#f3f5e9">
 <path stroke="#60e1c2" stroke-width="4" fill="none" d="M40 53h10l5 -15 8 30 7 -22 5 7h10"/>

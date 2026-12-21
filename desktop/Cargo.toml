@@ -3,7 +3,7 @@ name = "mv-deck-desktop"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "MV-DECK replay instrument for Linux desktops and the 1024x600 handheld display"
+description = "MV-DECK ZERO replay instrument for Linux desktops and the 1024x600 handheld display"
 
 [[bin]]
 name = "mv-deck"
