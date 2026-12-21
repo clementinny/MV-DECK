@@ -1,0 +1,13 @@
+[package]
+name = "mv-deck-drivers"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "MV-DECK ZERO device drivers and output safety logic for the ESP32 controller: AD9833, TPS55289, TH06, TCA9548A. no_std, tested on the host."
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+embedded-hal = "1.0"
+mv-deck-protocol = { path = "../../protocol" }

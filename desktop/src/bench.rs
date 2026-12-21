@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B10, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B13, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 10] = [
+pub const CHECKS: [Check; 13] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -126,6 +126,27 @@ pub const CHECKS: [Check; 10] = [
         title: "Distance",
         steps: "Matte target at 100, 300, 500 and 1000 mm, 20 readings each, with and without the enclosure mask.",
         pass: "Valid count and median error recorded at each distance.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B11",
+        title: "TH06 identity and readings",
+        steps: "Read the LOG line for the TH06 and note its device-type byte. Leave the deck 10 minutes in still air beside a reference.",
+        pass: "TH06 found on channel 0. Temperature and humidity within the TH06 data sheet accuracy of the reference.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B12",
+        title: "AD9833 waveforms",
+        steps: "Flash the build with the generator feature. Scope the BNC with no load: 1 kHz sine, triangle and square, then a phase step against a second channel.",
+        pass: "Each waveform at the set frequency, and the phase step visible. Oscillator and measured levels recorded.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B13",
+        title: "TPS55289 registers, output locked",
+        steps: "Only after the MVZ-PSU-A1 design checks. Flash the build with dc-supply, set a voltage and a limit, then try to switch the output on.",
+        pass: "Converter found and output confirmed off. Setpoints accepted, OUTPUT on refused as unsafe, terminals at 0 V.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -447,13 +468,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 8);
+        assert_eq!(again.count(Verdict::Untested), 11);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 9);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 12);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -471,7 +492,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 9 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 12 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

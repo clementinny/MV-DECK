@@ -14,8 +14,20 @@ bench = false
 [dependencies]
 mv-deck-protocol = { path = "../../protocol" }
 mv-deck-vl53l0x = { path = "../vl53l0x" }
+mv-deck-drivers = { path = "../drivers" }
+embedded-hal = "1.0"
 esp-hal = { version = "1.3", features = ["esp32", "unstable"] }
 esp-bootloader-esp-idf = { version = "0.7", features = ["esp32"] }
+
+[features]
+default = []
+# Drive the AD9833 on SPI (GPIO18 SCLK, GPIO23 SDATA, GPIO5 FSYNC).
+generator = []
+# Talk to the TPS55289 at 0x75: setpoints and status, output always off.
+dc-supply = []
+# Allow OUTPUT = 1 on the DC supply. Only after the MVZ-PSU board has passed
+# its design checks and bench verification (HW-08).
+dc-output-unlocked = ["dc-supply"]
 
 [profile.release]
 opt-level = "s"

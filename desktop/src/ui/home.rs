@@ -24,7 +24,7 @@ pub fn subtitle(v: View) -> &'static str {
         View::Generator => tr("Waveform generator, AD9833"),
         View::Spectrum => tr("Radio spectrum and waterfall"),
         View::Diagnostics => tr("This computer and the links"),
-        View::Bench => tr("Guided board checks, B1 to B10"),
+        View::Bench => tr("Guided board checks, B1 to B13"),
         View::Sources => tr("Data sources and capabilities"),
         View::Settings => tr("Calibration and preferences"),
         _ => "",

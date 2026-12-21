@@ -299,6 +299,53 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             FAINT,
         );
     }
+    // Phase, when the controller offers it, and the fixed output levels.
+    let phase_top = a.bottom() - TOUCH - 22.0 - TOUCH - 34.0;
+    if let Some(ph) = d.value(SUB, g::PHASE) {
+        ui.painter().text(
+            pos2(a.left(), phase_top + TOUCH / 2.0),
+            Align2::LEFT_CENTER,
+            crate::tf!("Phase {}°", format!("{:.1}", f64::from(ph) / 1000.0)),
+            strong(15.0),
+            TEXT,
+        );
+        for (k, (label, delta)) in [("− 15°", -15_000), ("+ 15°", 15_000)]
+            .into_iter()
+            .enumerate()
+        {
+            let r = Rect::from_min_size(
+                pos2(a.right() - (2 - k) as f32 * 108.0 + 8.0, phase_top),
+                vec2(100.0, TOUCH),
+            );
+            let mut u = ui.new_child(UiBuilder::new().max_rect(r));
+            let ok = d
+                .check_set(SUB, g::PHASE, (ph + delta).rem_euclid(360_000))
+                .is_ok();
+            if u.add_enabled_ui(ok, |u| button(u, label, Tone::Normal, r.size()))
+                .inner
+                .clicked()
+            {
+                out.push(Action::Device(Dev::Phase(delta)));
+            }
+        }
+    }
+    if let Some(amp) = d.value(SUB, g::AMPLITUDE) {
+        let text = match (amp, d.value(SUB, g::OFFSET)) {
+            (a, Some(o)) if a >= 0 && o >= 0 => crate::tf!(
+                "Nominal {} Vpp, offset {} V · fixed by the hardware",
+                format!("{:.3}", f64::from(a) / 1e6),
+                format!("{:.3}", f64::from(o) / 1e6)
+            ),
+            _ => tr("Level not characterised for this waveform · fixed by the hardware").into(),
+        };
+        ui.painter().text(
+            pos2(a.left(), phase_top + TOUCH + 6.0),
+            Align2::LEFT_TOP,
+            text,
+            body(12.5),
+            FAINT,
+        );
+    }
     // Output switch.
     let r = Rect::from_min_size(
         pos2(a.left(), a.bottom() - TOUCH - 22.0),
@@ -412,7 +459,7 @@ fn preview(
         ui,
         pos2(b.left(), plot.bottom() + 14.0),
         b.width(),
-        tr("Amplitude and offset are not offered: the generator's output stage is not specified yet (question HW-07 for Codex). The shape is drawn from the reported settings; nothing here is a measurement."),
+        tr("Amplitude and offset cannot be set: the AD9833 module's output stage fixes them (HW-07), and the controller reports them as nominal values. The shape is drawn from the reported settings; nothing here is a measurement."),
         13.0,
         MUTED,
     );

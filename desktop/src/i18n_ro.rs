@@ -180,7 +180,7 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("The controller has not listed its waveforms.", "Controlerul nu și-a listat formele de undă."),
     ("SHAPE · CALCULATED, NOT MEASURED", "FORMĂ · CALCULATĂ, NU MĂSURATĂ"),
     ("frequency not reported", "frecvență neraportată"),
-    ("Amplitude and offset are not offered: the generator's output stage is not specified yet (question HW-07 for Codex). The shape is drawn from the reported settings; nothing here is a measurement.", "Amplitudinea și offsetul nu sunt oferite: etajul de ieșire al generatorului nu e încă specificat (întrebarea HW-07 pentru Codex). Forma e desenată din setările raportate; nimic de aici nu e o măsurătoare."),
+    ("Amplitude and offset cannot be set: the AD9833 module's output stage fixes them (HW-07), and the controller reports them as nominal values. The shape is drawn from the reported settings; nothing here is a measurement.", "Amplitudinea și offsetul nu se pot regla: etajul de ieșire al modulului AD9833 le fixează (HW-07), iar controlerul le raportează ca valori nominale. Forma e desenată din setările raportate; nimic de aici nu e o măsurătoare."),
     ("Range, step and waveforms as reported by the controller.", "Plajă, pas și forme de undă așa cum le raportează controlerul."),
     ("Simulated generator: its range is the simulator's, not the AD9833 board's.", "Generator simulat: plaja este a simulatorului, nu a plăcii AD9833."),
     // Sensors.
@@ -502,7 +502,6 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("Physical controls need the panel firmware (M3). Mappings may change after bench tests.", "Comenzile fizice cer firmware-ul panoului (M3). Asocierile se pot schimba după testele de masă."),
     // Bench checklist.
     ("Bench tests", "Teste de masă"),
-    ("Guided board checks, B1 to B10", "Verificări ghidate ale plăcilor, B1–B10"),
     ("UNTESTED", "NETESTAT"),
     ("PASS", "TRECUT"),
     ("FAIL", "PICAT"),
@@ -560,4 +559,20 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("Each reset starts a new epoch, and no key stays pressed.", "Fiecare reset pornește o epocă nouă și nicio tastă nu rămâne apăsată."),
     ("Matte target at 100, 300, 500 and 1000 mm, 20 readings each, with and without the enclosure mask.", "Țintă mată la 100, 300, 500 și 1000 mm, câte 20 de citiri, cu și fără masca carcasei."),
     ("Valid count and median error recorded at each distance.", "Numărul de citiri valide și eroarea mediană notate la fiecare distanță."),
+    // M13: drivers and link safety.
+    ("LINK LOST", "LEGĂTURĂ PIERDUTĂ"),
+    ("OUTPUT STATE UNKNOWN", "STARE IEȘIRE NECUNOSCUTĂ"),
+    ("Phase {}°", "Fază {}°"),
+    ("Nominal {} Vpp, offset {} V · fixed by the hardware", "Nominal {} Vpp, offset {} V · fixat de hardware"),
+    ("Level not characterised for this waveform · fixed by the hardware", "Nivel necaracterizat pentru această formă · fixat de hardware"),
+    ("TH06 identity and readings", "Identitatea și citirile TH06"),
+    ("Read the LOG line for the TH06 and note its device-type byte. Leave the deck 10 minutes in still air beside a reference.", "Citește rândul LOG pentru TH06 și notează octetul de tip. Lasă dispozitivul 10 minute în aer liniștit, lângă o referință."),
+    ("TH06 found on channel 0. Temperature and humidity within the TH06 data sheet accuracy of the reference.", "TH06 găsit pe canalul 0. Temperatura și umiditatea în precizia din fișa TH06 față de referință."),
+    ("AD9833 waveforms", "Formele de undă AD9833"),
+    ("Flash the build with the generator feature. Scope the BNC with no load: 1 kHz sine, triangle and square, then a phase step against a second channel.", "Încarcă varianta cu generator. Osciloscop pe BNC, fără sarcină: sinus, triunghi și dreptunghi la 1 kHz, apoi un pas de fază față de un al doilea canal."),
+    ("Each waveform at the set frequency, and the phase step visible. Oscillator and measured levels recorded.", "Fiecare formă la frecvența setată, iar pasul de fază vizibil. Oscilatorul și nivelurile măsurate notate."),
+    ("TPS55289 registers, output locked", "Registrele TPS55289, ieșire blocată"),
+    ("Only after the MVZ-PSU-A1 design checks. Flash the build with dc-supply, set a voltage and a limit, then try to switch the output on.", "Doar după verificările de proiectare MVZ-PSU-A1. Încarcă varianta cu dc-supply, setează o tensiune și o limită, apoi încearcă să pornești ieșirea."),
+    ("Converter found and output confirmed off. Setpoints accepted, OUTPUT on refused as unsafe, terminals at 0 V.", "Convertor găsit și ieșire confirmată oprită. Setările acceptate, pornirea refuzată ca nesigură, bornele la 0 V."),
+    ("Guided board checks, B1 to B13", "Verificări ghidate ale plăcilor, B1–B13"),
 ];

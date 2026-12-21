@@ -13,9 +13,20 @@
 //!   both in µV every 100 ms and marked uncalibrated. The host turns the
 //!   shunt voltage into current once the user enters the shunt resistance.
 //!
-//! SPI radios, the AD9833, CAN and the optional RF switch lines are left in
-//! their reset state: no transmission, waveform or DAC change is possible
-//! from this build. Untested on hardware; see docs/firmware.md.
+//! - TH06 on channel 0: humidity and temperature as SAMPLE channels 5 and
+//!   4 every second, its device-type byte logged at first contact;
+//! - with the `generator` feature, the AD9833 on SPI (subsystem 2):
+//!   frequency, phase and waveform; nominal amplitude and offset reported
+//!   read only;
+//! - with the `dc-supply` feature, the TPS55289 at 0x75 on the main bus
+//!   (subsystem 1): setpoints, status and protection, output off. Only
+//!   `dc-output-unlocked` lets OUTPUT = 1 through. While the output is on, a
+//!   host frame must arrive at least every second or the output goes off
+//!   and LINK_LOST latches.
+//!
+//! SPI radios, CAN and the optional RF switch lines are left in their reset
+//! state: no transmission is possible from this build. Untested on
+//! hardware; see docs/firmware.md.
 #![no_std]
 #![no_main]
 
@@ -25,9 +36,10 @@ use esp_hal::rng::Rng;
 use esp_hal::time::{Instant, Rate};
 use esp_hal::uart::{Config as UartConfig, Uart};
 use esp_hal::Blocking;
+use mv_deck_drivers::{outputs, tca9548a::Mux, th06};
 use mv_deck_protocol::{
-    capability, command, heartbeat, level, status, Calibration, Deframer, Device, Frame, Message,
-    Quality, Unit, MAX_WIRE,
+    capability, channel, command, heartbeat, level, state_flag, status, subsystem, Calibration,
+    Deframer, Device, Frame, Message, Quality, Unit, MAX_WIRE,
 };
 use mv_deck_vl53l0x::{Error as TofError, Vl53l0x};
 
@@ -45,7 +57,10 @@ const BAUD: u32 = 115_200;
 
 const TCA9548A: u8 = 0x70;
 const INA226: u8 = 0x40;
+const CH_TH06: u8 = 0;
 const CH_INA226: u8 = 1;
+const CLIMATE_US: u64 = 1_000_000;
+const STATUS_US: u64 = 100_000;
 const CH_VL53L0X: u8 = 7;
 /// Protocol channel for the supply bus voltage.
 const CH_SUPPLY: u8 = 0;
@@ -60,6 +75,9 @@ const HELLO_US: u64 = 5_000_000;
 const REPROBE_US: u64 = 5_000_000;
 
 type Bus = I2c<'static, Blocking>;
+/// A request copied out of the receive buffer: correlation, command,
+/// up to six argument bytes and the real argument length.
+type HostRequest = (u16, u8, [u8; 6], usize);
 
 /// The UART link with sequence numbers and a drop counter.
 struct Link {
@@ -98,6 +116,26 @@ impl Link {
             level: lvl,
             text: text.as_bytes(),
         });
+    }
+}
+
+/// Send every field of a subsystem as STATE.
+fn send_fields(link: &mut Link, sub: u8, fields: &[(u8, i32, bool)]) {
+    for &(field, value, writable) in fields {
+        link.send(Message::State {
+            subsystem: sub,
+            field,
+            flags: if writable { state_flag::WRITABLE } else { 0 },
+            value,
+        });
+    }
+}
+
+/// SET arguments: subsystem, field, value as i32 little-endian.
+fn parse_set(args: &[u8]) -> Option<(u8, u8, i32)> {
+    match args {
+        [sub, f, a, b, c, d] => Some((*sub, *f, i32::from_le_bytes([*a, *b, *c, *d]))),
+        _ => None,
     }
 }
 
@@ -173,6 +211,52 @@ fn read_ina226_microvolts(bus: &mut Bus) -> Option<(i32, i32)> {
     raw.map(|(v, s)| (i32::from(v) * 1_250, i32::from(s as i16) * 5 / 2))
 }
 
+/// Program the converter from `supply` and check that an off request
+/// really took effect.
+fn apply_supply(
+    bus: &mut Bus,
+    converter: &mv_deck_drivers::tps55289::Tps55289,
+    supply: &mut outputs::DcSupply,
+    link: &mut Link,
+) {
+    if !cfg!(feature = "dc-supply") {
+        return;
+    }
+    let ok = converter
+        .apply(
+            bus,
+            supply.output && supply.unlocked,
+            supply.voltage_uv as u32,
+            supply.current_ua as u32,
+        )
+        .is_ok();
+    if !supply.output && (!ok || converter.output_enabled(bus) != Some(false)) {
+        supply.off_unconfirmed();
+        link.log(level::ERROR, "DC output off not confirmed: state unknown");
+    } else if !ok {
+        supply.off_unconfirmed();
+        link.log(level::ERROR, "TPS55289 write failed; output switched off");
+        let _ = converter.apply(
+            bus,
+            false,
+            supply.voltage_uv as u32,
+            supply.current_ua as u32,
+        );
+    }
+}
+
+#[cfg(feature = "generator")]
+fn apply_generator<S: embedded_hal::spi::SpiBus, P: embedded_hal::digital::OutputPin>(
+    g: &mut mv_deck_drivers::ad9833::Ad9833<S, P>,
+    s: &outputs::Generator,
+) -> bool {
+    let Some(w) = mv_deck_drivers::ad9833::Waveform::from_code(s.waveform) else {
+        return false;
+    };
+    g.apply(s.output, s.frequency_chz as u32, w, s.phase_mdeg as u32)
+        .is_ok()
+}
+
 #[esp_hal::main]
 fn main() -> ! {
     let p = esp_hal::init(esp_hal::Config::default());
@@ -202,9 +286,78 @@ fn main() -> ! {
         firmware: FIRMWARE,
         boot_id,
         tick_hz: 1_000_000,
-        capabilities: capability::STATUS | capability::SAMPLES,
+        capabilities: capability::STATUS
+            | capability::SAMPLES
+            | if cfg!(feature = "generator") {
+                capability::GENERATOR
+            } else {
+                0
+            }
+            | if cfg!(feature = "dc-supply") {
+                capability::DC_SUPPLY
+            } else {
+                0
+            },
     };
     link.send(hello);
+
+    #[cfg(feature = "generator")]
+    let mut wavegen = {
+        use esp_hal::gpio::{Level, Output, OutputConfig};
+        use esp_hal::spi::master::{Config as SpiConfig, Spi};
+        let spi = Spi::new(
+            p.SPI2,
+            SpiConfig::default()
+                .with_frequency(Rate::from_mhz(1))
+                .with_mode(esp_hal::spi::Mode::_2),
+        )
+        .expect("SPI2 config")
+        .with_sck(p.GPIO18)
+        .with_mosi(p.GPIO23);
+        let fsync = Output::new(p.GPIO5, Level::High, OutputConfig::default());
+        mv_deck_drivers::ad9833::Ad9833::new(spi, fsync, mv_deck_drivers::ad9833::MCLK_HZ)
+    };
+    let mut gen = outputs::Generator::default();
+    #[cfg(feature = "generator")]
+    let gen_ok = {
+        let ok = apply_generator(&mut wavegen, &gen);
+        link.log(
+            if ok { level::INFO } else { level::ERROR },
+            if ok {
+                "AD9833 programmed, output off (MCLK 25 MHz assumed)"
+            } else {
+                "AD9833 SPI write failed"
+            },
+        );
+        ok
+    };
+    #[cfg(not(feature = "generator"))]
+    let gen_ok = false;
+
+    let converter = mv_deck_drivers::tps55289::Tps55289::default();
+    let mut supply = outputs::DcSupply::new(cfg!(feature = "dc-output-unlocked"));
+    let mut supply_ok = false;
+    if cfg!(feature = "dc-supply") {
+        supply_ok =
+            converter.init(&mut bus).is_ok() && converter.output_enabled(&mut bus) == Some(false);
+        link.log(
+            if supply_ok { level::INFO } else { level::ERROR },
+            if supply_ok {
+                "TPS55289 found at 0x75, output confirmed off"
+            } else {
+                "TPS55289 not answering at 0x75; DC supply unavailable"
+            },
+        );
+        if !supply_ok {
+            supply.off_unconfirmed();
+        }
+    }
+    let mut next_status = STATUS_US;
+
+    let tca = Mux::default();
+    let mut th06_ok = false;
+    let mut th06_started = false;
+    let mut next_climate = CLIMATE_US;
 
     let mut mux_ok = false;
     let mut ina_ok = false;
@@ -248,6 +401,24 @@ fn main() -> ! {
                     },
                 );
             }
+            if mux_ok && !th06_ok {
+                if let Ok(t) = tca.with(&mut bus, CH_TH06, |b| {
+                    th06::device_type(b).map_err(|e| match e {
+                        th06::Th06Error::Bus(e) => e,
+                        th06::Th06Error::Checksum => esp_hal::i2c::master::Error::ArbitrationLost,
+                    })
+                }) {
+                    th06_ok = true;
+                    let mut msg = *b"TH06 on channel 0, device type 0x00";
+                    let hex = b"0123456789ABCDEF";
+                    msg[33] = hex[usize::from(t >> 4)];
+                    msg[34] = hex[usize::from(t & 15)];
+                    link.log(
+                        level::INFO,
+                        core::str::from_utf8(&msg).unwrap_or("TH06 found"),
+                    );
+                }
+            }
             if mux_ok && !tof_ok {
                 // Log only when the outcome changes, not every retry.
                 let outcome = match init_vl53l0x(&mut bus, &mut delay, &mut tof) {
@@ -265,31 +436,86 @@ fn main() -> ! {
         // Host requests.
         if link.uart.read_ready() {
             if let Ok(n) = link.uart.read(&mut rx) {
-                let mut reply: Option<(u16, u8, bool)> = None;
+                // (correlation, command, up to 6 argument bytes, length)
+                let mut requests: [Option<HostRequest>; 4] = [None; 4];
+                let mut seen = false;
                 deframer.push(&rx[..n], |r| {
-                    if let Ok(Frame {
-                        message:
-                            Message::Request {
-                                correlation,
-                                command: c,
-                                ..
-                            },
-                        ..
-                    }) = r
+                    let Ok(f) = r else { return };
+                    seen = true;
+                    if let Message::Request {
+                        correlation,
+                        command: c,
+                        args,
+                    } = f.message
                     {
-                        reply = Some(match c {
-                            command::PING => (correlation, status::OK, false),
-                            command::GET_HELLO => (correlation, status::OK, true),
-                            _ => (correlation, status::UNSUPPORTED, false),
-                        });
+                        if let Some(slot) = requests.iter_mut().find(|s| s.is_none()) {
+                            let mut a = [0u8; 6];
+                            let len = args.len().min(6);
+                            a[..len].copy_from_slice(&args[..len]);
+                            *slot = Some((correlation, c, a, args.len()));
+                        }
                     }
                 });
-                if let Some((correlation, st, send_hello)) = reply {
+                if seen {
+                    supply.host_seen(now);
+                }
+                for (correlation, c, a, len) in requests.into_iter().flatten() {
+                    let args = &a[..len.min(6)];
+                    let mut changed: Option<u8> = None;
+                    let st = match c {
+                        command::PING | command::GET_HELLO => status::OK,
+                        command::GET_STATE => match args.first() {
+                            Some(&subsystem::DC_SUPPLY) if cfg!(feature = "dc-supply") => {
+                                changed = Some(subsystem::DC_SUPPLY);
+                                status::OK
+                            }
+                            Some(&subsystem::GENERATOR) if gen_ok => {
+                                changed = Some(subsystem::GENERATOR);
+                                status::OK
+                            }
+                            _ => status::UNSUPPORTED,
+                        },
+                        command::SET => match parse_set(args).filter(|_| len == 6) {
+                            Some((subsystem::DC_SUPPLY, f, v)) if cfg!(feature = "dc-supply") => {
+                                let before = supply.clone();
+                                let mut st = supply.set(f, v, now);
+                                if st == status::OK && !supply_ok {
+                                    supply = before;
+                                    st = status::BUSY;
+                                } else if st == status::OK {
+                                    apply_supply(&mut bus, &converter, &mut supply, &mut link);
+                                }
+                                changed = Some(subsystem::DC_SUPPLY);
+                                st
+                            }
+                            Some((subsystem::GENERATOR, f, v)) if gen_ok => {
+                                let st = gen.set(f, v);
+                                #[cfg(feature = "generator")]
+                                if st == status::OK && !apply_generator(&mut wavegen, &gen) {
+                                    link.log(level::ERROR, "AD9833 SPI write failed");
+                                }
+                                changed = Some(subsystem::GENERATOR);
+                                st
+                            }
+                            Some(_) => status::UNSUPPORTED,
+                            None => status::INVALID,
+                        },
+                        _ => status::UNSUPPORTED,
+                    };
+                    match changed {
+                        Some(subsystem::DC_SUPPLY) => {
+                            send_fields(&mut link, subsystem::DC_SUPPLY, &supply.fields())
+                        }
+                        Some(subsystem::GENERATOR) => {
+                            send_fields(&mut link, subsystem::GENERATOR, &gen.fields())
+                        }
+                        _ => {}
+                    }
                     link.send(Message::Ack {
                         correlation,
                         status: st,
                     });
-                    if send_hello {
+                    if c == command::GET_HELLO {
                         link.send(hello);
                     }
                 }
@@ -335,6 +561,68 @@ fn main() -> ! {
                 value,
             });
         }
+        if supply.tick(now) {
+            link.log(level::WARNING, "DC output off: no host frame for 1 s");
+            apply_supply(&mut bus, &converter, &mut supply, &mut link);
+            send_fields(&mut link, subsystem::DC_SUPPLY, &supply.fields());
+        }
+        if supply_ok && now >= next_status {
+            next_status = now + STATUS_US;
+            let before = supply.clone();
+            match converter.status(&mut bus) {
+                Ok(s) => supply.converter_status(s.short_circuit, s.over_voltage, s.current_limit),
+                Err(_) => {
+                    supply_ok = false;
+                    supply.off_unconfirmed();
+                    link.log(
+                        level::ERROR,
+                        "TPS55289 stopped answering; output state unknown",
+                    );
+                }
+            }
+            if supply.output != before.output {
+                apply_supply(&mut bus, &converter, &mut supply, &mut link);
+            }
+            if supply != before {
+                send_fields(&mut link, subsystem::DC_SUPPLY, &supply.fields());
+            }
+        }
+        if th06_ok && now >= next_climate {
+            if !th06_started {
+                th06_started = tca.with(&mut bus, CH_TH06, th06::start).is_ok();
+                next_climate = now + th06::CONVERSION_US;
+                if !th06_started {
+                    th06_ok = false;
+                    link.log(level::WARNING, "TH06 stopped answering");
+                }
+            } else {
+                th06_started = false;
+                next_climate = now + CLIMATE_US - th06::CONVERSION_US;
+                let r = tca.with(&mut bus, CH_TH06, |b| {
+                    th06::read(b).map_err(|e| match e {
+                        th06::Th06Error::Bus(e) => e,
+                        th06::Th06Error::Checksum => esp_hal::i2c::master::Error::ArbitrationLost,
+                    })
+                });
+                let (quality, rh, t) = match r {
+                    Ok((rh, t)) => (Quality::Valid, rh, t),
+                    Err(_) => (Quality::SensorError, 0, 0),
+                };
+                for (ch, unit, value) in [
+                    (channel::TEMPERATURE, Unit::MilliCelsius, t),
+                    (channel::HUMIDITY, Unit::MilliPercentRh, rh),
+                ] {
+                    link.send(Message::Sample {
+                        channel: ch,
+                        unit,
+                        quality,
+                        calibration: Calibration::Factory,
+                        value,
+                    });
+                }
+            }
+        }
+        let _ = &mut gen;
         if now >= next_heartbeat {
             next_heartbeat += HEARTBEAT_US;
             let flags = if mux_ok { 0 } else { heartbeat::DEGRADED };

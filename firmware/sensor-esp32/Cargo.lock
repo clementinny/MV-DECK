@@ -895,6 +895,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3929f2b5633d29cf7b6624992e5f3c1e9334f1193423e12d17be4faf678cde3f"
 
 [[package]]
+name = "mv-deck-drivers"
+version = "0.1.0"
+dependencies = [
+ "embedded-hal 1.0.0",
+ "mv-deck-protocol",
+]
+
+[[package]]
 name = "mv-deck-protocol"
 version = "0.1.0"
 
@@ -902,8 +910,10 @@ version = "0.1.0"
 name = "mv-deck-sensor"
 version = "0.1.0"
 dependencies = [
+ "embedded-hal 1.0.0",
  "esp-bootloader-esp-idf",
  "esp-hal",
+ "mv-deck-drivers",
  "mv-deck-protocol",
  "mv-deck-vl53l0x",
 ]
