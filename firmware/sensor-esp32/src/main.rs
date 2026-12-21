@@ -9,7 +9,9 @@
 //!   checking its model ID (0xEE), then sends its range as SAMPLE channel
 //!   2 in µm every 200 ms, with the device's own validity status;
 //! - INA226 on channel 1, identified by its manufacturer and die IDs:
-//!   bus voltage as SAMPLE channel 0 every 100 ms, marked uncalibrated.
+//!   bus voltage as SAMPLE channel 0 and shunt voltage as SAMPLE channel 3,
+//!   both in µV every 100 ms and marked uncalibrated. The host turns the
+//!   shunt voltage into current once the user enters the shunt resistance.
 //!
 //! SPI radios, the AD9833, CAN and the optional RF switch lines are left in
 //! their reset state: no transmission, waveform or DAC change is possible
@@ -49,6 +51,7 @@ const CH_VL53L0X: u8 = 7;
 const CH_SUPPLY: u8 = 0;
 /// Protocol channel for the VL53L0X distance.
 const CH_DISTANCE: u8 = 2;
+const CH_SHUNT: u8 = mv_deck_protocol::channel::SHUNT;
 const RANGE_US: u64 = 200_000;
 
 const SAMPLE_US: u64 = 100_000;
@@ -158,15 +161,16 @@ fn read_range(bus: &mut Bus, delay: &mut Delay, tof: &mut Vl53l0x) -> Option<(Qu
     Some((quality, i32::from(reading.mm) * 1000))
 }
 
-/// Bus voltage in µV. The INA226 bus register LSB is 1.25 mV.
-fn read_bus_microvolts(bus: &mut Bus) -> Option<i32> {
+/// Bus and shunt voltage in µV. The INA226 bus register LSB is 1.25 mV;
+/// the shunt register is signed with a 2.5 µV LSB.
+fn read_ina226_microvolts(bus: &mut Bus) -> Option<(i32, i32)> {
     let raw = if select(bus, CH_INA226) {
-        read_u16(bus, INA226, 0x02)
+        read_u16(bus, INA226, 0x02).zip(read_u16(bus, INA226, 0x01))
     } else {
         None
     };
     deselect(bus);
-    raw.map(|r| i32::from(r) * 1_250)
+    raw.map(|(v, s)| (i32::from(v) * 1_250, i32::from(s as i16) * 5 / 2))
 }
 
 #[esp_hal::main]
@@ -294,21 +298,23 @@ fn main() -> ! {
 
         if ina_ok && now >= next_sample {
             next_sample += SAMPLE_US;
-            let (quality, value) = match read_bus_microvolts(&mut bus) {
-                Some(uv) => (Quality::Valid, uv),
+            let (quality, bus_uv, shunt_uv) = match read_ina226_microvolts(&mut bus) {
+                Some((v, s)) => (Quality::Valid, v, s),
                 None => {
                     ina_ok = false;
                     link.log(level::WARNING, "INA226 stopped answering");
-                    (Quality::SensorError, 0)
+                    (Quality::SensorError, 0, 0)
                 }
             };
-            link.send(Message::Sample {
-                channel: CH_SUPPLY,
-                unit: Unit::Microvolt,
-                quality,
-                calibration: Calibration::Uncalibrated,
-                value,
-            });
+            for (channel, value) in [(CH_SUPPLY, bus_uv), (CH_SHUNT, shunt_uv)] {
+                link.send(Message::Sample {
+                    channel,
+                    unit: Unit::Microvolt,
+                    quality,
+                    calibration: Calibration::Uncalibrated,
+                    value,
+                });
+            }
         }
         if tof_ok && now >= next_range {
             next_range = now_us() + RANGE_US;

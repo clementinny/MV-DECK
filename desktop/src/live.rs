@@ -129,6 +129,8 @@ pub struct Live {
     log: Option<LogSink>,
     /// Chunks not logged because the writer fell behind.
     pub log_drops: u64,
+    /// User corrections for every new recorder.
+    pub correction: mv_deck::record::Correction,
 }
 
 impl Default for Live {
@@ -148,6 +150,7 @@ impl Default for Live {
             log_root: Some(captures_dir().join("sessions")),
             log: None,
             log_drops: 0,
+            correction: mv_deck::record::Correction::default(),
         }
     }
 }
@@ -171,7 +174,7 @@ impl Live {
         self.stop();
         self.deframer = Deframer::default();
         self.session = Session::default();
-        self.recorder = Recorder::default();
+        self.recorder = Recorder::with_correction(self.correction);
         self.host_drops = Arc::new(AtomicU64::new(0));
         self.port = Arc::new(PortState::default());
         self.bytes = 0;

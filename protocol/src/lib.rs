@@ -53,6 +53,9 @@ pub mod channel {
     pub const CURRENT: u8 = 1;
     /// VL53L0X distance, µm.
     pub const DISTANCE: u8 = 2;
+    /// Voltage across the current shunt, µV. The host turns it into load
+    /// current only once the user has entered the shunt resistance.
+    pub const SHUNT: u8 = 3;
 }
 
 /// HEARTBEAT flag bits.

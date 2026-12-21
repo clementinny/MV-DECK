@@ -7,6 +7,7 @@ use crate::model::{Action, LiveCommand};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Shape, Stroke, StrokeKind, Ui, UiBuilder};
 use mv_deck::link::LinkState;
+use mv_deck::protocol::Calibration;
 use mv_deck::record::{Point, MAX_STEP_US};
 
 pub const SPAN_US: u64 = 30_000_000;
@@ -300,6 +301,32 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
     }
 }
 
+/// The calibration label beside a live value. Shape and text carry the
+/// meaning; colour only repeats it.
+pub fn cal_label(cal: Calibration) -> (&'static str, Color32) {
+    match cal {
+        Calibration::Uncalibrated => ("UNCAL", AMBER),
+        Calibration::Factory => ("FACTORY", MUTED),
+        Calibration::User => ("USER", MINT),
+        Calibration::Synthetic => ("SYNTHETIC", MUTED),
+        Calibration::Other(_) => ("CAL ?", AMBER),
+    }
+}
+
+fn cal_chip(ui: &mut Ui, at: egui::Pos2, cal: Option<Calibration>, what: &str) {
+    let Some(cal) = cal else { return };
+    let (text, color) = cal_label(cal);
+    let r = chip(ui, at, Align2::RIGHT_CENTER, text, color, false);
+    let spoken = match cal {
+        Calibration::Uncalibrated => "uncalibrated",
+        Calibration::Factory => "factory calibrated",
+        Calibration::User => "user calibrated",
+        Calibration::Synthetic => "synthetic",
+        Calibration::Other(_) => "of unknown calibration",
+    };
+    widgets::announce(ui, r, &format!("cal-{what}"), &format!("{what} {spoken}"));
+}
+
 fn lower_is_distance_label(live: &Live) -> bool {
     live.recorder.current.is_empty() && !live.recorder.distance.is_empty()
 }
@@ -337,7 +364,8 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
         .find(|p| p.valid)
         .copied();
     let dim = if fresh { 1.0 } else { 0.45 };
-    let p = ui.painter();
+    let mut chips = Vec::new();
+    let p = ui.painter().clone();
     match last_v {
         Some(v) => {
             let volts = f64::from(v.value) / 1e6;
@@ -355,7 +383,17 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
                 strong(19.0),
                 MINT.gamma_multiply(dim),
             );
+            chips.push((
+                pos2(a.right(), t.center().y),
+                live.recorder.supply_cal,
+                "supply",
+            ));
             if let Some(i) = last_i {
+                chips.push((
+                    pos2(a.right(), a.top() + 81.0),
+                    live.recorder.current_cal,
+                    "current",
+                ));
                 let amps = f64::from(i.value) / 1e6;
                 p.text(
                     a.left_top() + vec2(0.0, 70.0),
@@ -405,7 +443,7 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
             "This controller sends no supply samples.".to_owned()
         }
         _ if live.source.is_hardware() => {
-            "Controller values. Check their calibration state in linkmon.".to_owned()
+            "Controller values. Each label shows its calibration.".to_owned()
         }
         _ => "Synthetic values, calibration: synthetic.".to_owned(),
     };
@@ -420,6 +458,9 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
             MUTED
         },
     );
+    for (at, cal, what) in chips {
+        cal_chip(ui, at, cal, what);
+    }
 
     // Window statistics.
     let r2 = Rect::from_min_size(pos2(rect.left(), r1.bottom() + 10.0), vec2(w, 132.0));

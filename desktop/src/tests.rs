@@ -195,7 +195,7 @@ fn failed_load_shows_line_number_and_keeps_demo() {
 #[test]
 fn every_view_renders_at_target_size() {
     let mut h = harness();
-    for v in View::ALL {
+    for v in View::ALL_WITH_SETTINGS {
         h.state_mut().app.apply(Action::Show(v));
         h.run_steps(2);
     }
@@ -225,7 +225,7 @@ fn tab_cycle_reaches_every_replay_control() {
         "Compare",
         "Live",
         "Sources",
-        "Keys",
+        "Settings",
         "Full screen",
         "Replay from start",
         "Step back",
@@ -362,7 +362,7 @@ fn sources_view_offers_serial_ports_and_baud() {
     on_screen(&h, "Refresh");
     h.get_by_label("115200 baud").click();
     h.run_steps(2);
-    assert_eq!(h.state().baud, 921_600);
+    assert_eq!(h.state().prefs.settings.baud, 921_600);
     h.get_by_label("921600 baud");
     let _ = SourceKind::Demo;
 }
@@ -491,4 +491,257 @@ fn long_files_page_through_the_whole_file() {
     });
     assert_eq!(h.state().app.capture.total.records, 1000);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn temp_settings(tag: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("mv-deck-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+#[test]
+fn settings_view_sets_the_shunt_and_saves_it() {
+    use egui::accesskit::Role;
+    let dir = temp_settings("prefs-ui");
+    let file = dir.join("settings.conf");
+    let mut h = harness();
+    h.state_mut().use_settings_file(Some(file.clone()), None);
+    h.get_by_label("Settings").click();
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Settings);
+    for label in [
+        "Apply correction",
+        "Keys and controls",
+        "921600 baud",
+        "Use",
+    ] {
+        on_screen(&h, label);
+    }
+    // A preset is saved at once.
+    h.get_by_label("10").click();
+    h.run_steps(2);
+    assert_eq!(
+        h.state().prefs.settings.correction.shunt_milliohm,
+        Some(10.0)
+    );
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(text.contains("shunt_milliohm = 10"), "{text}");
+    // Typing in the field is not taken as shortcuts: "o" would open the
+    // file browser and "5" would switch to Sources.
+    let field = h.get_all_by_role(Role::TextInput).next().unwrap();
+    field.click();
+    h.run_steps(1);
+    h.get_all_by_role(Role::TextInput)
+        .next()
+        .unwrap()
+        .type_text("2,5o");
+    h.run_steps(2);
+    assert!(!h.state().app.browser_open);
+    assert_eq!(h.state().app.view, View::Settings);
+    assert_eq!(h.state().prefs.shunt_text, "2,5o");
+    h.get_by_label("Set").click();
+    h.run_steps(2);
+    let err = h
+        .state()
+        .prefs
+        .error
+        .clone()
+        .expect("a bad value is reported");
+    assert!(err.contains("not a number"), "{err}");
+    assert_eq!(
+        h.state().prefs.settings.correction.shunt_milliohm,
+        Some(10.0)
+    );
+    h.state_mut().prefs.shunt_text = "2,5".into();
+    h.get_by_label("Set").click();
+    h.run_steps(2);
+    assert_eq!(
+        h.state().prefs.settings.correction.shunt_milliohm,
+        Some(2.5)
+    );
+    assert!(h.state().prefs.error.is_none());
+    // Baud chosen here is the one Sources uses, and survives a restart.
+    h.get_by_label("921600 baud").click();
+    h.run_steps(2);
+    let mut again = harness();
+    again
+        .state_mut()
+        .use_settings_file(Some(file.clone()), None);
+    let s = &again.state().prefs.settings;
+    assert_eq!(s.baud, 921_600);
+    assert_eq!(s.correction.shunt_milliohm, Some(2.5));
+    assert_eq!(again.state().live.correction.shunt_milliohm, Some(2.5));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn supply_correction_needs_a_real_reading_and_stays_within_limits() {
+    use crate::model::SettingsCommand as C;
+    let mut h = harness();
+    let shell = h.state_mut();
+    // No real reading: nothing to correct.
+    shell.settings_command(C::ApplyGain);
+    assert!(shell.prefs.error.is_some());
+    assert_eq!(shell.prefs.settings.correction.supply_gain, None);
+    // The controller reads 3.000 V and the meter 3.030 V.
+    shell.live.recorder.supply_raw = Some(3_000_000);
+    for _ in 0..3 {
+        shell.settings_command(C::StepReference(10));
+    }
+    assert_eq!(shell.prefs.reference_mv, Some(3_030));
+    shell.settings_command(C::ApplyGain);
+    let g = shell.prefs.settings.correction.supply_gain.unwrap();
+    assert!((g - 1.01).abs() < 1e-9, "{g}");
+    assert_eq!(shell.live.recorder.correction.supply_gain, Some(g));
+    // 20 % off is refused, and the saved gain is kept.
+    for _ in 0..6 {
+        shell.settings_command(C::StepReference(100));
+    }
+    shell.settings_command(C::ApplyGain);
+    assert!(shell.prefs.error.as_deref().unwrap().contains("±10 %"));
+    assert_eq!(shell.prefs.settings.correction.supply_gain, Some(g));
+    shell.settings_command(C::ResetGain);
+    assert_eq!(shell.prefs.settings.correction.supply_gain, None);
+    // A relative captures folder is refused; an absolute one is created.
+    shell.prefs.dir_text = "captures".into();
+    shell.settings_command(C::CapturesFromText);
+    assert!(shell.prefs.error.is_some());
+    let dir = temp_settings("prefs-dir").join("caps");
+    shell.prefs.dir_text = dir.display().to_string();
+    shell.settings_command(C::CapturesFromText);
+    assert!(dir.is_dir());
+    assert_eq!(shell.captures_root(), dir);
+    assert_eq!(shell.live.log_root, Some(dir.join("sessions")));
+    let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+}
+
+#[test]
+fn autostart_entry_is_written_and_removed() {
+    use crate::model::SettingsCommand as C;
+    let dir = temp_settings("prefs-auto");
+    let entry = dir.join("autostart").join("mv-deck.desktop");
+    let mut h = harness();
+    h.state_mut().use_settings_file(None, Some(entry.clone()));
+    h.state_mut().app.apply(Action::Show(View::Settings));
+    h.run_steps(2);
+    h.get_by_label("On").click();
+    h.run_steps(2);
+    let text = std::fs::read_to_string(&entry).unwrap();
+    assert!(text.contains("Exec=mv-deck --fullscreen"));
+    h.state_mut().settings_command(C::Autostart(false));
+    assert!(!entry.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A controller that sends uncalibrated bus and shunt voltage, as the ESP32
+/// firmware does, through a real pseudo-terminal.
+#[cfg(unix)]
+#[test]
+fn uncalibrated_controller_is_labelled_and_the_shunt_gives_current() {
+    use mv_deck::protocol::{Calibration, Device, Frame, Message, Quality, Unit};
+    use std::io::{BufRead, Write};
+    use std::process::{Command as Proc, Stdio};
+    let mut bytes = Vec::new();
+    let mut seq = 0u16;
+    let mut put = |ticks: u32, message: Message| {
+        bytes.extend(
+            Frame {
+                seq,
+                ticks,
+                message,
+            }
+            .encode(),
+        );
+        seq = seq.wrapping_add(1);
+    };
+    put(
+        0,
+        Message::Hello {
+            device: Device::RadioSensor,
+            hw_rev: 1,
+            firmware: [0, 1, 0],
+            boot_id: 7,
+            tick_hz: 1_000_000,
+            capabilities: 0b100,
+        },
+    );
+    for k in 1..800u32 {
+        let t = k * 100_000;
+        for (channel, value) in [(0, 3_300_000), (3, 4_000)] {
+            put(
+                t,
+                Message::Sample {
+                    channel,
+                    unit: Unit::Microvolt,
+                    quality: Quality::Valid,
+                    calibration: Calibration::Uncalibrated,
+                    value,
+                },
+            );
+        }
+        if k % 5 == 0 {
+            put(
+                t,
+                Message::Heartbeat {
+                    flags: 0,
+                    dropped: 0,
+                },
+            );
+        }
+    }
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../tools/ptyfeed.py");
+    let mut feeder = Proc::new("python3")
+        .arg(script)
+        .arg("4")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("python3 is needed for this test");
+    feeder.stdin.take().unwrap().write_all(&bytes).unwrap();
+    let mut path = String::new();
+    std::io::BufReader::new(feeder.stdout.take().unwrap())
+        .read_line(&mut path)
+        .unwrap();
+
+    let mut h = harness();
+    h.state_mut().live.log_root = None;
+    // 4 mV across 20 mΩ is 0.200 A.
+    h.state_mut()
+        .settings_command(crate::model::SettingsCommand::ShuntPreset(20));
+    let ctx = h.ctx.clone();
+    h.state_mut().start_source(
+        &ctx,
+        crate::live::SourceSpec::Serial {
+            path: path.trim().to_owned(),
+            baud: 115_200,
+        },
+    );
+    wait_for(&mut h, 3_000, |s| s.live.recorder.current.len() >= 20);
+    h.run_steps(2);
+    let rec = &h.state().live.recorder;
+    assert_eq!(rec.supply_cal, Some(Calibration::Uncalibrated));
+    assert_eq!(rec.current_cal, Some(Calibration::User));
+    assert_eq!(rec.current.last().unwrap().value, 200_000);
+    assert_eq!(rec.supply_raw, Some(3_300_000));
+    on_screen(&h, "supply uncalibrated");
+    on_screen(&h, "current user calibrated");
+    // The multimeter reads 3.333 V: a +1 % correction, labelled USER.
+    {
+        use crate::model::SettingsCommand as C;
+        let shell = h.state_mut();
+        shell.settings_command(C::StepReference(33));
+        shell.settings_command(C::ApplyGain);
+        assert!(shell.prefs.error.is_none(), "{:?}", shell.prefs.error);
+    }
+    let before = h.state().live.recorder.supply.len();
+    wait_for(&mut h, 3_000, |s| s.live.recorder.supply.len() > before + 3);
+    h.run_steps(2);
+    let rec = &h.state().live.recorder;
+    assert_eq!(rec.supply_cal, Some(Calibration::User));
+    assert_eq!(rec.supply.last().unwrap().value, 3_333_000);
+    on_screen(&h, "supply user calibrated");
+    h.state_mut().live.stop();
+    // Nothing reads the pty any more, so the feeder may block on a write.
+    let _ = feeder.kill();
+    let _ = feeder.wait();
 }

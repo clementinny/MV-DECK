@@ -37,8 +37,9 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 | Dashboard | The headline fault, three key numbers, the active source and honest link status. No device readings are shown until a controller is connected. |
 | Replay | Supply trace, one mark per expected report, the dip limit, the dip that leads the first miss, the selected record and window versus whole-file statistics. |
 | Compare | Capture A (before) against capture B (after): reports, misses, delivery, longest episode, lowest and median supply, dips and misses after a dip, with the change for each, both traces on one scale, and a careful verdict that never claims a cause from one pair. **Export report** saves a shareable SVG of A with no file names in it. |
-| Live | Rolling supply and load from the **simulated** controller, latest reading, 30 s statistics, session energy, link health counters and fault injection. |
-| Sources | Demo, CSV and simulated sources, recent load errors with line numbers, and the capability registry with what this build really provides. |
+| Live | Rolling supply and load from the simulator or a real controller, latest reading with a calibration label on every value, 30 s statistics, session energy, link health counters and, for the simulator, fault injection. |
+| Sources | Demo, CSV, simulated and serial sources, recent load errors with line numbers, and the capability registry with what this build really provides. |
+| Settings | Gear button or key 6. Supply calibration against a multimeter, shunt resistance for load current, serial speed, captures folder, start view and full screen at login. |
 
 Recorded misses are orange crossed squares and shaded bands. Intervals with no record at all are hatched and labelled *no record*. Shape and text carry the meaning, not colour alone.
 
@@ -73,6 +74,14 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 - **Save and replay** puts the aligned CSV in the same folder. A hardware session reopens as **RECORDED**.
 - **Open CSV…** also lists `link-NNNN.bin` files. Opening one decodes its whole session folder and shows it in Replay, labelled by its origin.
 
+**Settings and calibration.** Settings are saved the moment they change, to `$XDG_CONFIG_HOME/mv-deck/settings.conf` (or `~/.config/…`, `%APPDATA%\mv-deck\` on Windows). A bad or unknown line is skipped and counted; it never stops the app.
+- **Supply voltage:** with a real controller streaming, the view shows its reading before correction. Set the multimeter's reading with the ±0.01 V and ±0.10 V steps, which need no keyboard, and press **Apply correction**. The gain is limited to ±10 %; a bigger difference points at wiring, not calibration.
+- **Load current:** the ESP32 sends the voltage across the INA226 shunt (channel 3). Pick the resistor value, for example 10 for an R010 part, or type another. Until then the samples are counted and no current is shown.
+- **Labels:** every live value carries its state: UNCAL, FACTORY, USER or SYNTHETIC. Simulated values are never corrected.
+- **Start-up:** the first view, and **Full screen at login**, which writes or removes `~/.config/autostart/mv-deck.desktop` on Linux.
+
+![Settings view at 1024 × 600](screenshots/settings-1024x600.png)
+
 **Errors.** A failed load keeps the current capture on screen and reports the file, line and a hint. The app never replaces a failed source with demo data.
 
 ## Controls
@@ -87,9 +96,9 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 | Home, End | Start, end |
 | ↑ ↓ | Faster, slower (0.25× to 10× capture time) |
 | O | Open CSV |
-| 1 2 3 4 5 | Dashboard, Replay, Compare, Live, Sources |
+| 1 2 3 4 5 6 | Dashboard, Replay, Compare, Live, Sources, Settings |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
-| H | Help |
+| H | Help. Also **Keys and controls** in Settings. |
 | Tab | Focus controls. Arrows then move focus and Enter presses, like the five-way pad. |
 | Esc | Back: closes help or the picker, pauses, returns to the dashboard, leaves full screen |
 

@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.4, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.5, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -65,7 +65,9 @@ A receiver counts and ignores unknown types, so new types can be added without a
 
 **Units:** 1 µV, 2 µA, 3 µm, 4 m°C. Other codes are shown raw.
 
-**Channels** are numbered per controller. In wire version 1: channel 0 is the supply voltage (µV), channel 1 the load current (µA) and channel 2 the VL53L0X distance (µm). Receivers match both the channel and the unit, so a mismatched sample is never plotted as the wrong quantity.
+**Channels** are numbered per controller. In wire version 1: channel 0 is the supply voltage (µV), channel 1 the load current (µA), channel 2 the VL53L0X distance (µm) and channel 3 the voltage across the current shunt (µV, signed). Receivers match both the channel and the unit, so a mismatched sample is never plotted as the wrong quantity.
+
+A controller that cannot know its shunt resistance sends channel 3 instead of channel 1. The host turns it into current only after the user enters the resistance, and labels the result as user calibration. If a controller sends channel 1 itself, channel 3 is ignored, so current is never counted twice.
 
 **Quality:** 0 valid, 1 out of range, 2 sensor error, 3 not ready. Only valid values are plotted or used in calculations. A missing or invalid value is never treated as zero.
 
@@ -150,3 +152,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.2, wire 1 | 21 Dec 2026 | Transport decisions P-01 to P-04 and the panel HID mapping. No change on the wire. |
 | draft 0.3, wire 1 | 21 Dec 2026 | P-01 confirmed against the R76S wiki: UART6 on CON7 pins 4 and 6, `/dev/ttyS6`. Corrected the ESP32 direction to IO16 RX and IO17 TX, which matches the P03 nets. |
 | draft 0.4, wire 1 | 21 Dec 2026 | Capability bits, the DEGRADED heartbeat flag and log levels. The codec moved to the shared `no_std` crate. No change on the wire. |
+| draft 0.5, wire 1 | 21 Dec 2026 | Channel 3, shunt voltage in µV. A new channel number only: older receivers ignore it. |

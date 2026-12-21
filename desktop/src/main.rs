@@ -9,6 +9,7 @@ mod input;
 mod live;
 mod loader;
 mod model;
+mod settings;
 mod theme;
 mod ui;
 
@@ -24,7 +25,8 @@ const USAGE: &str =
 Opens the bundled synthetic demo, or the given capture.
   --fullscreen   start full screen (Esc on the dashboard or F11 leaves it)
   --size WxH     window size in logical pixels, default 1024x600
-  --view NAME    first view: dashboard, replay, live or sources
+  --view NAME    first view: dashboard, replay, compare, live, sources or settings
+                 (default: the start view chosen in Settings)
   --simulate     start the simulated controller stream and open Live
   --compare FILE open Compare with this capture as B
   --serial PORT  stream from a controller, e.g. /dev/ttyACM0, /dev/ttyS6@921600 or COM5";
@@ -33,7 +35,7 @@ struct Args {
     path: Option<PathBuf>,
     fullscreen: bool,
     size: [f32; 2],
-    view: model::View,
+    view: Option<model::View>,
     simulate: bool,
     serial: Option<live::SourceSpec>,
     compare: Option<PathBuf>,
@@ -44,7 +46,7 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
         path: None,
         fullscreen: false,
         size: [1024.0, 600.0],
-        view: model::View::Dashboard,
+        view: None,
         simulate: false,
         serial: None,
         compare: None,
@@ -55,16 +57,16 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
             Some("--fullscreen") => out.fullscreen = true,
             Some("--compare") => {
                 out.compare = Some(PathBuf::from(it.next().ok_or("--compare needs a file")?));
-                out.view = model::View::Compare;
+                out.view = Some(model::View::Compare);
             }
             Some("--serial") => {
                 let v = it.next().ok_or("--serial needs a port")?;
                 out.serial = Some(live::SourceSpec::parse_serial(&v.to_string_lossy())?);
-                out.view = model::View::Live;
+                out.view = Some(model::View::Live);
             }
             Some("--simulate") => {
                 out.simulate = true;
-                out.view = model::View::Live;
+                out.view = Some(model::View::Live);
             }
             Some("--size") => {
                 let v = it.next().ok_or("--size needs WIDTHxHEIGHT")?;
@@ -79,10 +81,14 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
             }
             Some("--view") => {
                 let v = it.next().ok_or("--view needs a name")?;
-                out.view = model::View::ALL
-                    .into_iter()
-                    .find(|x| x.title().eq_ignore_ascii_case(&v.to_string_lossy()))
-                    .ok_or("--view must be dashboard, replay, live or sources")?;
+                out.view = Some(
+                    model::View::ALL_WITH_SETTINGS
+                        .into_iter()
+                        .find(|x| x.title().eq_ignore_ascii_case(&v.to_string_lossy()))
+                        .ok_or(
+                            "--view must be dashboard, replay, compare, live, sources or settings",
+                        )?,
+                );
             }
             Some("-h" | "--help") => return Err(USAGE.into()),
             Some("--version") => return Err(format!("{PRODUCT} {}", env!("CARGO_PKG_VERSION"))),
@@ -132,6 +138,8 @@ fn main() -> ExitCode {
         options,
         Box::new(move |cc| {
             let mut shell = ui::Shell::new(&cc.egui_ctx, path, fullscreen);
+            shell.use_settings_file(settings::default_path(), settings::autostart_path());
+            let view = view.unwrap_or(shell.prefs.settings.start_view);
             shell.app.apply(model::Action::Show(view));
             if let Some(file) = compare {
                 shell.app.apply(model::Action::OpenCompare);
@@ -177,11 +185,19 @@ mod arg_tests {
         assert!(p(&["--size", "10x10"]).is_err());
         assert!(p(&["--bogus"]).is_err());
         assert!(p(&["a.csv", "b.csv"]).is_err());
-        assert_eq!(p(&["--view", "Replay"]).unwrap().view, model::View::Replay);
+        assert_eq!(
+            p(&["--view", "Replay"]).unwrap().view,
+            Some(model::View::Replay)
+        );
+        assert_eq!(
+            p(&["--view", "settings"]).unwrap().view,
+            Some(model::View::Settings)
+        );
+        assert_eq!(p(&[]).unwrap().view, None);
         assert!(p(&["--view", "nope"]).is_err());
         let a = p(&["--simulate"]).unwrap();
         assert!(a.simulate);
-        assert_eq!(a.view, model::View::Live);
+        assert_eq!(a.view, Some(model::View::Live));
         let a = p(&["--serial", "/dev/ttyACM0@921600"]).unwrap();
         assert_eq!(
             a.serial,
@@ -193,6 +209,6 @@ mod arg_tests {
         assert!(p(&["--serial"]).is_err());
         let a = p(&["--compare", "after.csv"]).unwrap();
         assert_eq!(a.compare, Some(PathBuf::from("after.csv")));
-        assert_eq!(a.view, model::View::Compare);
+        assert_eq!(a.view, Some(model::View::Compare));
     }
 }

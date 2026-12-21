@@ -313,15 +313,25 @@ pub enum View {
     Compare,
     Live,
     Sources,
+    Settings,
 }
 
 impl View {
+    /// The views with a tab. Settings opens from its own button.
     pub const ALL: [Self; 5] = [
         Self::Dashboard,
         Self::Replay,
         Self::Compare,
         Self::Live,
         Self::Sources,
+    ];
+    pub const ALL_WITH_SETTINGS: [Self; 6] = [
+        Self::Dashboard,
+        Self::Replay,
+        Self::Compare,
+        Self::Live,
+        Self::Sources,
+        Self::Settings,
     ];
 
     pub fn title(self) -> &'static str {
@@ -331,6 +341,7 @@ impl View {
             Self::Compare => "Compare",
             Self::Live => "Live",
             Self::Sources => "Sources",
+            Self::Settings => "Settings",
         }
     }
 }
@@ -373,6 +384,8 @@ pub enum Action {
     ExportReport,
     /// Show another page of a long file.
     Page(PageMove),
+    /// Change a setting; the shell owns and saves them.
+    Settings(SettingsCommand),
     /// Back or cancel: closes the topmost layer.
     Back,
 }
@@ -386,6 +399,30 @@ pub enum Effect {
     ExportReport,
     /// Read page `.0` of the main capture's file, cursor at `.1`.
     LoadPage(usize, PageCursor),
+    Settings(SettingsCommand),
+}
+
+/// Requests from the Settings view. Text fields are read from the view's
+/// own draft state, so every command stays `Copy`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettingsCommand {
+    /// Move the multimeter reference by this many mV.
+    StepReference(i32),
+    /// Set the supply gain so the latest raw reading matches the reference.
+    ApplyGain,
+    ResetGain,
+    /// Shunt resistance in whole mΩ.
+    ShuntPreset(u16),
+    /// Use the typed shunt resistance.
+    ShuntFromText,
+    ClearShunt,
+    SetBaud(u32),
+    SetStartView(View),
+    /// Use the typed captures folder.
+    CapturesFromText,
+    DefaultCaptures,
+    /// Create or remove the per-user autostart entry.
+    Autostart(bool),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -552,6 +589,7 @@ impl App {
                 return Effect::Live(LiveCommand::Toggle);
             }
             Action::Live(c) => return Effect::Live(c),
+            Action::Settings(c) => return Effect::Settings(c),
             Action::TogglePlay => self.toggle_play(),
             Action::StepBack => self.seek(cursor.saturating_sub(1)),
             Action::StepForward => self.seek(cursor + 1),

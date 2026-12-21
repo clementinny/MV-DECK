@@ -20,7 +20,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Home / End", "start / end"),
     ("↑ ↓", "speed"),
     ("O", "open CSV"),
-    ("1 … 5", "views"),
+    ("1 … 6", "views and settings"),
     ("F11", "full screen"),
     ("Tab", "focus controls"),
     ("H", "this help"),
@@ -62,8 +62,14 @@ impl Detents {
 
 /// Consume instrument keys for this frame. `focused` is whether a widget held
 /// keyboard focus at the end of the previous frame.
-pub fn keyboard(input: &mut InputState, focused: bool) -> Vec<Action> {
+///
+/// `typing` is whether a text field has keyboard focus: then no key is an
+/// instrument shortcut, so typing "o" or "5" stays in the field.
+pub fn keyboard(input: &mut InputState, focused: bool, typing: bool) -> Vec<Action> {
     let mut out = Vec::new();
+    if typing {
+        return out;
+    }
     let mut key = |k: Key, a: Action, out: &mut Vec<Action>| {
         while input.consume_key(Modifiers::NONE, k) {
             out.push(a);
@@ -97,6 +103,7 @@ pub fn keyboard(input: &mut InputState, focused: bool) -> Vec<Action> {
     key(Key::Num3, Action::Show(View::Compare), &mut out);
     key(Key::Num4, Action::Show(View::Live), &mut out);
     key(Key::Num5, Action::Show(View::Sources), &mut out);
+    key(Key::Num6, Action::Show(View::Settings), &mut out);
     if input.consume_key(Modifiers::COMMAND, Key::O) {
         out.push(Action::OpenBrowser);
     }
