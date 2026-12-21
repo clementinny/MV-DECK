@@ -1,18 +1,42 @@
-# MV-DECK ZERO · Installing on the NanoPi R76S
+# MV-DECK ZERO · First start on the NanoPi R76S
 
-How to get from a blank NanoPi R76S to MV-DECK ZERO running on the 7-inch screen. Nothing here has been tried on the board yet. Write down where reality differs and update this page.
+This is the guide for the day the boards arrive: from a blank NanoPi R76S to MV-DECK ZERO reading real controllers, in order. Nothing here has been tried on the board yet. Each step says what a good result looks like and what to send back if it does not happen. Write down where reality differs and update this page.
+
+## 0. What to have on the desk
+
+- NanoPi R76S, a 5 V / 3 A USB-C supply, and the 7-inch display with its touch cable.
+- A microSD card of 32 GB or more, preferably an A2 or "High Endurance" card. Not needed if the board has eMMC.
+- A USB keyboard for the first boot.
+- The RP2040-Zero and the ESP32 board, each with a USB data cable.
+- For UART6: a 0.5 mm, 8-pin FPC breakout for CON7, and a few jumper wires.
+- A multimeter, for the loopback test and the calibration.
 
 ## 1. Linux image
 
 Use the official FriendlyELEC **Ubuntu 24.04 LXQt desktop** image for the RK3576 (`rk3576-*-ubuntu-noble-lxqt-desktop-*`). The [wiki](https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R76S) describes it as an X11 desktop with hardware acceleration. The Mali-G52 GPU supports OpenGL ES 3.2, which MV-DECK ZERO uses.
 
-1. Write the image to a microSD card, for example with balenaEtcher or Raspberry Pi Imager on Windows, using the "custom image" option.
-2. Insert the card, connect HDMI, USB and power, and boot.
-3. On the eMMC variant you can later flash the eMMC instead with FriendlyELEC's eflasher image.
+1. Write the image to the microSD card, for example with balenaEtcher or Raspberry Pi Imager on Windows, using the "custom image" option.
+2. Insert the card, connect the display, keyboard and power, and boot.
+3. On the eMMC variant you can later move the system to the eMMC with FriendlyELEC's eflasher image.
 
-## 2. Install the package
+**Good:** the LXQt desktop appears and the touch screen moves the pointer. **If not:** send a photo of the screen.
 
-Each CI run builds `mv-deck_<version>_arm64.deb`. Download it from the run's **Artifacts** on GitHub (Actions → Design checks → latest run → `mv-deck-arm64`), copy it to the board and install it:
+## 2. Download the files
+
+Every CI run on GitHub publishes ready-made files. Open the repository, then **Actions → Design checks → the latest green run**, and download from **Artifacts**:
+
+| Artifact | Contains | For |
+| --- | --- | --- |
+| `mv-deck-arm64` | `mv-deck_<version>_arm64.deb` | the NanoPi |
+| `mv-deck-panel-uf2` | `mv-deck-panel.uf2` | the RP2040 panel controller |
+| `mv-deck-sensor-esp32` | `mv-deck-sensor-merged.bin`, `mv-deck-sensor.elf` | the ESP32 |
+| `mv-deck-amd64` | the same package for an x86-64 Linux PC | optional |
+
+Each artifact downloads as a `.zip`; unzip it first.
+
+## 3. Install the package
+
+Copy the `.deb` to the board, for example on a USB stick, and install it from a terminal:
 
 ```bash
 sudo apt install ./mv-deck_0.1.0_arm64.deb
@@ -22,11 +46,12 @@ sudo apt install ./mv-deck_0.1.0_arm64.deb
 
 **What it installs:**
 - `mv-deck`: the application, also listed in the menu as **MV-DECK ZERO**;
+- `mv-deck-doctor`: read-only checks of the board for MV-DECK ZERO (step 5);
 - `mv-deck-linkmon`: decodes a controller link on the terminal;
 - `mv-deck-simstream`: a synthetic stream for tests without hardware;
-- the menu entry, the icon, and a full-screen autostart entry that is not enabled until you copy it (step 5).
+- the menu entry, the icon and the autostart entry that Settings can switch on.
 
-## 3. Serial port access
+## 4. Serial port access
 
 Serial ports belong to the `dialout` group. Add your user once, then log out and back in:
 
@@ -34,32 +59,96 @@ Serial ports belong to the `dialout` group. Add your user once, then log out and
 sudo usermod -aG dialout $USER
 ```
 
-Without this, MV-DECK ZERO shows **HARDWARE · NO PORT** with the hint about `dialout`.
+Without this, MV-DECK ZERO shows **HARDWARE · NO PORT** with a hint about `dialout`.
 
-## 4. First checks
+## 5. Run the doctor
+
+Open a terminal **on the board's own desktop**, not over SSH, and run:
+
+```bash
+mv-deck-doctor
+```
+
+It checks the system, the display session, the GPU, memory, temperature, `dialout`, `/dev/ttyS6`, USB controllers, the touch screen and the app's folders. It prints one line per check, with an arrow and a hint wherever something needs action. It changes nothing; it only writes and removes one probe file in the captures folder. The report prints home folders as `~` and contains no user or host name.
+
+**Good:** only `OK` and `INFO` lines, except the ones for controllers you have not plugged in yet. **Always:** send the whole report. It answers most of the open hardware questions (HW-01, HW-02, HW-05) in one go.
+
+## 6. First run of the application
 
 1. Open **MV-DECK ZERO** from the menu. It should look like the screenshots in [desktop/README.md](../desktop/README.md), with the DEMO label.
-2. **Sources → Simulated live stream → Start**. The Live view should scroll smoothly. If it is slow, check that hardware acceleration is active: `glxinfo -B` should name the Mali GPU, not `llvmpipe`.
-3. Plug in the RP2040 panel controller. Press **Sources → Refresh**: `/dev/ttyACM0` should appear. Press **Connect**; the Live view should show HELLO and HEARTBEAT counts rising in **LINK**. This is bench check B1 in [firmware.md](firmware.md).
-4. For the ESP32 on UART6 (CON7 pins 4 and 6), check the port with a loopback first (B6), then connect `/dev/ttyS6`.
+2. **Sources → Simulated live stream → Start.** The Live view should scroll smoothly.
+3. Check that the GPU draws it, not the processor:
 
-The terminal tools work the same way:
+   ```bash
+   sudo apt install mesa-utils
+   glxinfo -B | grep -i renderer
+   ```
+
+   The renderer should name Mali or Panfrost, not `llvmpipe`.
+
+**Send:** a photo of the Live view, the `glxinfo` line, and whether the motion looks smooth.
+
+## 7. Panel controller (RP2040)
+
+1. Hold **BOOT** on the RP2040-Zero while plugging it into the NanoPi. A drive named `RPI-RP2` appears.
+2. Copy `mv-deck-panel.uf2` onto it. The board restarts by itself.
+3. Run `mv-deck-doctor` again: it should report `1209:0001 MV-DECK panel controller` and `/dev/ttyACM0 opens`.
+4. In MV-DECK ZERO: **Sources → Refresh → Connect** on `/dev/ttyACM0`. In Live, **LINK** should show HELLO and HEARTBEAT frames rising, with zero CRC errors.
+
+This is bench check B1 in [firmware.md](firmware.md#bench-checklist). Checks B2–B5 (keys, expander unplug, dial, joystick) follow once the panel is wired. **Send:** the doctor output and a photo of the LINK card.
+
+## 8. UART6 loopback, before connecting the ESP32
+
+UART6 is on CON7, the 0.5 mm FPC connector: pin 4 is TX and pin 6 is RX, at 3.3 V. Through the FPC breakout, join pins 4 and 6 with one wire, then:
 
 ```bash
-mv-deck-simstream 15 | mv-deck-linkmon -
-stty -F /dev/ttyS6 115200 raw -echo && mv-deck-linkmon /dev/ttyS6
+stty -F /dev/ttyS6 115200 raw -echo
+cat /dev/ttyS6 &
+echo hello-uart6 > /dev/ttyS6
 ```
 
-## 5. Start full screen at login (optional)
+`hello-uart6` must come back. Stop the reader with `kill %1`. This is check B6. **Never connect a 5 V signal to CON7.**
+
+## 9. Sensor controller (ESP32)
+
+**Flash it**, either way:
+- **From Windows, in Chrome or Edge:** open the Espressif web flasher at `https://espressif.github.io/esptool-js/`, connect the ESP32 over USB, and write `mv-deck-sensor-merged.bin` at address **0x0**.
+- **From the NanoPi:**
+
+  ```bash
+  sudo apt install python3-venv
+  python3 -m venv ~/esptool
+  ~/esptool/bin/pip install esptool
+  ~/esptool/bin/python -m esptool --chip esp32 write_flash 0x0 mv-deck-sensor-merged.bin
+  ```
+
+  Ubuntu 24.04 refuses `pip install` outside a virtual environment, hence the `venv`. The ESP32 appears as `/dev/ttyUSB0` or `/dev/ttyACM0`; add `--port` if esptool does not find it.
+
+**Wire it:** ESP32 IO17 (TX) to CON7 pin 6 (R76S RX), ESP32 IO16 (RX) to CON7 pin 4 (R76S TX), and ground to ground.
+
+**Watch it:**
 
 ```bash
-mkdir -p ~/.config/autostart
-cp /usr/share/mv-deck/mv-deck-autostart.desktop ~/.config/autostart/
+mv-deck-linkmon /dev/ttyS6
 ```
 
-The Linux desktop stays underneath. **Windowed**, **Quit**, F11 or Esc on the dashboard returns to it. Delete the file to stop autostart.
+HELLO, then a HEARTBEAT every 0.5 s, LOG lines naming the INA226 and the VL53L0X, and zero CRC and framing errors. That is check B7. Then connect it in the app: **Sources → Connect** on `/dev/ttyS6`. **Send:** the first 30 lines of `linkmon`.
 
-## 6. Small-screen comfort
+## 10. Calibration
+
+In MV-DECK ZERO, open **Settings** (the gear button, or key 6) while the ESP32 is streaming:
+
+1. **Supply voltage:** measure the same point with the multimeter, set its reading with the ±0.01 V and ±0.10 V buttons, and press **Apply correction**.
+2. **Load current:** pick the shunt resistor printed on the board, for example 10 for an R010 part.
+3. In Live, the labels should now read **USER** beside the corrected values.
+
+This is check B8. **Send:** the multimeter reading, the app's reading before and after, and the shunt value used.
+
+## 11. Start full screen at login
+
+**Settings → Start-up → Full screen at login → On.** It writes `~/.config/autostart/mv-deck.desktop`; **Off** removes it. The Linux desktop stays underneath. **Windowed**, **Quit**, F11 or Esc on the dashboard returns to it.
+
+## 12. Small-screen comfort
 
 At 1024 × 600 the LXQt panel and other applications are small for touch. In **Preferences → LXQt Settings → Appearance** raise the font size, and in the panel settings raise its height. MV-DECK ZERO itself is already laid out for this resolution.
 
@@ -67,8 +156,10 @@ At 1024 × 600 the LXQt panel and other applications are small for touch. In **P
 
 | What | Where |
 | --- | --- |
-| Session logs (raw bytes and receive times) | `~/.local/share/mv-deck/captures/sessions/` |
+| Settings | `~/.config/mv-deck/settings.conf` |
+| Session logs (raw bytes and receive times) | `~/.local/share/mv-deck/captures/sessions/`, or the folder chosen in Settings |
 | Saved CSV captures | the session folder they were recorded in |
+| Reports | `~/.local/share/mv-deck/captures/reports/` |
 | Program files | `/usr/bin/mv-deck*`, `/usr/share/mv-deck/` |
 
-Uninstall with `sudo apt remove mv-deck`. Your captures stay in your home folder.
+Uninstall with `sudo apt remove mv-deck`. Your settings and captures stay in your home folder.

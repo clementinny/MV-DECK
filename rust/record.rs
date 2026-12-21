@@ -508,6 +508,89 @@ mod tests {
         assert_eq!(scaled(i32::MAX, 2.0), i32::MAX);
     }
 
+    /// Random frames with valid CRCs, and random noise, through the whole
+    /// receive path with corrections on. Nothing may panic, and history
+    /// stays bounded.
+    #[test]
+    fn random_frames_never_panic() {
+        use crate::protocol::{cobs_encode, crc16};
+        let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let mut plotted = 0;
+        for _ in 0..200 {
+            let mut deframer = Deframer::default();
+            let mut session = Session::default();
+            let mut rec = Recorder::with_correction(Correction {
+                supply_gain: Some(1.05),
+                shunt_milliohm: Some(0.1),
+            });
+            rec.supply = Ring::new(64);
+            rec.current = Ring::new(64);
+            let mut host = 0u64;
+            for _ in 0..200 {
+                let mut wire = Vec::new();
+                if next() % 10 == 0 {
+                    // Plain noise, with delimiters.
+                    wire.extend((0..next() % 40).map(|_| next() as u8));
+                } else {
+                    // A valid frame around a random body: known and unknown
+                    // types, any channel, unit, quality and value.
+                    // Known types get their exact payload length most of the
+                    // time, so they decode and reach the session.
+                    let (kind, len) = [
+                        (0x01, 18),
+                        (0x02, 5),
+                        (0x10, 8),
+                        (0x10, 8),
+                        (0x10, 8),
+                        (0x11, 4),
+                        (0x21, 3),
+                        (0x30, 12),
+                        (0x7f, 6),
+                    ][next() as usize % 9];
+                    let len = if next() % 8 == 0 {
+                        (next() % 20) as usize
+                    } else {
+                        len
+                    };
+                    let mut body = vec![1u8, kind];
+                    body.extend((0..6 + len).map(|_| next() as u8));
+                    if kind == 0x10 && len == 8 {
+                        // Channels 0 to 3 and units 1 to 3, mostly
+                        // uncalibrated, so corrections are exercised.
+                        body[8] = (next() % 4) as u8;
+                        body[9] = (next() % 3 + 1) as u8;
+                        body[10] = 0;
+                        body[11] = (next() % 5) as u8;
+                    }
+                    if kind == 0x11 && len == 4 {
+                        body[9] = (next() % 2) as u8;
+                    }
+                    let crc = crc16(&body);
+                    body.extend(crc.to_le_bytes());
+                    cobs_encode(&body, &mut wire);
+                    wire.push(0);
+                }
+                host += next() % 200_000;
+                deframer.push(&wire, |r| {
+                    if let Ok(f) = r {
+                        session.frame(f, host, |e| rec.ingest(&e));
+                    }
+                });
+            }
+            assert!(session.stats.frames > 100, "the frames must decode");
+            assert!(rec.supply.len() <= 64 && rec.current.len() <= 64);
+            plotted += rec.supply.len() + rec.current.len();
+            let _ = rec.to_csv();
+        }
+        assert!(plotted > 100, "samples must reach the recorder: {plotted}");
+    }
+
     #[test]
     fn ring_is_bounded_and_counts_evictions() {
         let mut r = Ring::new(3);

@@ -8,8 +8,9 @@ use egui::{pos2, vec2, Align2, Rect, Ui, UiBuilder};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Status {
     Available,
-    /// Works against the simulated controller only.
-    Simulated,
+    /// Software and firmware are built and tested off the board; nothing
+    /// has run on the hardware yet.
+    Untested,
     Planned(&'static str),
 }
 
@@ -17,63 +18,75 @@ pub enum Status {
 pub const CAPABILITIES: &[(&str, &str, &str, Status)] = &[
     (
         "replay",
-        "Replay and fault timeline",
-        "Aligned CSV",
+        "Replay, compare and fault timeline",
+        "Aligned CSV and session logs",
         Status::Available,
     ),
     (
         "power",
-        "Power and DC meter",
-        "INA226, DC board · simulated stream in Live",
-        Status::Simulated,
+        "Supply, load current and energy",
+        "INA226 via ESP32 · calibration in Settings",
+        Status::Untested,
+    ),
+    (
+        "distance",
+        "Distance",
+        "VL53L0X via ESP32",
+        Status::Untested,
+    ),
+    (
+        "panel",
+        "Panel keys, dial and joystick",
+        "RP2040 · USB HID",
+        Status::Untested,
     ),
     (
         "serial",
         "Serial terminal and Classic CAN",
         "RP2040, SN65HVD230",
-        Status::Planned("M5"),
+        Status::Planned("planned"),
     ),
     (
         "spectrum",
         "Receive spectrum",
         "RTL-SDR",
-        Status::Planned("M5"),
+        Status::Planned("planned"),
     ),
     (
         "radio",
         "Radio link tests",
         "LoRa, CC1101, nRF24",
-        Status::Planned("M5"),
+        Status::Planned("planned"),
     ),
     (
         "signal",
         "Signal generator",
         "AD9833, MCP4725",
-        Status::Planned("M5"),
+        Status::Planned("planned"),
     ),
     (
         "motion",
-        "Distance, motion, climate",
-        "VL53L0X, MPU6500, TH06",
-        Status::Planned("M5"),
+        "Motion and climate",
+        "MPU6500, TH06",
+        Status::Planned("planned"),
     ),
     (
         "gps",
         "GPS and RTC",
         "MAX-M10S, DS3231",
-        Status::Planned("M5"),
+        Status::Planned("planned"),
     ),
     (
         "tags",
         "NFC, RFID and IR",
         "PN532, RDM6300, IR",
-        Status::Planned("M5"),
+        Status::Planned("planned"),
     ),
     (
         "camera",
         "Camera preview",
         "UVC, optional",
-        Status::Planned("M5"),
+        Status::Planned("planned"),
     ),
 ];
 
@@ -315,7 +328,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
         );
         let (text, color) = match status {
             Status::Available => ("AVAILABLE", MINT),
-            Status::Simulated => ("SIMULATED", AMBER),
+            Status::Untested => ("NOT ON HARDWARE YET", CYAN),
             Status::Planned(m) => (*m, FAINT),
         };
         chip(
@@ -342,6 +355,12 @@ mod tests {
             .map(|c| c.0)
             .collect();
         assert_eq!(ids, ["replay"]);
+        let untested: Vec<_> = CAPABILITIES
+            .iter()
+            .filter(|c| c.3 == Status::Untested)
+            .map(|c| c.0)
+            .collect();
+        assert_eq!(untested, ["power", "distance", "panel"]);
         let mut all: Vec<_> = CAPABILITIES.iter().map(|c| c.0).collect();
         all.sort_unstable();
         all.dedup();
