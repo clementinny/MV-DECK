@@ -46,20 +46,37 @@ impl Loader {
             .name("capture-loader".into())
             .spawn(move || {
                 let source = kind(path.clone());
-                let result = match File::open(&path) {
-                    Err(e) => Err(LoadError::open(&source, &e)),
-                    Ok(file) => Capture::read(
-                        source,
-                        BufReader::with_capacity(64 * 1024, file),
-                        |records| {
-                            let _ = tx.send(Event::Progress {
-                                generation,
-                                records,
-                            });
-                            wake();
-                            current.load(Ordering::Relaxed) == generation
-                        },
-                    ),
+                let result = if crate::model::is_session_log(&path) {
+                    // Decode the whole session folder, then read the
+                    // aligned CSV it produces like any other capture.
+                    let dir = path.parent().map(PathBuf::from).unwrap_or_default();
+                    match mv_deck::rawlog::session_csv(&dir) {
+                        Err(e) => Err(LoadError::open(&source, &e)),
+                        Ok((None, _)) => Err(LoadError {
+                            source: source.label(),
+                            kind: crate::model::LoadErrorKind::Open(
+                                "the session has fewer than two reports with a supply reading"
+                                    .into(),
+                            ),
+                        }),
+                        Ok((Some((csv, _)), _)) => Capture::read(source, csv.as_bytes(), |_| true),
+                    }
+                } else {
+                    match File::open(&path) {
+                        Err(e) => Err(LoadError::open(&source, &e)),
+                        Ok(file) => Capture::read(
+                            source,
+                            BufReader::with_capacity(64 * 1024, file),
+                            |records| {
+                                let _ = tx.send(Event::Progress {
+                                    generation,
+                                    records,
+                                });
+                                wake();
+                                current.load(Ordering::Relaxed) == generation
+                            },
+                        ),
+                    }
                 };
                 let _ = tx.send(Event::Done {
                     generation,

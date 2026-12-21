@@ -1,5 +1,6 @@
 //! The application shell: top bar, views, overlays and the frame loop.
 pub mod chart;
+pub mod compare;
 pub mod dashboard;
 pub mod live_view;
 pub mod replay;
@@ -64,7 +65,8 @@ impl Shell {
     }
 
     pub fn load(&mut self, path: PathBuf) {
-        self.load_as(path, SourceKind::Imported);
+        let kind = crate::model::kind_for(&path);
+        self.load_as(path, kind);
     }
 
     fn load_as(&mut self, path: PathBuf, kind: fn(PathBuf) -> SourceKind) {
@@ -83,6 +85,7 @@ impl Shell {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(on))
             }
             Effect::Live(c) => self.live_command(ctx, c),
+            Effect::ExportReport => self.export_report(),
             Effect::None => {}
         }
         if a == Action::LoadDemo {
@@ -141,6 +144,37 @@ impl Shell {
         let wake = ctx.clone();
         self.live.start(move || wake.request_repaint());
         self.app.apply(Action::Show(View::Live));
+    }
+
+    /// Write a shareable SVG of the main capture with the same renderer as
+    /// the command-line tool. Only numbers and fixed labels go in.
+    fn export_report(&mut self) {
+        use mv_deck::plot::{render_labeled, Label};
+        let c = &self.app.capture;
+        let window = mv_deck::Window::from_tail(&c.samples, c.total.records as usize);
+        let label = match c.source {
+            SourceKind::Demo | SourceKind::Simulated(_) => Label::Synthetic,
+            SourceKind::Imported(_) => Label::Csv,
+            SourceKind::Recorded(_) => Label::Recorded,
+        };
+        let mut svg = Vec::new();
+        if let Err(e) = render_labeled(&mut svg, &window, label) {
+            self.app.notify(format!("Could not draw the report: {e}"));
+            return;
+        }
+        let dir = crate::live::captures_dir().join("reports");
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let path = dir.join(format!("report-{secs}.svg"));
+        match std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, svg)) {
+            Ok(()) => self
+                .app
+                .notify(format!("Report saved to {}", path.display())),
+            Err(e) => self
+                .app
+                .notify(format!("Could not save {}: {e}", path.display())),
+        }
     }
 
     /// Save the recorded history as an aligned CSV, next to the raw log
@@ -260,6 +294,7 @@ impl Shell {
             View::Dashboard => dashboard::show(ui, content, &self.app),
             View::Replay => replay::show(ui, content, &self.app, &mut self.detents),
             View::Live => live_view::show(ui, content, &self.live),
+            View::Compare => compare::show(ui, content, &self.app),
             View::Sources => sources::show(ui, content, &self.app, &self.ports, self.baud),
         });
         self.notice(ui, full);
@@ -302,7 +337,7 @@ impl Shell {
 
         let tabs = Rect::from_min_max(
             pos2(name.right() + 66.0, bar.top() + 5.0),
-            pos2(bar.left() + 640.0, bar.bottom() - 5.0),
+            pos2(bar.left() + 700.0, bar.bottom() - 5.0),
         );
         let mut tu = ui.new_child(
             UiBuilder::new()
@@ -311,7 +346,7 @@ impl Shell {
         );
         tu.spacing_mut().item_spacing.x = 4.0;
         for (k, v) in View::ALL.iter().enumerate() {
-            let r = widgets::toggle(&mut tu, v.title(), self.app.view == *v, vec2(92.0, TOUCH))
+            let r = widgets::toggle(&mut tu, v.title(), self.app.view == *v, vec2(84.0, TOUCH))
                 .on_hover_text(format!("Key {}", k + 1));
             if r.clicked() {
                 actions.push(Action::Show(*v));
@@ -347,9 +382,11 @@ impl Shell {
         {
             actions.push(Action::ToggleFullscreen);
         }
-        if button(&mut ru, "Keys", Tone::Quiet, vec2(70.0, TOUCH))
-            .on_hover_text("Controls and shortcuts (H)")
-            .clicked()
+        // Full screen keeps room for the source badge; H still opens help.
+        if !self.app.fullscreen
+            && button(&mut ru, "Keys", Tone::Quiet, vec2(70.0, TOUCH))
+                .on_hover_text("Controls and shortcuts (H)")
+                .clicked()
         {
             actions.push(Action::ToggleHelp);
         }
@@ -387,23 +424,26 @@ impl Shell {
             }
         };
         // Shorten the file name until the badge fits beside the tabs.
-        let mut keep = name.chars().count();
-        let label = loop {
-            let l = if keep == name.chars().count() {
-                format!("{prefix}{name}")
-            } else {
-                format!("{prefix}{}", truncate(&name, keep.max(2)))
-            };
+        // Shorten the file name until the badge fits beside the tabs; at
+        // worst show only the kind of source, which must always be visible.
+        let fits = |l: &str| {
             let w = ui
                 .painter()
-                .layout_no_wrap(l.clone(), strong(12.0), AMBER)
+                .layout_no_wrap(l.to_owned(), strong(12.0), AMBER)
                 .size()
                 .x
                 + 20.0;
-            if anchor.x - w >= tabs_end || keep <= 4 {
-                break l;
-            }
-            keep -= 1;
+            anchor.x - w >= tabs_end
+        };
+        let full = format!("{prefix}{name}");
+        let label = if name.is_empty() || fits(&full) {
+            full
+        } else {
+            (2..name.chars().count())
+                .rev()
+                .map(|keep| format!("{prefix}{}", truncate(&name, keep)))
+                .find(|l| fits(l))
+                .unwrap_or_else(|| prefix.trim_end_matches(" · ").to_owned())
         };
         let r = chip(ui, anchor, Align2::RIGHT_CENTER, &label, AMBER, filled);
         widgets::announce(ui, r, "source-badge", &label);

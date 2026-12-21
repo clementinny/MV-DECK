@@ -232,6 +232,20 @@ impl Window {
         self.iter().filter(|s| !s.received).count()
     }
 
+    /// Rebuild a window from its retained tail and the total count, as if
+    /// `total` records had been pushed. At most [`CAPACITY`] are used.
+    pub fn from_tail(tail: &[Sample], total: usize) -> Self {
+        let tail = &tail[tail.len().saturating_sub(CAPACITY)..];
+        let mut w = Self {
+            seen: total.max(tail.len()) - tail.len(),
+            ..Self::default()
+        };
+        for s in tail {
+            w.push(*s);
+        }
+        w
+    }
+
     /// Read a whole capture, keeping the newest [`CAPACITY`] records.
     pub fn read(input: impl BufRead) -> Result<Self, ParseError> {
         let mut window = Self::default();
@@ -382,6 +396,21 @@ mod tests {
         let w = Window::read(&b"ms,mv,received\r\n0,1,1\r\n5,2,0"[..]).unwrap();
         assert_eq!(w.seen(), 2);
         assert_eq!(w.missed(), 1);
+    }
+
+    #[test]
+    fn window_rebuilt_from_tail_keeps_order_and_total() {
+        let mut data = String::from("ms,mv,received\n");
+        for i in 0..600 {
+            data.push_str(&format!("{i},{},1\n", 3000 + i));
+        }
+        let w = Window::read(data.as_bytes()).unwrap();
+        let tail: Vec<Sample> = w.iter().copied().collect();
+        let r = Window::from_tail(&tail, 600);
+        assert_eq!(r.seen(), 600);
+        assert_eq!(r.iter().copied().collect::<Vec<_>>(), tail);
+        let short = Window::from_tail(&tail[..3], 3);
+        assert_eq!((short.seen(), short.len()), (3, 3));
     }
 
     #[test]

@@ -23,6 +23,7 @@ cargo run --release -- --simulate
 cargo run --release -- --serial /dev/ttyACM0          # a real controller
 cargo run --release -- --serial /dev/ttyS6@921600     # ESP32 on the R76S UART6
 cargo run --release -- --serial COM5                  # Windows
+cargo run --release -- --compare after.csv            # demo as A, after.csv as B
 ```
 
 `mv-deck --help` lists the options. A capture can also be dropped onto the window or opened with **Open CSV…**, which uses a built-in touch-friendly picker. The CSV contract is the same one the [CLI](../rust/README.md#replay-a-capture) reads.
@@ -35,6 +36,7 @@ cargo run --release -- --serial COM5                  # Windows
 | --- | --- |
 | Dashboard | The headline fault, three key numbers, the active source and honest link status. No device readings are shown until a controller is connected. |
 | Replay | Supply trace, one mark per expected report, the dip limit, the dip that leads the first miss, the selected record and window versus whole-file statistics. |
+| Compare | Capture A (before) against capture B (after): reports, misses, delivery, longest episode, lowest and median supply, dips and misses after a dip, with the change for each, both traces on one scale, and a careful verdict that never claims a cause from one pair. **Export report** saves a shareable SVG of A with no file names in it. |
 | Live | Rolling supply and load from the **simulated** controller, latest reading, 30 s statistics, session energy, link health counters and fault injection. |
 | Sources | Demo, CSV and simulated sources, recent load errors with line numbers, and the capability registry with what this build really provides. |
 
@@ -53,6 +55,8 @@ Recorded misses are orange crossed squares and shaded bands. Intervals with no r
 
 ![Live view with the simulated controller](screenshots/live-1024x600.png)
 
+![Compare view: the synthetic demo against a steady repeat](screenshots/compare-1024x600.png)
+
 **Real controllers.** *Sources* lists the serial ports the system reports, each with **Connect**, plus **Refresh** and a 115 200 / 921 600 baud toggle.
 - **Same path as the simulator:** a serial port feeds the same bounded queue, decoder and Live view.
 - **Lost port:** the reader reopens it every second and counts reconnects. While it is closed, the badge reads **HARDWARE · NO PORT** and the bar shows the error, for example *board not plugged in*, or on Linux a missing `dialout` group membership. Nothing is shown as current while no data arrives.
@@ -63,6 +67,7 @@ Recorded misses are orange crossed squares and shaded bands. Intervals with no r
 - **Limits:** segments rotate at 8 MiB, with at most 32 per session.
 - **Writing:** the writer has its own thread and queue. Chunks it could not keep up with are counted, not hidden.
 - **Save and replay** puts the aligned CSV in the same folder. A hardware session reopens as **RECORDED**.
+- **Open CSV…** also lists `link-NNNN.bin` files. Opening one decodes its whole session folder and shows it in Replay, labelled by its origin.
 
 **Errors.** A failed load keeps the current capture on screen and reports the file, line and a hint. The app never replaces a failed source with demo data.
 
@@ -78,7 +83,7 @@ Recorded misses are orange crossed squares and shaded bands. Intervals with no r
 | Home, End | Start, end |
 | ↑ ↓ | Faster, slower (0.25× to 10× capture time) |
 | O | Open CSV |
-| 1 2 3 4 | Dashboard, Replay, Live, Sources |
+| 1 2 3 4 5 | Dashboard, Replay, Compare, Live, Sources |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
 | H | Help |
 | Tab | Focus controls. Arrows then move focus and Enter presses, like the five-way pad. |

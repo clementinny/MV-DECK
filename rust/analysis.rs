@@ -211,6 +211,90 @@ impl Analysis {
     }
 }
 
+/// Figures for comparing two captures, for example before and after a
+/// repair. All come from the loaded window.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Metrics {
+    pub records: usize,
+    pub missed: usize,
+    /// Fraction of expected reports that arrived, 0..=1.
+    pub delivery: f64,
+    pub miss_runs: usize,
+    pub longest_run: usize,
+    pub min_mv: u16,
+    pub median_mv: u16,
+    pub dips: usize,
+    /// Miss runs with a supply dip in progress when they started.
+    pub runs_led_by_dip: usize,
+    pub span_ms: u32,
+}
+
+impl Metrics {
+    pub fn new(samples: &[Sample], a: &Analysis) -> Option<Self> {
+        let first = samples.first()?;
+        let last = samples.last()?;
+        let missed = samples.iter().filter(|s| !s.received).count();
+        Some(Self {
+            records: samples.len(),
+            missed,
+            delivery: (samples.len() - missed) as f64 / samples.len() as f64,
+            miss_runs: a.runs.len(),
+            longest_run: a.runs.iter().map(MissRun::len).max().unwrap_or(0),
+            min_mv: samples.iter().map(|s| s.mv).min().unwrap_or(0),
+            median_mv: a.baseline_mv.unwrap_or(0),
+            dips: a.dips.len(),
+            runs_led_by_dip: a
+                .runs
+                .iter()
+                .filter(|r| dip_leading(&a.dips, r).is_some())
+                .count(),
+            span_ms: last.ms - first.ms,
+        })
+    }
+}
+
+/// A careful one-line reading of two captures. It describes what changed
+/// and never claims a cause from a single pair of runs.
+pub fn compare_verdict(before: &Metrics, after: &Metrics) -> String {
+    let rate = |m: &Metrics| m.missed as f64 / m.records.max(1) as f64;
+    let (b, a) = (rate(before), rate(after));
+    let change = if after.missed == 0 && before.missed > 0 {
+        "No misses after, against ".to_owned()
+            + &plural(before.missed, "miss", "misses")
+            + " before."
+    } else if before.missed == 0 && after.missed == 0 {
+        "Neither capture recorded a miss.".to_owned()
+    } else if a < b * 0.5 {
+        format!(
+            "Miss rate fell from {:.1} % to {:.1} %.",
+            b * 100.0,
+            a * 100.0
+        )
+    } else if a > b * 1.5 && after.missed > before.missed {
+        format!(
+            "Miss rate rose from {:.1} % to {:.1} %.",
+            b * 100.0,
+            a * 100.0
+        )
+    } else {
+        format!(
+            "Miss rate about the same: {:.1} % and {:.1} %.",
+            b * 100.0,
+            a * 100.0
+        )
+    };
+    let dips = match (before.runs_led_by_dip, after.runs_led_by_dip) {
+        (x, 0) if x > 0 => " No miss followed a supply dip after.",
+        (0, y) if y > 0 => " After, a supply dip preceded a miss.",
+        _ => "",
+    };
+    format!("{change}{dips} One pair of captures shows a change, not its cause; repeat both conditions before concluding.")
+}
+
+fn plural(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -315,6 +399,44 @@ mod tests {
         assert_eq!(a.lead_for(1).map(|(d, ms)| (d.start_ms, ms)), Some((3, 1)));
         assert_eq!(a.lead_for(9), None);
         assert_eq!(Analysis::new(&s[..1], DIP_THRESHOLD_MV).run_for(0), None);
+    }
+
+    #[test]
+    fn metrics_and_verdict_for_a_repair() {
+        let before = demo();
+        let ab = Analysis::new(&before, DIP_THRESHOLD_MV);
+        let mb = Metrics::new(&before, &ab).unwrap();
+        assert_eq!(
+            (mb.records, mb.missed, mb.miss_runs, mb.longest_run),
+            (31, 4, 1, 4)
+        );
+        assert_eq!(
+            (mb.min_mv, mb.median_mv, mb.dips, mb.runs_led_by_dip),
+            (2810, 3300, 1, 1)
+        );
+        assert_eq!(mb.span_ms, 3000);
+        let after: Vec<Sample> = before
+            .iter()
+            .map(|s| Sample {
+                mv: 3300,
+                received: true,
+                ..*s
+            })
+            .collect();
+        let ma = Metrics::new(&after, &Analysis::new(&after, DIP_THRESHOLD_MV)).unwrap();
+        assert_eq!(ma.delivery, 1.0);
+        let v = compare_verdict(&mb, &ma);
+        assert!(
+            v.starts_with("No misses after, against 4 misses before."),
+            "{v}"
+        );
+        assert!(v.contains("No miss followed a supply dip after."));
+        assert!(v.contains("not its cause"));
+        let same = compare_verdict(&mb, &mb);
+        assert!(same.starts_with("Miss rate about the same"), "{same}");
+        assert!(compare_verdict(&ma, &mb).starts_with("Miss rate rose"));
+        assert!(compare_verdict(&ma, &ma).starts_with("Neither capture"));
+        assert!(Metrics::new(&[], &Analysis::new(&[], DIP_THRESHOLD_MV)).is_none());
     }
 
     #[test]
