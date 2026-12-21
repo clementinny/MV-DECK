@@ -39,13 +39,24 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
     u.spacing_mut().item_spacing.x = 6.0;
+    let hw = s.source.origin() == Origin::Hardware;
+    if toggle(&mut u, "Synthetic", !hw, vec2(104.0, TOUCH)).clicked() {
+        out.push(Action::Device(Dev::UseReceiver(false)));
+    }
+    if toggle(&mut u, "RTL-SDR", hw, vec2(96.0, TOUCH))
+        .on_hover_text("Use an RTL-SDR receiver through librtlsdr")
+        .clicked()
+    {
+        out.push(Action::Device(Dev::UseReceiver(true)));
+    }
+    u.add_space(10.0);
     let center = s.source.center_hz();
     for (k, f) in SYNTHETIC_PRESETS.iter().enumerate() {
         if toggle(
             &mut u,
             &format!("{:.2} MHz", *f as f64 / 1e6),
             center == *f,
-            vec2(118.0, TOUCH),
+            vec2(112.0, TOUCH),
         )
         .clicked()
         {
@@ -57,16 +68,16 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
         &mut u,
         if s.paused { "Run" } else { "Pause" },
         widgets::Tone::Normal,
-        vec2(90.0, TOUCH),
+        vec2(76.0, TOUCH),
     )
     .clicked()
     {
         out.push(Action::Device(Dev::PauseSpectrum));
     }
-    if toggle(&mut u, "Peak hold", s.hold, vec2(110.0, TOUCH)).clicked() {
+    if toggle(&mut u, "Peak hold", s.hold, vec2(104.0, TOUCH)).clicked() {
         out.push(Action::Device(Dev::PeakHold));
     }
-    if widgets::button(&mut u, "Clear", widgets::Tone::Quiet, vec2(80.0, TOUCH)).clicked() {
+    if widgets::button(&mut u, "Clear", widgets::Tone::Quiet, vec2(70.0, TOUCH)).clicked() {
         out.push(Action::Device(Dev::ClearPeak));
     }
 
@@ -212,15 +223,32 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
         body(11.0),
         FAINT,
     );
-    if synthetic {
-        ui.painter().text(
-            b.left_bottom(),
-            Align2::LEFT_BOTTOM,
-            "Synthetic source: made-up carrier, FSK bursts and a chirp over a noise floor. An RTL-SDR backend is not written yet.",
-            body(12.0),
+    let (note, color) = if let Some(e) = &s.receiver_error {
+        (
+            format!("RTL-SDR not available: {e}. Showing synthetic data."),
+            ORANGE,
+        )
+    } else if let Some(e) = s.source.error() {
+        (format!("{}: {e}", s.source.describe()), ORANGE)
+    } else if synthetic {
+        (
+            "Synthetic source: made-up carrier, FSK bursts and a chirp over a noise floor. Choose RTL-SDR for a real receiver.".to_owned(),
             AMBER,
-        );
-    }
+        )
+    } else {
+        (
+            format!("{} · automatic gain · levels in dB relative to the receiver's full scale, uncalibrated", s.source.describe()),
+            MUTED,
+        )
+    };
+    let r = ui.painter().text(
+        b.left_bottom(),
+        Align2::LEFT_BOTTOM,
+        &note,
+        body(12.0),
+        color,
+    );
+    widgets::announce(ui, r, "spectrum-note", &note);
     out
 }
 

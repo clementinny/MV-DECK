@@ -87,6 +87,8 @@ pub struct SpectrumState {
     pub texture: Option<egui::TextureHandle>,
     pub dirty: bool,
     pub sweeps: u64,
+    /// Why the receiver could not be used, shown in the view.
+    pub receiver_error: Option<String>,
 }
 
 impl Default for SpectrumState {
@@ -102,6 +104,7 @@ impl Default for SpectrumState {
             texture: None,
             dirty: false,
             sweeps: 0,
+            receiver_error: None,
         }
     }
 }
@@ -125,9 +128,13 @@ impl SpectrumState {
             now.duration_since(t).min(Duration::from_secs(1))
         });
         self.last = Some(now);
-        let sweep = self.source.sweep(dt.as_micros() as u64);
-        self.push(sweep);
-        true
+        match self.source.sweep(dt.as_micros() as u64) {
+            Some(sweep) => {
+                self.push(sweep);
+                true
+            }
+            None => false,
+        }
     }
 
     pub fn push(&mut self, s: Sweep) {
@@ -318,6 +325,27 @@ impl Shell {
                 }
             }
             DeviceCommand::PauseSpectrum => self.spectrum.paused = !self.spectrum.paused,
+            DeviceCommand::UseReceiver(true) => {
+                let center = self.spectrum.source.center_hz();
+                match crate::sdr::ReceiverSpectrum::open_rtlsdr(center) {
+                    Ok(r) => {
+                        self.spectrum.source = Box::new(r);
+                        self.spectrum.receiver_error = None;
+                        self.spectrum.clear();
+                    }
+                    Err(e) => self.spectrum.receiver_error = Some(e),
+                }
+            }
+            DeviceCommand::UseReceiver(false) => {
+                if self.spectrum.source.origin() != mv_deck::hal::Origin::Simulated {
+                    let center = self.spectrum.source.center_hz();
+                    let mut synthetic = SyntheticSpectrum::new(7);
+                    let _ = synthetic.tune(center);
+                    self.spectrum.source = Box::new(synthetic);
+                    self.spectrum.clear();
+                }
+                self.spectrum.receiver_error = None;
+            }
             DeviceCommand::PeakHold => {
                 self.spectrum.hold = !self.spectrum.hold;
                 if !self.spectrum.hold {
@@ -338,7 +366,7 @@ mod tests {
     fn spectrum_history_is_bounded_and_peak_holds() {
         let mut s = SpectrumState::default();
         for _ in 0..(WATERFALL_ROWS + 30) {
-            let sweep = s.source.sweep(100_000);
+            let sweep = s.source.sweep(100_000).unwrap();
             s.push(sweep);
         }
         assert_eq!(s.rows.len(), WATERFALL_ROWS);

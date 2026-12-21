@@ -1251,3 +1251,25 @@ fn sessions_log_what_was_sent_and_play_back_read_only() {
     h.state_mut().live.stop();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Choosing the RTL-SDR without a receiver keeps the synthetic source and
+/// says why; it never pretends.
+#[test]
+fn spectrum_without_a_receiver_says_why_and_stays_synthetic() {
+    let mut h = home_harness();
+    h.key_press(Key::Num0);
+    h.run_steps(2);
+    h.get_by_label("RTL-SDR").click();
+    h.run_steps(2);
+    let s = &h.state().spectrum;
+    if s.source.origin() == mv_deck::hal::Origin::Hardware {
+        return; // A receiver is plugged into this machine.
+    }
+    let e = s.receiver_error.clone().expect("the reason is kept");
+    assert!(e.contains("librtlsdr") || e.contains("no RTL-SDR"), "{e}");
+    h.get_by_label_contains("RTL-SDR not available");
+    h.get_by_label_contains("SYNTHETIC SPECTRUM");
+    h.get_by_label("Synthetic").click();
+    h.run_steps(2);
+    assert!(h.state().spectrum.receiver_error.is_none());
+}

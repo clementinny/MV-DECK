@@ -668,8 +668,13 @@ pub trait SpectrumSource: Send {
     /// available.
     fn tune(&mut self, center_hz: u64) -> Result<(), String>;
     fn center_hz(&self) -> u64;
-    /// Produce the sweep `dt_us` after the previous one.
-    fn sweep(&mut self, dt_us: u64) -> Sweep;
+    /// The newest sweep, `dt_us` after the previous call. A receiver that
+    /// has nothing new yet returns `None`.
+    fn sweep(&mut self, dt_us: u64) -> Option<Sweep>;
+    /// A problem the source ran into since it started, if any.
+    fn error(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Synthetic spectrum: a noise floor and a few made-up signals. Exists so
@@ -746,7 +751,7 @@ impl SpectrumSource for SyntheticSpectrum {
         self.center_hz
     }
 
-    fn sweep(&mut self, dt_us: u64) -> Sweep {
+    fn sweep(&mut self, dt_us: u64) -> Option<Sweep> {
         self.t_us += dt_us;
         let n = self.bins;
         let hz_per_bin = self.span_hz as f32 / n as f32;
@@ -776,11 +781,11 @@ impl SpectrumSource for SyntheticSpectrum {
             let f = -180_000.0 - 62_500.0 + 125_000.0 * (phase / 0.4);
             add_power(&mut db, to_bin(f), 6.0, -70.0);
         }
-        Sweep {
+        Some(Sweep {
             center_hz: self.center_hz,
             span_hz: self.span_hz,
             db,
-        }
+        })
     }
 }
 
@@ -1037,7 +1042,7 @@ mod tests {
     fn synthetic_spectrum_is_bounded_and_tunes_only_its_presets() {
         let mut s = SyntheticSpectrum::new(1);
         assert_eq!(s.origin(), Origin::Simulated);
-        let w = s.sweep(100_000);
+        let w = s.sweep(100_000).unwrap();
         assert_eq!(w.db.len(), 512);
         assert!(w
             .db
@@ -1049,7 +1054,7 @@ mod tests {
         let i = w.db.iter().position(|v| *v == peak).unwrap();
         assert!((w.bin_hz(i) - (433_920_000.0 - 420_000.0)).abs() < 8_000.0);
         assert!(s.tune(868_300_000).is_ok());
-        assert_eq!(s.sweep(100_000).center_hz, 868_300_000);
+        assert_eq!(s.sweep(100_000).unwrap().center_hz, 868_300_000);
         assert!(s.tune(100_000_000).is_err());
         assert_eq!(s.center_hz(), 868_300_000);
     }

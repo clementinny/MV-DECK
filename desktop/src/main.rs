@@ -9,6 +9,7 @@ mod input;
 mod live;
 mod loader;
 mod model;
+mod sdr;
 mod settings;
 mod theme;
 mod ui;

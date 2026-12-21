@@ -493,6 +493,8 @@ pub enum DeviceCommand {
     /// Retune the spectrum source to preset n.
     Tune(usize),
     PauseSpectrum,
+    /// Switch the spectrum to the RTL-SDR (true) or the synthetic source.
+    UseReceiver(bool),
     PeakHold,
     ClearPeak,
     /// Run the computer checks again.

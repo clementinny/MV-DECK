@@ -802,6 +802,14 @@ impl Shell {
             return None;
         }
         if v == View::Spectrum {
+            if self.spectrum.source.origin() == mv_deck::hal::Origin::Hardware {
+                return Some((
+                    "RTL-SDR · ".into(),
+                    self.spectrum.source.describe(),
+                    false,
+                    "RTL-SDR".into(),
+                ));
+            }
             let s = "SYNTHETIC SPECTRUM".to_owned();
             return Some((s.clone(), String::new(), true, "SYNTHETIC".into()));
         }
@@ -917,7 +925,13 @@ impl Shell {
                         .map(|x| format!("{:.1} °C", f64::from(x) / 1000.0));
                     st(origin, if sim { AMBER } else { MINT }, t)
                 }
-                View::Spectrum => st("SYNTHETIC", AMBER, None),
+                View::Spectrum => {
+                    if self.spectrum.source.origin() == mv_deck::hal::Origin::Hardware {
+                        st("RTL-SDR", MINT, None)
+                    } else {
+                        st("SYNTHETIC", AMBER, None)
+                    }
+                }
                 View::Diagnostics => {
                     if self.diag.at.is_none() {
                         return st("THIS COMPUTER", MUTED, None);
