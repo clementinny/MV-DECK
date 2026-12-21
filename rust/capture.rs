@@ -103,6 +103,12 @@ pub struct Reader<R> {
     previous: Option<u32>,
     count: u64,
     done: bool,
+    /// Byte offset of the next line in the input.
+    offset: u64,
+    /// Byte offset of the line that produced the last record.
+    record_offset: u64,
+    /// Started mid-file by `resume`: no header, no minimum count.
+    resumed: bool,
 }
 
 impl<R: BufRead> Reader<R> {
@@ -114,7 +120,29 @@ impl<R: BufRead> Reader<R> {
             previous: None,
             count: 0,
             done: false,
+            offset: 0,
+            record_offset: 0,
+            resumed: false,
         }
+    }
+
+    /// Continue reading in the middle of a capture, for example after a
+    /// seek to a page start. `first_line` is the 1-based line number of the
+    /// next line, used in error messages; `previous_ms` is the timestamp
+    /// before it, so ordering is still checked across the seek.
+    pub fn resume(input: R, first_line: usize, previous_ms: Option<u32>) -> Self {
+        Self {
+            number: first_line.saturating_sub(1),
+            previous: previous_ms,
+            resumed: true,
+            ..Self::new(input)
+        }
+    }
+
+    /// Byte offset, from where reading started, of the line that produced
+    /// the most recent record.
+    pub fn record_offset(&self) -> u64 {
+        self.record_offset
     }
 
     /// Records yielded so far.
@@ -140,6 +168,7 @@ impl<R: BufRead> Iterator for Reader<R> {
         while !self.done {
             self.number += 1;
             let n = self.number;
+            let start = self.offset;
             self.line.clear();
             let bytes = match self
                 .input
@@ -155,8 +184,12 @@ impl<R: BufRead> Iterator for Reader<R> {
                     })
                 }
             };
+            self.offset += bytes as u64;
             if bytes == 0 {
                 self.done = true;
+                if self.resumed {
+                    return None;
+                }
                 if n == 1 {
                     return Some(Err(ParseError::Header));
                 }
@@ -166,7 +199,7 @@ impl<R: BufRead> Iterator for Reader<R> {
                 return self.fail(ParseError::TooLong { line: n });
             }
             let content = self.line.trim_end_matches(['\r', '\n']);
-            if n == 1 {
+            if n == 1 && !self.resumed {
                 if content != HEADER {
                     return self.fail(ParseError::Header);
                 }
@@ -180,6 +213,7 @@ impl<R: BufRead> Iterator for Reader<R> {
             }
             self.previous = Some(row.ms);
             self.count += 1;
+            self.record_offset = start;
             return Some(Ok(row));
         }
         None

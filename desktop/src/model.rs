@@ -4,11 +4,13 @@
 //! becomes an [`Action`]. [`App::apply`] is the only place state changes, so
 //! the behaviour can be tested without a display.
 use mv_deck::analysis::{Analysis, DIP_THRESHOLD_MV};
+use mv_deck::pages::{read_page, PageIndex};
 use mv_deck::{ParseError, Reader, Sample, Summary, Window, DEMO_CSV};
 use std::fmt;
 use std::io::BufRead;
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 /// Where the records on screen came from. Kept explicit so imported files,
 /// simulated streams and hardware sessions are never confused.
@@ -93,6 +95,21 @@ pub struct Capture {
     /// Statistics over `samples` only.
     pub window: Summary,
     pub analysis: Analysis,
+    /// Page index of the file, when the capture can be re-read from disk.
+    pub pages: Option<Arc<PageIndex>>,
+    /// Which page `samples` holds.
+    pub page: usize,
+    /// 0-based index in the whole file of `samples[0]`.
+    pub first_record: u64,
+}
+
+/// Where to put the cursor after a page loads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageCursor {
+    Start,
+    End,
+    FirstMiss,
+    LastMiss,
 }
 
 impl Capture {
@@ -105,9 +122,11 @@ impl Capture {
     ) -> Result<Self, LoadError> {
         let mut window = Window::default();
         let mut total = Summary::default();
+        let mut index = PageIndex::default();
         let mut reader = Reader::new(input);
-        for row in reader.by_ref() {
+        while let Some(row) = reader.next() {
             let row = row.map_err(|e| LoadError::parse(&source, e))?;
+            index.push(row, reader.record_offset(), reader.lines());
             window.push(row);
             total.push(row);
             if total.records % 4096 == 0 && !progress(total.records) {
@@ -118,7 +137,55 @@ impl Capture {
             }
         }
         let samples: Vec<Sample> = window.iter().copied().collect();
-        Ok(Self::assemble(source, samples, total))
+        let mut c = Self::assemble(source, samples, total);
+        c.first_record = c.total.records - c.samples.len() as u64;
+        // The tail window ends with the last page's records.
+        c.page = index.len().saturating_sub(1);
+        c.pages = (index.len() > 1).then(|| Arc::new(index));
+        Ok(c)
+    }
+
+    /// The file this capture can be paged from, if any.
+    pub fn file(&self) -> Option<&std::path::Path> {
+        match &self.source {
+            SourceKind::Imported(p) | SourceKind::Simulated(p) | SourceKind::Recorded(p)
+                if !is_session_log(p) =>
+            {
+                Some(p)
+            }
+            _ => None,
+        }
+    }
+
+    pub fn page_count(&self) -> usize {
+        self.pages.as_ref().map_or(1, |p| p.len())
+    }
+
+    /// Read page `k` of the same file. Whole-file statistics carry over.
+    pub fn read_page(&self, k: usize) -> Result<Self, LoadError> {
+        use std::io::{Seek, SeekFrom};
+        let index = self.pages.clone().ok_or_else(|| LoadError {
+            source: self.source.label(),
+            kind: LoadErrorKind::Open("this capture has no page index".into()),
+        })?;
+        let page = *index.pages.get(k).ok_or_else(|| LoadError {
+            source: self.source.label(),
+            kind: LoadErrorKind::Open(format!("no page {k}")),
+        })?;
+        let path = self.file().ok_or_else(|| LoadError {
+            source: self.source.label(),
+            kind: LoadErrorKind::Open("this capture is not backed by a file".into()),
+        })?;
+        let mut file = std::fs::File::open(path).map_err(|e| LoadError::open(&self.source, &e))?;
+        file.seek(SeekFrom::Start(page.offset))
+            .map_err(|e| LoadError::open(&self.source, &e))?;
+        let samples = read_page(std::io::BufReader::new(file), &page)
+            .map_err(|e| LoadError::parse(&self.source, e))?;
+        let mut c = Self::assemble(self.source.clone(), samples, self.total);
+        c.pages = Some(index);
+        c.page = k;
+        c.first_record = page.first_record;
+        Ok(c)
     }
 
     pub fn demo() -> Self {
@@ -132,17 +199,20 @@ impl Capture {
             source,
             samples,
             total,
+            pages: None,
+            page: 0,
+            first_record: 0,
         }
     }
 
-    /// True when earlier records were read but are not held in memory.
+    /// True when other records of the file are not held in memory.
     pub fn truncated(&self) -> bool {
         self.total.records > self.samples.len() as u64
     }
 
     /// 1-based record number of `samples[0]` within the whole file.
     pub fn first_record_number(&self) -> u64 {
-        self.total.records - self.samples.len() as u64 + 1
+        self.first_record + 1
     }
 
     pub fn first_ms(&self) -> u32 {
@@ -301,6 +371,8 @@ pub enum Action {
     SwapCompare,
     /// Write a shareable SVG of the main capture.
     ExportReport,
+    /// Show another page of a long file.
+    Page(PageMove),
     /// Back or cancel: closes the topmost layer.
     Back,
 }
@@ -312,6 +384,15 @@ pub enum Effect {
     SetFullscreen(bool),
     Live(LiveCommand),
     ExportReport,
+    /// Read page `.0` of the main capture's file, cursor at `.1`.
+    LoadPage(usize, PageCursor),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageMove {
+    Earlier,
+    Later,
+    To(usize),
 }
 
 /// Requests for the simulated live source, which the shell owns.
@@ -378,6 +459,8 @@ pub struct Loading {
     pub source: String,
     pub records: u64,
     pub target: LoadTarget,
+    /// Set for a page of the current file: no banner, cursor goes here.
+    pub page_cursor: Option<PageCursor>,
 }
 
 /// Which slot a file load fills.
@@ -488,7 +571,20 @@ impl App {
             Action::NextMiss => {
                 match self.capture.analysis.runs.iter().find(|r| r.start > cursor) {
                     Some(r) => self.seek(r.start),
-                    None => self.notify("No later missed reports in this window"),
+                    None => {
+                        // Continue into the next page of the file with misses.
+                        let next = self
+                            .capture
+                            .pages
+                            .as_ref()
+                            .and_then(|p| p.next_with_misses(self.capture.page));
+                        match next {
+                            Some(k) if self.capture.file().is_some() => {
+                                return Effect::LoadPage(k, PageCursor::FirstMiss)
+                            }
+                            _ => self.notify("No later missed reports in this file"),
+                        }
+                    }
                 }
             }
             Action::PrevMiss => {
@@ -503,7 +599,37 @@ impl App {
                     .map(|r| r.start);
                 match target {
                     Some(i) => self.seek(i),
-                    None => self.notify("No earlier missed reports in this window"),
+                    None => {
+                        let prev = self
+                            .capture
+                            .pages
+                            .as_ref()
+                            .and_then(|p| p.prev_with_misses(self.capture.page));
+                        match prev {
+                            Some(k) if self.capture.file().is_some() => {
+                                return Effect::LoadPage(k, PageCursor::LastMiss)
+                            }
+                            _ => self.notify("No earlier missed reports in this file"),
+                        }
+                    }
+                }
+            }
+            Action::Page(m) => {
+                let (page, count) = (self.capture.page, self.capture.page_count());
+                if count < 2 || self.capture.file().is_none() {
+                    return Effect::None;
+                }
+                let target = match m {
+                    PageMove::Earlier => page.checked_sub(1),
+                    PageMove::Later => (page + 1 < count).then_some(page + 1),
+                    PageMove::To(k) => (k < count && k != page).then_some(k),
+                };
+                let at = match m {
+                    PageMove::Earlier => PageCursor::End,
+                    _ => PageCursor::Start,
+                };
+                if let Some(k) = target {
+                    return Effect::LoadPage(k, at);
                 }
             }
             Action::Faster => {
@@ -621,6 +747,7 @@ impl App {
             source,
             records: 0,
             target: self.browser_target,
+            page_cursor: None,
         });
         // A later load goes to the main slot unless Compare asks again.
         self.browser_target = LoadTarget::Main;
@@ -638,7 +765,18 @@ impl App {
         if generation != self.generation {
             return false;
         }
-        let target = self.loading.take().map_or(LoadTarget::Main, |l| l.target);
+        let loading = self.loading.take();
+        let target = loading.as_ref().map_or(LoadTarget::Main, |l| l.target);
+        if let Some(at) = loading.and_then(|l| l.page_cursor) {
+            match result {
+                Ok(capture) => {
+                    self.install(capture);
+                    self.place(at);
+                }
+                Err(e) => self.error = Some(e),
+            }
+            return true;
+        }
         match result {
             Ok(capture) if target == LoadTarget::Compare => {
                 self.compare = Some(capture);
@@ -658,6 +796,34 @@ impl App {
             }
         }
         true
+    }
+
+    /// Start reading another page of the current file.
+    pub fn begin_page_load(&mut self, at: PageCursor) -> u64 {
+        self.generation += 1;
+        self.loading = Some(Loading {
+            generation: self.generation,
+            source: self.capture.source.label(),
+            records: 0,
+            target: LoadTarget::Main,
+            page_cursor: Some(at),
+        });
+        self.generation
+    }
+
+    fn place(&mut self, at: PageCursor) {
+        let c = &self.capture;
+        let i = match at {
+            PageCursor::Start => 0,
+            PageCursor::End => c.samples.len() - 1,
+            PageCursor::FirstMiss => c.analysis.runs.first().map_or(0, |r| r.start),
+            PageCursor::LastMiss => c
+                .analysis
+                .runs
+                .last()
+                .map_or(c.samples.len() - 1, |r| r.start),
+        };
+        self.seek(i);
     }
 
     fn install(&mut self, capture: Capture) {
@@ -960,6 +1126,105 @@ mod tests {
         assert_eq!(app.capture.samples.len(), 10);
         assert!(app.compare.as_ref().unwrap().source.is_synthetic());
         assert_eq!(app.apply(Action::ExportReport), Effect::ExportReport);
+    }
+
+    fn long_file(n: usize) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("mv-deck-pages-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("long.csv");
+        // One miss at record 100 (page 0) and one at 900 (page 3).
+        let mut s = String::from("ms,mv,received\n");
+        for i in 0..n {
+            s.push_str(&format!(
+                "{},3300,{}\n",
+                i * 10,
+                u8::from(i != 100 && i != 900)
+            ));
+        }
+        std::fs::write(&p, s).unwrap();
+        p
+    }
+
+    fn open(path: &std::path::Path) -> App {
+        let c = Capture::read(
+            SourceKind::Imported(path.to_owned()),
+            std::io::BufReader::new(std::fs::File::open(path).unwrap()),
+            |_| true,
+        )
+        .unwrap();
+        App::new(c)
+    }
+
+    fn follow(app: &mut App, e: Effect) {
+        let Effect::LoadPage(k, at) = e else {
+            panic!("{e:?}")
+        };
+        let g = app.begin_page_load(at);
+        let page = app.capture.read_page(k);
+        assert!(app.finish_load(g, page));
+    }
+
+    #[test]
+    fn long_files_page_through_and_miss_navigation_crosses_pages() {
+        let path = long_file(1000);
+        let mut app = open(&path);
+        let c = &app.capture;
+        assert_eq!(
+            (c.page, c.page_count(), c.first_record_number()),
+            (3, 4, 745)
+        );
+        assert_eq!(
+            app.selected().ms,
+            9000,
+            "opens on the miss in the tail page"
+        );
+        // The previous miss is three pages back.
+        let e = app.apply(Action::PrevMiss);
+        assert_eq!(e, Effect::LoadPage(0, PageCursor::LastMiss));
+        follow(&mut app, e);
+        assert_eq!((app.capture.page, app.selected().ms), (0, 1000));
+        assert_eq!(app.capture.first_record_number(), 1);
+        assert_eq!(
+            app.capture.total.records, 1000,
+            "whole-file figures carry over"
+        );
+        assert_eq!(
+            app.view,
+            View::Dashboard,
+            "a page load does not change the view"
+        );
+        // And forward again.
+        let e = app.apply(Action::NextMiss);
+        assert_eq!(e, Effect::LoadPage(3, PageCursor::FirstMiss));
+        follow(&mut app, e);
+        assert_eq!(app.selected().ms, 9000);
+        // Earlier / later / jump, with bounds.
+        assert_eq!(app.apply(Action::Page(PageMove::Later)), Effect::None);
+        let e = app.apply(Action::Page(PageMove::Earlier));
+        assert_eq!(e, Effect::LoadPage(2, PageCursor::End));
+        follow(&mut app, e);
+        assert_eq!(app.capture.samples.len(), 256);
+        assert_eq!(app.selected().ms, 7670);
+        assert_eq!(app.apply(Action::Page(PageMove::To(9))), Effect::None);
+        assert_eq!(
+            app.apply(Action::Page(PageMove::To(1))),
+            Effect::LoadPage(1, PageCursor::Start)
+        );
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn short_and_memory_only_captures_do_not_page() {
+        let mut app = App::new(Capture::demo());
+        assert_eq!(app.apply(Action::Page(PageMove::Earlier)), Effect::None);
+        assert!(app.capture.pages.is_none());
+        let mut big = App::new(capture(&rows(1000)).unwrap());
+        assert!(big.capture.pages.is_some());
+        // "t.csv" does not exist on disk, but more to the point a session
+        // log or demo has no file; NextMiss past the window just notifies.
+        big.capture.source = SourceKind::Demo;
+        big.apply(Action::SeekEnd);
+        assert_eq!(big.apply(Action::NextMiss), Effect::None);
     }
 
     #[test]

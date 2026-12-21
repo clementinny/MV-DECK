@@ -44,7 +44,11 @@ Recorded misses are orange crossed squares and shaded bands. Intervals with no r
 
 **Dip detection.** The dip limit is the median supply voltage of the loaded window minus 150 mV. A dip leads a miss episode if it started at or before the first miss and was still below the limit on the record before it. The rule lives in [`rust/analysis.rs`](../rust/analysis.rs) and is not tuned to the demo.
 
-**Long files.** The reader streams the file once on a worker thread. It keeps the latest 256 records for display and computes whole-file counts, misses and extremes in constant memory. The view states which numbers belong to which. Earlier rows remain in the file and are not implied to be on screen.
+**Long files.** The reader streams the file once on a worker thread. It keeps the latest 256 records for display and computes whole-file counts, misses and extremes in constant memory. The view states which numbers belong to which.
+
+While reading, it also builds a page index: the byte offset of every 256th record plus each page's miss count, about 40 bytes per page. Replay then shows a pager under the chart: **Earlier** and **Later**, a file map with one column per page (orange where misses are, click to jump), and the range on screen, for example `999745–1000000 of 1000000`. Next and previous miss (N and P) cross page boundaries. Each page is read again from the file and validated; if the file changed since it was opened, the page is refused with a message instead of showing different data.
+
+![Replay paging through a 1,000,000-row file](screenshots/replay-long-1024x600.png)
 
 **Simulated live stream.** *Live* runs a synthetic controller on a worker thread. It speaks the real [wire protocol](../docs/protocol.md): COBS frames with CRC, sequence numbers and device ticks, through the same deframer and session code real hardware will use. A load burst draws current, the supply sags, and reports are missed while it is low. The values are synthetic and every badge says so.
 
