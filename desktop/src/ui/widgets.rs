@@ -289,6 +289,15 @@ pub fn announce(ui: &mut Ui, rect: Rect, id: &str, text: &str) {
     r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Label, true, text.clone()));
 }
 
+/// Capture time for prose: milliseconds below 100 s, else trimmed seconds.
+pub fn time(ms: u32) -> String {
+    if ms < 100_000 {
+        return format!("{ms} ms");
+    }
+    let s = format!("{}.{:03}", ms / 1000, ms % 1000);
+    format!("{} s", s.trim_end_matches('0').trim_end_matches('.'))
+}
+
 /// Format millivolts as volts with three decimals.
 pub fn volts(mv: u16) -> String {
     format!("{}.{:03} V", mv / 1000, mv % 1000)
@@ -330,6 +339,15 @@ pub fn paragraph_strong(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn times_switch_to_seconds() {
+        assert_eq!(time(1400), "1400 ms");
+        assert_eq!(time(99_999), "99999 ms");
+        assert_eq!(time(99_976_400), "99976.4 s");
+        assert_eq!(time(100_000), "100 s");
+        assert_eq!(time(u32::MAX), "4294967.295 s");
+    }
 
     #[test]
     fn volts_are_exact() {

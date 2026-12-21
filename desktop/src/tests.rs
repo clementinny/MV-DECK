@@ -212,3 +212,38 @@ fn every_view_renders_at_target_size() {
     h.run_steps(2);
     assert!(!h.state().app.help_open);
 }
+
+#[test]
+fn tab_cycle_reaches_every_replay_control() {
+    let mut h = harness();
+    h.state_mut().app.apply(Action::Show(View::Replay));
+    h.run_steps(2);
+    let wanted = [
+        "Dashboard",
+        "Replay",
+        "Sources",
+        "Keys",
+        "Full screen",
+        "Replay from start",
+        "Step back",
+        "Play",
+        "Step forward",
+        "Next miss",
+        "Timeline",
+        "−",
+        "+",
+        "Dial ×1",
+    ];
+    let mut seen = std::collections::BTreeSet::new();
+    for _ in 0..40 {
+        h.key_press(Key::Tab);
+        h.run_steps(1);
+        for label in wanted {
+            if h.get_by_label(label).is_focused() {
+                seen.insert(label);
+            }
+        }
+    }
+    let missing: Vec<_> = wanted.iter().filter(|l| !seen.contains(*l)).collect();
+    assert!(missing.is_empty(), "not reachable by Tab: {missing:?}");
+}

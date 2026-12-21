@@ -32,3 +32,17 @@ jobs:
           set -o pipefail
           target/release/fixture 1000000 | target/release/replay - > report.svg
           grep -q '256 of 1000000 samples shown' report.svg
+
+  desktop:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked

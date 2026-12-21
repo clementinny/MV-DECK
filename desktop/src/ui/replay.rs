@@ -1,8 +1,8 @@
 //! Replay view: chart, inspector and transport controls.
 use super::chart;
 use super::widgets::{
-    self, button, chip, eyebrow, icon_button, paragraph, paragraph_strong, report_mark, volts,
-    Icon, Tone,
+    self, button, chip, eyebrow, icon_button, paragraph, paragraph_strong, report_mark, time,
+    volts, Icon, Tone,
 };
 use crate::input::Detents;
 use crate::model::{Action, App};
@@ -47,17 +47,17 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
         "selected",
         &format!("Selected report at {} ms, {}, {status}", s.ms, volts(s.mv)),
     );
-    eyebrow(ui, a.left_top(), "SELECTED REPORT", MUTED);
+    eyebrow(ui, a.left_top(), "REPORT", MUTED);
     let record = c.first_record_number() + i as u64;
     ui.painter().text(
         a.right_top(),
         Align2::RIGHT_TOP,
-        format!("record {record} of {}", c.total.records),
+        format!("{record} of {}", c.total.records),
         body(12.5),
         MUTED,
     );
     let p = ui.painter();
-    let time = p.text(
+    let tr = p.text(
         a.left_top() + vec2(0.0, 20.0),
         Align2::LEFT_TOP,
         format!("{}", s.ms),
@@ -65,7 +65,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
         TEXT,
     );
     p.text(
-        time.right_bottom() + vec2(5.0, -5.0),
+        tr.right_bottom() + vec2(5.0, -5.0),
         Align2::LEFT_BOTTOM,
         "ms",
         body(15.0),
@@ -124,7 +124,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
     }
 
     // Finding.
-    let h3 = 142.0;
+    let h3 = 132.0;
     let r2 = Rect::from_min_max(
         pos2(rect.left(), r1.bottom() + 10.0),
         pos2(rect.right(), rect.bottom() - h3 - 10.0),
@@ -163,9 +163,13 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
             let lead = c.analysis.lead_for(k);
             let n = run.len();
             let head = if n == 1 {
-                format!("1 missed · {} ms", run.start_ms)
+                format!("1 missed · {}", time(run.start_ms))
             } else {
-                format!("{n} missed · {}–{} ms", run.start_ms, run.end_ms)
+                format!(
+                    "{n} missed · {} to {}",
+                    time(run.start_ms),
+                    time(run.end_ms)
+                )
             };
             y += paragraph_strong(ui, pos2(a.left(), y), tw, &head, 15.5, ORANGE) + 3.0;
             let total = c.analysis.runs.len();
@@ -175,15 +179,15 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
                 String::new()
             };
             line.push_str(&match run.resumed_ms {
-                Some(ms) => format!("Reception resumed at {ms} ms."),
+                Some(ms) => format!("Reception resumed at {}.", time(ms)),
                 None => "No reception after this point in the window.".to_owned(),
             });
             y += paragraph(ui, pos2(a.left(), y), tw, &line, 13.5, TEXT) + 3.0;
             let dip = match (lead, c.analysis.dip_limit_mv()) {
                 (Some((d, ms)), Some(limit)) if ms > 0 => format!(
-                    "Supply below {} from {} ms, {ms} ms before this miss. Lowest {}.",
+                    "Supply below {} from {}, {ms} ms before this miss. Lowest {}.",
                     volts(limit),
-                    d.start_ms,
+                    time(d.start_ms),
                     volts(d.min_mv)
                 ),
                 (Some((d, _)), Some(limit)) => {
@@ -210,7 +214,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
                 ui,
                 pos2(a.left(), y),
                 tw,
-                "Timing only, not proof of cause. Next: repeat with a stable supply.",
+                "Timing, not proof of cause. Next: retest on a stable supply.",
                 12.5,
                 MUTED,
             );
@@ -263,7 +267,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
         ("Maximum", mv(wn.max), mv(tn.max)),
     ];
     for (k, (label, w1, w2)) in rows.iter().enumerate() {
-        let y = a.top() + 22.0 + k as f32 * 21.0;
+        let y = a.top() + 21.0 + k as f32 * 19.5;
         p.text(
             pos2(a.left(), y),
             Align2::LEFT_TOP,

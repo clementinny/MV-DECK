@@ -226,7 +226,7 @@ pub fn replay_chart(
     }
 
     // Dip limit.
-    if let (Some(limit), Some(base)) = (c.analysis.dip_limit_mv(), c.analysis.baseline_mv) {
+    if let Some(limit) = c.analysis.dip_limit_mv() {
         let y = s.y(limit as f64);
         dashed(
             ui,
@@ -235,12 +235,11 @@ pub fn replay_chart(
             AMBER.gamma_multiply(0.8),
         );
         p.text(
-            pos2(plot.left() + 6.0, y + 4.0),
-            Align2::LEFT_TOP,
+            pos2(plot.right() - 6.0, y + 4.0),
+            Align2::RIGHT_TOP,
             format!(
-                "dip limit {} · median {} − {} mV",
+                "dip limit {} (median − {} mV)",
                 volts(limit),
-                volts(base),
                 c.analysis.threshold_mv
             ),
             body(12.0),
