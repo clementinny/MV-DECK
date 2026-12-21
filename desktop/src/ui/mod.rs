@@ -28,6 +28,9 @@ pub struct Shell {
     had_focus: bool,
     notice_since: Option<(u64, f64)>,
     pub live: Live,
+    /// Serial ports found at the last refresh.
+    pub ports: Vec<String>,
+    pub baud: u32,
 }
 
 impl Shell {
@@ -51,6 +54,8 @@ impl Shell {
             had_focus: false,
             notice_since: None,
             live: Live::default(),
+            ports: crate::live::list_ports(),
+            baud: crate::live::BAUDS[0],
         };
         if let Some(path) = initial {
             shell.load(path);
@@ -94,28 +99,67 @@ impl Shell {
     }
 
     fn live_command(&mut self, ctx: &egui::Context, c: LiveCommand) {
+        let start = |live: &mut Live| {
+            let wake = ctx.clone();
+            live.start(move || wake.request_repaint());
+        };
         match c {
             LiveCommand::Toggle if self.live.running() => self.live.stop(),
-            LiveCommand::Toggle => {
-                let wake = ctx.clone();
-                self.live.start(move || wake.request_repaint());
-            }
+            LiveCommand::Toggle => start(&mut self.live),
             LiveCommand::Export => self.export_live(),
+            LiveCommand::UseSimulator => {
+                self.live.source = crate::live::SourceSpec::Simulator;
+                start(&mut self.live);
+                self.app.apply(Action::Show(View::Live));
+            }
+            LiveCommand::UsePort(i) => {
+                if let Some(path) = self.ports.get(usize::from(i)).cloned() {
+                    self.live.source = crate::live::SourceSpec::Serial {
+                        path,
+                        baud: self.baud,
+                    };
+                    start(&mut self.live);
+                    self.app.apply(Action::Show(View::Live));
+                }
+            }
+            LiveCommand::RefreshPorts => {
+                self.ports = crate::live::list_ports();
+                self.app
+                    .notify(format!("{} serial port(s) found", self.ports.len()));
+            }
+            LiveCommand::CycleBaud => {
+                let b = crate::live::BAUDS;
+                self.baud = b[(b.iter().position(|&x| x == self.baud).unwrap_or(0) + 1) % b.len()];
+            }
             other => self.live.command(other),
         }
     }
 
-    /// Save the recorded simulated history and open it in Replay.
+    /// Start streaming from a source given on the command line.
+    pub fn start_source(&mut self, ctx: &egui::Context, source: crate::live::SourceSpec) {
+        self.live.source = source;
+        let wake = ctx.clone();
+        self.live.start(move || wake.request_repaint());
+        self.app.apply(Action::Show(View::Live));
+    }
+
+    /// Save the recorded history as an aligned CSV, next to the raw log
+    /// when there is one, and open it in Replay with its real origin.
     fn export_live(&mut self) {
         let Some((csv, skipped)) = self.live.recorder.to_csv() else {
             self.app.notify("Record at least two reports before saving");
             return;
         };
-        let dir = crate::live::captures_dir();
+        let hardware = self.live.source.is_hardware();
+        let dir = self
+            .live
+            .log_status()
+            .map_or_else(crate::live::captures_dir, |(d, _, _)| d);
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        let path = dir.join(format!("simulated-{secs}.csv"));
+        let kind = if hardware { "hardware" } else { "simulated" };
+        let path = dir.join(format!("{kind}-{secs}.csv"));
         let written = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, csv));
         match written {
             Ok(()) => {
@@ -128,7 +172,14 @@ impl Shell {
                     format!("Saved {}", path.display())
                 };
                 self.app.notify(note);
-                self.load_as(path, SourceKind::Simulated);
+                self.load_as(
+                    path,
+                    if hardware {
+                        SourceKind::Recorded
+                    } else {
+                        SourceKind::Simulated
+                    },
+                );
             }
             Err(e) => self
                 .app
@@ -209,7 +260,7 @@ impl Shell {
             View::Dashboard => dashboard::show(ui, content, &self.app),
             View::Replay => replay::show(ui, content, &self.app, &mut self.detents),
             View::Live => live_view::show(ui, content, &self.live),
-            View::Sources => sources::show(ui, content, &self.app),
+            View::Sources => sources::show(ui, content, &self.app, &self.ports, self.baud),
         });
         self.notice(ui, full);
         if self.browser.is_some() {
@@ -306,17 +357,33 @@ impl Shell {
         let anchor = pos2(ru.min_rect().left() - 10.0, bar.center().y);
         let tabs_end = tu.min_rect().right() + 10.0;
         let (prefix, name, filled) = if self.app.view == View::Live {
-            let state = if self.live.running() {
-                "LIVE"
-            } else {
-                "STOPPED"
+            let open = self
+                .live
+                .port
+                .open
+                .load(std::sync::atomic::Ordering::Relaxed);
+            let state = match self.live.state() {
+                None => "STOPPED",
+                Some(_) if self.live.source.is_hardware() && !open => "NO PORT",
+                Some(mv_deck::link::LinkState::Waiting) => "WAITING",
+                Some(mv_deck::link::LinkState::Stale) => "STALE",
+                Some(mv_deck::link::LinkState::Live) => "LIVE",
             };
-            (format!("SIMULATED STREAM · {state}"), String::new(), true)
+            match &self.live.source {
+                crate::live::SourceSpec::Simulator => {
+                    (format!("SIMULATED STREAM · {state}"), String::new(), true)
+                }
+                crate::live::SourceSpec::Serial { path, .. } => {
+                    let short = path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
+                    (format!("HARDWARE · {state} · "), short, false)
+                }
+            }
         } else {
             match &c.source {
                 SourceKind::Demo => ("DEMO DATA".to_owned(), String::new(), true),
                 SourceKind::Simulated(_) => ("SIMULATED · ".to_owned(), c.source.label(), true),
                 SourceKind::Imported(_) => ("IMPORTED · ".to_owned(), c.source.label(), false),
+                SourceKind::Recorded(_) => ("RECORDED · ".to_owned(), c.source.label(), false),
             }
         };
         // Shorten the file name until the badge fits beside the tabs.

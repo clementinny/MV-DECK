@@ -12,6 +12,7 @@ pub mod analysis;
 pub mod capture;
 pub mod link;
 pub mod protocol;
+pub mod rawlog;
 pub mod record;
 pub mod sim;
 

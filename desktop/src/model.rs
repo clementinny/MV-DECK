@@ -20,6 +20,8 @@ pub enum SourceKind {
     Imported(PathBuf),
     /// A CSV exported from the simulated live stream.
     Simulated(PathBuf),
+    /// A CSV exported from a live hardware session.
+    Recorded(PathBuf),
 }
 
 impl SourceKind {
@@ -28,16 +30,19 @@ impl SourceKind {
             Self::Demo => "DEMO",
             Self::Imported(_) => "IMPORTED",
             Self::Simulated(_) => "SIMULATED",
+            Self::Recorded(_) => "RECORDED",
         }
     }
 
     pub fn label(&self) -> String {
         match self {
             Self::Demo => "Bundled synthetic capture".into(),
-            Self::Imported(p) | Self::Simulated(p) => p.file_name().map_or_else(
-                || p.display().to_string(),
-                |n| n.to_string_lossy().into_owned(),
-            ),
+            Self::Imported(p) | Self::Simulated(p) | Self::Recorded(p) => {
+                p.file_name().map_or_else(
+                    || p.display().to_string(),
+                    |n| n.to_string_lossy().into_owned(),
+                )
+            }
         }
     }
 
@@ -278,6 +283,14 @@ pub enum LiveCommand {
     ToggleCable,
     /// Save the recorded history as CSV and open it in Replay.
     Export,
+    /// Stream from the simulated controller.
+    UseSimulator,
+    /// Stream from the serial port at this index of the shell's port list.
+    UsePort(u8),
+    /// List serial ports again.
+    RefreshPorts,
+    /// Switch between the supported baud rates.
+    CycleBaud,
 }
 
 /// A short message shown briefly near the transport controls.

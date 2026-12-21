@@ -261,13 +261,24 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
             MUTED,
         );
     }
-    p.text(
-        pos2(v_rect.left() + 6.0, v_rect.bottom() - 6.0),
-        Align2::LEFT_BOTTOM,
-        "SYNTHETIC DATA",
-        strong(11.0),
-        AMBER.gamma_multiply(0.7),
-    );
+    if !live.source.is_hardware() {
+        p.text(
+            pos2(v_rect.left() + 6.0, v_rect.bottom() - 6.0),
+            Align2::LEFT_BOTTOM,
+            "SYNTHETIC DATA",
+            strong(11.0),
+            AMBER.gamma_multiply(0.7),
+        );
+    }
+    if !supply.is_empty() && current.is_empty() {
+        p.text(
+            i_rect.center(),
+            Align2::CENTER_CENTER,
+            "No load current from this controller",
+            body(13.5),
+            MUTED,
+        );
+    }
 }
 
 fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
@@ -353,6 +364,13 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
             "No frames for {:.1} s. Values are not current.",
             a as f64 / 1e6
         ),
+        _ if live.session.stats.frames == 0 => "No data from the controller yet.".to_owned(),
+        _ if live.source.is_hardware() && last_v.is_none() => {
+            "This controller sends no supply samples.".to_owned()
+        }
+        _ if live.source.is_hardware() => {
+            "Controller values. Check their calibration state in linkmon.".to_owned()
+        }
         _ => "Synthetic values, calibration: synthetic.".to_owned(),
     };
     p.text(
@@ -483,11 +501,37 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
             }),
             false,
         ),
-        (
-            "Cable",
-            if live.cable { "connected" } else { "unplugged" }.to_owned(),
-            !live.cable,
-        ),
+        if live.source.is_hardware() {
+            let open = live.port.open.load(std::sync::atomic::Ordering::Relaxed);
+            (
+                "Port",
+                if open { "open" } else { "closed" }.to_owned(),
+                !open,
+            )
+        } else {
+            (
+                "Cable",
+                if live.cable { "connected" } else { "unplugged" }.to_owned(),
+                !live.cable,
+            )
+        },
+        if live.source.is_hardware() {
+            let n = live
+                .port
+                .reconnects
+                .load(std::sync::atomic::Ordering::Relaxed);
+            ("Reconnects", n.to_string(), n > 0)
+        } else {
+            match live.log_status() {
+                Some((_, bytes, None)) => (
+                    "Logged",
+                    crate::browser::human_bytes(bytes),
+                    live.log_drops > 0,
+                ),
+                Some((_, _, Some(_))) => ("Logged", "failed".to_owned(), true),
+                None => ("Logged", "off".to_owned(), false),
+            }
+        },
     ];
     let col = a.width() / 2.0;
     for (k, (label, value, warn)) in cells.iter().enumerate() {
@@ -534,41 +578,72 @@ fn controls(ui: &mut Ui, bar: Rect, live: &Live) -> Vec<Action> {
     {
         actions.push(Action::Live(LiveCommand::Toggle));
     }
-    u.add_enabled_ui(running, |u| {
-        for (label, cmd, tip, wide) in [
-            (
-                "Reboot device",
-                LiveCommand::Reboot,
-                "The controller restarts: new boot id and clock",
-                132.0,
-            ),
-            (
-                "Corrupt 5",
-                LiveCommand::Corrupt,
-                "Flip a bit in the next five frames",
-                108.0,
-            ),
-            (
-                "Drop 20",
-                LiveCommand::Drop,
-                "Lose the next twenty frames on the wire",
-                96.0,
-            ),
-            (
-                if live.cable { "Unplug" } else { "Replug" },
-                LiveCommand::ToggleCable,
-                "Disconnect or reconnect the simulated cable",
-                96.0,
-            ),
-        ] {
-            if button(u, label, Tone::Normal, vec2(wide, h))
-                .on_hover_text(tip)
-                .clicked()
-            {
-                actions.push(Action::Live(cmd));
+    if live.source.is_hardware() {
+        // Real hardware: no injected faults, just the port and the log.
+        let (text, color) = match live.port.error() {
+            Some(e) => (e, AMBER),
+            None if live.port.open.load(std::sync::atomic::Ordering::Relaxed) => {
+                (format!("{} · open", live.source.label()), TEXT)
             }
-        }
-    });
+            None if running => (format!("{} · opening…", live.source.label()), MUTED),
+            None => (format!("{} · stopped", live.source.label()), MUTED),
+        };
+        let log = match live.log_status() {
+            Some((dir, bytes, None)) => format!(
+                "Logging {} to {}",
+                crate::browser::human_bytes(bytes),
+                dir.display()
+            ),
+            Some((_, _, Some(e))) => format!("Log failed: {e}"),
+            None => "Raw log off".to_owned(),
+        };
+        let x = u.min_rect().right() + 10.0;
+        let w = inner.right() - 178.0 - x;
+        widgets::paragraph(u, pos2(x, inner.top() + 2.0), w, &text, 13.0, color);
+        widgets::paragraph(u, pos2(x, inner.top() + 24.0), w, &log, 12.0, MUTED);
+        widgets::announce(
+            u,
+            Rect::from_min_size(pos2(x, inner.top()), vec2(w.max(1.0), h)),
+            "port-status",
+            &text,
+        );
+    } else {
+        u.add_enabled_ui(running, |u| {
+            for (label, cmd, tip, wide) in [
+                (
+                    "Reboot device",
+                    LiveCommand::Reboot,
+                    "The controller restarts: new boot id and clock",
+                    132.0,
+                ),
+                (
+                    "Corrupt 5",
+                    LiveCommand::Corrupt,
+                    "Flip a bit in the next five frames",
+                    108.0,
+                ),
+                (
+                    "Drop 20",
+                    LiveCommand::Drop,
+                    "Lose the next twenty frames on the wire",
+                    96.0,
+                ),
+                (
+                    if live.cable { "Unplug" } else { "Replug" },
+                    LiveCommand::ToggleCable,
+                    "Disconnect or reconnect the simulated cable",
+                    96.0,
+                ),
+            ] {
+                if button(u, label, Tone::Normal, vec2(wide, h))
+                    .on_hover_text(tip)
+                    .clicked()
+                {
+                    actions.push(Action::Live(cmd));
+                }
+            }
+        });
+    }
     let save = Rect::from_min_max(pos2(inner.right() - 168.0, inner.top()), inner.max);
     let mut su = ui.new_child(UiBuilder::new().max_rect(save));
     if button(&mut su, "Save and replay", Tone::Normal, save.size())
