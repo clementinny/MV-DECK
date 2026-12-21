@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Software status
 
-Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi. Nothing has run on the target hardware yet.
+Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi, M6 compare, report export and session replay. Nothing has run on the target hardware yet.
 
 ## Working now
 
@@ -25,6 +25,9 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 | VL53L0X ranging on the ESP32 (SAMPLE channel 2, µm, device validity) | [`firmware/vl53l0x`](../firmware/vl53l0x/) | 4 tests against a register-level sensor model. **Not run on hardware.** |
 | Debian packages (arm64 and amd64) with menu entry, icon, optional full-screen autostart and the bench tools | `desktop/packaging/`, [install.md](install.md) | The amd64 package installs and runs `mv-deck --version` and `linkmon` in CI; arm64 is built as an artifact |
 | Distance in the Live view (lower plot and latest reading) when a controller sends it | `desktop/src/ui/live_view.rs` | Recorder test for channel and unit matching |
+| Compare view: two captures, nine measures with changes, overlaid traces, careful verdict | `desktop/src/ui/compare.rs`, `rust/analysis.rs` | Metrics and verdict tests; end-to-end UI test |
+| Shareable SVG report from the app, same renderer as the CLI, no file names | `rust/plot.rs` (now in the library) | CLI SVG still byte-identical; UI test checks the file |
+| Open a raw session log (`link-NNNN.bin`) in Replay | `rust/rawlog.rs`, `desktop/src/loader.rs` | Session-to-capture test; UI test opens a logged session as RECORDED |
 | Bench link monitor and simulated byte stream | `rust/linkmon.rs`, `rust/simstream.rs` | `simstream 13 \| linkmon -` decodes with zero errors in CI |
 
 ## Launch
@@ -89,7 +92,7 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 
 ## Next step
 
-Bench bring-up with the checklist B1–B10 in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback). Install the arm64 package on the board following [install.md](install.md). In software: a seekable index so Replay can page through long recordings, and replaying raw session logs directly.
+Bench bring-up with the checklist B1–B10 in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback). Install the arm64 package on the board following [install.md](install.md). In software: a seekable index so Replay can page through long recordings.
 
 ## For Codex
 

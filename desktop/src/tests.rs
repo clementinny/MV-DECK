@@ -222,6 +222,7 @@ fn tab_cycle_reaches_every_replay_control() {
     let wanted = [
         "Dashboard",
         "Replay",
+        "Compare",
         "Live",
         "Sources",
         "Keys",
@@ -255,7 +256,7 @@ fn live_view_streams_counts_faults_and_exports_to_replay() {
     let data = std::env::temp_dir().join(format!("mv-deck-live-{}", std::process::id()));
     std::env::set_var("XDG_DATA_HOME", &data);
     let mut h = harness();
-    h.key_press(Key::Num3);
+    h.key_press(Key::Num4);
     h.run_steps(2);
     assert_eq!(h.state().app.view, View::Live);
     for label in [
@@ -312,7 +313,7 @@ fn live_view_streams_counts_faults_and_exports_to_replay() {
     );
     assert_eq!(app.view, View::Replay);
     assert!(app.capture.total.records >= 5);
-    h.get_by_label_contains("SIMULATED · simulated-");
+    h.get_by_label_contains("SIMULATED");
     let _ = std::fs::remove_dir_all(&data);
 }
 
@@ -343,7 +344,7 @@ fn missing_serial_port_is_reported_not_invented() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert_eq!(h.state().app.view, View::Live);
-    h.get_by_label_contains("HARDWARE · NO PORT · ");
+    h.get_by_label_contains("HARDWARE · NO PORT");
     h.get_by_label_contains("cannot open /dev/mv-deck-missing");
     assert_eq!(h.state().live.session.stats.frames, 0);
     // Simulator fault buttons are not offered for real hardware.
@@ -364,4 +365,90 @@ fn sources_view_offers_serial_ports_and_baud() {
     assert_eq!(h.state().baud, 921_600);
     h.get_by_label("921600 baud");
     let _ = SourceKind::Demo;
+}
+
+fn wait_for(h: &mut Harness<'_, Shell>, ms: u64, done: impl Fn(&Shell) -> bool) {
+    let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+    while std::time::Instant::now() < end && !done(h.state()) {
+        h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn compare_shows_what_changed_and_exports_a_report() {
+    let data = std::env::temp_dir().join(format!("mv-deck-compare-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::env::set_var("XDG_DATA_HOME", &data);
+    let mut h = harness();
+    h.key_press(Key::Num3);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Compare);
+    on_screen(&h, "Open CSV…");
+    h.get_by_label_contains("Load capture B to compare");
+    // After the repair: the same timing with a steady supply and no misses.
+    let after: String = std::iter::once("ms,mv,received".to_owned())
+        .chain((0..31).map(|i| format!("{},3300,1", i * 100)))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let file = data.join("after.csv");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(&file, after).unwrap();
+    h.get_by_label("Open CSV…").click();
+    h.run_steps(2);
+    assert!(h.state().app.browser_open);
+    h.state_mut().load(file);
+    wait_for(&mut h, 3_000, |s| s.app.compare.is_some());
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Compare);
+    assert!(
+        h.state().app.capture.source.is_synthetic(),
+        "A is still the demo"
+    );
+    h.get_by_label_contains("No misses after, against 4 misses before.");
+    h.get_by_label_contains("not its cause");
+    for label in ["Swap A and B", "Change…", "Export report"] {
+        assert!(on_screen(&h, label).height() >= 44.0, "{label}");
+    }
+    h.get_by_label("Export report").click();
+    h.run_steps(2);
+    let note = h.state().app.notice.as_ref().unwrap().text.clone();
+    let path = note.strip_prefix("Report saved to ").expect(&note);
+    let svg = std::fs::read_to_string(path).unwrap();
+    assert!(svg.contains("SYNTHETIC DATA") && svg.contains("4 missed"));
+    assert!(
+        !svg.contains("after.csv"),
+        "no file names in a shareable report"
+    );
+    h.get_by_label("Swap A and B").click();
+    h.run_steps(2);
+    assert_eq!(h.state().app.capture.source.label(), "after.csv");
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+#[test]
+fn a_raw_session_log_opens_in_replay_with_its_origin() {
+    use mv_deck::rawlog::{Limits, RawLog};
+    let root = std::env::temp_dir().join(format!("mv-deck-session-{}", std::process::id()));
+    let dir = root.join("hardware-1234");
+    let _ = std::fs::remove_dir_all(&root);
+    {
+        let mut log = RawLog::create(&dir, Limits::default(), "test").unwrap();
+        let mut dev = mv_deck::sim::SimDevice::new(4);
+        for step in 1..=80u64 {
+            let mut bytes = Vec::new();
+            dev.advance(step * 100_000, &mut bytes);
+            log.write(step * 100_000, &bytes).unwrap();
+        }
+    }
+    let mut h = harness();
+    h.state_mut().load(dir.join("link-0000.bin"));
+    wait_for(&mut h, 3_000, |s| s.app.loading.is_none());
+    let app = &h.state().app;
+    assert!(app.error.is_none(), "{:?}", app.error);
+    assert!(matches!(app.capture.source, SourceKind::Recorded(_)));
+    assert_eq!(app.capture.source.label(), "hardware-1234");
+    assert_eq!(app.capture.total.records, 80);
+    assert_eq!(app.view, View::Replay);
+    let _ = std::fs::remove_dir_all(&root);
 }

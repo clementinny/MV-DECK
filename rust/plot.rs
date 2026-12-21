@@ -1,8 +1,33 @@
-//! Write SVG directly to a stream. Only parsed numbers enter the markup.
-use mv_deck::Window;
+//! Write SVG directly to a stream. Only parsed numbers and fixed labels
+//! enter the markup, so a report carries no file names or other private
+//! text.
+use crate::Window;
 use std::io::{self, Write};
 
-pub(super) fn render(mut out: impl Write, w: &Window, demo: bool) -> io::Result<()> {
+/// The published chart. `demo` selects the SYNTHETIC DATA label.
+pub fn render(out: impl Write, w: &Window, demo: bool) -> io::Result<()> {
+    render_labeled(out, w, if demo { Label::Synthetic } else { Label::Csv })
+}
+
+/// What the corner label says about the data's origin.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Label {
+    Synthetic,
+    Csv,
+    Recorded,
+}
+
+impl Label {
+    fn text(self) -> &'static str {
+        match self {
+            Self::Synthetic => "SYNTHETIC DATA",
+            Self::Csv => "CSV INPUT",
+            Self::Recorded => "RECORDED",
+        }
+    }
+}
+
+pub fn render_labeled(mut out: impl Write, w: &Window, label: Label) -> io::Result<()> {
     // Window::read guarantees two strictly ordered timestamps.
     let first = w.iter().next().unwrap().ms;
     let last = w.iter().last().unwrap().ms;
@@ -12,7 +37,7 @@ pub(super) fn render(mut out: impl Write, w: &Window, demo: bool) -> io::Result<
     let center = (f64::from(min) + f64::from(max)) / 2.0;
     let x = |ms| 142.0 + 998.0 * f64::from(ms - first) / f64::from(last - first);
     let y = |mv| 236.0 - 148.0 * (f64::from(mv) - center) / span;
-    let kind = if demo { "SYNTHETIC DATA" } else { "CSV INPUT" };
+    let kind = label.text();
     let count = w.iter().count();
     let missed = w.missed();
     let low = f64::from(min) / 1000.0;

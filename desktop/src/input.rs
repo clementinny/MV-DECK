@@ -20,7 +20,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Home / End", "start / end"),
     ("↑ ↓", "speed"),
     ("O", "open CSV"),
-    ("1 2 3 4", "views"),
+    ("1 … 5", "views"),
     ("F11", "full screen"),
     ("Tab", "focus controls"),
     ("H", "this help"),
@@ -94,8 +94,9 @@ pub fn keyboard(input: &mut InputState, focused: bool) -> Vec<Action> {
     key(Key::H, Action::ToggleHelp, &mut out);
     key(Key::Num1, Action::Show(View::Dashboard), &mut out);
     key(Key::Num2, Action::Show(View::Replay), &mut out);
-    key(Key::Num3, Action::Show(View::Live), &mut out);
-    key(Key::Num4, Action::Show(View::Sources), &mut out);
+    key(Key::Num3, Action::Show(View::Compare), &mut out);
+    key(Key::Num4, Action::Show(View::Live), &mut out);
+    key(Key::Num5, Action::Show(View::Sources), &mut out);
     if input.consume_key(Modifiers::COMMAND, Key::O) {
         out.push(Action::OpenBrowser);
     }

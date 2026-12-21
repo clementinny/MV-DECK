@@ -38,7 +38,13 @@ impl SourceKind {
         match self {
             Self::Demo => "Bundled synthetic capture".into(),
             Self::Imported(p) | Self::Simulated(p) | Self::Recorded(p) => {
-                p.file_name().map_or_else(
+                // A raw session log is named after its folder.
+                let named = if is_session_log(p) {
+                    p.parent().unwrap_or(p)
+                } else {
+                    p
+                };
+                named.file_name().map_or_else(
                     || p.display().to_string(),
                     |n| n.to_string_lossy().into_owned(),
                 )
@@ -48,6 +54,31 @@ impl SourceKind {
 
     pub fn is_synthetic(&self) -> bool {
         matches!(self, Self::Demo | Self::Simulated(_))
+    }
+}
+
+/// A `link-NNNN.bin` raw session log, as written by the Live view.
+pub fn is_session_log(p: &std::path::Path) -> bool {
+    p.extension().is_some_and(|e| e == "bin")
+        && p.file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.starts_with("link-"))
+}
+
+/// How to label a file the user opens: session logs keep their origin.
+pub fn kind_for(path: &std::path::Path) -> fn(PathBuf) -> SourceKind {
+    if !is_session_log(path) {
+        return SourceKind::Imported;
+    }
+    let hardware = path
+        .parent()
+        .and_then(|d| d.file_name())
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.starts_with("hardware-"));
+    if hardware {
+        SourceKind::Recorded
+    } else {
+        SourceKind::Simulated
     }
 }
 
@@ -209,17 +240,25 @@ impl fmt::Display for LoadError {
 pub enum View {
     Dashboard,
     Replay,
+    Compare,
     Live,
     Sources,
 }
 
 impl View {
-    pub const ALL: [Self; 4] = [Self::Dashboard, Self::Replay, Self::Live, Self::Sources];
+    pub const ALL: [Self; 5] = [
+        Self::Dashboard,
+        Self::Replay,
+        Self::Compare,
+        Self::Live,
+        Self::Sources,
+    ];
 
     pub fn title(self) -> &'static str {
         match self {
             Self::Dashboard => "Dashboard",
             Self::Replay => "Replay",
+            Self::Compare => "Compare",
             Self::Live => "Live",
             Self::Sources => "Sources",
         }
@@ -256,6 +295,12 @@ pub enum Action {
     ToggleFullscreen,
     ToggleHelp,
     Live(LiveCommand),
+    /// Pick a second capture for Compare.
+    OpenCompare,
+    /// Exchange the main and the compared capture.
+    SwapCompare,
+    /// Write a shareable SVG of the main capture.
+    ExportReport,
     /// Back or cancel: closes the topmost layer.
     Back,
 }
@@ -266,6 +311,7 @@ pub enum Effect {
     None,
     SetFullscreen(bool),
     Live(LiveCommand),
+    ExportReport,
 }
 
 /// Requests for the simulated live source, which the shell owns.
@@ -331,6 +377,17 @@ pub struct Loading {
     pub generation: u64,
     pub source: String,
     pub records: u64,
+    pub target: LoadTarget,
+}
+
+/// Which slot a file load fills.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LoadTarget {
+    /// The capture shown in Dashboard and Replay.
+    #[default]
+    Main,
+    /// The second capture in Compare.
+    Compare,
 }
 
 pub struct App {
@@ -341,6 +398,10 @@ pub struct App {
     pub fullscreen: bool,
     pub browser_open: bool,
     pub help_open: bool,
+    /// Where the next file chosen in the picker goes.
+    pub browser_target: LoadTarget,
+    /// The second capture for Compare, if one is loaded.
+    pub compare: Option<Capture>,
     pub loading: Option<Loading>,
     pub error: Option<LoadError>,
     /// Recent load errors, newest last. Bounded.
@@ -363,6 +424,8 @@ impl App {
             fullscreen: false,
             browser_open: false,
             help_open: false,
+            browser_target: LoadTarget::Main,
+            compare: None,
             loading: None,
             error: None,
             history: Vec::new(),
@@ -456,7 +519,23 @@ impl App {
                 self.view = v;
                 self.browser_open = false;
             }
-            Action::OpenBrowser => self.browser_open = true,
+            Action::OpenBrowser => {
+                self.browser_target = LoadTarget::Main;
+                self.browser_open = true;
+            }
+            Action::OpenCompare => {
+                self.browser_target = LoadTarget::Compare;
+                self.browser_open = true;
+            }
+            Action::SwapCompare => {
+                if let Some(other) = self.compare.take() {
+                    let current = std::mem::replace(&mut self.capture, other);
+                    let cursor = initial_cursor(&self.capture);
+                    self.playback = Playback::at(cursor, &self.capture);
+                    self.compare = Some(current);
+                }
+            }
+            Action::ExportReport => return Effect::ExportReport,
             Action::LoadDemo => {
                 self.generation += 1;
                 self.loading = None;
@@ -541,7 +620,10 @@ impl App {
             generation: self.generation,
             source,
             records: 0,
+            target: self.browser_target,
         });
+        // A later load goes to the main slot unless Compare asks again.
+        self.browser_target = LoadTarget::Main;
         self.generation
     }
 
@@ -556,8 +638,13 @@ impl App {
         if generation != self.generation {
             return false;
         }
-        self.loading = None;
+        let target = self.loading.take().map_or(LoadTarget::Main, |l| l.target);
         match result {
+            Ok(capture) if target == LoadTarget::Compare => {
+                self.compare = Some(capture);
+                self.error = None;
+                self.view = View::Compare;
+            }
             Ok(capture) => {
                 self.install(capture);
                 self.view = View::Replay;
@@ -852,6 +939,27 @@ mod tests {
         assert_eq!(sim.badge(), "SIMULATED");
         assert!(sim.is_synthetic());
         assert_eq!(sim.label(), "simulated-1.csv");
+    }
+
+    #[test]
+    fn compare_loads_into_its_own_slot_and_swaps() {
+        let mut app = App::new(Capture::demo());
+        app.apply(Action::OpenCompare);
+        assert!(app.browser_open);
+        let g = app.begin_load("after.csv".into());
+        assert_eq!(app.loading.as_ref().unwrap().target, LoadTarget::Compare);
+        assert!(app.finish_load(g, capture(&rows(10))));
+        assert!(app.capture.source.is_synthetic(), "main capture untouched");
+        assert_eq!(app.compare.as_ref().unwrap().samples.len(), 10);
+        assert_eq!(app.view, View::Compare);
+        // The next ordinary load goes to the main slot again.
+        let g = app.begin_load("x".into());
+        assert_eq!(app.loading.as_ref().unwrap().target, LoadTarget::Main);
+        app.finish_load(g, Err(capture("").unwrap_err()));
+        app.apply(Action::SwapCompare);
+        assert_eq!(app.capture.samples.len(), 10);
+        assert!(app.compare.as_ref().unwrap().source.is_synthetic());
+        assert_eq!(app.apply(Action::ExportReport), Effect::ExportReport);
     }
 
     #[test]

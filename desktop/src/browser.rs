@@ -59,7 +59,7 @@ impl Browser {
             }
             let Ok(meta) = item.metadata() else { continue };
             let is_dir = meta.is_dir();
-            if !is_dir && !is_csv(&name) {
+            if !is_dir && !is_csv(&name) && !crate::model::is_session_log(Path::new(&name)) {
                 continue;
             }
             if self.entries.len() == ENTRY_LIMIT {

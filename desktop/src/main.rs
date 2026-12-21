@@ -19,13 +19,14 @@ pub const PRODUCT: &str = "MV-DECK ZERO";
 use std::process::ExitCode;
 
 const USAGE: &str =
-    "usage: mv-deck [--fullscreen] [--size WIDTHxHEIGHT] [--view NAME] [--simulate | --serial PORT[@BAUD]] [capture.csv]
+    "usage: mv-deck [--fullscreen] [--size WIDTHxHEIGHT] [--view NAME] [--simulate | --serial PORT[@BAUD]] [--compare AFTER.csv] [capture.csv]
 
 Opens the bundled synthetic demo, or the given capture.
   --fullscreen   start full screen (Esc on the dashboard or F11 leaves it)
   --size WxH     window size in logical pixels, default 1024x600
   --view NAME    first view: dashboard, replay, live or sources
   --simulate     start the simulated controller stream and open Live
+  --compare FILE open Compare with this capture as B
   --serial PORT  stream from a controller, e.g. /dev/ttyACM0, /dev/ttyS6@921600 or COM5";
 
 struct Args {
@@ -35,6 +36,7 @@ struct Args {
     view: model::View,
     simulate: bool,
     serial: Option<live::SourceSpec>,
+    compare: Option<PathBuf>,
 }
 
 fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, String> {
@@ -45,11 +47,16 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
         view: model::View::Dashboard,
         simulate: false,
         serial: None,
+        compare: None,
     };
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
         match a.to_str() {
             Some("--fullscreen") => out.fullscreen = true,
+            Some("--compare") => {
+                out.compare = Some(PathBuf::from(it.next().ok_or("--compare needs a file")?));
+                out.view = model::View::Compare;
+            }
             Some("--serial") => {
                 let v = it.next().ok_or("--serial needs a port")?;
                 out.serial = Some(live::SourceSpec::parse_serial(&v.to_string_lossy())?);
@@ -112,12 +119,13 @@ fn main() -> ExitCode {
         viewport,
         ..Default::default()
     };
-    let (path, fullscreen, view, simulate, serial) = (
+    let (path, fullscreen, view, simulate, serial, compare) = (
         args.path,
         args.fullscreen,
         args.view,
         args.simulate,
         args.serial,
+        args.compare,
     );
     let result = eframe::run_native(
         PRODUCT,
@@ -125,6 +133,10 @@ fn main() -> ExitCode {
         Box::new(move |cc| {
             let mut shell = ui::Shell::new(&cc.egui_ctx, path, fullscreen);
             shell.app.apply(model::Action::Show(view));
+            if let Some(file) = compare {
+                shell.app.apply(model::Action::OpenCompare);
+                shell.load(file);
+            }
             if let Some(source) = serial {
                 shell.start_source(&cc.egui_ctx, source);
             } else if simulate {
@@ -179,5 +191,8 @@ mod arg_tests {
             })
         );
         assert!(p(&["--serial"]).is_err());
+        let a = p(&["--compare", "after.csv"]).unwrap();
+        assert_eq!(a.compare, Some(PathBuf::from("after.csv")));
+        assert_eq!(a.view, model::View::Compare);
     }
 }

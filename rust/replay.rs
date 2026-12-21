@@ -1,8 +1,7 @@
 //! Replay an aligned log of independent voltage samples and packet arrivals.
 //! The caller supplies one record per expected transmission opportunity.
 #![forbid(unsafe_code)]
-mod plot;
-use mv_deck::{Window, DEMO_CSV as DEMO};
+use mv_deck::{plot, Window, DEMO_CSV as DEMO};
 use std::fs::File;
 use std::io::{self, Write};
 use std::process::ExitCode;

@@ -6,6 +6,9 @@
 //! `host_us,offset,length`, the host monotonic receive time and where the
 //! chunk sits in the `.bin` file. Segments rotate at a fixed size and the
 //! oldest are deleted beyond a fixed count, so disk use is bounded.
+use crate::link::{LinkStats, Session};
+use crate::protocol::Deframer;
+use crate::record::Recorder;
 use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -173,6 +176,26 @@ pub fn read_session(dir: &Path) -> io::Result<Vec<(u64, Vec<u8>)>> {
     Ok(out)
 }
 
+/// Decode a whole session folder through the same deframer, session and
+/// recorder as live data. Returns the aligned CSV (with the number of
+/// reports skipped for lack of a supply reading) and the link counters.
+/// The CSV is `None` when the session has fewer than two pairable reports.
+///
+/// The recorder keeps a bounded history, so a very long session yields its
+/// latest part.
+pub fn session_csv(dir: &Path) -> io::Result<(Option<(String, usize)>, LinkStats)> {
+    let mut deframer = Deframer::default();
+    let mut session = Session::default();
+    let mut recorder = Recorder::default();
+    for (t, bytes) in read_session(dir)? {
+        deframer.push(&bytes, |r| match r {
+            Ok(f) => session.frame(f, t, |e| recorder.ingest(&e)),
+            Err(e) => session.error(e),
+        });
+    }
+    Ok((recorder.to_csv(), session.stats))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -254,6 +277,31 @@ mod tests {
         drop(log);
         let got = read_session(&dir).unwrap();
         assert_eq!(got, vec![(1, vec![1; 10]), (2, vec![2])]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_logged_simulated_session_becomes_a_valid_capture() {
+        let dir = temp("csv");
+        let mut dev = crate::sim::SimDevice::new(9);
+        {
+            let mut log = RawLog::create(&dir, Limits::default(), "sim").unwrap();
+            for step in 1..=130u64 {
+                let mut bytes = Vec::new();
+                dev.advance(step * 100_000, &mut bytes);
+                log.write(step * 100_000, &bytes).unwrap();
+            }
+        }
+        let (csv, stats) = session_csv(&dir).unwrap();
+        let (csv, skipped) = csv.expect("enough reports");
+        assert_eq!(skipped, 0);
+        assert_eq!(
+            stats.crc_errors + stats.framing_errors + stats.lost_frames,
+            0
+        );
+        let w = crate::Window::read(csv.as_bytes()).unwrap();
+        assert_eq!(w.seen(), 130);
+        assert!(w.missed() > 0);
         let _ = fs::remove_dir_all(&dir);
     }
 
