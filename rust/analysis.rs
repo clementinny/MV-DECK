@@ -191,6 +191,21 @@ impl Analysis {
         ))
     }
 
+    /// The run to describe for a selected record: the one containing it,
+    /// else the next one after it, else the last one before it.
+    pub fn run_for(&self, index: usize) -> Option<usize> {
+        self.runs
+            .iter()
+            .position(|r| r.end >= index)
+            .or_else(|| self.runs.len().checked_sub(1))
+    }
+
+    /// The dip leading run `k`, if any.
+    pub fn lead_for(&self, k: usize) -> Option<(Dip, u32)> {
+        let run = self.runs.get(k)?;
+        dip_leading(&self.dips, run).map(|(d, lead)| (*d, lead))
+    }
+
     pub fn in_dip(&self, index: usize) -> bool {
         self.dips.iter().any(|d| (d.start..=d.end).contains(&index))
     }
@@ -278,6 +293,28 @@ mod tests {
         let a = Analysis::new(&s, DIP_THRESHOLD_MV);
         assert_eq!(a.dips.len(), 1);
         assert_eq!(a.first_lead().unwrap().1, None);
+    }
+
+    #[test]
+    fn run_for_selection() {
+        let s = rows(&[
+            (0, 3300, true),
+            (1, 3300, false),
+            (2, 3300, true),
+            (3, 3000, true),
+            (4, 3000, false),
+            (5, 3300, true),
+        ]);
+        let a = Analysis::new(&s, DIP_THRESHOLD_MV);
+        assert_eq!(a.runs.len(), 2);
+        assert_eq!(a.run_for(0), Some(0));
+        assert_eq!(a.run_for(1), Some(0));
+        assert_eq!(a.run_for(2), Some(1));
+        assert_eq!(a.run_for(5), Some(1));
+        assert_eq!(a.lead_for(0), None);
+        assert_eq!(a.lead_for(1).map(|(d, ms)| (d.start_ms, ms)), Some((3, 1)));
+        assert_eq!(a.lead_for(9), None);
+        assert_eq!(Analysis::new(&s[..1], DIP_THRESHOLD_MV).run_for(0), None);
     }
 
     #[test]
