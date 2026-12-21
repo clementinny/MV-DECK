@@ -3,6 +3,7 @@
 //! here as drafts until they are sent; what the controller reports lives in
 //! [`mv_deck::hal::Devices`] and is never overwritten by a draft.
 use super::Shell;
+use crate::i18n::t as tr;
 use crate::model::DeviceCommand;
 use mv_deck::hal::{SpectrumSource, Sweep, SyntheticSpectrum, SYNTHETIC_PRESETS};
 use mv_deck::hostcheck::Finding;
@@ -87,6 +88,8 @@ pub struct SpectrumState {
     pub texture: Option<egui::TextureHandle>,
     pub dirty: bool,
     pub sweeps: u64,
+    /// Why the receiver could not be used, shown in the view.
+    pub receiver_error: Option<String>,
 }
 
 impl Default for SpectrumState {
@@ -102,6 +105,7 @@ impl Default for SpectrumState {
             texture: None,
             dirty: false,
             sweeps: 0,
+            receiver_error: None,
         }
     }
 }
@@ -125,9 +129,13 @@ impl SpectrumState {
             now.duration_since(t).min(Duration::from_secs(1))
         });
         self.last = Some(now);
-        let sweep = self.source.sweep(dt.as_micros() as u64);
-        self.push(sweep);
-        true
+        match self.source.sweep(dt.as_micros() as u64) {
+            Some(sweep) => {
+                self.push(sweep);
+                true
+            }
+            None => false,
+        }
     }
 
     pub fn push(&mut self, s: Sweep) {
@@ -192,8 +200,34 @@ pub fn resident_kib() -> Option<u64> {
 }
 
 impl Shell {
+    /// Which link carries subsystem `sub`: `None` for the main link.
+    fn link_index(&self, sub: u8) -> Option<usize> {
+        let cap = if sub == subsystem::GENERATOR {
+            mv_deck::protocol::capability::GENERATOR
+        } else {
+            mv_deck::protocol::capability::DC_SUPPLY
+        };
+        if self.live.running() && self.live.devices.has(cap) {
+            return None;
+        }
+        self.extra
+            .iter()
+            .position(|l| l.running() && l.devices.has(cap))
+    }
+
     pub(super) fn device_command(&mut self, c: DeviceCommand) {
-        let d = &self.live.devices;
+        let sub = match c {
+            DeviceCommand::Nudge(s, ..)
+            | DeviceCommand::Apply(s, _)
+            | DeviceCommand::Output(s, _) => s,
+            DeviceCommand::Waveform(_) | DeviceCommand::FrequencyStep(_) => subsystem::GENERATOR,
+            _ => subsystem::DC_SUPPLY,
+        };
+        let link = match self.link_index(sub) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        let d = &link.devices;
         self.drafts.message = None;
         match c {
             DeviceCommand::Nudge(sub, f, n) => {
@@ -220,7 +254,7 @@ impl Shell {
                 };
                 let (Some(step), Some(lo), Some(hi)) = (step, lo, hi) else {
                     self.drafts.message =
-                        Some("The controller has not reported its limits.".into());
+                        Some(tr("The controller has not reported its limits.").into());
                     return;
                 };
                 let Some(slot) = self.drafts.slot(sub, f) else {
@@ -236,8 +270,9 @@ impl Shell {
                     return;
                 };
                 let what = format!("set field {f:#04x} to {v}");
-                if let Err(e) = self.live.set(sub, f, v, &what) {
-                    self.drafts.message = Some(format!("Not sent: {e}."));
+                if let Err(e) = link.set(sub, f, v, &what) {
+                    self.drafts.message =
+                        Some(crate::tf!("Not sent: {}.", crate::i18n::td(&e.to_string())));
                 }
             }
             DeviceCommand::ArmOutput => self.drafts.armed_until = Some(Instant::now() + ARM_FOR),
@@ -246,7 +281,7 @@ impl Shell {
                 // Switching a DC output on needs the confirmation step.
                 if sub == subsystem::DC_SUPPLY && on && !self.drafts.armed() {
                     self.drafts.message =
-                        Some("Confirm within 5 s to switch the output on.".into());
+                        Some(tr("Confirm within 5 s to switch the output on.").into());
                     return;
                 }
                 self.drafts.armed_until = None;
@@ -255,29 +290,36 @@ impl Shell {
                 } else {
                     field::generator::OUTPUT
                 };
-                let what = if on { "output on" } else { "output off" };
-                if let Err(e) = self.live.set(sub, f, i32::from(on), what) {
-                    self.drafts.message = Some(format!("Not sent: {e}."));
+                let what = if on {
+                    tr("output on")
+                } else {
+                    tr("output off")
+                };
+                if let Err(e) = link.set(sub, f, i32::from(on), what) {
+                    self.drafts.message =
+                        Some(crate::tf!("Not sent: {}.", crate::i18n::td(&e.to_string())));
                 }
             }
             DeviceCommand::ClearProtection => {
-                if let Err(e) = self.live.set(
+                if let Err(e) = link.set(
                     subsystem::DC_SUPPLY,
                     field::dc::PROTECTION,
                     0,
-                    "clear protection",
+                    tr("clear protection"),
                 ) {
-                    self.drafts.message = Some(format!("Not sent: {e}."));
+                    self.drafts.message =
+                        Some(crate::tf!("Not sent: {}.", crate::i18n::td(&e.to_string())));
                 }
             }
             DeviceCommand::Waveform(w) => {
-                if let Err(e) = self.live.set(
+                if let Err(e) = link.set(
                     subsystem::GENERATOR,
                     field::generator::WAVEFORM,
                     w,
                     "waveform",
                 ) {
-                    self.drafts.message = Some(format!("Not sent: {e}."));
+                    self.drafts.message =
+                        Some(crate::tf!("Not sent: {}.", crate::i18n::td(&e.to_string())));
                 }
             }
             DeviceCommand::FrequencyStep(i) => {
@@ -292,6 +334,27 @@ impl Shell {
                 }
             }
             DeviceCommand::PauseSpectrum => self.spectrum.paused = !self.spectrum.paused,
+            DeviceCommand::UseReceiver(true) => {
+                let center = self.spectrum.source.center_hz();
+                match crate::sdr::ReceiverSpectrum::open_rtlsdr(center) {
+                    Ok(r) => {
+                        self.spectrum.source = Box::new(r);
+                        self.spectrum.receiver_error = None;
+                        self.spectrum.clear();
+                    }
+                    Err(e) => self.spectrum.receiver_error = Some(e),
+                }
+            }
+            DeviceCommand::UseReceiver(false) => {
+                if self.spectrum.source.origin() != mv_deck::hal::Origin::Simulated {
+                    let center = self.spectrum.source.center_hz();
+                    let mut synthetic = SyntheticSpectrum::new(7);
+                    let _ = synthetic.tune(center);
+                    self.spectrum.source = Box::new(synthetic);
+                    self.spectrum.clear();
+                }
+                self.spectrum.receiver_error = None;
+            }
             DeviceCommand::PeakHold => {
                 self.spectrum.hold = !self.spectrum.hold;
                 if !self.spectrum.hold {
@@ -312,7 +375,7 @@ mod tests {
     fn spectrum_history_is_bounded_and_peak_holds() {
         let mut s = SpectrumState::default();
         for _ in 0..(WATERFALL_ROWS + 30) {
-            let sweep = s.source.sweep(100_000);
+            let sweep = s.source.sweep(100_000).unwrap();
             s.push(sweep);
         }
         assert_eq!(s.rows.len(), WATERFALL_ROWS);

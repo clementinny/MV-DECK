@@ -1,6 +1,7 @@
 //! Sources and capabilities. Every status here is what this build can do,
 //! not what the hardware plan intends.
 use super::widgets::{self, button, chip, eyebrow, paragraph, status_dot, Tone};
+use crate::i18n::t as tr;
 use crate::model::{Action, App, LiveCommand, SourceKind};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Rect, Ui, UiBuilder};
@@ -90,34 +91,48 @@ pub const CAPABILITIES: &[(&str, &str, &str, Status)] = &[
     ),
 ];
 
-pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> Vec<Action> {
+/// `extra` lists the additional links: (label, state).
+pub fn show(
+    ui: &mut Ui,
+    area: Rect,
+    app: &App,
+    ports: &[String],
+    baud: u32,
+    extra: &[(String, &'static str)],
+) -> Vec<Action> {
     let mut actions = Vec::new();
     let left = Rect::from_min_max(area.min, pos2(area.center().x - 5.0, area.bottom()));
     let right = Rect::from_min_max(pos2(area.center().x + 5.0, area.top()), area.max);
 
     // Capture sources.
     let a = widgets::card(ui, left);
-    eyebrow(ui, a.left_top(), "CAPTURE SOURCES", MUTED);
+    eyebrow(ui, a.left_top(), tr("CAPTURE SOURCES"), MUTED);
     let active_demo = app.capture.source == SourceKind::Demo;
     type Row<'a> = (&'a str, &'a str, bool, Option<(&'a str, Action)>);
-    let rows: [Row; 3] = [
+    let rows: [Row; 4] = [
         (
-            "Bundled demo",
-            "Synthetic, 31 records. Always labelled DEMO.",
+            tr("Bundled demo"),
+            tr("Synthetic, 31 records. Always labelled DEMO."),
             true,
-            Some(("Load demo", Action::LoadDemo)),
+            Some((tr("Load demo"), Action::LoadDemo)),
         ),
         (
-            "CSV capture",
-            "ms,mv,received. One row per expected report.",
+            tr("CSV capture"),
+            tr("ms,mv,received. One row per expected report."),
             true,
-            Some(("Open CSV…", Action::OpenBrowser)),
+            Some((tr("Open CSV…"), Action::OpenBrowser)),
         ),
         (
-            "Simulated live stream",
-            "Synthetic controller over the real wire format.",
+            tr("Simulated live stream"),
+            tr("Synthetic controller over the real wire format."),
             true,
-            Some(("Start", Action::Live(LiveCommand::UseSimulator))),
+            Some((tr("Start"), Action::Live(LiveCommand::UseSimulator))),
+        ),
+        (
+            tr("Recorded session"),
+            tr("A saved session played back in every app. Read-only."),
+            true,
+            Some((tr("Play…"), Action::OpenSession)),
         ),
     ];
     let mut y = a.top() + 26.0;
@@ -154,7 +169,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
                     ui,
                     pos2(nr.right() + 10.0, nr.center().y),
                     Align2::LEFT_CENTER,
-                    "ACTIVE",
+                    tr("ACTIVE"),
                     MINT,
                     false,
                 );
@@ -164,12 +179,12 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
                 ui,
                 pos2(a.right(), y + 4.0),
                 Align2::RIGHT_TOP,
-                "NOT AVAILABLE",
+                tr("NOT AVAILABLE"),
                 FAINT,
                 false,
             );
         }
-        y += 58.0;
+        y += 52.0;
     }
 
     // Serial ports: a real controller on USB CDC or the R76S UART.
@@ -182,7 +197,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
     eyebrow(
         ui,
         pos2(a.left(), y + 14.0),
-        "SERIAL PORTS · HARDWARE",
+        tr("SERIAL PORTS · HARDWARE"),
         MUTED,
     );
     let row = Rect::from_min_max(pos2(a.right() - 236.0, y), pos2(a.right(), y + TOUCH));
@@ -192,7 +207,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
             .layout(egui::Layout::right_to_left(egui::Align::Center)),
     );
     ru.spacing_mut().item_spacing.x = 6.0;
-    if button(&mut ru, "Refresh", Tone::Normal, vec2(92.0, TOUCH)).clicked() {
+    if button(&mut ru, tr("Refresh"), Tone::Normal, vec2(92.0, TOUCH)).clicked() {
         actions.push(Action::Live(LiveCommand::RefreshPorts));
     }
     if button(
@@ -212,7 +227,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
             ui,
             pos2(a.left(), y),
             a.width(),
-            "No serial ports found. Plug in a controller and press Refresh.",
+            tr("No serial ports found. Plug in a controller and press Refresh."),
             13.5,
             FAINT,
         ) + 8.0;
@@ -229,19 +244,49 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
         );
         let br = Rect::from_min_size(pos2(a.right() - 120.0, y), vec2(120.0, TOUCH));
         let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
-        if button(&mut bu, "Connect", Tone::Normal, br.size())
+        if button(&mut bu, tr("Connect"), Tone::Normal, br.size())
             .on_hover_text(format!("Stream from {port} at {baud} baud"))
             .clicked()
         {
             actions.push(Action::Live(LiveCommand::UsePort(i as u8)));
         }
+        let ar = Rect::from_min_size(pos2(a.right() - 206.0, y), vec2(80.0, TOUCH));
+        let mut au = ui.new_child(UiBuilder::new().max_rect(ar));
+        if button(&mut au, tr("Add"), Tone::Quiet, ar.size())
+            .on_hover_text(format!(
+                "Open {port} as another link, keeping the current one"
+            ))
+            .clicked()
+        {
+            actions.push(Action::Live(LiveCommand::AddPort(i as u8)));
+        }
         y += TOUCH + 4.0;
+    }
+    for (k, (label, state)) in extra.iter().enumerate() {
+        let live = *state == tr("LIVE");
+        status_dot(ui, pos2(a.left() + 5.0, y + 18.0), live);
+        ui.painter().text(
+            pos2(a.left() + 20.0, y + 18.0),
+            Align2::LEFT_CENTER,
+            super::truncate(&crate::tf!("Also open: {} · {}", label, state), 44),
+            body(13.0),
+            if live { TEXT } else { AMBER },
+        );
+        let cr = Rect::from_min_size(pos2(a.right() - 120.0, y), vec2(120.0, 38.0));
+        let mut cu = ui.new_child(UiBuilder::new().max_rect(cr));
+        if button(&mut cu, tr("Close"), Tone::Quiet, cr.size())
+            .on_hover_text(format!("Close the additional link {label}"))
+            .clicked()
+        {
+            actions.push(Action::Live(LiveCommand::CloseLink(k as u8)));
+        }
+        y += 42.0;
     }
     if ports.len() > shown {
         ui.painter().text(
             pos2(a.left(), y),
             Align2::LEFT_TOP,
-            format!("and {} more; start with --serial PATH", ports.len() - shown),
+            crate::tf!("and {} more; start with --serial PATH", ports.len() - shown),
             body(12.5),
             FAINT,
         );
@@ -255,14 +300,14 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
         egui::Stroke::new(1.0, BORDER),
     );
     y += 12.0;
-    eyebrow(ui, pos2(a.left(), y), "RECENT LOAD ERRORS", MUTED);
+    eyebrow(ui, pos2(a.left(), y), tr("RECENT LOAD ERRORS"), MUTED);
     y += 22.0;
     if app.history.is_empty() {
         paragraph(
             ui,
             pos2(a.left(), y),
             a.width(),
-            "None in this session.",
+            tr("None in this session."),
             13.5,
             FAINT,
         );
@@ -295,7 +340,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
 
     // Capabilities.
     let a = widgets::card(ui, right);
-    eyebrow(ui, a.left_top(), "CAPABILITIES IN THIS BUILD", MUTED);
+    eyebrow(ui, a.left_top(), tr("CAPABILITIES IN THIS BUILD"), MUTED);
     let n = CAPABILITIES
         .iter()
         .filter(|c| c.3 == Status::Available)
@@ -303,7 +348,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
     ui.painter().text(
         a.right_top(),
         Align2::RIGHT_TOP,
-        format!("{n} of {} available", CAPABILITIES.len()),
+        crate::tf!("{} of {} available", n, CAPABILITIES.len()),
         body(12.5),
         MUTED,
     );
@@ -315,27 +360,27 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> 
         ui.painter().text(
             pos2(a.left() + 20.0, y),
             Align2::LEFT_TOP,
-            *name,
+            tr(name),
             strong(14.0),
             if ok { TEXT } else { MUTED },
         );
         ui.painter().text(
             pos2(a.left() + 20.0, y + 18.0),
             Align2::LEFT_TOP,
-            *hw,
+            tr(hw),
             body(12.0),
             FAINT,
         );
         let (text, color) = match status {
-            Status::Available => ("AVAILABLE", MINT),
-            Status::Untested => ("NOT ON HARDWARE YET", CYAN),
+            Status::Available => (tr("AVAILABLE"), MINT),
+            Status::Untested => (tr("NOT ON HARDWARE YET"), CYAN),
             Status::Planned(m) => (*m, FAINT),
         };
         chip(
             ui,
             pos2(a.right(), y + 2.0),
             Align2::RIGHT_TOP,
-            &text.to_uppercase(),
+            &tr(text).to_uppercase(),
             color,
             false,
         );

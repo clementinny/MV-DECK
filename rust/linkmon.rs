@@ -5,6 +5,10 @@
 //! Configure a serial port first, for example:
 //!   stty -F /dev/ttyS6 115200 raw -echo
 //!   linkmon /dev/ttyS6
+//!
+//! `--frames` prints every decoded frame without the session rules, for
+//! the requests a host sent (`tx-NNNN.bin` in a session folder), which
+//! carry no HELLO.
 #![forbid(unsafe_code)]
 use mv_deck::link::{Event, Session};
 use mv_deck::protocol::{Deframer, Message, Unit};
@@ -83,12 +87,18 @@ fn describe(m: &Message) -> String {
     }
 }
 
+const USAGE: &str = "usage: linkmon [--frames] <device|file|->";
+
 fn run() -> Result<(), String> {
-    let mut args = std::env::args_os().skip(1);
-    let path = args.next().ok_or("usage: linkmon <device|file|->")?;
-    if args.next().is_some() {
-        return Err("usage: linkmon <device|file|->".into());
+    let mut args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    let frames_only = args.first().is_some_and(|a| a == "--frames");
+    if frames_only {
+        args.remove(0);
     }
+    if args.len() != 1 {
+        return Err(USAGE.into());
+    }
+    let path = args.remove(0);
     let mut input: Box<dyn Read> = if path == "-" {
         Box::new(io::stdin().lock())
     } else {
@@ -108,6 +118,15 @@ fn run() -> Result<(), String> {
         let host_us = start.elapsed().as_micros() as u64;
         let mut lines = Vec::new();
         deframer.push(&buf[..n], |r| match r {
+            Ok(f) if frames_only => {
+                lines.push(format!(
+                    "ticks {:>10}  seq {:>5}  {}",
+                    f.ticks,
+                    f.seq,
+                    describe(&f.message)
+                ));
+                session.stats.frames += 1;
+            }
             Ok(f) => {
                 let seq = f.seq;
                 session.frame(f, host_us, |e| match e {

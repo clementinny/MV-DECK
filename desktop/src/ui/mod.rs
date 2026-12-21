@@ -18,6 +18,7 @@ pub mod trend;
 pub mod widgets;
 
 use crate::browser::{human_bytes, Browser};
+use crate::i18n::t as tr;
 use crate::input::{self, Detents};
 use crate::live::Live;
 use crate::loader::{Event as LoadEvent, Loader};
@@ -28,6 +29,8 @@ use std::path::PathBuf;
 use widgets::{button, chip, Tone};
 
 const TOP_H: f32 = 56.0;
+/// Links beside the main one.
+pub const MAX_EXTRA_LINKS: usize = 3;
 const NOTICE_SECONDS: f64 = 2.5;
 
 pub struct Shell {
@@ -41,8 +44,13 @@ pub struct Shell {
     pub live: Live,
     /// Serial ports found at the last refresh.
     pub ports: Vec<String>,
+    /// Wakes the frame loop from worker threads.
+    wake_ctx: egui::Context,
     /// Settings, their file and the Settings view's drafts.
     pub prefs: settings::SettingsState,
+    /// Links opened beside the main one, for example the panel's CDC
+    /// status port while the ESP32 streams on UART6.
+    pub extra: Vec<Live>,
     /// Values being edited in the device applications.
     pub drafts: apps::Drafts,
     pub spectrum: apps::SpectrumState,
@@ -72,7 +80,9 @@ impl Shell {
             notice_since: None,
             live: Live::default(),
             ports: crate::live::list_ports(),
+            wake_ctx: ctx.clone(),
             prefs: settings::SettingsState::default(),
+            extra: Vec::new(),
             drafts: apps::Drafts::default(),
             spectrum: apps::SpectrumState::default(),
             diag: apps::DiagState::default(),
@@ -85,6 +95,21 @@ impl Shell {
     }
 
     pub fn load(&mut self, path: PathBuf) {
+        if self.app.browser_target == crate::model::LoadTarget::Session {
+            self.app.browser_target = crate::model::LoadTarget::Main;
+            self.app.browser_open = false;
+            self.browser = None;
+            match path.parent() {
+                Some(dir) if crate::model::is_session_log(&path) => {
+                    let dir = dir.to_path_buf();
+                    self.play_session(dir);
+                }
+                _ => self
+                    .app
+                    .notify(tr("Choose a link-NNNN.bin file inside a session folder")),
+            }
+            return;
+        }
         let kind = crate::model::kind_for(&path);
         self.load_as(path, kind);
     }
@@ -132,6 +157,7 @@ impl Shell {
         }
         self.prefs.path = path;
         self.prefs.autostart = autostart;
+        crate::i18n::set(self.prefs.settings.language);
         self.apply_settings();
     }
 
@@ -159,7 +185,7 @@ impl Shell {
         self.prefs.error = None;
         if let Some(p) = &self.prefs.path {
             if let Err(e) = self.prefs.settings.save(p) {
-                self.prefs.error = Some(format!("Could not save settings: {e}"));
+                self.prefs.error = Some(crate::tf!("Could not save settings: {}", e));
             }
         }
         self.apply_settings();
@@ -186,13 +212,14 @@ impl Shell {
                     st.reference_mv
                         .or(self.live.recorder.supply_raw.map(|uv| uv / 1000)),
                 ) else {
-                    return fail(st, "No live supply reading to correct.".into());
+                    return fail(st, tr("No live supply reading to correct.").into());
                 };
                 match Correction::gain_for(raw, reference.saturating_mul(1000)) {
                     Ok(g) => {
                         st.settings.correction.supply_gain = Some(g);
                         st.reference_mv = None;
-                        self.app.notify(format!("Supply correction ×{g:.4} saved"));
+                        self.app
+                            .notify(crate::tf!("Supply correction ×{} saved", format!("{g:.4}")));
                     }
                     Err(e) => return fail(st, e),
                 }
@@ -222,11 +249,14 @@ impl Shell {
             C::CapturesFromText => {
                 let text = st.dir_text.trim();
                 if text.is_empty() {
-                    return fail(st, "Type a folder path first.".into());
+                    return fail(st, tr("Type a folder path first.").into());
                 }
                 let dir = PathBuf::from(text);
                 if !dir.is_absolute() {
-                    return fail(st, "Use a full path, starting from the root folder.".into());
+                    return fail(
+                        st,
+                        tr("Use a full path, starting from the root folder.").into(),
+                    );
                 }
                 if let Err(e) = std::fs::create_dir_all(&dir) {
                     return fail(st, format!("Cannot use {}: {e}", dir.display()));
@@ -235,6 +265,10 @@ impl Shell {
                 st.dir_text.clear();
             }
             C::DefaultCaptures => st.settings.captures_dir = None,
+            C::Language(l) => {
+                st.settings.language = l;
+                crate::i18n::set(l);
+            }
             C::Autostart(on) => {
                 let Some(path) = st.autostart.clone() else {
                     return;
@@ -294,7 +328,7 @@ impl Shell {
             LiveCommand::RefreshPorts => {
                 self.ports = crate::live::list_ports();
                 self.app
-                    .notify(format!("{} serial port(s) found", self.ports.len()));
+                    .notify(crate::tf!("{} serial port(s) found", self.ports.len()));
             }
             LiveCommand::CycleBaud => {
                 let b = crate::live::BAUDS;
@@ -302,8 +336,72 @@ impl Shell {
                 let next = b[(b.iter().position(|&x| x == now).unwrap_or(0) + 1) % b.len()];
                 self.settings_command(crate::model::SettingsCommand::SetBaud(next));
             }
+            LiveCommand::AddPort(i) => {
+                let Some(path) = self.ports.get(usize::from(i)).cloned() else {
+                    return;
+                };
+                let open = self.links().any(|l| {
+                    l.running()
+                        && matches!(&l.source, crate::live::SourceSpec::Serial { path: p, .. } if *p == path)
+                });
+                if open {
+                    self.app.notify(crate::tf!("{} is already open", path));
+                } else if self.extra.len() >= MAX_EXTRA_LINKS {
+                    self.app
+                        .notify(crate::tf!("At most {} additional links", MAX_EXTRA_LINKS));
+                } else {
+                    let mut l = Live::default();
+                    l.log_root = self.live.log_root.clone();
+                    l.source = crate::live::SourceSpec::Serial {
+                        path: path.clone(),
+                        baud: self.prefs.settings.baud,
+                    };
+                    start(&mut l);
+                    self.extra.push(l);
+                    self.app
+                        .notify(crate::tf!("{} added as another link", path));
+                }
+            }
+            LiveCommand::CloseLink(i) => {
+                if usize::from(i) < self.extra.len() {
+                    let mut l = self.extra.remove(usize::from(i));
+                    l.stop();
+                }
+            }
             other => self.live.command(other),
         }
+    }
+
+    /// Play a session folder back as the main link, in every application.
+    pub fn play_session(&mut self, dir: PathBuf) {
+        self.live.stop();
+        self.live.source = crate::live::SourceSpec::Recording(dir);
+        let wake = self.wake_ctx.clone();
+        self.live.start(move || wake.request_repaint());
+        self.app.apply(Action::Show(View::Live));
+    }
+
+    /// Every link, the main one first.
+    pub fn links(&self) -> impl Iterator<Item = &Live> {
+        std::iter::once(&self.live).chain(self.extra.iter())
+    }
+
+    /// The link whose controller reports `cap`, or the main link.
+    pub fn link_for(&self, cap: u32) -> &Live {
+        self.links()
+            .find(|l| l.running() && l.devices.has(cap))
+            .unwrap_or(&self.live)
+    }
+
+    /// Open more serial ports as additional links, as `--serial` does when
+    /// given more than once.
+    pub fn add_source(&mut self, ctx: &egui::Context, source: crate::live::SourceSpec) {
+        let mut l = Live::default();
+        l.log_root = self.live.log_root.clone();
+        l.source = source;
+        let wake = ctx.clone();
+        l.start(move || wake.request_repaint());
+        self.extra.push(l);
     }
 
     /// Start streaming from a source given on the command line.
@@ -338,7 +436,7 @@ impl Shell {
         match std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, svg)) {
             Ok(()) => self
                 .app
-                .notify(format!("Report saved to {}", path.display())),
+                .notify(crate::tf!("Report saved to {}", path.display())),
             Err(e) => self
                 .app
                 .notify(format!("Could not save {}: {e}", path.display())),
@@ -349,7 +447,8 @@ impl Shell {
     /// when there is one, and open it in Replay with its real origin.
     fn export_live(&mut self) {
         let Some((csv, skipped)) = self.live.recorder.to_csv() else {
-            self.app.notify("Record at least two reports before saving");
+            self.app
+                .notify(tr("Record at least two reports before saving"));
             return;
         };
         let hardware = self.live.source.is_hardware();
@@ -444,7 +543,10 @@ impl Shell {
             ctx.request_repaint();
         }
         self.live.poll();
-        if self.live.running() {
+        for l in &mut self.extra {
+            l.poll();
+        }
+        if self.links().any(Live::running) {
             // Rolling charts move at 20 Hz; elsewhere four updates a second
             // are enough to show values and the stale transition.
             let ms = match self.app.view {
@@ -491,24 +593,54 @@ impl Shell {
                 let status = self.tile_status();
                 home::show(ui, content, &self.app, &status)
             }
-            View::Supply => supply::show(ui, content, &self.live, &self.drafts),
-            View::Generator => generator::show(ui, content, &self.live, &self.drafts),
-            View::Sensors => sensors::show(ui, content, &self.live),
+            View::Supply => supply::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::DC_SUPPLY),
+                &self.drafts,
+            ),
+            View::Generator => generator::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::GENERATOR),
+                &self.drafts,
+            ),
+            View::Sensors => {
+                let links: Vec<&Live> = self.links().filter(|l| l.running()).collect();
+                sensors::show(ui, content, &self.live, &links)
+            }
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
             View::Diagnostics => {
-                diagnostics::show(ui, content, &self.diag, &self.live, self.frame_ms)
+                let links: Vec<&Live> = self.links().collect();
+                diagnostics::show(ui, content, &self.diag, &links, self.frame_ms)
             }
             View::Dashboard => dashboard::show(ui, content, &self.app),
             View::Replay => replay::show(ui, content, &self.app, &mut self.detents),
             View::Live => live_view::show(ui, content, &self.live),
             View::Compare => compare::show(ui, content, &self.app),
-            View::Sources => sources::show(
-                ui,
-                content,
-                &self.app,
-                &self.ports,
-                self.prefs.settings.baud,
-            ),
+            View::Sources => {
+                let extra: Vec<(String, &'static str)> = self
+                    .extra
+                    .iter()
+                    .map(|l| {
+                        let state = match l.state() {
+                            None => tr("STOPPED"),
+                            Some(mv_deck::link::LinkState::Waiting) => tr("WAITING"),
+                            Some(mv_deck::link::LinkState::Stale) => tr("STALE"),
+                            Some(mv_deck::link::LinkState::Live) => tr("LIVE"),
+                        };
+                        (l.source.label(), state)
+                    })
+                    .collect();
+                sources::show(
+                    ui,
+                    content,
+                    &self.app,
+                    &self.ports,
+                    self.prefs.settings.baud,
+                    &extra,
+                )
+            }
             View::Settings => settings::show(ui, content, &mut self.prefs, &self.live),
         });
         self.notice(ui, full);
@@ -536,14 +668,14 @@ impl Shell {
         let name = p.text(
             pos2(bar.left() + 54.0, bar.center().y),
             Align2::LEFT_CENTER,
-            "MV-DECK",
+            tr("MV-DECK"),
             strong(18.0),
             TEXT,
         );
         p.text(
             pos2(name.right() + 6.0, bar.center().y),
             Align2::LEFT_CENTER,
-            "ZERO",
+            tr("ZERO"),
             strong(18.0),
             MINT,
         );
@@ -564,7 +696,7 @@ impl Shell {
             &mut tu,
             widgets::Icon::Grid,
             None,
-            "Home",
+            tr("Home"),
             if home { Tone::Normal } else { Tone::Quiet },
             vec2(TOUCH, TOUCH),
         )
@@ -606,19 +738,19 @@ impl Shell {
         );
         ru.spacing_mut().item_spacing.x = 6.0;
         if self.app.fullscreen {
-            if button(&mut ru, "Quit", Tone::Quiet, vec2(64.0, TOUCH))
+            if button(&mut ru, tr("Quit"), Tone::Quiet, vec2(64.0, TOUCH))
                 .on_hover_text(format!("Close {}", crate::PRODUCT))
                 .clicked()
             {
                 ru.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
-            if button(&mut ru, "Windowed", Tone::Normal, vec2(104.0, TOUCH))
+            if button(&mut ru, tr("Windowed"), Tone::Normal, vec2(104.0, TOUCH))
                 .on_hover_text("Leave full screen (F11)")
                 .clicked()
             {
                 actions.push(Action::ToggleFullscreen);
             }
-        } else if button(&mut ru, "Full screen", Tone::Quiet, vec2(112.0, TOUCH))
+        } else if button(&mut ru, tr("Full screen"), Tone::Quiet, vec2(112.0, TOUCH))
             .on_hover_text("F11")
             .clicked()
         {
@@ -629,7 +761,7 @@ impl Shell {
             &mut ru,
             widgets::Icon::Gear,
             None,
-            "Settings",
+            tr("Settings"),
             if on { Tone::Normal } else { Tone::Quiet },
             vec2(TOUCH, TOUCH),
         )
@@ -682,18 +814,26 @@ impl Shell {
             return None;
         }
         if v == View::Spectrum {
-            let s = "SYNTHETIC SPECTRUM".to_owned();
-            return Some((s.clone(), String::new(), true, "SYNTHETIC".into()));
+            if self.spectrum.source.origin() == mv_deck::hal::Origin::Hardware {
+                return Some((
+                    tr("RTL-SDR · ").into(),
+                    self.spectrum.source.describe(),
+                    false,
+                    tr("RTL-SDR").into(),
+                ));
+            }
+            let s = tr("SYNTHETIC SPECTRUM").to_owned();
+            return Some((s.clone(), String::new(), true, tr("SYNTHETIC").into()));
         }
         if !v.in_replay() {
             return Some(self.live_badge());
         }
         let c = &self.app.capture;
         let (prefix, name, filled) = match &c.source {
-            SourceKind::Demo => ("DEMO DATA".to_owned(), String::new(), true),
-            SourceKind::Simulated(_) => ("SIMULATED · ".to_owned(), c.source.label(), true),
-            SourceKind::Imported(_) => ("IMPORTED · ".to_owned(), c.source.label(), false),
-            SourceKind::Recorded(_) => ("RECORDED · ".to_owned(), c.source.label(), false),
+            SourceKind::Demo => (tr("DEMO DATA").to_owned(), String::new(), true),
+            SourceKind::Simulated(_) => (tr("SIMULATED · ").to_owned(), c.source.label(), true),
+            SourceKind::Imported(_) => (tr("IMPORTED · ").to_owned(), c.source.label(), false),
+            SourceKind::Recorded(_) => (tr("RECORDED · ").to_owned(), c.source.label(), false),
         };
         let short = prefix.trim_end_matches(" · ").to_owned();
         Some((prefix, name, filled, short))
@@ -705,13 +845,13 @@ impl Shell {
         use crate::model::TILES;
         use mv_deck::protocol::{capability, channel, field, subsystem, Unit};
         let st = |chip: &str, color: Color32, value: Option<String>| home::TileStatus {
-            chip: chip.to_owned(),
+            chip: crate::i18n::td(chip),
             color,
             value,
         };
         let running = self.live.running();
         let sim = !self.live.source.is_hardware();
-        let origin = if sim { "SIMULATED" } else { "HARDWARE" };
+        let origin = tr(self.live.source.origin_tag());
         let d = &self.live.devices;
         let fresh = |ch: u8, unit: Unit| {
             d.sensor(ch, unit)
@@ -725,12 +865,12 @@ impl Shell {
                 View::Dashboard => {
                     let c = &self.app.capture;
                     let (kind, col) = match c.source {
-                        SourceKind::Demo => ("DEMO", AMBER),
-                        SourceKind::Simulated(_) => ("SIMULATED", AMBER),
-                        SourceKind::Imported(_) => ("IMPORTED", MINT),
-                        SourceKind::Recorded(_) => ("RECORDED", MINT),
+                        SourceKind::Demo => (tr("DEMO"), AMBER),
+                        SourceKind::Simulated(_) => (tr("SIMULATED"), AMBER),
+                        SourceKind::Imported(_) => (tr("IMPORTED"), MINT),
+                        SourceKind::Recorded(_) => (tr("RECORDED"), MINT),
                     };
-                    st(kind, col, Some(format!("{} missed", c.total.missed)))
+                    st(kind, col, Some(crate::tf!("{} missed", c.total.missed)))
                 }
                 View::Compare => match &self.app.compare {
                     Some(_) => st("B LOADED", MINT, None),
@@ -763,7 +903,11 @@ impl Shell {
                             field::generator::OUTPUT,
                         )
                     };
-                    if !running {
+                    let link = self.link_for(cap);
+                    let d = &link.devices;
+                    let sim = !link.source.is_hardware();
+                    let origin = tr(link.source.origin_tag());
+                    if !self.links().any(Live::running) {
                         return st("NO CONTROLLER", FAINT, None);
                     }
                     if !d.has(cap) {
@@ -775,12 +919,16 @@ impl Shell {
                             format!(
                                 "{:.2} V · {}",
                                 f64::from(x) / 1e6,
-                                if on { "ON" } else { "OFF" }
+                                if on { tr("ON") } else { tr("OFF") }
                             )
                         })
                     } else {
                         d.value(sub, field::generator::FREQUENCY).map(|f| {
-                            format!("{} · {}", generator::freq(f), if on { "ON" } else { "OFF" })
+                            format!(
+                                "{} · {}",
+                                generator::freq(f),
+                                if on { tr("ON") } else { tr("OFF") }
+                            )
                         })
                     };
                     st(origin, if sim { AMBER } else { MINT }, value)
@@ -793,7 +941,13 @@ impl Shell {
                         .map(|x| format!("{:.1} °C", f64::from(x) / 1000.0));
                     st(origin, if sim { AMBER } else { MINT }, t)
                 }
-                View::Spectrum => st("SYNTHETIC", AMBER, None),
+                View::Spectrum => {
+                    if self.spectrum.source.origin() == mv_deck::hal::Origin::Hardware {
+                        st("RTL-SDR", MINT, None)
+                    } else {
+                        st("SYNTHETIC", AMBER, None)
+                    }
+                }
                 View::Diagnostics => {
                     if self.diag.at.is_none() {
                         return st("THIS COMPUTER", MUTED, None);
@@ -813,8 +967,12 @@ impl Shell {
                 }
                 View::Sources => {
                     let n = self.ports.len();
-                    let s = if n == 1 { "" } else { "S" };
-                    st(&format!("{n} SERIAL PORT{s}"), MUTED, None)
+                    let text = if n == 1 {
+                        crate::tf!("{} SERIAL PORT", n)
+                    } else {
+                        crate::tf!("{} SERIAL PORTS", n)
+                    };
+                    st(&text, MUTED, None)
                 }
                 View::Settings => {
                     if self.prefs.path.is_some() {
@@ -836,26 +994,42 @@ impl Shell {
             .open
             .load(std::sync::atomic::Ordering::Relaxed);
         let state = match self.live.state() {
-            None => "STOPPED",
-            Some(_) if self.live.source.is_hardware() && !open => "NO PORT",
-            Some(mv_deck::link::LinkState::Waiting) => "WAITING",
-            Some(mv_deck::link::LinkState::Stale) => "STALE",
-            Some(mv_deck::link::LinkState::Live) => "LIVE",
+            None => tr("STOPPED"),
+            Some(_) if self.live.source.is_hardware() && !open => tr("NO PORT"),
+            Some(mv_deck::link::LinkState::Waiting) => tr("WAITING"),
+            Some(mv_deck::link::LinkState::Stale) => tr("STALE"),
+            Some(mv_deck::link::LinkState::Live) => tr("LIVE"),
         };
         match &self.live.source {
             crate::live::SourceSpec::Simulator => (
-                format!("SIMULATED STREAM · {state}"),
+                format!("{} · {state}", tr("SIMULATED STREAM")),
                 String::new(),
                 true,
-                format!("SIMULATED · {state}"),
+                format!("{} · {state}", tr("SIMULATED")),
             ),
             crate::live::SourceSpec::Serial { path, .. } => {
                 let short = path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
                 (
-                    format!("HARDWARE · {state} · "),
+                    format!("{} · {state} · ", tr("HARDWARE")),
                     short,
                     false,
-                    format!("HARDWARE · {state}"),
+                    format!("{} · {state}", tr("HARDWARE")),
+                )
+            }
+            crate::live::SourceSpec::Recording(dir) => {
+                let name = dir
+                    .file_name()
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                let state = if state == tr("STALE") {
+                    tr("ENDED")
+                } else {
+                    state
+                };
+                (
+                    format!("{} · {state} · ", tr("RECORDED")),
+                    name,
+                    true,
+                    format!("{} · {state}", tr("RECORDED")),
                 )
             }
         }
@@ -892,7 +1066,7 @@ impl Shell {
             ui.painter().text(
                 pos2(r.left() + 42.0, r.center().y),
                 Align2::LEFT_CENTER,
-                format!("Loading {} · {} records read · the current capture stays on screen until it succeeds", l.source, l.records),
+                crate::tf!("Loading {} · {} records read · the current capture stays on screen until it succeeds", l.source, l.records),
                 body(14.0),
                 TEXT,
             );
@@ -904,7 +1078,7 @@ impl Shell {
             ui,
             r,
             "load-error",
-            &format!("Could not load {e}. {}", e.hint()),
+            &crate::tf!("Could not load {}. {}", e, e.hint()),
         );
         ui.painter().rect(
             r,
@@ -916,7 +1090,7 @@ impl Shell {
         ui.painter().text(
             pos2(r.left() + 16.0, r.top() + 8.0),
             Align2::LEFT_TOP,
-            format!("Could not load {e}"),
+            crate::tf!("Could not load {}", e),
             strong(14.5),
             ORANGE,
         );
@@ -933,7 +1107,7 @@ impl Shell {
         );
         let br = Rect::from_min_size(pos2(r.right() - 108.0, r.top() + 6.0), vec2(100.0, 40.0));
         let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
-        if button(&mut bu, "Dismiss", Tone::Normal, br.size()).clicked() {
+        if button(&mut bu, tr("Dismiss"), Tone::Normal, br.size()).clicked() {
             actions.push(Action::DismissError);
         }
         Some(r.height() + 8.0)
@@ -1021,7 +1195,12 @@ impl Shell {
             let dlg = Rect::from_center_size(full.center(), size);
             let inner = widgets::card(ui, dlg);
             let Some(b) = self.browser.as_mut() else { return };
-            widgets::eyebrow(ui, inner.left_top(), "OPEN CAPTURE", MUTED);
+            let heading = match self.app.browser_target {
+                crate::model::LoadTarget::Main => tr("OPEN CAPTURE"),
+                crate::model::LoadTarget::Compare => tr("OPEN CAPTURE B FOR COMPARE"),
+                crate::model::LoadTarget::Session => "PLAY A SESSION · CHOOSE ITS link-0000.bin",
+            };
+            widgets::eyebrow(ui, inner.left_top(), heading, MUTED);
             ui.painter().text(
                 inner.left_top() + vec2(0.0, 20.0),
                 Align2::LEFT_TOP,
@@ -1031,10 +1210,10 @@ impl Shell {
             );
             let row = Rect::from_min_max(pos2(inner.right() - 250.0, inner.top()), pos2(inner.right(), inner.top() + TOUCH));
             let mut ru = ui.new_child(UiBuilder::new().max_rect(row).layout(egui::Layout::right_to_left(egui::Align::Center)));
-            if button(&mut ru, "Cancel", Tone::Normal, vec2(100.0, TOUCH)).clicked() {
+            if button(&mut ru, tr("Cancel"), Tone::Normal, vec2(100.0, TOUCH)).clicked() {
                 actions.push(Action::Back);
             }
-            if button(&mut ru, "Up a folder", Tone::Normal, vec2(130.0, TOUCH)).clicked() {
+            if button(&mut ru, tr("Up a folder"), Tone::Normal, vec2(130.0, TOUCH)).clicked() {
                 b.parent();
             }
             let list = Rect::from_min_max(pos2(inner.left(), inner.top() + TOUCH + 12.0), inner.max - vec2(0.0, 24.0));
@@ -1042,7 +1221,7 @@ impl Shell {
             if let Some(e) = &b.error {
                 lu.label(egui::RichText::new(e).color(ORANGE));
             } else if b.entries.is_empty() {
-                lu.label(egui::RichText::new("No folders or .csv files here.").color(MUTED));
+                lu.label(egui::RichText::new(tr("No folders or .csv files here.")).color(MUTED));
             }
             let selected = b.selected;
             let mut clicked = None;
@@ -1073,7 +1252,7 @@ impl Shell {
             let hint = if b.truncated {
                 format!("Showing the first {} entries. ↑ ↓ select · Enter open · Backspace up · Esc cancel", crate::browser::ENTRY_LIMIT)
             } else {
-                "↑ ↓ select · Enter open · Backspace up · Esc cancel · or drop a file on the window".to_owned()
+                tr("↑ ↓ select · Enter open · Backspace up · Esc cancel · or drop a file on the window").to_owned()
             };
             ui.painter().text(inner.left_bottom(), Align2::LEFT_BOTTOM, hint, body(12.5), MUTED);
         });
@@ -1107,9 +1286,9 @@ fn help_overlay(ui: &mut Ui, full: Rect) -> Vec<Action> {
             }
             let dlg = Rect::from_center_size(full.center(), vec2(full.width().min(760.0) - 24.0, 440.0));
             let a = widgets::card(ui, dlg);
-            widgets::eyebrow(ui, a.left_top(), "KEYBOARD", MUTED);
+            widgets::eyebrow(ui, a.left_top(), tr("KEYBOARD"), MUTED);
             let col2 = a.left() + a.width() * 0.5 + 12.0;
-            widgets::eyebrow(ui, pos2(col2, a.top()), "HANDHELD CONTROLS · PLANNED", MUTED);
+            widgets::eyebrow(ui, pos2(col2, a.top()), tr("HANDHELD CONTROLS · PLANNED"), MUTED);
             for (k, (key, what)) in input::SHORTCUTS.iter().enumerate() {
                 let y = a.top() + 26.0 + k as f32 * 26.0;
                 ui.painter().text(pos2(a.left(), y), Align2::LEFT_TOP, *key, strong(14.0), MINT);
@@ -1124,13 +1303,13 @@ fn help_overlay(ui: &mut Ui, full: Rect) -> Vec<Action> {
                 ui,
                 pos2(col2, a.top() + 26.0 + HANDHELD.len() as f32 * 44.0 + 6.0),
                 a.right() - col2,
-                "Physical controls need the panel firmware (M3). Mappings may change after bench tests.",
+                tr("Physical controls need the panel firmware (M3). Mappings may change after bench tests."),
                 12.5,
                 MUTED,
             );
             let br = Rect::from_min_size(a.right_bottom() - vec2(110.0, TOUCH), vec2(110.0, TOUCH));
             let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
-            if button(&mut bu, "Close", Tone::Normal, br.size()).clicked() {
+            if button(&mut bu, tr("Close"), Tone::Normal, br.size()).clicked() {
                 actions.push(Action::Back);
             }
         });

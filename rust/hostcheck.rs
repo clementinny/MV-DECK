@@ -452,6 +452,48 @@ fn input(h: &Host) -> Vec<Finding> {
     out
 }
 
+/// RTL-SDR readiness: the library the app loads at run time, and the
+/// kernel's DVB driver, which claims the receiver before librtlsdr can.
+fn sdr(h: &Host) -> Vec<Finding> {
+    let mut out = Vec::new();
+    let dirs = [
+        "/usr/lib",
+        "/usr/lib64",
+        "/usr/local/lib",
+        "/usr/lib/x86_64-linux-gnu",
+        "/usr/lib/aarch64-linux-gnu",
+    ];
+    let lib = dirs
+        .iter()
+        .flat_map(|d| h.list(d).into_iter().map(move |n| format!("{d}/{n}")))
+        .find(|p| {
+            p.rsplit('/')
+                .next()
+                .is_some_and(|n| n.starts_with("librtlsdr.so"))
+        });
+    out.push(match lib {
+        Some(p) => f(Level::Ok, "rtl-sdr", format!("library {p}")),
+        None => hinted(
+            Level::Info,
+            "rtl-sdr",
+            "librtlsdr not installed: the Spectrum app shows synthetic data only",
+            "sudo apt install librtlsdr2 (librtlsdr0 on older releases)",
+        ),
+    });
+    let dvb = h
+        .read("/proc/modules")
+        .is_some_and(|m| m.lines().any(|l| l.starts_with("dvb_usb_rtl28xxu ")));
+    if dvb {
+        out.push(hinted(
+            Level::Warn,
+            "rtl-sdr",
+            "the DVB-T driver dvb_usb_rtl28xxu is loaded and will claim the receiver",
+            "echo 'blacklist dvb_usb_rtl28xxu' | sudo tee /etc/modprobe.d/rtl-sdr.conf, then unplug and replug the receiver",
+        ));
+    }
+    out
+}
+
 fn thermal(h: &Host) -> Vec<Finding> {
     let mut hottest: Option<(i64, String)> = None;
     for z in h.list("/sys/class/thermal") {
@@ -563,6 +605,7 @@ pub fn findings(h: &Host) -> Vec<Finding> {
         serial(h),
         usb(h),
         input(h),
+        sdr(h),
         thermal(h),
         folders(h),
     ]
@@ -736,6 +779,25 @@ mod tests {
             text.contains("→ run from a terminal on the board's desktop"),
             "{text}"
         );
+    }
+
+    #[test]
+    fn rtl_sdr_library_and_dvb_driver_are_checked() {
+        let fake = Fake::new("sdr");
+        let h = fake.host(&[]);
+        assert_eq!(levels(&sdr(&h)), [Level::Info]);
+        fake.put("/usr/lib/aarch64-linux-gnu/librtlsdr.so.2", "")
+            .put(
+                "/proc/modules",
+                "snd 1 0 - Live 0x0\ndvb_usb_rtl28xxu 45056 0 - Live 0x0\n",
+            );
+        let s = sdr(&fake.host(&[]));
+        assert_eq!(levels(&s), [Level::Ok, Level::Warn]);
+        assert!(s[1]
+            .hint
+            .as_deref()
+            .unwrap()
+            .contains("blacklist dvb_usb_rtl28xxu"));
     }
 
     #[test]

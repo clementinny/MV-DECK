@@ -4,6 +4,7 @@
 use super::apps::{Drafts, FREQ_STEPS};
 use super::supply::request_status;
 use super::widgets::{self, button, chip, eyebrow, paragraph, toggle, Tone};
+use crate::i18n::t as tr;
 use crate::live::Live;
 use crate::model::{Action, DeviceCommand as Dev};
 use crate::theme::*;
@@ -37,16 +38,16 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         return widgets::missing(
             ui,
             area,
-            "No generator connected",
-            "Start a source to use the waveform generator. The ESP32 firmware leaves the AD9833 untouched for now, so no hardware controller reports a generator today. The simulator has one, with illustrative limits.",
+            tr("No generator connected"),
+            tr("Start a source to use the waveform generator. The ESP32 firmware leaves the AD9833 untouched for now, so no hardware controller reports a generator today. The simulator has one, with illustrative limits."),
         );
     }
     if d.epoch.is_some() && !d.has(capability::GENERATOR) {
         return widgets::missing(
             ui,
             area,
-            "This controller has no generator",
-            "The connected controller does not report a generator subsystem in its HELLO.",
+            tr("This controller has no generator"),
+            tr("The connected controller does not report a generator subsystem in its HELLO."),
         );
     }
     if !d.state.contains_key(&SUB) {
@@ -55,7 +56,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             ui,
             a.left_top(),
             a.width(),
-            "Waiting for the controller to report its generator…",
+            tr("Waiting for the controller to report its generator…"),
             15.0,
             MUTED,
         );
@@ -65,15 +66,60 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     let left = Rect::from_min_max(area.min, pos2(area.left() + 560.0, area.bottom()));
     let right = Rect::from_min_max(pos2(left.right() + 10.0, area.top()), area.max);
 
+    if live.source.is_recording() {
+        let raw = |f: u8| {
+            d.value(SUB, f)
+                .map_or_else(|| tr("not reported").into(), |v| v.to_string())
+        };
+        widgets::recorded_panel(
+            ui,
+            left,
+            tr("SETTINGS AS RECORDED"),
+            &[
+                (tr("Output"), raw(g::OUTPUT)),
+                (
+                    tr("Frequency"),
+                    d.value(SUB, g::FREQUENCY)
+                        .map_or_else(|| tr("not reported").into(), freq),
+                ),
+                (
+                    tr("Waveform"),
+                    d.value(SUB, g::WAVEFORM).map_or_else(
+                        || tr("not reported").into(),
+                        |w| {
+                            WAVES
+                                .iter()
+                                .find(|x| x.0 == w)
+                                .map_or_else(|| w.to_string(), |x| tr(x.1).to_owned())
+                        },
+                    ),
+                ),
+            ],
+        );
+        preview(
+            ui,
+            right,
+            live,
+            d.value(SUB, g::WAVEFORM),
+            d.value(SUB, g::OUTPUT) == Some(1),
+            d.value(SUB, g::FREQUENCY),
+        );
+        return out;
+    }
+
     // Settings.
     let a = widgets::card(ui, left);
-    eyebrow(ui, a.left_top(), "SETTINGS", MUTED);
+    eyebrow(ui, a.left_top(), tr("SETTINGS"), MUTED);
     let on = d.value(SUB, g::OUTPUT) == Some(1);
     chip(
         ui,
         a.right_top() + vec2(0.0, -4.0),
         Align2::RIGHT_TOP,
-        if on { "OUTPUT ON" } else { "OUTPUT OFF" },
+        if on {
+            tr("OUTPUT ON")
+        } else {
+            tr("OUTPUT OFF")
+        },
         if on { MINT } else { MUTED },
         on,
     );
@@ -81,7 +127,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     ui.painter().text(
         pos2(a.left(), y),
         Align2::LEFT_TOP,
-        "Waveform",
+        tr("Waveform"),
         strong(14.5),
         TEXT,
     );
@@ -98,7 +144,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     match offered {
         None => {
             u.label(
-                egui::RichText::new("The controller has not listed its waveforms.")
+                egui::RichText::new(tr("The controller has not listed its waveforms."))
                     .font(body(13.0))
                     .color(MUTED),
             );
@@ -108,7 +154,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
                 if bits & (1 << code) == 0 {
                     continue;
                 }
-                if toggle(&mut u, name, current == Some(code), vec2(120.0, TOUCH)).clicked() {
+                if toggle(&mut u, tr(name), current == Some(code), vec2(120.0, TOUCH)).clicked() {
                     out.push(Action::Device(Dev::Waveform(code)));
                 }
             }
@@ -118,7 +164,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     ui.painter().text(
         pos2(a.left(), y),
         Align2::LEFT_TOP,
-        "Frequency",
+        tr("Frequency"),
         strong(14.5),
         TEXT,
     );
@@ -126,9 +172,9 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     ui.painter().text(
         pos2(a.right(), y + 2.0),
         Align2::RIGHT_TOP,
-        format!(
+        crate::tf!(
             "Controller: {}",
-            reported.map_or_else(|| "not reported".into(), freq)
+            reported.map_or_else(|| tr("not reported").into(), freq)
         ),
         body(12.5),
         MUTED,
@@ -152,7 +198,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             ui,
             pos2(a.left(), y),
             a.width(),
-            &format!("Not adjustable: {e}."),
+            &crate::tf!("Not adjustable: {}.", crate::i18n::td(&e)),
             13.0,
             MUTED,
         );
@@ -222,7 +268,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
             out.push(Action::Device(Dev::Nudge(SUB, g::FREQUENCY, 1)));
         }
         if u.add_enabled_ui(changed, |u| {
-            button(u, "Apply frequency", Tone::Primary, vec2(200.0, TOUCH))
+            button(u, tr("Apply frequency"), Tone::Primary, vec2(200.0, TOUCH))
         })
         .inner
         .clicked()
@@ -233,11 +279,11 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         let (t, col) = request_status(d, SUB, g::FREQUENCY).unwrap_or_else(|| {
             if changed {
                 (
-                    "Not applied yet · the dial also steps the frequency".into(),
+                    tr("Not applied yet · the dial also steps the frequency").into(),
                     AMBER,
                 )
             } else {
-                ("The dial steps the frequency".into(), FAINT)
+                (tr("The dial steps the frequency").into(), FAINT)
             }
         });
         ui.painter()
@@ -248,7 +294,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         ui.painter().text(
             pos2(a.left(), y),
             Align2::LEFT_TOP,
-            format!("Reported range {} to {}", freq(lo), freq(hi)),
+            crate::tf!("Reported range {} to {}", freq(lo), freq(hi)),
             body(12.5),
             FAINT,
         );
@@ -262,9 +308,9 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     match d.check_set(SUB, g::OUTPUT, i32::from(!on)) {
         Ok(()) => {
             let (label, tone) = if on {
-                ("Switch output off", Tone::Normal)
+                (tr("Switch output off"), Tone::Normal)
             } else {
-                ("Switch output on", Tone::Primary)
+                (tr("Switch output on"), Tone::Primary)
             };
             if button(&mut u, label, tone, r.size()).clicked() {
                 out.push(Action::Device(Dev::Output(SUB, !on)));
@@ -272,9 +318,12 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         }
         Err(e) => {
             u.label(
-                egui::RichText::new(format!("Output switch not offered: {e}."))
-                    .font(body(13.0))
-                    .color(MUTED),
+                egui::RichText::new(crate::tf!(
+                    "Output switch not offered: {}.",
+                    crate::i18n::td(&e.to_string())
+                ))
+                .font(body(13.0))
+                .color(MUTED),
             );
         }
     }
@@ -297,9 +346,26 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         );
     }
 
-    // Preview.
+    preview(ui, right, live, current, on, reported);
+    out
+}
+
+/// The calculated shape of the reported settings. Not a measurement.
+fn preview(
+    ui: &mut Ui,
+    right: Rect,
+    live: &Live,
+    current: Option<i32>,
+    on: bool,
+    reported: Option<i32>,
+) {
     let b = widgets::card(ui, right);
-    eyebrow(ui, b.left_top(), "SHAPE · CALCULATED, NOT MEASURED", MUTED);
+    eyebrow(
+        ui,
+        b.left_top(),
+        tr("SHAPE · CALCULATED, NOT MEASURED"),
+        MUTED,
+    );
     let plot = Rect::from_min_max(b.min + vec2(0.0, 30.0), pos2(b.right(), b.top() + 250.0));
     ui.painter().rect_filled(plot, RADIUS, BG);
     ui.painter().line_segment(
@@ -334,9 +400,9 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         ui.painter().text(
             plot.left_bottom() + vec2(10.0, -8.0),
             Align2::LEFT_BOTTOM,
-            format!(
+            crate::tf!(
                 "Two periods · {}",
-                reported.map_or_else(|| "frequency not reported".into(), freq)
+                reported.map_or_else(|| tr("frequency not reported").into(), freq)
             ),
             body(12.0),
             MUTED,
@@ -346,14 +412,14 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         ui,
         pos2(b.left(), plot.bottom() + 14.0),
         b.width(),
-        "Amplitude and offset are not offered: the generator's output stage is not specified yet (question HW-07 for Codex). The shape is drawn from the reported settings; nothing here is a measurement.",
+        tr("Amplitude and offset are not offered: the generator's output stage is not specified yet (question HW-07 for Codex). The shape is drawn from the reported settings; nothing here is a measurement."),
         13.0,
         MUTED,
     );
     let foot = if live.source.is_hardware() {
-        "Range, step and waveforms as reported by the controller."
+        tr("Range, step and waveforms as reported by the controller.")
     } else {
-        "Simulated generator: its range is the simulator's, not the AD9833 board's."
+        tr("Simulated generator: its range is the simulator's, not the AD9833 board's.")
     };
     paragraph(
         ui,
@@ -363,7 +429,6 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         12.0,
         FAINT,
     );
-    out
 }
 
 #[cfg(test)]

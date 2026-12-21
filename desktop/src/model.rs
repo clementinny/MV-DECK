@@ -3,6 +3,7 @@
 //! Every user input (keyboard, mouse, touch, and later the panel controller)
 //! becomes an [`Action`]. [`App::apply`] is the only place state changes, so
 //! the behaviour can be tested without a display.
+use crate::i18n::t as tr;
 use mv_deck::analysis::{Analysis, DIP_THRESHOLD_MV};
 use mv_deck::pages::{read_page, PageIndex};
 use mv_deck::{ParseError, Reader, Sample, Summary, Window, DEMO_CSV};
@@ -29,16 +30,16 @@ pub enum SourceKind {
 impl SourceKind {
     pub fn badge(&self) -> &'static str {
         match self {
-            Self::Demo => "DEMO",
-            Self::Imported(_) => "IMPORTED",
-            Self::Simulated(_) => "SIMULATED",
-            Self::Recorded(_) => "RECORDED",
+            Self::Demo => tr("DEMO"),
+            Self::Imported(_) => tr("IMPORTED"),
+            Self::Simulated(_) => tr("SIMULATED"),
+            Self::Recorded(_) => tr("RECORDED"),
         }
     }
 
     pub fn label(&self) -> String {
         match self {
-            Self::Demo => "Bundled synthetic capture".into(),
+            Self::Demo => tr("Bundled synthetic capture").into(),
             Self::Imported(p) | Self::Simulated(p) | Self::Recorded(p) => {
                 // A raw session log is named after its folder.
                 let named = if is_session_log(p) {
@@ -166,7 +167,7 @@ impl Capture {
         use std::io::{Seek, SeekFrom};
         let index = self.pages.clone().ok_or_else(|| LoadError {
             source: self.source.label(),
-            kind: LoadErrorKind::Open("this capture has no page index".into()),
+            kind: LoadErrorKind::Open(tr("this capture has no page index").into()),
         })?;
         let page = *index.pages.get(k).ok_or_else(|| LoadError {
             source: self.source.label(),
@@ -174,7 +175,7 @@ impl Capture {
         })?;
         let path = self.file().ok_or_else(|| LoadError {
             source: self.source.label(),
-            kind: LoadErrorKind::Open("this capture is not backed by a file".into()),
+            kind: LoadErrorKind::Open(tr("this capture is not backed by a file").into()),
         })?;
         let mut file = std::fs::File::open(path).map_err(|e| LoadError::open(&self.source, &e))?;
         file.seek(SeekFrom::Start(page.offset))
@@ -290,8 +291,8 @@ impl LoadError {
     pub fn hint(&self) -> &'static str {
         match &self.kind {
             LoadErrorKind::Parse(e) => e.hint(),
-            LoadErrorKind::Open(_) => "Check that the file exists and is readable.",
-            LoadErrorKind::Cancelled => "The load was replaced by another request.",
+            LoadErrorKind::Open(_) => tr("Check that the file exists and is readable."),
+            LoadErrorKind::Cancelled => tr("The load was replaced by another request."),
         }
     }
 }
@@ -346,18 +347,18 @@ impl View {
 
     pub fn title(self) -> &'static str {
         match self {
-            Self::Home => "Home",
-            Self::Dashboard => "Dashboard",
-            Self::Replay => "Replay",
-            Self::Compare => "Compare",
-            Self::Live => "Power",
-            Self::Supply => "DC supply",
-            Self::Sensors => "Sensors",
-            Self::Generator => "Generator",
-            Self::Spectrum => "Spectrum",
-            Self::Diagnostics => "Diagnostics",
-            Self::Sources => "Sources",
-            Self::Settings => "Settings",
+            Self::Home => tr("Home"),
+            Self::Dashboard => tr("Dashboard"),
+            Self::Replay => tr("Replay"),
+            Self::Compare => tr("Compare"),
+            Self::Live => tr("Power"),
+            Self::Supply => tr("DC supply"),
+            Self::Sensors => tr("Sensors"),
+            Self::Generator => tr("Generator"),
+            Self::Spectrum => tr("Spectrum"),
+            Self::Diagnostics => tr("Diagnostics"),
+            Self::Sources => tr("Sources"),
+            Self::Settings => tr("Settings"),
         }
     }
 
@@ -438,6 +439,8 @@ pub enum Action {
     Live(LiveCommand),
     /// Pick a second capture for Compare.
     OpenCompare,
+    /// Pick a recorded session to play back in every application.
+    OpenSession,
     /// Exchange the main and the compared capture.
     SwapCompare,
     /// Write a shareable SVG of the main capture.
@@ -491,6 +494,8 @@ pub enum DeviceCommand {
     /// Retune the spectrum source to preset n.
     Tune(usize),
     PauseSpectrum,
+    /// Switch the spectrum to the RTL-SDR (true) or the synthetic source.
+    UseReceiver(bool),
     PeakHold,
     ClearPeak,
     /// Run the computer checks again.
@@ -518,6 +523,7 @@ pub enum SettingsCommand {
     DefaultCaptures,
     /// Create or remove the per-user autostart entry.
     Autostart(bool),
+    Language(crate::i18n::Lang),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -546,6 +552,10 @@ pub enum LiveCommand {
     UseSimulator,
     /// Stream from the serial port at this index of the shell's port list.
     UsePort(u8),
+    /// Open that port as an additional link, keeping the current one.
+    AddPort(u8),
+    /// Close additional link n.
+    CloseLink(u8),
     /// List serial ports again.
     RefreshPorts,
     /// Switch between the supported baud rates.
@@ -607,6 +617,8 @@ pub enum LoadTarget {
     Main,
     /// The second capture in Compare.
     Compare,
+    /// A session log to play back through every application.
+    Session,
 }
 
 pub struct App {
@@ -757,7 +769,7 @@ impl App {
                             Some(k) if self.capture.file().is_some() => {
                                 return Effect::LoadPage(k, PageCursor::FirstMiss)
                             }
-                            _ => self.notify("No later missed reports in this file"),
+                            _ => self.notify(tr("No later missed reports in this file")),
                         }
                     }
                 }
@@ -784,7 +796,7 @@ impl App {
                             Some(k) if self.capture.file().is_some() => {
                                 return Effect::LoadPage(k, PageCursor::LastMiss)
                             }
-                            _ => self.notify("No earlier missed reports in this file"),
+                            _ => self.notify(tr("No earlier missed reports in this file")),
                         }
                     }
                 }
@@ -826,6 +838,10 @@ impl App {
             }
             Action::OpenCompare => {
                 self.browser_target = LoadTarget::Compare;
+                self.browser_open = true;
+            }
+            Action::OpenSession => {
+                self.browser_target = LoadTarget::Session;
                 self.browser_open = true;
             }
             Action::SwapCompare => {

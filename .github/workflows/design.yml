@@ -52,6 +52,15 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --release --locked
+      - name: RTL-SDR binding, without and with librtlsdr installed
+        working-directory: sdr
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librtlsdr2 || sudo apt-get install -y -qq librtlsdr0
+          cargo test --locked -- --nocapture
 
   protocol:
     runs-on: ubuntu-latest

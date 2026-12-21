@@ -79,6 +79,8 @@ target/release/simstream 15 | target/release/linkmon -
 stty -F /dev/ttyS6 115200 raw -echo && target/release/linkmon /dev/ttyS6
 ```
 
+`linkmon --frames FILE` prints every frame without the session rules, which is how to read the requests a host sent: `tx-NNNN.bin` in a session folder carries no HELLO.
+
 See [firmware.md](../docs/firmware.md) for the bench checklist.
 
 ## Check a board

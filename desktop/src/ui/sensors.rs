@@ -3,6 +3,7 @@
 //! output. Unknown channels are listed with their raw unit, never hidden.
 use super::trend;
 use super::widgets::{self, chip, eyebrow, paragraph};
+use crate::i18n::t as tr;
 use crate::live::Live;
 use crate::model::Action;
 use crate::theme::*;
@@ -23,10 +24,10 @@ const ROW_H: f32 = 86.0;
 /// Name, shown value and unit for a sensor reading.
 pub fn describe(s: &Sensor, value: i32) -> (String, String) {
     let name = match (s.channel, s.unit) {
-        (channel::DISTANCE, Unit::Micrometre) => "Distance".to_owned(),
-        (channel::TEMPERATURE, Unit::MilliCelsius) => "Temperature".to_owned(),
-        (channel::HUMIDITY, Unit::MilliPercentRh) => "Relative humidity".to_owned(),
-        (c, _) => format!("Channel {c}"),
+        (channel::DISTANCE, Unit::Micrometre) => tr("Distance").to_owned(),
+        (channel::TEMPERATURE, Unit::MilliCelsius) => tr("Temperature").to_owned(),
+        (channel::HUMIDITY, Unit::MilliPercentRh) => tr("Relative humidity").to_owned(),
+        (c, _) => crate::tf!("Channel {}", c),
     };
     let v = f64::from(value);
     let shown = match s.unit {
@@ -40,28 +41,35 @@ pub fn describe(s: &Sensor, value: i32) -> (String, String) {
     (name, shown)
 }
 
-pub fn show(ui: &mut Ui, area: Rect, live: &Live) -> Vec<Action> {
-    if !live.running() {
+/// Sensors from every running link, main link first.
+pub fn show(ui: &mut Ui, area: Rect, _main: &Live, links: &[&Live]) -> Vec<Action> {
+    if links.is_empty() {
         return widgets::missing(
             ui,
             area,
-            "No controller connected",
-            "Sensor values come from the radio and sensor controller. On the current ESP32 firmware that is the VL53L0X distance; temperature and humidity are planned. The simulator sends synthetic distance, temperature and humidity.",
+            tr("No controller connected"),
+            tr("Sensor values come from the radio and sensor controller. On the current ESP32 firmware that is the VL53L0X distance; temperature and humidity are planned. The simulator sends synthetic distance, temperature and humidity."),
         );
     }
-    let now = live.now_us();
-    let list: Vec<&Sensor> = live
-        .devices
-        .sensors
-        .values()
-        .filter(|s| !ELSEWHERE.contains(&s.channel))
+    // Each link keeps its own clock, so ages use that link's time.
+    let list: Vec<(u64, usize, &Sensor)> = links
+        .iter()
+        .enumerate()
+        .flat_map(|(k, l)| {
+            let now = l.now_us();
+            l.devices
+                .sensors
+                .values()
+                .filter(|s| !ELSEWHERE.contains(&s.channel))
+                .map(move |s| (now, k, s))
+        })
         .collect();
     let a = widgets::card(ui, area);
-    eyebrow(ui, a.left_top(), "SENSORS · LAST 60 s", MUTED);
+    eyebrow(ui, a.left_top(), tr("SENSORS · LAST 60 s"), MUTED);
     ui.painter().text(
         a.right_top(),
         Align2::RIGHT_TOP,
-        "Supply and load: Power · supply output: DC supply",
+        tr("Supply and load: Power · supply output: DC supply"),
         body(12.0),
         FAINT,
     );
@@ -70,7 +78,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live) -> Vec<Action> {
             ui,
             a.left_top() + vec2(0.0, 30.0),
             a.width(),
-            "The controller has not sent any sensor channel yet.",
+            tr("The controller has not sent any sensor channel yet."),
             14.0,
             MUTED,
         );
@@ -78,7 +86,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live) -> Vec<Action> {
     }
     let mut y = a.top() + 26.0;
     let shown = list.len().min(((a.bottom() - y) / ROW_H) as usize);
-    for s in list.iter().take(shown) {
+    for &(now, link, s) in list.iter().take(shown) {
         let row = Rect::from_min_size(pos2(a.left(), y), vec2(a.width(), ROW_H - 8.0));
         ui.painter().rect_filled(row, RADIUS, BG);
         let inner = row.shrink2(vec2(14.0, 10.0));
@@ -109,7 +117,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live) -> Vec<Action> {
         widgets::announce(
             ui,
             vr,
-            &format!("sensor-{}", s.channel),
+            &format!("sensor-{link}-{}", s.channel),
             &format!("{name} {value}"),
         );
         let (ct, cc) = super::live_view::cal_label(s.calibration);
@@ -117,21 +125,30 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live) -> Vec<Action> {
         x = chip(ui, pos2(x, inner.top()), Align2::LEFT_TOP, ct, cc, false).right() + 6.0;
         if s.quality != Quality::Valid {
             let q = match s.quality {
-                Quality::OutOfRange => "OUT OF RANGE",
-                Quality::SensorError => "SENSOR ERROR",
-                Quality::NotReady => "NOT READY",
-                _ => "QUALITY ?",
+                Quality::OutOfRange => tr("OUT OF RANGE"),
+                Quality::SensorError => tr("SENSOR ERROR"),
+                Quality::NotReady => tr("NOT READY"),
+                _ => tr("QUALITY ?"),
             };
             chip(ui, pos2(x, inner.top()), Align2::LEFT_TOP, q, ORANGE, false);
         }
         let age = last.map_or_else(
             || "never".into(),
-            |p| format!("{:.1} s ago", now.saturating_sub(p.t_us) as f64 / 1e6),
+            |p| {
+                crate::tf!(
+                    "{} s ago",
+                    format!("{:.1}", now.saturating_sub(p.t_us) as f64 / 1e6)
+                )
+            },
         );
         ui.painter().text(
             pos2(inner.left() + 250.0, inner.bottom()),
             Align2::LEFT_BOTTOM,
-            format!("channel {} · {age}", s.channel),
+            if links.len() > 1 {
+                crate::tf!("link {} · channel {} · {}", link + 1, s.channel, age)
+            } else {
+                crate::tf!("channel {} · {}", s.channel, age)
+            },
             body(12.0),
             if fresh { MUTED } else { AMBER },
         );
@@ -150,7 +167,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live) -> Vec<Action> {
         ui.painter().text(
             a.left_bottom(),
             Align2::LEFT_BOTTOM,
-            format!("and {} more channel(s)", list.len() - shown),
+            crate::tf!("and {} more channel(s)", list.len() - shown),
             body(12.5),
             FAINT,
         );

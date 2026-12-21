@@ -1,6 +1,7 @@
 //! The launcher: every application as a touch tile. The five-way pad moves
 //! the selection, OK opens, the dial steps through tiles, FN returns here.
 use super::widgets::{self, chip, eyebrow};
+use crate::i18n::t as tr;
 use crate::model::{Action, App, View, TILES, TILE_COLUMNS};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui};
@@ -15,35 +16,40 @@ pub struct TileStatus {
 
 pub fn subtitle(v: View) -> &'static str {
     match v {
-        View::Dashboard => "Fault replay, timeline and statistics",
-        View::Compare => "Before and after, side by side",
-        View::Live => "Supply, load, energy and the link",
-        View::Supply => "Programmable DC power supply",
-        View::Sensors => "Distance, temperature, humidity",
-        View::Generator => "Waveform generator, AD9833",
-        View::Spectrum => "Radio spectrum and waterfall",
-        View::Diagnostics => "This computer and the links",
-        View::Sources => "Data sources and capabilities",
-        View::Settings => "Calibration and preferences",
+        View::Dashboard => tr("Fault replay, timeline and statistics"),
+        View::Compare => tr("Before and after, side by side"),
+        View::Live => tr("Supply, load, energy and the link"),
+        View::Supply => tr("Programmable DC power supply"),
+        View::Sensors => tr("Distance, temperature, humidity"),
+        View::Generator => tr("Waveform generator, AD9833"),
+        View::Spectrum => tr("Radio spectrum and waterfall"),
+        View::Diagnostics => tr("This computer and the links"),
+        View::Sources => tr("Data sources and capabilities"),
+        View::Settings => tr("Calibration and preferences"),
         _ => "",
     }
 }
 
 fn tile_title(v: View) -> &'static str {
     match v {
-        View::Dashboard => "Replay",
-        View::Live => "Power monitor",
+        View::Dashboard => tr("Replay"),
+        View::Live => tr("Power monitor"),
         other => other.title(),
     }
 }
 
 pub fn show(ui: &mut Ui, area: Rect, app: &App, status: &[TileStatus]) -> Vec<Action> {
     let mut out = Vec::new();
-    eyebrow(ui, area.left_top() + vec2(4.0, 2.0), "APPLICATIONS", MUTED);
+    eyebrow(
+        ui,
+        area.left_top() + vec2(4.0, 2.0),
+        tr("APPLICATIONS"),
+        MUTED,
+    );
     ui.painter().text(
         area.right_top() + vec2(-4.0, 2.0),
         Align2::RIGHT_TOP,
-        "Arrows or dial to choose · OK to open · ESC or FN for home",
+        tr("Arrows or dial to choose · OK to open · ESC or FN for home"),
         body(12.0),
         FAINT,
     );

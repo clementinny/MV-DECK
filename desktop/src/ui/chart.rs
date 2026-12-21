@@ -1,5 +1,6 @@
 //! Synchronized supply trace and per-opportunity reception lane.
 use super::widgets::{self, report_mark, volts};
+use crate::i18n::t as tr;
 use crate::model::{Action, App, Capture};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui};
@@ -124,13 +125,13 @@ pub fn replay_chart(
     let p = ui.painter().clone();
 
     // Header and legend.
-    widgets::eyebrow(ui, inner.left_top(), "SUPPLY VOLTAGE", MINT);
+    widgets::eyebrow(ui, inner.left_top(), tr("SUPPLY VOLTAGE"), MINT);
     let mut lx = inner.right();
     for (label, kind) in [
-        ("no record", 3),
-        ("missed", 2),
-        ("dip limit", 1),
-        ("received", 0),
+        (tr("no record"), 3),
+        (tr("missed"), 2),
+        (tr("dip limit"), 1),
+        (tr("received"), 0),
     ] {
         let g = p.layout_no_wrap(label.to_owned(), body(12.5), MUTED);
         lx -= g.size().x;
@@ -162,7 +163,7 @@ pub fn replay_chart(
         ui,
         Rect::from_min_max(plot.left_top(), lane.right_bottom()),
         "chart",
-        "Replay chart",
+        tr("Replay chart"),
         Sense::click_and_drag(),
     );
     if let Some(pos) = resp.interact_pointer_pos() {
@@ -207,7 +208,7 @@ pub fn replay_chart(
                 p.text(
                     area.center_top() + vec2(0.0, 6.0),
                     Align2::CENTER_TOP,
-                    "no record",
+                    tr("no record"),
                     body(12.0),
                     MUTED,
                 );
@@ -237,7 +238,7 @@ pub fn replay_chart(
         p.text(
             pos2(plot.right() - 6.0, y + 4.0),
             Align2::RIGHT_TOP,
-            format!(
+            crate::tf!(
                 "dip limit {} (median − {} mV)",
                 volts(limit),
                 c.analysis.threshold_mv
@@ -298,9 +299,9 @@ pub fn replay_chart(
             );
         }
         let text = if lead > 0 {
-            format!("dip starts {lead} ms before first miss")
+            crate::tf!("dip starts {} ms before first miss", lead)
         } else {
-            "dip starts with first miss".to_owned()
+            tr("dip starts with first miss").to_owned()
         };
         let anchor = if x0 - plot.left() > 260.0 {
             Align2::RIGHT_CENTER
@@ -319,7 +320,7 @@ pub fn replay_chart(
     p.text(
         pos2(inner.left(), lane.center().y),
         Align2::LEFT_CENTER,
-        "REPORTS",
+        tr("REPORTS"),
         strong(11.5),
         MUTED,
     );
@@ -398,7 +399,7 @@ pub fn replay_chart(
         p.text(
             pos2(plot.left() + 6.0, plot.bottom() - 6.0),
             Align2::LEFT_BOTTOM,
-            "SYNTHETIC DATA",
+            tr("SYNTHETIC DATA"),
             strong(11.0),
             AMBER.gamma_multiply(0.7),
         );
@@ -448,7 +449,7 @@ pub fn sparkline(ui: &Ui, rect: Rect, c: &Capture) {
         p.text(
             pos2(x, rect.top()),
             Align2::CENTER_TOP,
-            format!("{} missed", run.len()),
+            crate::tf!("{} missed", run.len()),
             strong(12.0),
             ORANGE,
         );
@@ -479,7 +480,13 @@ pub fn overview(
 ) -> Vec<Action> {
     let c = &app.capture;
     let mut actions = Vec::new();
-    let r = widgets::region(ui, rect, "timeline", "Timeline", Sense::click_and_drag());
+    let r = widgets::region(
+        ui,
+        rect,
+        "timeline",
+        tr("Timeline"),
+        Sense::click_and_drag(),
+    );
     let p = ui.painter();
     p.rect(
         rect,

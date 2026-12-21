@@ -4,6 +4,7 @@ use super::widgets::{
     self, button, chip, eyebrow, icon_button, paragraph, paragraph_strong, report_mark, time,
     volts, Icon, Tone,
 };
+use crate::i18n::t as tr;
 use crate::input::Detents;
 use crate::model::{Action, App, PageMove};
 use crate::theme::*;
@@ -50,24 +51,28 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
     let h1 = 138.0;
     let r1 = Rect::from_min_size(rect.min, vec2(w, h1));
     let a = widgets::card(ui, r1);
-    let status = if s.received { "received" } else { "missed" };
+    let status = if s.received {
+        tr("received")
+    } else {
+        tr("missed")
+    };
     widgets::announce(
         ui,
         r1,
         "selected",
         &format!("Selected report at {} ms, {}, {status}", s.ms, volts(s.mv)),
     );
-    eyebrow(ui, a.left_top(), "REPORT", MUTED);
+    eyebrow(ui, a.left_top(), tr("REPORT"), MUTED);
     let record = c.first_record_number() + i as u64;
     ui.painter().text(
         a.right_top(),
         Align2::RIGHT_TOP,
-        format!("{record} of {}", c.total.records),
+        crate::tf!("{} of {}", record, c.total.records),
         body(12.5),
         MUTED,
     );
     let p = ui.painter();
-    let tr = p.text(
+    let tr_rect = p.text(
         a.left_top() + vec2(0.0, 20.0),
         Align2::LEFT_TOP,
         format!("{}", s.ms),
@@ -75,7 +80,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
         TEXT,
     );
     p.text(
-        tr.right_bottom() + vec2(5.0, -5.0),
+        tr_rect.right_bottom() + vec2(5.0, -5.0),
         Align2::LEFT_BOTTOM,
         "ms",
         body(15.0),
@@ -102,7 +107,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
             ui,
             pos2(a.right(), a.top() + 26.0),
             Align2::RIGHT_TOP,
-            "RECEIVED",
+            tr("RECEIVED"),
             MINT,
             false,
         )
@@ -111,7 +116,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
             ui,
             pos2(a.right(), a.top() + 26.0),
             Align2::RIGHT_TOP,
-            "MISSED",
+            tr("MISSED"),
             ORANGE,
             true,
         )
@@ -120,9 +125,9 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
     if let Some(base) = c.analysis.baseline_mv {
         let d = i32::from(s.mv) - i32::from(base);
         let sign = if d < 0 { "−" } else { "+" };
-        let mut text = format!("{sign}{} mV vs median {}", d.unsigned_abs(), volts(base));
+        let mut text = crate::tf!("{}{} mV vs median {}", sign, d.unsigned_abs(), volts(base));
         if in_dip {
-            text.push_str(" · below dip limit");
+            text.push_str(tr(" · below dip limit"));
         }
         p.text(
             a.left_bottom(),
@@ -140,7 +145,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
         pos2(rect.right(), rect.bottom() - h3 - 10.0),
     );
     let a = widgets::card(ui, r2);
-    eyebrow(ui, a.left_top(), "WHAT THE RECORDS SHOW", MUTED);
+    eyebrow(ui, a.left_top(), tr("WHAT THE RECORDS SHOW"), MUTED);
     let mut y = a.top() + 22.0;
     let tw = a.width();
     let focus = c.analysis.run_for(i);
@@ -150,7 +155,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
                 ui,
                 pos2(a.left(), y),
                 tw,
-                "No recorded misses in this window.",
+                tr("No recorded misses in this window."),
                 15.0,
                 MINT,
             ) + 6.0;
@@ -173,10 +178,11 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
             let lead = c.analysis.lead_for(k);
             let n = run.len();
             let head = if n == 1 {
-                format!("1 missed · {}", time(run.start_ms))
+                crate::tf!("1 missed · {}", time(run.start_ms))
             } else {
-                format!(
-                    "{n} missed · {} to {}",
+                crate::tf!(
+                    "{} missed · {} to {}",
+                    n,
                     time(run.start_ms),
                     time(run.end_ms)
                 )
@@ -184,30 +190,31 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
             y += paragraph_strong(ui, pos2(a.left(), y), tw, &head, 15.5, ORANGE) + 3.0;
             let total = c.analysis.runs.len();
             let mut line = if total > 1 {
-                format!("Episode {} of {total}. ", k + 1)
+                crate::tf!("Episode {} of {}. ", k + 1, total)
             } else {
                 String::new()
             };
             line.push_str(&match run.resumed_ms {
-                Some(ms) => format!("Reception resumed at {}.", time(ms)),
-                None => "No reception after this point in the window.".to_owned(),
+                Some(ms) => crate::tf!("Reception resumed at {}.", time(ms)),
+                None => tr("No reception after this point in the window.").to_owned(),
             });
             y += paragraph(ui, pos2(a.left(), y), tw, &line, 13.5, TEXT) + 3.0;
             let dip = match (lead, c.analysis.dip_limit_mv()) {
-                (Some((d, ms)), Some(limit)) if ms > 0 => format!(
-                    "Supply below {} from {}, {ms} ms before this miss. Lowest {}.",
+                (Some((d, ms)), Some(limit)) if ms > 0 => crate::tf!(
+                    "Supply below {} from {}, {} ms before this miss. Lowest {}.",
                     volts(limit),
                     time(d.start_ms),
+                    ms,
                     volts(d.min_mv)
                 ),
                 (Some((d, _)), Some(limit)) => {
-                    format!(
+                    crate::tf!(
                         "Supply fell below {} with this miss. Lowest {}.",
                         volts(limit),
                         volts(d.min_mv)
                     )
                 }
-                _ => format!(
+                _ => crate::tf!(
                     "No supply dip of {} mV or more before this miss.",
                     c.analysis.threshold_mv
                 ),
@@ -224,7 +231,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
                 ui,
                 pos2(a.left(), y),
                 tw,
-                "Timing, not proof of cause. Next: retest on a stable supply.",
+                tr("Timing, not proof of cause. Next: retest on a stable supply."),
                 12.5,
                 MUTED,
             );
@@ -238,14 +245,14 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
     let c1 = a.left() + a.width() * 0.64;
     let c2 = a.right();
     let window_label = if c.truncated() {
-        format!("LATEST {}", c.samples.len())
+        crate::tf!("LATEST {}", c.samples.len())
     } else {
-        "WINDOW".to_owned()
+        tr("WINDOW").to_owned()
     };
     p.text(
         a.left_top(),
         Align2::LEFT_TOP,
-        "STATISTICS",
+        tr("STATISTICS"),
         strong(11.5),
         MUTED,
     );
@@ -259,7 +266,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
     p.text(
         pos2(c2, a.top()),
         Align2::RIGHT_TOP,
-        "WHOLE FILE",
+        tr("WHOLE FILE"),
         strong(11.5),
         MUTED,
     );
@@ -270,11 +277,15 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
     };
     let mv = |m: Option<(u16, u32)>| m.map_or("—".into(), |(v, _)| volts(v));
     let rows = [
-        ("Records", wn.records.to_string(), tn.records.to_string()),
-        ("Missed", wn.missed.to_string(), tn.missed.to_string()),
-        ("Delivered", pct(wn), pct(tn)),
-        ("Minimum", mv(wn.min), mv(tn.min)),
-        ("Maximum", mv(wn.max), mv(tn.max)),
+        (
+            tr("Records"),
+            wn.records.to_string(),
+            tn.records.to_string(),
+        ),
+        (tr("Missed"), wn.missed.to_string(), tn.missed.to_string()),
+        (tr("Delivered"), pct(wn), pct(tn)),
+        (tr("Minimum"), mv(wn.min), mv(tn.min)),
+        (tr("Maximum"), mv(wn.max), mv(tn.max)),
     ];
     for (k, (label, w1, w2)) in rows.iter().enumerate() {
         let y = a.top() + 21.0 + k as f32 * 19.5;
@@ -310,22 +321,29 @@ fn transport(ui: &mut Ui, bar: Rect, app: &App, detents: &mut Detents) -> Vec<Ac
     );
     let u = &mut child;
     u.spacing_mut().item_spacing.x = 6.0;
-    if icon_button(u, Icon::Start, None, "Replay from start", Tone::Normal, sq)
-        .on_hover_text("Replay from start (Home)")
-        .clicked()
+    if icon_button(
+        u,
+        Icon::Start,
+        None,
+        tr("Replay from start"),
+        Tone::Normal,
+        sq,
+    )
+    .on_hover_text("Replay from start (Home)")
+    .clicked()
     {
         actions.push(Action::SeekStart);
     }
-    if icon_button(u, Icon::Back, None, "Step back", Tone::Normal, sq)
+    if icon_button(u, Icon::Back, None, tr("Step back"), Tone::Normal, sq)
         .on_hover_text("Step back (←)")
         .clicked()
     {
         actions.push(Action::StepBack);
     }
     let (icon, text) = if app.playback.playing {
-        (Icon::Pause, "Pause")
+        (Icon::Pause, tr("Pause"))
     } else {
-        (Icon::Play, "Play")
+        (Icon::Play, tr("Play"))
     };
     if icon_button(u, icon, Some(text), text, Tone::Primary, vec2(104.0, h))
         .on_hover_text("Play or pause (Space)")
@@ -333,7 +351,7 @@ fn transport(ui: &mut Ui, bar: Rect, app: &App, detents: &mut Detents) -> Vec<Ac
     {
         actions.push(Action::TogglePlay);
     }
-    if icon_button(u, Icon::Forward, None, "Step forward", Tone::Normal, sq)
+    if icon_button(u, Icon::Forward, None, tr("Step forward"), Tone::Normal, sq)
         .on_hover_text("Step forward (→)")
         .clicked()
     {
@@ -342,8 +360,8 @@ fn transport(ui: &mut Ui, bar: Rect, app: &App, detents: &mut Detents) -> Vec<Ac
     if icon_button(
         u,
         Icon::NextMiss,
-        Some("Next miss"),
-        "Next miss",
+        Some(tr("Next miss")),
+        tr("Next miss"),
         Tone::Normal,
         vec2(124.0, h),
     )
@@ -393,7 +411,7 @@ fn transport(ui: &mut Ui, bar: Rect, app: &App, detents: &mut Detents) -> Vec<Ac
     r.painter().text(
         sr.center() + vec2(0.0, 11.0),
         Align2::CENTER_CENTER,
-        "speed",
+        tr("speed"),
         body(11.5),
         MUTED,
     );
@@ -404,7 +422,11 @@ fn transport(ui: &mut Ui, bar: Rect, app: &App, detents: &mut Detents) -> Vec<Ac
         actions.push(Action::Faster);
     }
     r.add_space(6.0);
-    let dial = if app.coarse { "Dial ×10" } else { "Dial ×1" };
+    let dial = if app.coarse {
+        tr("Dial ×10")
+    } else {
+        tr("Dial ×1")
+    };
     if widgets::toggle(r, dial, app.coarse, vec2(100.0, h))
         .on_hover_text("Records per dial detent. Press C or the encoder to switch.")
         .clicked()
@@ -443,8 +465,8 @@ fn pager(ui: &mut Ui, rect: Rect, app: &App) -> Vec<Action> {
         if icon_button(
             u,
             Icon::Back,
-            Some("Earlier"),
-            "Earlier records",
+            Some(tr("Earlier")),
+            tr("Earlier records"),
             Tone::Normal,
             vec2(104.0, h),
         )
@@ -458,8 +480,8 @@ fn pager(ui: &mut Ui, rect: Rect, app: &App) -> Vec<Action> {
         if icon_button(
             u,
             Icon::Forward,
-            Some("Later"),
-            "Later records",
+            Some(tr("Later")),
+            tr("Later records"),
             Tone::Normal,
             vec2(96.0, h),
         )
@@ -471,7 +493,7 @@ fn pager(ui: &mut Ui, rect: Rect, app: &App) -> Vec<Action> {
     });
     let first = c.first_record_number();
     let last = first + c.samples.len() as u64 - 1;
-    let label = format!("{first}–{last} of {}", c.total.records);
+    let label = crate::tf!("{}–{} of {}", first, last, c.total.records);
     let lw = u
         .painter()
         .layout_no_wrap(label.clone(), strong(12.5), TEXT)
@@ -495,7 +517,7 @@ fn pager(ui: &mut Ui, rect: Rect, app: &App) -> Vec<Action> {
         u,
         map,
         "file-map",
-        "File map",
+        tr("File map"),
         egui::Sense::click_and_drag(),
     );
     let p = u.painter();

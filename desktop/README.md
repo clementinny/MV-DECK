@@ -115,6 +115,18 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 
 The hardware abstraction layer behind these applications, and how a real backend is added, is described in [docs/hal.md](../docs/hal.md).
 
+**Several controllers at once.** In Sources, **Add** opens a port as another link and keeps the current one, for example the panel's `/dev/ttyACM0` beside the ESP32 on `/dev/ttyS6`. `--serial` can also be given more than once. Each link has its own session log. The DC supply and generator use whichever link reports them, Sensors lists every link's channels, and Diagnostics shows each link's counters.
+
+**Recorded sessions.** Every live session keeps what the controller sent (`link-NNNN.bin`) and, beside it, what the app sent (`tx-NNNN.bin`; read it with `mv-deck-linkmon --frames`). **Sources → Recorded session → Play…**, or `--play DIR`, plays a session folder back with its original timing through every application. Everything is labelled **RECORDED** and read-only: the DC supply and generator show the settings as they were recorded instead of controls, and nothing is ever sent.
+
+![A recorded DC supply session played back: settings as recorded, no controls](screenshots/supply-recorded-1024x600.png)
+
+**RTL-SDR.** In Spectrum, **RTL-SDR** switches from the synthetic source to a real receiver through librtlsdr (`sudo apt install librtlsdr2`, or `librtlsdr0` on older releases). The library is loaded only when asked for, so the app runs without it and says what is missing. The receiver runs at 2.048 MS/s with automatic gain. Levels are dB relative to its full scale and are uncalibrated. The tuner decides which frequencies it accepts. `mv-deck-doctor` checks for the library and for the DVB-T driver that would claim the receiver first.
+
+**Romanian.** Settings → Language → Română switches the whole interface; English stays the default. Labels that would be too long shrink their font instead of overflowing.
+
+![The launcher in Romanian](screenshots/home-ro-1024x600.png)
+
 **Errors.** A failed load keeps the current capture on screen and reports the file, line and a hint. The app never replaces a failed source with demo data.
 
 ## Controls
@@ -189,7 +201,9 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | --- | --- |
 | `src/model.rs` | Application state, views, launcher tiles, actions and playback clock. No GUI types. |
 | `src/loader.rs` | Worker-thread CSV loading with progress and cancellation |
-| `src/live.rs` | One worker loop for every `Transport` (simulator or `SerialTransport`), bounded queue, deframer, session, recorder, `Devices` and raw session log |
+| `src/live.rs` | One worker loop for every `Transport` (simulator, `SerialTransport` or a recording), bounded queue, deframer, session, recorder, `Devices`, and the session log in both directions |
+| `src/sdr.rs` | RTL-SDR spectrum source on a worker thread, through the `mv-deck-sdr` crate in [`../sdr`](../sdr/) |
+| `src/i18n.rs`, `src/i18n_ro.rs` | Interface language and the Romanian table |
 | `src/input.rs` | Keyboard and wheel mapping |
 | `src/browser.rs` | File picker listing, capped at 500 entries |
 | `src/ui/` | Shell and top bar, launcher (`home.rs`), the applications (`dashboard`, `replay`, `compare`, `live_view`, `supply`, `sensors`, `generator`, `spectrum`, `diagnostics`, `sources`, `settings`), their shared drafts and states (`apps.rs`), charts and drawing helpers |

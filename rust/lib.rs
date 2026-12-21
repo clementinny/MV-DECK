@@ -10,6 +10,7 @@
 
 pub mod analysis;
 pub mod capture;
+pub mod dsp;
 pub mod hal;
 pub mod hostcheck;
 pub mod link;

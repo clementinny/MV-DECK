@@ -537,7 +537,12 @@ impl SimDevice {
                         out,
                     );
                 }
+                let mode = self.psu.mode;
                 self.step_psu(next);
+                // STATE goes out when a value changes, as the protocol says.
+                if self.psu.mode != mode {
+                    self.state(subsystem::DC_SUPPLY, field::dc::MODE, out);
+                }
                 let (v, i) = (self.psu.v_out, self.psu.i_out);
                 let (vn, inn) = (self.noise(800) as f64, self.noise(300) as f64);
                 let on = v > 20_000.0;

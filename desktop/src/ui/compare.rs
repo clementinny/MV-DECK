@@ -3,6 +3,7 @@
 //! plainly that one pair of captures does not prove a cause.
 use super::chart::Scale;
 use super::widgets::{self, button, chip, eyebrow, paragraph, volts, Tone};
+use crate::i18n::t as tr;
 use crate::model::{Action, App, Capture};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Shape, Stroke, StrokeKind, Ui, UiBuilder};
@@ -35,13 +36,13 @@ fn header(
             ui,
             a.left_top() + vec2(0.0, 22.0),
             a.width() - 150.0,
-            "Open a second capture, for example a repeat after a repair.",
+            tr("Open a second capture, for example a repeat after a repair."),
             14.0,
             MUTED,
         );
         let br = Rect::from_min_size(pos2(a.right() - 140.0, a.top() + 14.0), vec2(140.0, TOUCH));
         let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
-        if button(&mut bu, "Open CSV…", Tone::Primary, br.size()).clicked() {
+        if button(&mut bu, tr("Open CSV…"), Tone::Primary, br.size()).clicked() {
             actions.push(Action::OpenCompare);
         }
         return;
@@ -66,7 +67,7 @@ fn header(
     ui.painter().text(
         a.left_top() + vec2(0.0, 48.0),
         Align2::LEFT_TOP,
-        format!("{} reports over {} ms", c.samples.len(), span),
+        crate::tf!("{} reports over {} ms", c.samples.len(), span),
         body(13.0),
         MUTED,
     );
@@ -78,15 +79,27 @@ fn header(
     );
     ru.spacing_mut().item_spacing.x = 6.0;
     if is_b {
-        if button(&mut ru, "Swap A and B", Tone::Normal, vec2(130.0, TOUCH)).clicked() {
+        if button(
+            &mut ru,
+            tr("Swap A and B"),
+            Tone::Normal,
+            vec2(130.0, TOUCH),
+        )
+        .clicked()
+        {
             actions.push(Action::SwapCompare);
         }
-        if button(&mut ru, "Change…", Tone::Normal, vec2(96.0, TOUCH)).clicked() {
+        if button(&mut ru, tr("Change…"), Tone::Normal, vec2(96.0, TOUCH)).clicked() {
             actions.push(Action::OpenCompare);
         }
-    } else if button(&mut ru, "Export report", Tone::Normal, vec2(130.0, TOUCH))
-        .on_hover_text("Save a shareable SVG of capture A without file names")
-        .clicked()
+    } else if button(
+        &mut ru,
+        tr("Export report"),
+        Tone::Normal,
+        vec2(130.0, TOUCH),
+    )
+    .on_hover_text("Save a shareable SVG of capture A without file names")
+    .clicked()
     {
         actions.push(Action::ExportReport);
     }
@@ -104,7 +117,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
     header(
         ui,
         ra,
-        "A · BEFORE",
+        tr("A · BEFORE"),
         Some(&app.capture),
         &mut actions,
         false,
@@ -112,7 +125,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
     header(
         ui,
         rb,
-        "B · AFTER",
+        tr("B · AFTER"),
         app.compare.as_ref(),
         &mut actions,
         true,
@@ -136,10 +149,10 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
 
     let rv = Rect::from_min_max(pos2(side.left(), rc.bottom() + 10.0), side.max);
     let a = widgets::card(ui, rv);
-    eyebrow(ui, a.left_top(), "WHAT CHANGED", MUTED);
+    eyebrow(ui, a.left_top(), tr("WHAT CHANGED"), MUTED);
     let text = match (ma, mb) {
         (Some(x), Some(y)) => compare_verdict(&x, &y),
-        _ => "Load capture B to compare. Use the same settings, place and duration for both."
+        _ => tr("Load capture B to compare. Use the same settings, place and duration for both.")
             .to_owned(),
     };
     widgets::announce(ui, rv, "verdict", &text);
@@ -166,7 +179,7 @@ fn metrics_table(ui: &Ui, rect: Rect, a: Option<&Metrics>, b: Option<&Metrics>) 
     p.text(
         pos2(cols[0], inner.top()),
         Align2::LEFT_TOP,
-        "MEASURE",
+        tr("MEASURE"),
         strong(11.5),
         MUTED,
     );
@@ -180,69 +193,69 @@ fn metrics_table(ui: &Ui, rect: Rect, a: Option<&Metrics>, b: Option<&Metrics>) 
     p.text(
         pos2(cols[2], inner.top()),
         Align2::RIGHT_TOP,
-        "B",
+        tr("B"),
         strong(11.5),
         CYAN,
     );
     p.text(
         pos2(cols[3], inner.top()),
         Align2::RIGHT_TOP,
-        "CHANGE",
+        tr("CHANGE"),
         strong(11.5),
         MUTED,
     );
     type Row = (&'static str, fn(&Metrics) -> f64, fn(f64) -> String, Better);
     let rows: [Row; 9] = [
         (
-            "Reports",
+            tr("Reports"),
             |m| m.records as f64,
             |v| format!("{v:.0}"),
             Better::Neither,
         ),
         (
-            "Missed",
+            tr("Missed"),
             |m| m.missed as f64,
             |v| format!("{v:.0}"),
             Better::Lower,
         ),
         (
-            "Delivered",
+            tr("Delivered"),
             |m| m.delivery * 100.0,
             |v| format!("{v:.1} %"),
             Better::Higher,
         ),
         (
-            "Miss episodes",
+            tr("Miss episodes"),
             |m| m.miss_runs as f64,
             |v| format!("{v:.0}"),
             Better::Lower,
         ),
         (
-            "Longest episode",
+            tr("Longest episode"),
             |m| m.longest_run as f64,
             |v| format!("{v:.0}"),
             Better::Lower,
         ),
         (
-            "Lowest supply",
+            tr("Lowest supply"),
             |m| f64::from(m.min_mv),
             |v| volts(v as u16),
             Better::Higher,
         ),
         (
-            "Median supply",
+            tr("Median supply"),
             |m| f64::from(m.median_mv),
             |v| volts(v as u16),
             Better::Neither,
         ),
         (
-            "Supply dips",
+            tr("Supply dips"),
             |m| m.dips as f64,
             |v| format!("{v:.0}"),
             Better::Lower,
         ),
         (
-            "Misses after a dip",
+            tr("Misses after a dip"),
             |m| m.runs_led_by_dip as f64,
             |v| format!("{v:.0}"),
             Better::Lower,
@@ -282,7 +295,7 @@ fn metrics_table(ui: &Ui, rect: Rect, a: Option<&Metrics>, b: Option<&Metrics>) 
         if let (Some(x), Some(z)) = (va, vb) {
             let d = z - x;
             let (text, color) = if d.abs() < 1e-9 {
-                ("same".to_owned(), MUTED)
+                (tr("same").to_owned(), MUTED)
             } else {
                 let arrow = if d > 0.0 { "↑" } else { "↓" };
                 let good = match better {
@@ -325,7 +338,7 @@ fn trace(c: &Capture, rect: Rect, lo: f64, hi: f64) -> Vec<Pos2> {
 fn overlay(ui: &Ui, rect: Rect, a: &Capture, b: Option<&Capture>) {
     let inner = widgets::card(ui, rect);
     let p = ui.painter();
-    eyebrow(ui, inner.left_top(), "SUPPLY, START TO END", MUTED);
+    eyebrow(ui, inner.left_top(), tr("SUPPLY, START TO END"), MUTED);
     let lane_h = 12.0;
     let plot = Rect::from_min_max(
         pos2(inner.left(), inner.top() + 22.0),
@@ -381,9 +394,9 @@ fn overlay(ui: &Ui, rect: Rect, a: &Capture, b: Option<&Capture>) {
         inner.right_top(),
         Align2::RIGHT_TOP,
         if b.is_some() {
-            "A solid · B dashed · misses in orange"
+            tr("A solid · B dashed · misses in orange")
         } else {
-            "A · misses in orange"
+            tr("A · misses in orange")
         },
         body(12.0),
         MUTED,

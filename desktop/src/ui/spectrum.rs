@@ -2,6 +2,7 @@
 //! view says so on the plot itself; an RTL-SDR backend is not written yet.
 use super::apps::SpectrumState;
 use super::widgets::{self, eyebrow, toggle};
+use crate::i18n::t as tr;
 use crate::model::{Action, DeviceCommand as Dev};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, ColorImage, Pos2, Rect, Shape, Stroke, Ui, UiBuilder};
@@ -39,13 +40,24 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
             .layout(egui::Layout::left_to_right(egui::Align::Center)),
     );
     u.spacing_mut().item_spacing.x = 6.0;
+    let hw = s.source.origin() == Origin::Hardware;
+    if toggle(&mut u, tr("Synthetic"), !hw, vec2(104.0, TOUCH)).clicked() {
+        out.push(Action::Device(Dev::UseReceiver(false)));
+    }
+    if toggle(&mut u, tr("RTL-SDR"), hw, vec2(96.0, TOUCH))
+        .on_hover_text("Use an RTL-SDR receiver through librtlsdr")
+        .clicked()
+    {
+        out.push(Action::Device(Dev::UseReceiver(true)));
+    }
+    u.add_space(10.0);
     let center = s.source.center_hz();
     for (k, f) in SYNTHETIC_PRESETS.iter().enumerate() {
         if toggle(
             &mut u,
             &format!("{:.2} MHz", *f as f64 / 1e6),
             center == *f,
-            vec2(118.0, TOUCH),
+            vec2(112.0, TOUCH),
         )
         .clicked()
         {
@@ -55,18 +67,18 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
     u.add_space(12.0);
     if widgets::button(
         &mut u,
-        if s.paused { "Run" } else { "Pause" },
+        if s.paused { tr("Run") } else { tr("Pause") },
         widgets::Tone::Normal,
-        vec2(90.0, TOUCH),
+        vec2(76.0, TOUCH),
     )
     .clicked()
     {
         out.push(Action::Device(Dev::PauseSpectrum));
     }
-    if toggle(&mut u, "Peak hold", s.hold, vec2(110.0, TOUCH)).clicked() {
+    if toggle(&mut u, tr("Peak hold"), s.hold, vec2(104.0, TOUCH)).clicked() {
         out.push(Action::Device(Dev::PeakHold));
     }
-    if widgets::button(&mut u, "Clear", widgets::Tone::Quiet, vec2(80.0, TOUCH)).clicked() {
+    if widgets::button(&mut u, tr("Clear"), widgets::Tone::Quiet, vec2(70.0, TOUCH)).clicked() {
         out.push(Action::Device(Dev::ClearPeak));
     }
 
@@ -76,7 +88,7 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
         pos2(area.right(), area.top() + 300.0),
     );
     let a = widgets::card(ui, r1);
-    eyebrow(ui, a.left_top(), "SPECTRUM · dBFS", MUTED);
+    eyebrow(ui, a.left_top(), tr("SPECTRUM · dBFS"), MUTED);
     let plot = Rect::from_min_max(
         pos2(a.left() + 44.0, a.top() + 20.0),
         pos2(a.right(), a.bottom() - 18.0),
@@ -103,7 +115,7 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
         p.text(
             plot.center(),
             Align2::CENTER_CENTER,
-            "SYNTHETIC DATA · NO RECEIVER",
+            tr("SYNTHETIC DATA · NO RECEIVER"),
             strong(26.0),
             AMBER.gamma_multiply(0.18),
         );
@@ -149,10 +161,11 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
                 (0, f32::MIN),
                 |m, (i, v)| if *v > m.1 { (i, *v) } else { m },
             );
-        let peak_text = format!(
-            "Peak {v:.1} dBFS at {:.4} MHz · span {:.3} MHz",
-            sw.bin_hz(i) / 1e6,
-            span / 1e6
+        let peak_text = crate::tf!(
+            "Peak {} dBFS at {} MHz · span {} MHz",
+            format!("{v:.1}"),
+            format!("{:.4}", sw.bin_hz(i) / 1e6),
+            format!("{:.3}", span / 1e6)
         );
         let r = p.text(
             a.right_top(),
@@ -170,7 +183,7 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
     eyebrow(
         ui,
         b.left_top(),
-        &format!("WATERFALL · NEWEST AT TOP · {} SWEEPS", s.rows.len()),
+        &crate::tf!("WATERFALL · NEWEST AT TOP · {} SWEEPS", s.rows.len()),
         MUTED,
     );
     let wf = Rect::from_min_max(pos2(b.left() + 44.0, b.top() + 20.0), b.max);
@@ -208,19 +221,36 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
     ui.painter().text(
         pos2(wf.left() - 6.0, wf.top()),
         Align2::RIGHT_TOP,
-        "now",
+        tr("now"),
         body(11.0),
         FAINT,
     );
-    if synthetic {
-        ui.painter().text(
-            b.left_bottom(),
-            Align2::LEFT_BOTTOM,
-            "Synthetic source: made-up carrier, FSK bursts and a chirp over a noise floor. An RTL-SDR backend is not written yet.",
-            body(12.0),
+    let (note, color) = if let Some(e) = &s.receiver_error {
+        (
+            crate::tf!("RTL-SDR not available: {}. Showing synthetic data.", e),
+            ORANGE,
+        )
+    } else if let Some(e) = s.source.error() {
+        (format!("{}: {e}", s.source.describe()), ORANGE)
+    } else if synthetic {
+        (
+            tr("Synthetic source: made-up carrier, FSK bursts and a chirp over a noise floor. Choose RTL-SDR for a real receiver.").to_owned(),
             AMBER,
-        );
-    }
+        )
+    } else {
+        (
+            crate::tf!("{} · automatic gain · levels in dB relative to the receiver's full scale, uncalibrated", s.source.describe()),
+            MUTED,
+        )
+    };
+    let r = ui.painter().text(
+        b.left_bottom(),
+        Align2::LEFT_BOTTOM,
+        &note,
+        body(12.0),
+        color,
+    );
+    widgets::announce(ui, r, "spectrum-note", &note);
     out
 }
 

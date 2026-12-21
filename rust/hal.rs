@@ -34,6 +34,8 @@ use std::time::{Duration, Instant};
 pub enum Origin {
     Simulated,
     Hardware,
+    /// A session log played back. Read-only.
+    Recorded,
 }
 
 /// Fault injection, accepted only by simulated transports.
@@ -132,6 +134,81 @@ impl Transport for SimTransport {
             SimControl::TripProtection => self.dev.trip_protection(),
         }
         true
+    }
+}
+
+/// A recorded session folder played back with its original timing, so
+/// every application sees it exactly as it arrived. It cannot be written
+/// to: a recording takes no commands.
+pub struct RecordingTransport {
+    chunks: std::vec::IntoIter<(u64, Vec<u8>)>,
+    next: Option<(u64, Vec<u8>)>,
+    first_us: u64,
+    start: Instant,
+    /// Playback speed; 1.0 is real time.
+    pub speed: f64,
+    tick: Duration,
+}
+
+impl RecordingTransport {
+    /// Open a session folder written by [`crate::rawlog::RawLog`]. Only the
+    /// received bytes are played; what the host sent is not.
+    pub fn open(dir: &std::path::Path) -> io::Result<Self> {
+        let chunks = crate::rawlog::read_session(dir)?;
+        if chunks.is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{} holds no received data", dir.display()),
+            ));
+        }
+        let first_us = chunks[0].0;
+        let mut chunks = chunks.into_iter();
+        let next = chunks.next();
+        Ok(Self {
+            chunks,
+            next,
+            first_us,
+            start: Instant::now(),
+            speed: 1.0,
+            tick: Duration::from_millis(20),
+        })
+    }
+
+    /// True once every chunk has been delivered.
+    pub fn finished(&self) -> bool {
+        self.next.is_none()
+    }
+}
+
+impl Transport for RecordingTransport {
+    fn origin(&self) -> Origin {
+        Origin::Recorded
+    }
+
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let elapsed = (self.start.elapsed().as_micros() as f64 * self.speed) as u64;
+        let Some((t, bytes)) = self.next.as_mut() else {
+            std::thread::sleep(self.tick);
+            return Ok(0);
+        };
+        if t.saturating_sub(self.first_us) > elapsed {
+            std::thread::sleep(self.tick);
+            return Ok(0);
+        }
+        let n = buf.len().min(bytes.len());
+        buf[..n].copy_from_slice(&bytes[..n]);
+        bytes.drain(..n);
+        if bytes.is_empty() {
+            self.next = self.chunks.next();
+        }
+        Ok(n)
+    }
+
+    fn write(&mut self, _bytes: &[u8]) -> io::Result<()> {
+        Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "a recorded session takes no commands",
+        ))
     }
 }
 
@@ -257,6 +334,8 @@ pub enum SetError {
     },
     /// The value is not one the controller lists, such as a waveform.
     NotOffered,
+    /// A recorded session takes no commands.
+    Recording,
 }
 
 impl std::fmt::Display for SetError {
@@ -268,6 +347,7 @@ impl std::fmt::Display for SetError {
             Self::OutOfRange { min, max } => write!(f, "outside the reported range {min} to {max}"),
             Self::NotAligned { step } => write!(f, "not a multiple of the reported step {step}"),
             Self::NotOffered => write!(f, "not offered by the controller"),
+            Self::Recording => write!(f, "a recorded session takes no commands"),
         }
     }
 }
@@ -302,6 +382,9 @@ pub struct Devices {
     pub pending: Vec<Pending>,
     pub results: VecDeque<RequestResult>,
     pub requests: RequestStats,
+    /// Set for a recorded session: nothing is requested, automatically or
+    /// by the person.
+    pub passive: bool,
     next_correlation: u16,
     host_seq: u16,
     /// Encoded frames waiting for the transport.
@@ -355,6 +438,9 @@ impl Devices {
                 self.epoch = Some(*ep);
                 self.state.clear();
                 self.heartbeat_flags = 0;
+                if self.passive {
+                    return;
+                }
                 for (cap, sub) in [
                     (capability::DC_SUPPLY, subsystem::DC_SUPPLY),
                     (capability::GENERATOR, subsystem::GENERATOR),
@@ -502,6 +588,9 @@ impl Devices {
 
     /// Check a SET against what the controller reported, without sending.
     pub fn check_set(&self, sub: u8, f: u8, value: i32) -> Result<(), SetError> {
+        if self.passive {
+            return Err(SetError::Recording);
+        }
         let fld = self.field(sub, f).ok_or(SetError::Unknown)?;
         if !fld.writable {
             return Err(SetError::ReadOnly);
@@ -579,8 +668,13 @@ pub trait SpectrumSource: Send {
     /// available.
     fn tune(&mut self, center_hz: u64) -> Result<(), String>;
     fn center_hz(&self) -> u64;
-    /// Produce the sweep `dt_us` after the previous one.
-    fn sweep(&mut self, dt_us: u64) -> Sweep;
+    /// The newest sweep, `dt_us` after the previous call. A receiver that
+    /// has nothing new yet returns `None`.
+    fn sweep(&mut self, dt_us: u64) -> Option<Sweep>;
+    /// A problem the source ran into since it started, if any.
+    fn error(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Synthetic spectrum: a noise floor and a few made-up signals. Exists so
@@ -657,7 +751,7 @@ impl SpectrumSource for SyntheticSpectrum {
         self.center_hz
     }
 
-    fn sweep(&mut self, dt_us: u64) -> Sweep {
+    fn sweep(&mut self, dt_us: u64) -> Option<Sweep> {
         self.t_us += dt_us;
         let n = self.bins;
         let hz_per_bin = self.span_hz as f32 / n as f32;
@@ -687,11 +781,11 @@ impl SpectrumSource for SyntheticSpectrum {
             let f = -180_000.0 - 62_500.0 + 125_000.0 * (phase / 0.4);
             add_power(&mut db, to_bin(f), 6.0, -70.0);
         }
-        Sweep {
+        Some(Sweep {
             center_hz: self.center_hz,
             span_hz: self.span_hz,
             db,
-        }
+        })
     }
 }
 
@@ -808,6 +902,28 @@ mod tests {
     }
 
     #[test]
+    fn mode_changes_are_reported_at_once() {
+        let mut r = Rig::new();
+        r.run(600_000);
+        for (f, v) in [
+            (dc::VOLTAGE_SET, 5_000_000),
+            (dc::CURRENT_SET, 1_000_000),
+            (dc::OUTPUT, 1),
+        ] {
+            r.devices
+                .set(r.now, subsystem::DC_SUPPLY, f, v, "x")
+                .unwrap();
+        }
+        // The mode is reported within one regulator step, not at the next
+        // periodic status.
+        r.run(200_000);
+        assert_eq!(r.devices.value(subsystem::DC_SUPPLY, dc::MODE), Some(1));
+        // The load steps to 4 Ω at 8 s: constant current at the 1 A limit.
+        r.run(8_000_000 - r.now + 200_000);
+        assert_eq!(r.devices.value(subsystem::DC_SUPPLY, dc::MODE), Some(2));
+    }
+
+    #[test]
     fn host_refuses_what_the_controller_did_not_offer() {
         let mut d = Devices::default();
         // Nothing reported yet: nothing can be set.
@@ -896,6 +1012,27 @@ mod tests {
         );
         assert_eq!(r.devices.value(subsystem::DC_SUPPLY, dc::OUTPUT), Some(1));
         // A request into the void times out.
+        let mut passive = Devices {
+            passive: true,
+            ..Devices::default()
+        };
+        passive
+            .state
+            .entry(subsystem::DC_SUPPLY)
+            .or_default()
+            .insert(
+                dc::OUTPUT,
+                Field {
+                    value: 0,
+                    writable: true,
+                    at_us: 0,
+                },
+            );
+        assert_eq!(
+            passive.set(0, subsystem::DC_SUPPLY, dc::OUTPUT, 1, "on"),
+            Err(SetError::Recording)
+        );
+        assert!(passive.take_outbox().is_empty());
         let mut lonely = Devices::default();
         lonely.request(0, command::PING, &[], None, "ping");
         lonely.tick(REQUEST_TIMEOUT_US + 1);
@@ -927,7 +1064,7 @@ mod tests {
     fn synthetic_spectrum_is_bounded_and_tunes_only_its_presets() {
         let mut s = SyntheticSpectrum::new(1);
         assert_eq!(s.origin(), Origin::Simulated);
-        let w = s.sweep(100_000);
+        let w = s.sweep(100_000).unwrap();
         assert_eq!(w.db.len(), 512);
         assert!(w
             .db
@@ -939,9 +1076,66 @@ mod tests {
         let i = w.db.iter().position(|v| *v == peak).unwrap();
         assert!((w.bin_hz(i) - (433_920_000.0 - 420_000.0)).abs() < 8_000.0);
         assert!(s.tune(868_300_000).is_ok());
-        assert_eq!(s.sweep(100_000).center_hz, 868_300_000);
+        assert_eq!(s.sweep(100_000).unwrap().center_hz, 868_300_000);
         assert!(s.tune(100_000_000).is_err());
         assert_eq!(s.center_hz(), 868_300_000);
+    }
+
+    #[test]
+    fn a_recorded_session_plays_back_in_time_and_takes_no_commands() {
+        use crate::rawlog::{Limits, RawLog, TX};
+        let dir = std::env::temp_dir().join(format!("mv-deck-rec-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // Record 300 ms of the simulator, and one request the host sent.
+        let mut dev = SimDevice::new(4);
+        let mut log = RawLog::create(&dir, Limits::default(), "test").unwrap();
+        let mut sent = 0;
+        for step in 1..=15u64 {
+            let mut bytes = Vec::new();
+            dev.advance(step * 20_000, &mut bytes);
+            sent += bytes.len();
+            log.write(1_000_000 + step * 20_000, &bytes).unwrap();
+        }
+        drop(log);
+        let mut tx = RawLog::create_named(&dir, TX, Limits::default()).unwrap();
+        tx.write(1_100_000, &[1, 2, 3]).unwrap();
+        drop(tx);
+        assert_eq!(
+            crate::rawlog::read_named(&dir, TX).unwrap(),
+            [(1_100_000, vec![1, 2, 3])]
+        );
+        // Played back: every byte, in order, no sooner than recorded.
+        let mut t = RecordingTransport::open(&dir).unwrap();
+        t.tick = Duration::from_millis(2);
+        assert_eq!(t.origin(), Origin::Recorded);
+        let start = Instant::now();
+        let mut got = Vec::new();
+        let mut buf = [0u8; 64];
+        while !t.finished() && start.elapsed() < Duration::from_secs(3) {
+            let n = t.read(&mut buf).unwrap();
+            got.extend_from_slice(&buf[..n]);
+        }
+        assert_eq!(got.len(), sent);
+        assert!(
+            start.elapsed() >= Duration::from_millis(250),
+            "{:?}",
+            start.elapsed()
+        );
+        let mut d = Deframer::default();
+        let mut ok = 0;
+        d.push(&got, |r| {
+            assert!(r.is_ok());
+            ok += 1;
+        });
+        assert!(ok > 5);
+        assert_eq!(
+            t.write(&[0]).unwrap_err().kind(),
+            io::ErrorKind::PermissionDenied
+        );
+        let empty = dir.join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        assert!(RecordingTransport::open(&empty).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

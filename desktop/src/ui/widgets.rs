@@ -1,4 +1,5 @@
 //! Shared drawing helpers: cards, buttons, chips and status marks.
+use crate::i18n::t as tr;
 use crate::theme::{self, *};
 use egui::{
     pos2, vec2, Align2, Color32, CornerRadius, Rect, Response, RichText, Sense, Shape, Stroke,
@@ -24,6 +25,18 @@ pub fn button_text(ui: &mut Ui, text: &str, font: f32, tone: Tone, size: Vec2) -
         Tone::Normal => (CARD_HI, TEXT),
         Tone::Quiet => (Color32::TRANSPARENT, MUTED),
     };
+    // Longer translations shrink the label rather than the layout.
+    let mut font = font;
+    while font > 11.0
+        && ui
+            .painter()
+            .layout_no_wrap(text.to_owned(), strong(font), color)
+            .size()
+            .x
+            > size.x - 10.0
+    {
+        font -= 0.5;
+    }
     let b = egui::Button::new(RichText::new(text).font(strong(font)).color(color))
         .wrap_mode(egui::TextWrapMode::Extend)
         .fill(fill)
@@ -166,7 +179,18 @@ pub fn icon_button(
 
 /// A selectable tab or toggle.
 pub fn toggle(ui: &mut Ui, text: &str, on: bool, size: Vec2) -> Response {
-    let b = egui::Button::new(RichText::new(text).font(strong(15.0)).color(if on {
+    let mut font = 15.0;
+    while font > 11.0
+        && ui
+            .painter()
+            .layout_no_wrap(text.to_owned(), strong(font), TEXT)
+            .size()
+            .x
+            > size.x - 10.0
+    {
+        font -= 0.5;
+    }
+    let b = egui::Button::new(RichText::new(text).font(strong(font)).color(if on {
         TEXT
     } else {
         MUTED
@@ -355,7 +379,7 @@ pub fn missing(ui: &mut Ui, rect: Rect, title: &str, text: &str) -> Vec<crate::m
     u.spacing_mut().item_spacing.x = 8.0;
     if button(
         &mut u,
-        "Start simulator",
+        tr("Start simulator"),
         Tone::Primary,
         vec2(170.0, theme::TOUCH),
     )
@@ -364,10 +388,48 @@ pub fn missing(ui: &mut Ui, rect: Rect, title: &str, text: &str) -> Vec<crate::m
     {
         out.push(Action::Live(LiveCommand::SimulateHere));
     }
-    if button(&mut u, "Sources…", Tone::Normal, vec2(120.0, theme::TOUCH)).clicked() {
+    if button(
+        &mut u,
+        tr("Sources…"),
+        Tone::Normal,
+        vec2(120.0, theme::TOUCH),
+    )
+    .clicked()
+    {
         out.push(Action::Show(View::Sources));
     }
     out
+}
+
+/// A read-only list of what a recorded controller reported, in place of
+/// controls: a recording takes no commands.
+pub fn recorded_panel(ui: &mut Ui, rect: Rect, title: &str, items: &[(&str, String)]) {
+    let a = card(ui, rect);
+    eyebrow(ui, a.left_top(), title, MUTED);
+    chip(
+        ui,
+        a.right_top() + vec2(0.0, -4.0),
+        Align2::RIGHT_TOP,
+        tr("RECORDED"),
+        AMBER,
+        true,
+    );
+    let mut y = a.top() + 30.0;
+    for (k, v) in items {
+        ui.painter()
+            .text(pos2(a.left(), y), Align2::LEFT_TOP, *k, body(13.5), MUTED);
+        ui.painter()
+            .text(pos2(a.right(), y), Align2::RIGHT_TOP, v, strong(13.5), TEXT);
+        y += 24.0;
+    }
+    paragraph(
+        ui,
+        pos2(a.left(), a.bottom() - 52.0),
+        a.width(),
+        tr("Recorded session: the values as the controller reported them at the time. Nothing can be sent to a recording."),
+        13.0,
+        AMBER,
+    );
 }
 
 /// Format millivolts as volts with three decimals.

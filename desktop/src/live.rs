@@ -5,7 +5,7 @@
 //! go back through the same transport. Every received chunk is also written
 //! to a raw log on disk by a separate thread, with its own bounded queue.
 use crate::model::LiveCommand as Command;
-use mv_deck::hal::{Devices, SetError, SimControl, SimTransport, Transport};
+use mv_deck::hal::{Devices, RecordingTransport, SetError, SimControl, SimTransport, Transport};
 use mv_deck::link::{LinkState, Session};
 use mv_deck::protocol::Deframer;
 use mv_deck::rawlog::{Limits, RawLog};
@@ -29,7 +29,12 @@ pub const BAUDS: [u32; 2] = [115_200, 921_600];
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SourceSpec {
     Simulator,
-    Serial { path: String, baud: u32 },
+    Serial {
+        path: String,
+        baud: u32,
+    },
+    /// A session folder played back with its original timing.
+    Recording(PathBuf),
 }
 
 impl SourceSpec {
@@ -37,10 +42,30 @@ impl SourceSpec {
         matches!(self, Self::Serial { .. })
     }
 
+    pub fn is_recording(&self) -> bool {
+        matches!(self, Self::Recording(_))
+    }
+
+    /// The word shown on badges and tiles.
+    pub fn origin_tag(&self) -> &'static str {
+        match self {
+            Self::Simulator => "SIMULATED",
+            Self::Serial { .. } => "HARDWARE",
+            Self::Recording(_) => "RECORDED",
+        }
+    }
+
     pub fn label(&self) -> String {
         match self {
             Self::Simulator => "Simulated controller".into(),
             Self::Serial { path, baud } => format!("{path} · {baud} baud"),
+            Self::Recording(dir) => format!(
+                "Recording {}",
+                dir.file_name().map_or_else(
+                    || dir.display().to_string(),
+                    |n| n.to_string_lossy().into_owned()
+                )
+            ),
         }
     }
 
@@ -103,8 +128,11 @@ impl PortState {
     }
 }
 
+/// One chunk for the log writer: (sent by the host, host µs, bytes).
+type LogChunk = (bool, u64, Vec<u8>);
+
 struct LogSink {
-    tx: SyncSender<(u64, Vec<u8>)>,
+    tx: SyncSender<LogChunk>,
     dir: PathBuf,
     written: Arc<AtomicU64>,
     error: Arc<Mutex<Option<String>>>,
@@ -182,13 +210,19 @@ impl Live {
         self.session = Session::default();
         self.recorder = Recorder::with_correction(self.correction);
         self.devices = Devices::default();
+        self.devices.passive = self.source.is_recording();
         self.write_errors = Arc::new(AtomicU64::new(0));
         self.host_drops = Arc::new(AtomicU64::new(0));
         self.port = Arc::new(PortState::default());
         self.bytes = 0;
         self.cable = true;
         self.log_drops = 0;
-        self.log = self.log_root.clone().map(|root| self.open_log(root));
+        // A recording is already a log; playing it back writes nothing.
+        self.log = if self.source.is_recording() {
+            None
+        } else {
+            self.log_root.clone().map(|root| self.open_log(root))
+        };
         let (tx, rx) = sync_channel(QUEUE);
         let (ctl, ctl_rx) = channel();
         let stop = Arc::new(AtomicBool::new(false));
@@ -211,6 +245,13 @@ impl Live {
                     SourceSpec::Serial { path, baud } => {
                         Box::new(SerialTransport::new(path, baud, port))
                     }
+                    SourceSpec::Recording(dir) => match RecordingTransport::open(&dir) {
+                        Ok(t) => Box::new(t),
+                        Err(e) => {
+                            port.set_error(Some(format!("cannot play the recording: {e}")));
+                            return;
+                        }
+                    },
                 };
                 run(ctx, transport, ctl_rx, &write_errors);
             })
@@ -233,7 +274,7 @@ impl Live {
             "MV-DECK ZERO raw link log\nsource: {}\nkind: {kind}\nstarted: unix {secs}\nformat: link-NNNN.bin raw bytes, link-NNNN.idx host_us,offset,length\n",
             self.source.label()
         );
-        let (tx, rx) = sync_channel::<(u64, Vec<u8>)>(LOG_QUEUE);
+        let (tx, rx) = sync_channel::<LogChunk>(LOG_QUEUE);
         let written = Arc::new(AtomicU64::new(0));
         let error = Arc::new(Mutex::new(None));
         let (w, e, d) = (Arc::clone(&written), Arc::clone(&error), dir.clone());
@@ -255,17 +296,39 @@ impl Live {
                 // Flush at least twice a second so little is lost if the
                 // application is killed.
                 let mut flushed = Instant::now();
-                for (t, bytes) in std::iter::once(first).chain(rx) {
-                    if let Err(err) = log.write(t, &bytes) {
+                // What the host sent goes to its own log in the same
+                // folder, opened with the first request.
+                let mut sent: Option<RawLog> = None;
+                for (outgoing, t, bytes) in std::iter::once(first).chain(rx) {
+                    let target = if outgoing {
+                        if sent.is_none() {
+                            match RawLog::create_named(&d, mv_deck::rawlog::TX, Limits::default()) {
+                                Ok(l) => sent = Some(l),
+                                Err(err) => {
+                                    return fail(format!("cannot create the sent log: {err}"))
+                                }
+                            }
+                        }
+                        sent.as_mut().expect("opened above")
+                    } else {
+                        &mut log
+                    };
+                    if let Err(err) = target.write(t, &bytes) {
                         return fail(format!("write failed: {err}"));
                     }
                     w.store(log.written, Ordering::Relaxed);
                     if flushed.elapsed() > Duration::from_millis(500) {
                         let _ = log.flush();
+                        if let Some(s) = sent.as_mut() {
+                            let _ = s.flush();
+                        }
                         flushed = Instant::now();
                     }
                 }
                 let _ = log.flush();
+                if let Some(mut s) = sent {
+                    let _ = s.flush();
+                }
             })
             .expect("spawn log thread");
         LogSink {
@@ -323,6 +386,11 @@ impl Live {
         }
         match &self.worker {
             Some(w) => {
+                if let Some(log) = &self.log {
+                    if log.tx.try_send((true, self.now_us(), out.clone())).is_err() {
+                        self.log_drops += 1;
+                    }
+                }
                 let _ = w.ctl.send(Control::Send(out));
             }
             None => {
@@ -348,7 +416,7 @@ impl Live {
                 Err(e) => session.error(e),
             });
             if let Some(log) = &self.log {
-                if log.tx.try_send((host_us, bytes)).is_err() {
+                if log.tx.try_send((false, host_us, bytes)).is_err() {
                     self.log_drops += 1;
                 }
             }

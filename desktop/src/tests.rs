@@ -1023,3 +1023,312 @@ fn diagnostics_runs_the_computer_checks() {
     h.run_steps(2);
     assert!(h.state().diag.at.unwrap() > first);
 }
+
+/// A controller on a pseudo-terminal that sends HELLO with `caps` and a
+/// temperature every 100 ms for a few seconds. Returns the feeder and the
+/// port path.
+#[cfg(unix)]
+fn pty_controller(caps: u32) -> (std::process::Child, String) {
+    use mv_deck::protocol::{Calibration, Device, Frame, Message, Quality, Unit};
+    use std::io::{BufRead, Write};
+    use std::process::{Command as Proc, Stdio};
+    let mut bytes = Vec::new();
+    let mut seq = 0u16;
+    let mut put = |ticks: u32, message: Message| {
+        bytes.extend(
+            Frame {
+                seq,
+                ticks,
+                message,
+            }
+            .encode(),
+        );
+        seq = seq.wrapping_add(1);
+    };
+    put(
+        0,
+        Message::Hello {
+            device: Device::RadioSensor,
+            hw_rev: 1,
+            firmware: [0, 1, 0],
+            boot_id: 11,
+            tick_hz: 1_000_000,
+            capabilities: caps,
+        },
+    );
+    for k in 1..600u32 {
+        put(
+            k * 100_000,
+            Message::Sample {
+                channel: mv_deck::protocol::channel::TEMPERATURE,
+                unit: Unit::MilliCelsius,
+                quality: Quality::Valid,
+                calibration: Calibration::Factory,
+                value: 21_000,
+            },
+        );
+    }
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../tools/ptyfeed.py");
+    let mut feeder = Proc::new("python3")
+        .arg(script)
+        .arg("6")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("python3 is needed for this test");
+    feeder.stdin.take().unwrap().write_all(&bytes).unwrap();
+    let mut path = String::new();
+    std::io::BufReader::new(feeder.stdout.take().unwrap())
+        .read_line(&mut path)
+        .unwrap();
+    (feeder, path.trim().to_owned())
+}
+
+/// Two links at once: a hardware-like controller without a DC supply as
+/// the main link, and the simulator as an extra link. The DC supply app
+/// finds the supply on the extra link and sends its requests there.
+#[cfg(unix)]
+#[test]
+fn two_links_at_once_and_apps_use_the_link_that_has_the_subsystem() {
+    use mv_deck::protocol::capability;
+    use mv_deck::protocol::field::dc;
+    use mv_deck::protocol::subsystem::DC_SUPPLY;
+    let (mut feeder, path) = pty_controller(capability::STATUS | capability::SAMPLES);
+    let mut h = home_harness();
+    h.state_mut().live.log_root = None;
+    let ctx = h.ctx.clone();
+    h.state_mut().start_source(
+        &ctx,
+        crate::live::SourceSpec::Serial {
+            path,
+            baud: 115_200,
+        },
+    );
+    h.state_mut()
+        .add_source(&ctx, crate::live::SourceSpec::Simulator);
+    h.state_mut().extra[0].log_root = None;
+    wait_for(&mut h, 3_000, |s| {
+        s.live.devices.epoch.is_some() && s.extra[0].devices.requests.accepted >= 2
+    });
+    assert!(!h.state().live.devices.has(capability::DC_SUPPLY));
+    assert!(h.state().extra[0].devices.has(capability::DC_SUPPLY));
+    // The DC supply app picks the extra link.
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    on_screen(&h, "+1 V");
+    h.get_by_label("+1 V").click();
+    h.run_steps(2);
+    assert_eq!(
+        h.state().drafts.dc_voltage,
+        Some(1_000_000),
+        "{:?}",
+        h.state().drafts.message
+    );
+    h.get_all_by_label("Apply")
+        .find(|n| !n.accesskit_node().is_disabled())
+        .unwrap()
+        .click();
+    h.run_steps(2);
+    wait_for(&mut h, 2_000, |s| {
+        s.extra[0].devices.value(DC_SUPPLY, dc::VOLTAGE_SET) == Some(1_000_000)
+    });
+    assert_eq!(
+        h.state().live.devices.requests.sent,
+        0,
+        "nothing went to the main link"
+    );
+    // Sensors list both links; diagnostics shows both.
+    h.state_mut().app.apply(Action::Show(View::Sensors));
+    let temp = |l: &crate::live::Live| {
+        l.devices
+            .sensor(
+                mv_deck::protocol::channel::TEMPERATURE,
+                mv_deck::protocol::Unit::MilliCelsius,
+            )
+            .is_some()
+    };
+    wait_for(&mut h, 3_000, |s| temp(&s.live) && temp(&s.extra[0]));
+    h.run_steps(2);
+    assert_eq!(h.get_all_by_label_contains("Temperature").count(), 2);
+    h.state_mut().app.apply(Action::Show(View::Diagnostics));
+    h.run_steps(2);
+    // An extra link closes on its own.
+    h.state_mut().app.apply(Action::Show(View::Sources));
+    h.run_steps(2);
+    h.get_by_label("Close").click();
+    h.run_steps(2);
+    assert!(h.state().extra.is_empty());
+    h.state_mut().live.stop();
+    let _ = feeder.kill();
+    let _ = feeder.wait();
+}
+
+/// A simulated session is logged in both directions, then played back in
+/// the DC supply application as RECORDED, read-only.
+#[test]
+fn sessions_log_what_was_sent_and_play_back_read_only() {
+    use mv_deck::protocol::field::dc;
+    use mv_deck::protocol::subsystem::DC_SUPPLY;
+    use mv_deck::protocol::{command, Deframer, Message};
+    let root = std::env::temp_dir().join(format!("mv-deck-play-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    h.get_by_label("Start simulator").click();
+    h.run_steps(1);
+    // The session folder goes under our temporary root.
+    h.state_mut().live.stop();
+    h.state_mut().live.log_root = Some(root.clone());
+    let ctx = h.ctx.clone();
+    h.state_mut()
+        .start_source(&ctx, crate::live::SourceSpec::Simulator);
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    wait_for(&mut h, 3_000, |s| s.live.devices.requests.accepted >= 2);
+    h.run_steps(2);
+    for _ in 0..3 {
+        h.get_by_label("+1 V").click();
+        h.run_steps(1);
+    }
+    h.run_steps(1);
+    h.get_all_by_label("Apply")
+        .find(|n| !n.accesskit_node().is_disabled())
+        .unwrap()
+        .click();
+    h.run_steps(2);
+    wait_for(&mut h, 2_000, |s| {
+        s.live.devices.value(DC_SUPPLY, dc::VOLTAGE_SET) == Some(3_000_000)
+    });
+    // A little more data after the change, then stop.
+    let until = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    while std::time::Instant::now() < until {
+        h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let dir = h.state().live.log_status().unwrap().0;
+    h.state_mut().live.stop();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    // What the host sent is on disk and decodes to the SET.
+    let sent = mv_deck::rawlog::read_named(&dir, mv_deck::rawlog::TX).unwrap();
+    let mut d = Deframer::default();
+    let mut sets = Vec::new();
+    for (_, bytes) in &sent {
+        d.push(bytes, |r| {
+            if let Ok(f) = r {
+                if let Message::Request {
+                    command: c, args, ..
+                } = f.message
+                {
+                    if c == command::SET {
+                        sets.push(args);
+                    }
+                }
+            }
+        });
+    }
+    let mut want = vec![DC_SUPPLY, dc::VOLTAGE_SET];
+    want.extend(3_000_000i32.to_le_bytes());
+    assert!(sets.contains(&want), "{sets:?}");
+    // Played back: the same application, labelled, with no controls.
+    h.state_mut().play_session(dir.clone());
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    wait_for(&mut h, 4_000, |s| {
+        s.live.devices.value(DC_SUPPLY, dc::VOLTAGE_SET) == Some(3_000_000)
+    });
+    h.run_steps(2);
+    h.get_by_label_contains("RECORDED");
+    assert!(h.query_by_label("Apply").is_none());
+    assert!(h.query_by_label("Switch output on…").is_none());
+    assert!(
+        h.state().live.log_status().is_none(),
+        "playback writes no log"
+    );
+    assert_eq!(
+        h.state().live.devices.requests.sent,
+        0,
+        "a recording is never asked"
+    );
+    h.state_mut().live.stop();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// Choosing the RTL-SDR without a receiver keeps the synthetic source and
+/// says why; it never pretends.
+#[test]
+fn spectrum_without_a_receiver_says_why_and_stays_synthetic() {
+    let mut h = home_harness();
+    h.key_press(Key::Num0);
+    h.run_steps(2);
+    h.get_by_label("RTL-SDR").click();
+    h.run_steps(2);
+    let s = &h.state().spectrum;
+    if s.source.origin() == mv_deck::hal::Origin::Hardware {
+        return; // A receiver is plugged into this machine.
+    }
+    let e = s.receiver_error.clone().expect("the reason is kept");
+    assert!(e.contains("librtlsdr") || e.contains("no RTL-SDR"), "{e}");
+    h.get_by_label_contains("RTL-SDR not available");
+    h.get_by_label_contains("SYNTHETIC SPECTRUM");
+    h.get_by_label("Synthetic").click();
+    h.run_steps(2);
+    assert!(h.state().spectrum.receiver_error.is_none());
+}
+
+/// The whole interface in Romanian: every view renders at 1024 x 600, the
+/// main labels are translated, every button stays on screen, and the
+/// language survives a restart through the settings file.
+#[test]
+fn romanian_interface_renders_every_view_on_screen() {
+    use crate::i18n::Lang;
+    use crate::model::SettingsCommand as C;
+    use egui::accesskit::Role;
+    let dir = temp_settings("lang");
+    let file = dir.join("settings.conf");
+    let mut h = home_harness();
+    h.state_mut().use_settings_file(Some(file.clone()), None);
+    h.state_mut().live.log_root = None;
+    h.state_mut().settings_command(C::Language(Lang::Ro));
+    h.run_steps(2);
+    for label in [
+        "Acasă",
+        "Monitor alimentare",
+        "Sursă DC",
+        "Senzori",
+        "Diagnoză",
+        "Setări",
+    ] {
+        assert!(h.query_all_by_label(label).count() > 0, "{label}");
+    }
+    let ctx = h.ctx.clone();
+    h.state_mut()
+        .start_source(&ctx, crate::live::SourceSpec::Simulator);
+    wait_for(&mut h, 3_000, |s| s.live.devices.requests.accepted >= 2);
+    for v in View::EVERY {
+        h.state_mut().app.apply(Action::Show(v));
+        h.run_steps(3);
+        for b in h.get_all_by_role(Role::Button) {
+            let r = b.rect();
+            assert!(
+                SCREEN.contains_rect(r.shrink(0.5)),
+                "{:?} button {:?} at {r:?} is off screen in Romanian",
+                v,
+                b.accesskit_node().label()
+            );
+        }
+    }
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    on_screen(&h, "Pornește ieșirea…");
+    h.get_by_label_contains("FLUX SIMULAT");
+    h.state_mut().live.stop();
+    // A new start reads the language back.
+    let mut again = home_harness();
+    again
+        .state_mut()
+        .use_settings_file(Some(file.clone()), None);
+    assert_eq!(again.state().prefs.settings.language, Lang::Ro);
+    again.run_steps(2);
+    again.get_by_label("Acasă");
+    crate::i18n::set(Lang::En);
+    let _ = std::fs::remove_dir_all(&dir);
+}
