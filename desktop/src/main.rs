@@ -19,13 +19,14 @@ pub const PRODUCT: &str = "MV-DECK ZERO";
 use std::process::ExitCode;
 
 const USAGE: &str =
-    "usage: mv-deck [--fullscreen] [--size WIDTHxHEIGHT] [--view NAME] [--simulate] [capture.csv]
+    "usage: mv-deck [--fullscreen] [--size WIDTHxHEIGHT] [--view NAME] [--simulate | --serial PORT[@BAUD]] [capture.csv]
 
 Opens the bundled synthetic demo, or the given capture.
   --fullscreen   start full screen (Esc on the dashboard or F11 leaves it)
   --size WxH     window size in logical pixels, default 1024x600
   --view NAME    first view: dashboard, replay, live or sources
-  --simulate     start the simulated controller stream and open Live";
+  --simulate     start the simulated controller stream and open Live
+  --serial PORT  stream from a controller, e.g. /dev/ttyACM0, /dev/ttyS6@921600 or COM5";
 
 struct Args {
     path: Option<PathBuf>,
@@ -33,6 +34,7 @@ struct Args {
     size: [f32; 2],
     view: model::View,
     simulate: bool,
+    serial: Option<live::SourceSpec>,
 }
 
 fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, String> {
@@ -42,11 +44,17 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
         size: [1024.0, 600.0],
         view: model::View::Dashboard,
         simulate: false,
+        serial: None,
     };
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
         match a.to_str() {
             Some("--fullscreen") => out.fullscreen = true,
+            Some("--serial") => {
+                let v = it.next().ok_or("--serial needs a port")?;
+                out.serial = Some(live::SourceSpec::parse_serial(&v.to_string_lossy())?);
+                out.view = model::View::Live;
+            }
             Some("--simulate") => {
                 out.simulate = true;
                 out.view = model::View::Live;
@@ -104,14 +112,22 @@ fn main() -> ExitCode {
         viewport,
         ..Default::default()
     };
-    let (path, fullscreen, view, simulate) = (args.path, args.fullscreen, args.view, args.simulate);
+    let (path, fullscreen, view, simulate, serial) = (
+        args.path,
+        args.fullscreen,
+        args.view,
+        args.simulate,
+        args.serial,
+    );
     let result = eframe::run_native(
         PRODUCT,
         options,
         Box::new(move |cc| {
             let mut shell = ui::Shell::new(&cc.egui_ctx, path, fullscreen);
             shell.app.apply(model::Action::Show(view));
-            if simulate {
+            if let Some(source) = serial {
+                shell.start_source(&cc.egui_ctx, source);
+            } else if simulate {
                 shell.start_simulation(&cc.egui_ctx);
             }
             Ok(Box::new(shell))
@@ -154,5 +170,14 @@ mod arg_tests {
         let a = p(&["--simulate"]).unwrap();
         assert!(a.simulate);
         assert_eq!(a.view, model::View::Live);
+        let a = p(&["--serial", "/dev/ttyACM0@921600"]).unwrap();
+        assert_eq!(
+            a.serial,
+            Some(live::SourceSpec::Serial {
+                path: "/dev/ttyACM0".into(),
+                baud: 921_600
+            })
+        );
+        assert!(p(&["--serial"]).is_err());
     }
 }

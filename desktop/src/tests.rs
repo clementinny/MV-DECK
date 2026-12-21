@@ -324,3 +324,44 @@ fn encoder_push_from_panel_toggles_coarse_dial() {
     h.run_steps(1);
     assert!(h.state().app.coarse);
 }
+
+#[test]
+fn missing_serial_port_is_reported_not_invented() {
+    let mut h = harness();
+    h.state_mut().live.log_root = None;
+    let ctx = h.ctx.clone();
+    h.state_mut().start_source(
+        &ctx,
+        crate::live::SourceSpec::Serial {
+            path: "/dev/mv-deck-missing".into(),
+            baud: 115_200,
+        },
+    );
+    let end = std::time::Instant::now() + std::time::Duration::from_millis(400);
+    while std::time::Instant::now() < end {
+        h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(h.state().app.view, View::Live);
+    h.get_by_label_contains("HARDWARE · NO PORT · ");
+    h.get_by_label_contains("cannot open /dev/mv-deck-missing");
+    assert_eq!(h.state().live.session.stats.frames, 0);
+    // Simulator fault buttons are not offered for real hardware.
+    assert!(h.query_by_label("Corrupt 5").is_none());
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn sources_view_offers_serial_ports_and_baud() {
+    let mut h = harness();
+    h.state_mut().ports = vec!["/dev/ttyACM0".into(), "/dev/ttyS6".into()];
+    h.state_mut().app.apply(Action::Show(View::Sources));
+    h.run_steps(2);
+    assert_eq!(h.get_all_by_label("Connect").count(), 2);
+    on_screen(&h, "Refresh");
+    h.get_by_label("115200 baud").click();
+    h.run_steps(2);
+    assert_eq!(h.state().baud, 921_600);
+    h.get_by_label("921600 baud");
+    let _ = SourceKind::Demo;
+}

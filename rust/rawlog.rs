@@ -1,0 +1,269 @@
+//! Raw link log on disk with rotation.
+//!
+//! A session folder holds numbered segments. Each `link-NNNN.bin` is the
+//! received bytes exactly as they arrived, so `linkmon` reads it directly.
+//! The matching `link-NNNN.idx` has one line per chunk:
+//! `host_us,offset,length`, the host monotonic receive time and where the
+//! chunk sits in the `.bin` file. Segments rotate at a fixed size and the
+//! oldest are deleted beyond a fixed count, so disk use is bounded.
+use std::fs::{self, File};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limits {
+    pub segment_bytes: u64,
+    pub max_segments: u32,
+}
+
+impl Default for Limits {
+    /// 8 MiB per segment, 32 segments: at most 256 MiB per session.
+    fn default() -> Self {
+        Self {
+            segment_bytes: 8 << 20,
+            max_segments: 32,
+        }
+    }
+}
+
+pub fn segment_paths(dir: &Path, n: u32) -> (PathBuf, PathBuf) {
+    (
+        dir.join(format!("link-{n:04}.bin")),
+        dir.join(format!("link-{n:04}.idx")),
+    )
+}
+
+pub struct RawLog {
+    dir: PathBuf,
+    limits: Limits,
+    segment: u32,
+    bin: BufWriter<File>,
+    idx: BufWriter<File>,
+    in_segment: u64,
+    /// Bytes written in this session, including removed segments.
+    pub written: u64,
+    /// Oldest segments deleted to stay within the limit.
+    pub segments_removed: u32,
+}
+
+impl RawLog {
+    /// Create `dir` and the first segment. `about` is written to
+    /// `session.txt` to say what the log holds.
+    pub fn create(dir: impl Into<PathBuf>, limits: Limits, about: &str) -> io::Result<Self> {
+        let dir = dir.into();
+        fs::create_dir_all(&dir)?;
+        fs::write(dir.join("session.txt"), about)?;
+        let (bin, idx) = Self::open(&dir, 0)?;
+        Ok(Self {
+            dir,
+            limits: Limits {
+                segment_bytes: limits.segment_bytes.max(1),
+                max_segments: limits.max_segments.max(1),
+            },
+            segment: 0,
+            bin,
+            idx,
+            in_segment: 0,
+            written: 0,
+            segments_removed: 0,
+        })
+    }
+
+    fn open(dir: &Path, n: u32) -> io::Result<(BufWriter<File>, BufWriter<File>)> {
+        let (b, i) = segment_paths(dir, n);
+        Ok((
+            BufWriter::new(File::create(b)?),
+            BufWriter::new(File::create(i)?),
+        ))
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    pub fn segment(&self) -> u32 {
+        self.segment
+    }
+
+    /// Append one received chunk. A chunk is never split across segments.
+    pub fn write(&mut self, host_us: u64, bytes: &[u8]) -> io::Result<()> {
+        if bytes.is_empty() {
+            return Ok(());
+        }
+        if self.in_segment > 0 && self.in_segment + bytes.len() as u64 > self.limits.segment_bytes {
+            self.rotate()?;
+        }
+        writeln!(self.idx, "{host_us},{},{}", self.in_segment, bytes.len())?;
+        self.bin.write_all(bytes)?;
+        self.in_segment += bytes.len() as u64;
+        self.written += bytes.len() as u64;
+        Ok(())
+    }
+
+    fn rotate(&mut self) -> io::Result<()> {
+        self.flush()?;
+        self.segment += 1;
+        let (bin, idx) = Self::open(&self.dir, self.segment)?;
+        self.bin = bin;
+        self.idx = idx;
+        self.in_segment = 0;
+        if self.segment >= self.limits.max_segments {
+            let old = self.segment - self.limits.max_segments;
+            let (b, i) = segment_paths(&self.dir, old);
+            if b.exists() {
+                fs::remove_file(b)?;
+                let _ = fs::remove_file(i);
+                self.segments_removed += 1;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn flush(&mut self) -> io::Result<()> {
+        self.bin.flush()?;
+        self.idx.flush()
+    }
+}
+
+impl Drop for RawLog {
+    fn drop(&mut self) {
+        let _ = self.flush();
+    }
+}
+
+/// Read every chunk still on disk, oldest first. Lines that do not parse,
+/// or point past the end of a segment, are reported as errors.
+pub fn read_session(dir: &Path) -> io::Result<Vec<(u64, Vec<u8>)>> {
+    let mut segments: Vec<u32> = fs::read_dir(dir)?
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            name.strip_prefix("link-")?
+                .strip_suffix(".idx")?
+                .parse()
+                .ok()
+        })
+        .collect();
+    segments.sort_unstable();
+    let mut out = Vec::new();
+    for n in segments {
+        let (b, i) = segment_paths(dir, n);
+        let mut data = Vec::new();
+        File::open(&b)?.read_to_end(&mut data)?;
+        for (k, line) in BufReader::new(File::open(&i)?).lines().enumerate() {
+            let line = line?;
+            let bad = || {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("{}:{}", i.display(), k + 1),
+                )
+            };
+            let mut f = line.split(',').map(|x| x.parse::<u64>());
+            let (Some(Ok(t)), Some(Ok(off)), Some(Ok(len)), None) =
+                (f.next(), f.next(), f.next(), f.next())
+            else {
+                return Err(bad());
+            };
+            let chunk = data
+                .get(off as usize..(off + len) as usize)
+                .ok_or_else(bad)?;
+            out.push((t, chunk.to_vec()));
+        }
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("mv-deck-rawlog-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        d
+    }
+
+    #[test]
+    fn round_trips_chunks_with_receive_times() {
+        let dir = temp("round");
+        {
+            let mut log = RawLog::create(&dir, Limits::default(), "test").unwrap();
+            log.write(10, b"abc").unwrap();
+            log.write(20, b"").unwrap();
+            log.write(30, &[0, 1, 2, 0]).unwrap();
+            assert_eq!(log.written, 7);
+        }
+        let got = read_session(&dir).unwrap();
+        assert_eq!(got, vec![(10, b"abc".to_vec()), (30, vec![0, 1, 2, 0])]);
+        assert_eq!(
+            fs::read(dir.join("link-0000.bin")).unwrap(),
+            b"abc\x00\x01\x02\x00"
+        );
+        assert_eq!(fs::read_to_string(dir.join("session.txt")).unwrap(), "test");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rotates_and_bounds_disk_use() {
+        let dir = temp("rotate");
+        let limits = Limits {
+            segment_bytes: 10,
+            max_segments: 3,
+        };
+        {
+            let mut log = RawLog::create(&dir, limits, "").unwrap();
+            for t in 0..20u64 {
+                log.write(t, &[t as u8 + 1; 4]).unwrap();
+            }
+            // Two 4-byte chunks fit per 10-byte segment: 10 segments made.
+            assert_eq!(log.segment(), 9);
+            assert_eq!(log.segments_removed, 7);
+            assert_eq!(log.written, 80);
+        }
+        let bins = fs::read_dir(&dir)
+            .unwrap()
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .ends_with(".bin")
+            })
+            .count();
+        assert_eq!(bins, 3);
+        let got = read_session(&dir).unwrap();
+        // The newest six chunks survive, in order.
+        assert_eq!(
+            got.iter().map(|c| c.0).collect::<Vec<_>>(),
+            (14..20).collect::<Vec<_>>()
+        );
+        assert_eq!(got[0].1, vec![15; 4]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn oversized_chunk_gets_its_own_segment() {
+        let dir = temp("big");
+        let limits = Limits {
+            segment_bytes: 4,
+            max_segments: 8,
+        };
+        let mut log = RawLog::create(&dir, limits, "").unwrap();
+        log.write(1, &[1; 10]).unwrap();
+        log.write(2, &[2; 1]).unwrap();
+        drop(log);
+        let got = read_session(&dir).unwrap();
+        assert_eq!(got, vec![(1, vec![1; 10]), (2, vec![2])]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn corrupt_index_is_an_error_with_location() {
+        let dir = temp("corrupt");
+        drop(RawLog::create(&dir, Limits::default(), "").unwrap());
+        fs::write(dir.join("link-0000.idx"), "5,0,99\n").unwrap();
+        let e = read_session(&dir).unwrap_err();
+        assert!(e.to_string().ends_with("link-0000.idx:1"), "{e}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

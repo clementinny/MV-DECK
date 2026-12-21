@@ -13,6 +13,7 @@ bench = false
 
 [dependencies]
 mv-deck-protocol = { path = "../../protocol" }
+mv-deck-vl53l0x = { path = "../vl53l0x" }
 esp-hal = { version = "1.3", features = ["esp32", "unstable"] }
 esp-bootloader-esp-idf = { version = "0.7", features = ["esp32"] }
 

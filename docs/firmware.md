@@ -7,7 +7,7 @@ Both controllers are written in Rust and link the same [wire-format crate](../pr
 | Controller | Folder | Toolchain | Image |
 | --- | --- | --- | --- |
 | U14 RP2040-Zero, panel | [`firmware/panel-rp2040`](../firmware/panel-rp2040/) | stable Rust, `thumbv6m-none-eabi`, [Embassy](https://embassy.dev) | 24 KB, UF2 |
-| U20 ESP32-WROOM-32U, radio and sensors | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | esp-rs Xtensa Rust 1.100.0.0, Espressif GCC 16.2.0 linker, [esp-hal](https://github.com/esp-rs/esp-hal) 1.3 | about 37 KB of code; `espflash save-image` produces a 96.5 KB application image |
+| U20 ESP32-WROOM-32U, radio and sensors | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | esp-rs Xtensa Rust 1.100.0.0, Espressif GCC 16.2.0 linker, [esp-hal](https://github.com/esp-rs/esp-hal) 1.3 | about 42 KB of code; `espflash save-image` produces a 102 KB application image |
 
 The panel's input logic (debounce, quadrature, joystick curve, HID reports) is a separate dependency-free crate, [`firmware/panel-logic`](../firmware/panel-logic/), so it is unit-tested on a workstation.
 
@@ -45,7 +45,8 @@ Hold **BOOT** on the RP2040-Zero while plugging it in. It appears as a drive nam
 - Sends HELLO (device 2, capabilities status and samples) at boot and every 5 s, and a HEARTBEAT every 500 ms. It answers PING and GET_HELLO with an ACK.
 - On the TCA9548A (IO21/IO22, 100 kHz), it selects exactly one channel per transaction and deselects afterwards.
 - Identifies the INA226 on channel 1 by its manufacturer ID (0x5449) and die ID (0x2260). It then sends the bus voltage as SAMPLE channel 0 every 100 ms, marked **uncalibrated**. Shunt current is not reported until the shunt value and calibration are known.
-- Identifies the VL53L0X on channel 7 by reading its model ID register (0xEE) and sends a LOG line with the result. This replaces the address-only check in `PresenceCheck`. Ranging is the next step.
+- Initialises the VL53L0X on channel 7 after checking its model ID register (0xEE), which replaces the address-only check in `PresenceCheck`. It then ranges every 200 ms and sends SAMPLE channel 2 in µm. A range is marked valid only when the device reports range status 11 and is below 8190 mm; anything else is sent as out of range. Each single-shot range blocks the loop for about 33 ms.
+- The driver is [`firmware/vl53l0x`](../firmware/vl53l0x/): a Rust port of the Pololu library (MIT), which is derived from ST's API (BSD-3-Clause), with both notices kept. It is tested on the host against a register-level model of the sensor.
 
 **Left untouched:** the SPI radios, the AD9833, CAN, and the RF switch lines IO26 and IO4 stay in their reset state. This build cannot transmit, generate a waveform or change a DAC.
 
@@ -84,7 +85,10 @@ espflash flash --monitor --chip esp32 target/xtensa-esp32-none-elf/release/mv-de
 --- new epoch: Radio and sensor controller (ESP32) boot 4be1a07c
      0.512 s  seq     3  LOG 1 INA226 identified on channel 1
      0.600 s  seq     6  SAMPLE ch0 5.0213 V Valid Uncalibrated
+     0.710 s  seq     8  SAMPLE ch2 312.0 mm Valid Uncalibrated
 ```
+
+The example lines show the format, not a measurement.
 
 ```sh
 cd rust
@@ -108,5 +112,6 @@ Record the board revision, firmware commit and date with each result. None of th
 | B5 | Joystick | No drift at rest; full deflection moves the pointer at full speed in all four directions. Flip `INVERT_Y` if needed. |
 | B6 | R76S UART6 loopback | CON7 pins 4 and 6 joined: bytes written to `/dev/ttyS6` read back unchanged. |
 | B7 | ESP32 link | `linkmon /dev/ttyS6` shows HELLO, a HEARTBEAT every 0.5 s, and zero CRC and framing errors over 10 minutes. Then repeat at 921 600 baud. |
-| B8 | Sensor identity | LOG lines report the INA226 and the VL53L0X as identified. The SAMPLE voltage agrees with a multimeter within the INA226 bus accuracy. |
+| B8 | Sensor identity | LOG lines report the INA226 identified and the VL53L0X initialised. The SAMPLE voltage agrees with a multimeter within the INA226 bus accuracy. |
+| B10 | Distance | Matte target at 100, 300, 500 and 1000 mm, 20 readings each, with and without the enclosure mask: record the valid count and the median error. |
 | B9 | Reboot | Resetting either controller produces a new epoch in `linkmon` and no stuck keys. |

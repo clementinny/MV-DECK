@@ -1,7 +1,7 @@
 //! Sources and capabilities. Every status here is what this build can do,
 //! not what the hardware plan intends.
 use super::widgets::{self, button, chip, eyebrow, paragraph, status_dot, Tone};
-use crate::model::{Action, App, SourceKind, View};
+use crate::model::{Action, App, LiveCommand, SourceKind};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Rect, Ui, UiBuilder};
 
@@ -77,7 +77,7 @@ pub const CAPABILITIES: &[(&str, &str, &str, Status)] = &[
     ),
 ];
 
-pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
+pub fn show(ui: &mut Ui, area: Rect, app: &App, ports: &[String], baud: u32) -> Vec<Action> {
     let mut actions = Vec::new();
     let left = Rect::from_min_max(area.min, pos2(area.center().x - 5.0, area.bottom()));
     let right = Rect::from_min_max(pos2(area.center().x + 5.0, area.top()), area.max);
@@ -87,7 +87,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
     eyebrow(ui, a.left_top(), "CAPTURE SOURCES", MUTED);
     let active_demo = app.capture.source == SourceKind::Demo;
     type Row<'a> = (&'a str, &'a str, bool, Option<(&'a str, Action)>);
-    let rows: [Row; 4] = [
+    let rows: [Row; 3] = [
         (
             "Bundled demo",
             "Synthetic, 31 records. Always labelled DEMO.",
@@ -104,13 +104,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
             "Simulated live stream",
             "Synthetic controller over the real wire format.",
             true,
-            Some(("Open Live", Action::Show(View::Live))),
-        ),
-        (
-            "Panel and ESP32 links",
-            "Not connected. Bench bring-up pending.",
-            false,
-            None,
+            Some(("Start", Action::Live(LiveCommand::UseSimulator))),
         ),
     ];
     let mut y = a.top() + 26.0;
@@ -163,6 +157,82 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
             );
         }
         y += 58.0;
+    }
+
+    // Serial ports: a real controller on USB CDC or the R76S UART.
+    y += 2.0;
+    ui.painter().line_segment(
+        [pos2(a.left(), y), pos2(a.right(), y)],
+        egui::Stroke::new(1.0, BORDER),
+    );
+    y += 10.0;
+    eyebrow(
+        ui,
+        pos2(a.left(), y + 14.0),
+        "SERIAL PORTS · HARDWARE",
+        MUTED,
+    );
+    let row = Rect::from_min_max(pos2(a.right() - 236.0, y), pos2(a.right(), y + TOUCH));
+    let mut ru = ui.new_child(
+        UiBuilder::new()
+            .max_rect(row)
+            .layout(egui::Layout::right_to_left(egui::Align::Center)),
+    );
+    ru.spacing_mut().item_spacing.x = 6.0;
+    if button(&mut ru, "Refresh", Tone::Normal, vec2(92.0, TOUCH)).clicked() {
+        actions.push(Action::Live(LiveCommand::RefreshPorts));
+    }
+    if button(
+        &mut ru,
+        &format!("{baud} baud"),
+        Tone::Normal,
+        vec2(136.0, TOUCH),
+    )
+    .on_hover_text("Baud rate for the next connection")
+    .clicked()
+    {
+        actions.push(Action::Live(LiveCommand::CycleBaud));
+    }
+    y += TOUCH + 8.0;
+    if ports.is_empty() {
+        y += paragraph(
+            ui,
+            pos2(a.left(), y),
+            a.width(),
+            "No serial ports found. Plug in a controller and press Refresh.",
+            13.5,
+            FAINT,
+        ) + 8.0;
+    }
+    let shown = ports.len().min(3);
+    for (i, port) in ports.iter().take(shown).enumerate() {
+        status_dot(ui, pos2(a.left() + 5.0, y + 22.0), true);
+        ui.painter().text(
+            pos2(a.left() + 20.0, y + 22.0),
+            Align2::LEFT_CENTER,
+            port,
+            strong(14.5),
+            TEXT,
+        );
+        let br = Rect::from_min_size(pos2(a.right() - 120.0, y), vec2(120.0, TOUCH));
+        let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
+        if button(&mut bu, "Connect", Tone::Normal, br.size())
+            .on_hover_text(format!("Stream from {port} at {baud} baud"))
+            .clicked()
+        {
+            actions.push(Action::Live(LiveCommand::UsePort(i as u8)));
+        }
+        y += TOUCH + 4.0;
+    }
+    if ports.len() > shown {
+        ui.painter().text(
+            pos2(a.left(), y),
+            Align2::LEFT_TOP,
+            format!("and {} more; start with --serial PATH", ports.len() - shown),
+            body(12.5),
+            FAINT,
+        );
+        y += 20.0;
     }
 
     // Load errors.

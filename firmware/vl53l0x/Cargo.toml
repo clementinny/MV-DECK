@@ -1,0 +1,13 @@
+[package]
+name = "mv-deck-vl53l0x"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Minimal VL53L0X time-of-flight driver for MV-DECK ZERO, ported from the Pololu library (MIT) which derives from ST's API (BSD-3-Clause)"
+license = "MIT AND BSD-3-Clause"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+embedded-hal = "1.0"

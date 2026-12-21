@@ -1,6 +1,6 @@
 //! Bounded live history for one link and export to the aligned CSV.
 use crate::link::Event;
-use crate::protocol::{Message, Quality};
+use crate::protocol::{Message, Quality, Unit};
 use crate::sim::{CH_CURRENT, CH_SUPPLY};
 use std::collections::VecDeque;
 use std::fmt::Write as _;
@@ -138,13 +138,19 @@ impl Recorder {
         };
         let at = t.aligned_us;
         match t.message {
+            // Channel number and unit must both match, so a distance or
+            // temperature on the same channel number is never plotted as
+            // supply or load.
             Message::Sample {
                 channel,
+                unit,
                 quality,
                 value,
                 ..
-            } if channel == CH_SUPPLY || channel == CH_CURRENT => {
-                let ring = if channel == CH_SUPPLY {
+            } if (channel == CH_SUPPLY && unit == Unit::Microvolt)
+                || (channel == CH_CURRENT && unit == Unit::Microamp) =>
+            {
+                let ring = if unit == Unit::Microvolt {
                     &mut self.supply
                 } else {
                     &mut self.current
@@ -306,6 +312,22 @@ mod tests {
         rec.ingest(&data(1_500_000, sample(0, 3_300_000, Quality::Valid)));
         rec.ingest(&data(1_500_000, sample(1, 200_000, Quality::Valid)));
         assert!((rec.energy.covered_s - 0.3).abs() < 1e-9);
+    }
+
+    #[test]
+    fn other_units_on_the_same_channels_are_not_plotted() {
+        let mut rec = Recorder::default();
+        let distance = Message::Sample {
+            channel: 1,
+            unit: Unit::Micrometre,
+            quality: Quality::Valid,
+            calibration: Calibration::Uncalibrated,
+            value: 500_000,
+        };
+        rec.ingest(&data(0, distance));
+        assert!(rec.current.is_empty());
+        rec.ingest(&data(0, sample(0, 3_300_000, Quality::Valid)));
+        assert_eq!(rec.supply.len(), 1);
     }
 
     #[test]
