@@ -108,6 +108,14 @@ On x86-64 Linux under Xvfb with Mesa llvmpipe (software OpenGL), release build:
 
 One run each, read from `/proc/<pid>/status` VmHWM about six seconds after start. Most of the figure is the software renderer. The large file adds a few MiB because only 256 records are held. A hardware OpenGL driver on the NanoPi will differ and still needs measuring.
 
+## Install on the NanoPi
+
+Every CI run builds `mv-deck_<version>_arm64.deb` (and an amd64 one) as a downloadable artifact. Step-by-step installation, serial permissions and full-screen autostart are in [docs/install.md](../docs/install.md). To build the package yourself:
+
+```sh
+desktop/packaging/build-deb.sh arm64 desktop/target/aarch64-unknown-linux-gnu/release rust/target/aarch64-unknown-linux-gnu/release dist
+```
+
 ## ARM64
 
 The application cross-compiles for the NanoPi R76S:

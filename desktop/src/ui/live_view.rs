@@ -124,7 +124,11 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
     p.text(
         inner.right_top(),
         Align2::RIGHT_TOP,
-        "load A",
+        if lower_is_distance_label(live) {
+            "distance m"
+        } else {
+            "load A"
+        },
         body(12.5),
         MUTED,
     );
@@ -160,7 +164,14 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
             .collect()
     };
     let supply = in_window(&live.recorder.supply);
-    let current = in_window(&live.recorder.current);
+    // The lower plot shows load current, or distance when a controller
+    // sends distance but no current.
+    let lower_is_distance = lower_is_distance_label(live);
+    let current = if lower_is_distance {
+        in_window(&live.recorder.distance)
+    } else {
+        in_window(&live.recorder.current)
+    };
     let left = inner.left() + 62.0;
     let top = inner.top() + 28.0;
     let lane_h = 26.0;
@@ -202,10 +213,18 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
             unit: "V",
             digits: 2,
         };
-        let amps = Trace {
-            color: CYAN,
-            unit: "A",
-            digits: 2,
+        let amps = if lower_is_distance {
+            Trace {
+                color: CYAN,
+                unit: "m",
+                digits: 2,
+            }
+        } else {
+            Trace {
+                color: CYAN,
+                unit: "A",
+                digits: 2,
+            }
         };
         plot(ui, v_rect, &s, origin, range(&s, 0.4), &volts);
         plot(ui, i_rect, &c, origin, range(&c, 0.2), &amps);
@@ -274,11 +293,15 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
         p.text(
             i_rect.center(),
             Align2::CENTER_CENTER,
-            "No load current from this controller",
+            "No load current or distance from this controller",
             body(13.5),
             MUTED,
         );
     }
+}
+
+fn lower_is_distance_label(live: &Live) -> bool {
+    live.recorder.current.is_empty() && !live.recorder.distance.is_empty()
 }
 
 fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
@@ -338,6 +361,19 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
                     a.left_top() + vec2(0.0, 70.0),
                     Align2::LEFT_TOP,
                     format!("{amps:.3} A   ·   {:.3} W", volts * amps),
+                    strong(17.0),
+                    CYAN.gamma_multiply(dim),
+                );
+            } else if let Some(d) = live.recorder.distance.last() {
+                let text = if d.valid {
+                    format!("{:.0} mm distance", f64::from(d.value) / 1000.0)
+                } else {
+                    "distance out of range".to_owned()
+                };
+                p.text(
+                    a.left_top() + vec2(0.0, 70.0),
+                    Align2::LEFT_TOP,
+                    text,
                     strong(17.0),
                     CYAN.gamma_multiply(dim),
                 );

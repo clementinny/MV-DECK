@@ -44,6 +44,17 @@ pub mod capability {
     pub const REPORTS: u32 = 1 << 3;
 }
 
+/// SAMPLE channel numbers used by MV-DECK ZERO controllers. Receivers
+/// match the unit as well as the number.
+pub mod channel {
+    /// Supply voltage, µV.
+    pub const SUPPLY: u8 = 0;
+    /// Load current, µA.
+    pub const CURRENT: u8 = 1;
+    /// VL53L0X distance, µm.
+    pub const DISTANCE: u8 = 2;
+}
+
 /// HEARTBEAT flag bits.
 pub mod heartbeat {
     /// A peripheral the controller needs is not responding. A LOG frame
