@@ -69,7 +69,7 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 - Live history is kept in memory for about five minutes per series and is not written to disk continuously. Rotated on-disk logs and raw-stream capture belong to M4.
 - Protocol requests and acknowledgements are specified but the host does not send them yet. Clock drift is not corrected within an epoch.
 - The dip rule is a fixed median minus 150 mV over the loaded window. It is not configurable in the UI yet.
-- Not run on the NanoPi R76S. GPU driver, display mode, touch device and DPI on the real image are unknown.
+- Not run on the NanoPi R76S. The wiki says the GPU and official desktop images should support the app, but the display mode, touch device and DPI are unverified on the board.
 - Screenshots come from software rendering under Xvfb, not the target panel.
 - Root `README.md` is unchanged. A link to the desktop app is proposed for review with Vasi and Codex.
 
@@ -83,11 +83,11 @@ Codex was not available, so the software session reviewed the transport question
 
 | ID | Question | Software impact | State |
 | --- | --- | --- | --- |
-| HW-01 | NanoPi R76S OS image, GPU driver (Panfrost or vendor), and whether the session is X11, Wayland or bare KMS | Decides whether the glow/OpenGL backend runs as is, and whether a full desktop with a browser is available | open · check the FriendlyELEC wiki and the board. This session cannot reach the wiki. |
+| HW-01 | NanoPi R76S OS image, GPU driver, and whether the session is X11, Wayland or bare KMS | Decides whether the glow/OpenGL backend runs as is, and whether a full desktop with a browser is available | **answered on paper** from the [wiki](https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R76S). Mali-G52 MC3 with OpenGL ES up to 3.2. Official images with hardware acceleration include Ubuntu 24.04 LXQt (X11), Debian 13 GNOME (Wayland) and Debian 11 Xfce with Chromium. Proposal: start with Ubuntu 24.04 LXQt. Still to run on the board. |
 | HW-02 | U12 touch controller: USB HID multitouch or single-touch, and its reported resolution | Touch mapping and DPI at 1024 × 600 | open · waiting for bench |
 | HW-03 | J3 EC11: detents per revolution and pulses per detent | One detent must fire exactly one scrub action | decided in software: firmware divides edges by 4 or 2 per detent, set by counting 100 detents (P-04) |
 | HW-04 | Which interface carries each panel action | Prevents a detent or click arriving twice | decided: all input over HID, CDC for status only, mapping in [protocol.md](protocol.md#scope) |
-| HW-05 | UART6 path, logic levels and console conflicts for U20 ↔ U10 | Transport for the ESP32 protocol | **top risk** · proposal in P-01. It must first be confirmed that the R76S exposes UART6 at 3.3 V; if not, this link needs a new transport. |
+| HW-05 | UART6 path, logic levels and console conflicts for U20 ↔ U10 | Transport for the ESP32 protocol | **answered on paper** from the [wiki](https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R76S): `/dev/ttyS6` on the CON7 0.5 mm FPC, pin 4 TX and pin 6 RX, 3.3 V. The console is on a separate header. Needs an FPC breakout and a loopback test (P-01). |
 | HW-06 | Supply monitor for real captures: INA226 on CH1 or the DC board | Source of the `mv` column in live sessions | open · Vasi's decision |
 | P-01…P-04 | Baud rate and flow control, RP2040 resource budget, tick source, no input on CDC | Firmware design for M3 | proposed in [protocol.md](protocol.md#transport-decisions); bench checks listed there |
 

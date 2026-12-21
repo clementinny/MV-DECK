@@ -104,7 +104,9 @@ CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
   cargo build --release --locked --target aarch64-unknown-linux-gnu
 ```
 
-This produces a 7.2 MB stripped binary that needs only libc, libm and libgcc_s. It has not yet run on the target. Display, GPU driver and touch input on the R76S image are unverified.
+This produces a 7.3 MB stripped binary that needs only libc, libm and libgcc_s. It has not yet run on the target.
+
+According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R76S), the R76S GPU (Mali-G52 MC3) supports OpenGL ES up to 3.2. Official desktop images with hardware acceleration include Ubuntu 24.04 with LXQt on X11, so the app's OpenGL ES backend should run there. Display, GPU driver and touch input still need checking on the board.
 
 ## Layout
 
