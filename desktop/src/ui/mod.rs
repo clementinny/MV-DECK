@@ -1,11 +1,20 @@
-//! The application shell: top bar, views, overlays and the frame loop.
+//! The application shell: launcher, top bar, views, overlays and the frame
+//! loop.
+pub mod apps;
 pub mod chart;
 pub mod compare;
 pub mod dashboard;
+pub mod diagnostics;
+pub mod generator;
+pub mod home;
 pub mod live_view;
 pub mod replay;
+pub mod sensors;
 pub mod settings;
 pub mod sources;
+pub mod spectrum;
+pub mod supply;
+pub mod trend;
 pub mod widgets;
 
 use crate::browser::{human_bytes, Browser};
@@ -34,6 +43,11 @@ pub struct Shell {
     pub ports: Vec<String>,
     /// Settings, their file and the Settings view's drafts.
     pub prefs: settings::SettingsState,
+    /// Values being edited in the device applications.
+    pub drafts: apps::Drafts,
+    pub spectrum: apps::SpectrumState,
+    pub diag: apps::DiagState,
+    frame_ms: f32,
 }
 
 impl Shell {
@@ -59,6 +73,10 @@ impl Shell {
             live: Live::default(),
             ports: crate::live::list_ports(),
             prefs: settings::SettingsState::default(),
+            drafts: apps::Drafts::default(),
+            spectrum: apps::SpectrumState::default(),
+            diag: apps::DiagState::default(),
+            frame_ms: 0.0,
         };
         if let Some(path) = initial {
             shell.load(path);
@@ -94,6 +112,7 @@ impl Shell {
                 self.loader.run(g, move || current.read_page(k));
             }
             Effect::Settings(c) => self.settings_command(c),
+            Effect::Device(c) => self.device_command(c),
             Effect::None => {}
         }
         if a == Action::LoadDemo {
@@ -256,6 +275,11 @@ impl Shell {
                 self.live.source = crate::live::SourceSpec::Simulator;
                 start(&mut self.live);
                 self.app.apply(Action::Show(View::Live));
+            }
+            LiveCommand::SimulateHere => {
+                self.live.source = crate::live::SourceSpec::Simulator;
+                start(&mut self.live);
+                self.drafts = apps::Drafts::default();
             }
             LiveCommand::UsePort(i) => {
                 if let Some(path) = self.ports.get(usize::from(i)).cloned() {
@@ -421,8 +445,35 @@ impl Shell {
         }
         self.live.poll();
         if self.live.running() {
-            // Keep the rolling chart moving and catch the stale transition.
-            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            // Rolling charts move at 20 Hz; elsewhere four updates a second
+            // are enough to show values and the stale transition.
+            let ms = match self.app.view {
+                View::Live | View::Supply | View::Sensors => 50,
+                _ => 250,
+            };
+            ctx.request_repaint_after(std::time::Duration::from_millis(ms));
+        }
+        self.frame_ms = self.frame_ms * 0.9 + (dt as f32 * 1000.0) * 0.1;
+        // Work only for what is on screen.
+        match self.app.view {
+            View::Spectrum => {
+                self.spectrum.update();
+                if !self.spectrum.paused {
+                    ctx.request_repaint_after(apps::SWEEP_EVERY);
+                }
+            }
+            View::Diagnostics => {
+                self.diag.refresh_if_old();
+                ctx.request_repaint_after(std::time::Duration::from_millis(500));
+            }
+            View::Supply => {
+                if self.drafts.armed() {
+                    ctx.request_repaint_after(std::time::Duration::from_millis(250));
+                } else if self.drafts.armed_until.is_some() {
+                    self.drafts.armed_until = None;
+                }
+            }
+            _ => {}
         }
 
         let full = ui.max_rect();
@@ -436,6 +487,17 @@ impl Shell {
             content.min.y += h + 8.0;
         }
         actions.extend(match self.app.view {
+            View::Home => {
+                let status = self.tile_status();
+                home::show(ui, content, &self.app, &status)
+            }
+            View::Supply => supply::show(ui, content, &self.live, &self.drafts),
+            View::Generator => generator::show(ui, content, &self.live, &self.drafts),
+            View::Sensors => sensors::show(ui, content, &self.live),
+            View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
+            View::Diagnostics => {
+                diagnostics::show(ui, content, &self.diag, &self.live, self.frame_ms)
+            }
             View::Dashboard => dashboard::show(ui, content, &self.app),
             View::Replay => replay::show(ui, content, &self.app, &mut self.detents),
             View::Live => live_view::show(ui, content, &self.live),
@@ -489,7 +551,7 @@ impl Shell {
 
         let tabs = Rect::from_min_max(
             pos2(name.right() + 66.0, bar.top() + 5.0),
-            pos2(bar.left() + 700.0, bar.bottom() - 5.0),
+            pos2(bar.left() + 640.0, bar.bottom() - 5.0),
         );
         let mut tu = ui.new_child(
             UiBuilder::new()
@@ -497,35 +559,40 @@ impl Shell {
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
         );
         tu.spacing_mut().item_spacing.x = 4.0;
-        for (k, v) in View::ALL.iter().enumerate() {
-            let r = widgets::toggle(&mut tu, v.title(), self.app.view == *v, vec2(84.0, TOUCH))
-                .on_hover_text(format!("Key {}", k + 1));
-            if r.clicked() {
-                actions.push(Action::Show(*v));
-            }
-        }
-        let on = self.app.view == View::Settings;
+        let home = self.app.view == View::Home;
         let r = widgets::icon_button(
             &mut tu,
-            widgets::Icon::Gear,
+            widgets::Icon::Grid,
             None,
-            "Settings",
-            if on { Tone::Normal } else { Tone::Quiet },
+            "Home",
+            if home { Tone::Normal } else { Tone::Quiet },
             vec2(TOUCH, TOUCH),
         )
-        .on_hover_text("Settings (key 6)");
-        if on {
-            let y = r.rect.bottom() - 3.0;
-            tu.painter().line_segment(
-                [
-                    pos2(r.rect.left() + 12.0, y),
-                    pos2(r.rect.right() - 12.0, y),
-                ],
-                egui::Stroke::new(2.5, MINT),
-            );
+        .on_hover_text("All applications (Esc, or FN on the panel)");
+        if home {
+            underline(&tu, r.rect);
         }
         if r.clicked() {
-            actions.push(Action::Show(View::Settings));
+            actions.push(Action::Home);
+        }
+        tu.add_space(6.0);
+        if self.app.view.in_replay() {
+            for (k, v) in View::REPLAY_TABS.iter().enumerate() {
+                let r = widgets::toggle(&mut tu, v.title(), self.app.view == *v, vec2(84.0, TOUCH))
+                    .on_hover_text(format!("Key {}", k + 1));
+                if r.clicked() {
+                    actions.push(Action::Show(*v));
+                }
+            }
+        } else if !home {
+            let (r, _) = tu.allocate_exact_size(vec2(150.0, TOUCH), Sense::hover());
+            tu.painter().text(
+                r.left_center(),
+                Align2::LEFT_CENTER,
+                self.app.view.title(),
+                strong(17.0),
+                TEXT,
+            );
         }
 
         let right = Rect::from_min_max(
@@ -557,51 +624,29 @@ impl Shell {
         {
             actions.push(Action::ToggleFullscreen);
         }
-        // Controls and shortcuts open with H or from Settings, which keeps
-        // room for the source badge.
-        let c = &self.app.capture;
+        let on = self.app.view == View::Settings;
+        let r = widgets::icon_button(
+            &mut ru,
+            widgets::Icon::Gear,
+            None,
+            "Settings",
+            if on { Tone::Normal } else { Tone::Quiet },
+            vec2(TOUCH, TOUCH),
+        )
+        .on_hover_text("Settings (key 6)");
+        if on {
+            underline(&ru, r.rect);
+        }
+        if r.clicked() {
+            actions.push(Action::Show(View::Settings));
+        }
+
+        // The badge names where the data on screen comes from.
+        let Some((prefix, name, filled, short)) = self.badge() else {
+            return actions;
+        };
         let anchor = pos2(ru.min_rect().left() - 10.0, bar.center().y);
         let tabs_end = tu.min_rect().right() + 10.0;
-        let (prefix, name, filled, short) = if self.app.view == View::Live {
-            let open = self
-                .live
-                .port
-                .open
-                .load(std::sync::atomic::Ordering::Relaxed);
-            let state = match self.live.state() {
-                None => "STOPPED",
-                Some(_) if self.live.source.is_hardware() && !open => "NO PORT",
-                Some(mv_deck::link::LinkState::Waiting) => "WAITING",
-                Some(mv_deck::link::LinkState::Stale) => "STALE",
-                Some(mv_deck::link::LinkState::Live) => "LIVE",
-            };
-            match &self.live.source {
-                crate::live::SourceSpec::Simulator => (
-                    format!("SIMULATED STREAM · {state}"),
-                    String::new(),
-                    true,
-                    format!("SIMULATED · {state}"),
-                ),
-                crate::live::SourceSpec::Serial { path, .. } => {
-                    let short = path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
-                    (
-                        format!("HARDWARE · {state} · "),
-                        short,
-                        false,
-                        format!("HARDWARE · {state}"),
-                    )
-                }
-            }
-        } else {
-            let (prefix, name, filled) = match &c.source {
-                SourceKind::Demo => ("DEMO DATA".to_owned(), String::new(), true),
-                SourceKind::Simulated(_) => ("SIMULATED · ".to_owned(), c.source.label(), true),
-                SourceKind::Imported(_) => ("IMPORTED · ".to_owned(), c.source.label(), false),
-                SourceKind::Recorded(_) => ("RECORDED · ".to_owned(), c.source.label(), false),
-            };
-            let short = prefix.trim_end_matches(" · ").to_owned();
-            (prefix, name, filled, short)
-        };
         // Shorten the file name until the badge fits beside the tabs; at
         // worst show only the kind of source, which must always be visible.
         let fits = |l: &str| {
@@ -627,6 +672,193 @@ impl Shell {
         // Screen readers get the whole badge even when the chip is shortened.
         widgets::announce(ui, r, "source-badge", &full);
         actions
+    }
+
+    /// The source badge for the current view: prefix, file name, filled,
+    /// and the shortest form. `None` where no data is shown.
+    fn badge(&self) -> Option<(String, String, bool, String)> {
+        let v = self.app.view;
+        if matches!(v, View::Home | View::Sources | View::Settings) {
+            return None;
+        }
+        if v == View::Spectrum {
+            let s = "SYNTHETIC SPECTRUM".to_owned();
+            return Some((s.clone(), String::new(), true, "SYNTHETIC".into()));
+        }
+        if !v.in_replay() {
+            return Some(self.live_badge());
+        }
+        let c = &self.app.capture;
+        let (prefix, name, filled) = match &c.source {
+            SourceKind::Demo => ("DEMO DATA".to_owned(), String::new(), true),
+            SourceKind::Simulated(_) => ("SIMULATED · ".to_owned(), c.source.label(), true),
+            SourceKind::Imported(_) => ("IMPORTED · ".to_owned(), c.source.label(), false),
+            SourceKind::Recorded(_) => ("RECORDED · ".to_owned(), c.source.label(), false),
+        };
+        let short = prefix.trim_end_matches(" · ").to_owned();
+        Some((prefix, name, filled, short))
+    }
+
+    /// What each launcher tile says right now. Values appear only when a
+    /// source is streaming them.
+    fn tile_status(&self) -> Vec<home::TileStatus> {
+        use crate::model::TILES;
+        use mv_deck::protocol::{capability, channel, field, subsystem, Unit};
+        let st = |chip: &str, color: Color32, value: Option<String>| home::TileStatus {
+            chip: chip.to_owned(),
+            color,
+            value,
+        };
+        let running = self.live.running();
+        let sim = !self.live.source.is_hardware();
+        let origin = if sim { "SIMULATED" } else { "HARDWARE" };
+        let d = &self.live.devices;
+        let fresh = |ch: u8, unit: Unit| {
+            d.sensor(ch, unit)
+                .and_then(|s| s.last_valid())
+                .filter(|p| self.live.now_us().saturating_sub(p.t_us) < 1_500_000)
+                .map(|p| p.value)
+        };
+        TILES
+            .iter()
+            .map(|v| match v {
+                View::Dashboard => {
+                    let c = &self.app.capture;
+                    let (kind, col) = match c.source {
+                        SourceKind::Demo => ("DEMO", AMBER),
+                        SourceKind::Simulated(_) => ("SIMULATED", AMBER),
+                        SourceKind::Imported(_) => ("IMPORTED", MINT),
+                        SourceKind::Recorded(_) => ("RECORDED", MINT),
+                    };
+                    st(kind, col, Some(format!("{} missed", c.total.missed)))
+                }
+                View::Compare => match &self.app.compare {
+                    Some(_) => st("B LOADED", MINT, None),
+                    None => st("CHOOSE B", FAINT, None),
+                },
+                View::Live => {
+                    if !running {
+                        return st("NOT STREAMING", FAINT, None);
+                    }
+                    let v = self
+                        .live
+                        .recorder
+                        .supply
+                        .last()
+                        .filter(|p| p.valid)
+                        .map(|p| format!("{:.3} V", f64::from(p.value) / 1e6));
+                    st(origin, if sim { AMBER } else { MINT }, v)
+                }
+                View::Supply | View::Generator => {
+                    let (cap, sub, out_f) = if *v == View::Supply {
+                        (
+                            capability::DC_SUPPLY,
+                            subsystem::DC_SUPPLY,
+                            field::dc::OUTPUT,
+                        )
+                    } else {
+                        (
+                            capability::GENERATOR,
+                            subsystem::GENERATOR,
+                            field::generator::OUTPUT,
+                        )
+                    };
+                    if !running {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    if !d.has(cap) {
+                        return st("NOT REPORTED", FAINT, None);
+                    }
+                    let on = d.value(sub, out_f) == Some(1);
+                    let value = if *v == View::Supply {
+                        fresh(channel::DC_VOLTAGE, Unit::Microvolt).map(|x| {
+                            format!(
+                                "{:.2} V · {}",
+                                f64::from(x) / 1e6,
+                                if on { "ON" } else { "OFF" }
+                            )
+                        })
+                    } else {
+                        d.value(sub, field::generator::FREQUENCY).map(|f| {
+                            format!("{} · {}", generator::freq(f), if on { "ON" } else { "OFF" })
+                        })
+                    };
+                    st(origin, if sim { AMBER } else { MINT }, value)
+                }
+                View::Sensors => {
+                    if !running {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    let t = fresh(channel::TEMPERATURE, Unit::MilliCelsius)
+                        .map(|x| format!("{:.1} °C", f64::from(x) / 1000.0));
+                    st(origin, if sim { AMBER } else { MINT }, t)
+                }
+                View::Spectrum => st("SYNTHETIC", AMBER, None),
+                View::Diagnostics => {
+                    if self.diag.at.is_none() {
+                        return st("THIS COMPUTER", MUTED, None);
+                    }
+                    let n = |l| self.diag.findings.iter().filter(|f| f.level == l).count();
+                    use mv_deck::hostcheck::Level;
+                    let (fail, warn) = (n(Level::Fail), n(Level::Warn));
+                    if fail > 0 {
+                        st(&format!("{fail} FAIL · {warn} WARN"), ORANGE, None)
+                    } else {
+                        st(
+                            &format!("{warn} WARN"),
+                            if warn > 0 { AMBER } else { MINT },
+                            None,
+                        )
+                    }
+                }
+                View::Sources => {
+                    let n = self.ports.len();
+                    let s = if n == 1 { "" } else { "S" };
+                    st(&format!("{n} SERIAL PORT{s}"), MUTED, None)
+                }
+                View::Settings => {
+                    if self.prefs.path.is_some() {
+                        st("SAVED", MINT, None)
+                    } else {
+                        st("THIS RUN ONLY", FAINT, None)
+                    }
+                }
+                _ => st("", FAINT, None),
+            })
+            .collect()
+    }
+
+    /// Where live data comes from, and the link state.
+    pub fn live_badge(&self) -> (String, String, bool, String) {
+        let open = self
+            .live
+            .port
+            .open
+            .load(std::sync::atomic::Ordering::Relaxed);
+        let state = match self.live.state() {
+            None => "STOPPED",
+            Some(_) if self.live.source.is_hardware() && !open => "NO PORT",
+            Some(mv_deck::link::LinkState::Waiting) => "WAITING",
+            Some(mv_deck::link::LinkState::Stale) => "STALE",
+            Some(mv_deck::link::LinkState::Live) => "LIVE",
+        };
+        match &self.live.source {
+            crate::live::SourceSpec::Simulator => (
+                format!("SIMULATED STREAM · {state}"),
+                String::new(),
+                true,
+                format!("SIMULATED · {state}"),
+            ),
+            crate::live::SourceSpec::Serial { path, .. } => {
+                let short = path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
+                (
+                    format!("HARDWARE · {state} · "),
+                    short,
+                    false,
+                    format!("HARDWARE · {state}"),
+                )
+            }
+        }
     }
 
     /// Loading progress or the last load error. Returns its height.
@@ -929,7 +1161,16 @@ fn file_icon(ui: &Ui, c: egui::Pos2, folder: bool) {
     }
 }
 
-fn truncate(s: &str, n: usize) -> String {
+/// The mint bar under the selected tab or button.
+fn underline(ui: &Ui, r: Rect) {
+    let y = r.bottom() - 3.0;
+    ui.painter().line_segment(
+        [pos2(r.left() + 12.0, y), pos2(r.right() - 12.0, y)],
+        egui::Stroke::new(2.5, MINT),
+    );
+}
+
+pub(crate) fn truncate(s: &str, n: usize) -> String {
     if s.chars().count() <= n {
         s.to_owned()
     } else {

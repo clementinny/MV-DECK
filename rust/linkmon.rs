@@ -47,6 +47,7 @@ fn describe(m: &Message) -> String {
                 Unit::Microamp => format!("{v:.4} A"),
                 Unit::Micrometre => format!("{:.1} mm", v * 1000.0),
                 Unit::MilliCelsius => format!("{:.2} °C", f64::from(*value) / 1000.0),
+                Unit::MilliPercentRh => format!("{:.1} %RH", f64::from(*value) / 1000.0),
                 Unit::Other(u) => format!("{value} (unit {u})"),
             };
             format!("SAMPLE ch{channel} {shown} {quality:?} {calibration:?}")
@@ -66,6 +67,15 @@ fn describe(m: &Message) -> String {
             ..
         } => format!("REQUEST #{correlation} command {command:#04x}"),
         Message::Ack { correlation, status } => format!("ACK #{correlation} status {status}"),
+        Message::State {
+            subsystem,
+            field,
+            flags,
+            value,
+        } => format!(
+            "STATE subsystem {subsystem} field 0x{field:02x} = {value}{}",
+            if flags & 1 != 0 { " (writable)" } else { "" }
+        ),
         Message::Log { level, text } => format!("LOG {level} {text}"),
         Message::Unknown { kind, payload } => {
             format!("UNKNOWN type {kind:#04x}, {} bytes", payload.len())

@@ -1,6 +1,12 @@
-# MV-DECK ZERO · Desktop replay
+# MV-DECK ZERO · Desktop application
 
-The replay application of **MV-DECK ZERO**, a native Rust program for the handheld's 1024 × 600 display. It also runs as an ordinary Linux window and needs no hardware. It opens on a **synthetic** capture, always labelled DEMO, in which four expected wireless reports go missing. Turn the dial or scrub back and the supply voltage can be seen falling 100 ms before the first miss. The records show timing. They do not prove that power caused the fault.
+The handheld's software: a native Rust program for its 1024 × 600 touch display, with no browser or Electron underneath. It also runs as an ordinary Linux window and needs no hardware. It opens on a **launcher** with ten applications: Replay, Compare, Power monitor, DC supply, Sensors, Generator, Spectrum, Diagnostics, Sources and Settings.
+
+![The launcher at 1024 × 600 with the simulated controller streaming](screenshots/home-1024x600.png)
+
+Each tile says where its data comes from: **SIMULATED**, **DEMO**, **SYNTHETIC**, **NO CONTROLLER** or **HARDWARE**. A tile shows a value only while a source is really streaming it. Move with the arrows, the dial or touch, open with OK, come back with Esc or the panel's FN key.
+
+The Replay application opens on a **synthetic** capture, always labelled DEMO, in which four expected wireless reports go missing. Turn the dial or scrub back and the supply voltage can be seen falling 100 ms before the first miss. The records show timing. They do not prove that power caused the fault.
 
 ![Replay view at 1024 × 600 with the synthetic demo](screenshots/replay-1024x600.png)
 
@@ -32,13 +38,19 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 
 ## What it does
 
-| View | Purpose |
+| Application | Purpose |
 | --- | --- |
-| Dashboard | The headline fault, three key numbers, the active source and honest link status. No device readings are shown until a controller is connected. |
+| Launcher | Every application as a touch tile with its honest status. Home screen, key FN (F13) or the grid button. |
+| Dashboard | Replay's first tab. The headline fault, three key numbers, the active source and honest link status. No device readings are shown until a controller is connected. |
 | Replay | Supply trace, one mark per expected report, the dip limit, the dip that leads the first miss, the selected record and window versus whole-file statistics. |
 | Compare | Capture A (before) against capture B (after): reports, misses, delivery, longest episode, lowest and median supply, dips and misses after a dip, with the change for each, both traces on one scale, and a careful verdict that never claims a cause from one pair. **Export report** saves a shareable SVG of A with no file names in it. |
-| Live | Rolling supply and load from the simulator or a real controller, latest reading with a calibration label on every value, 30 s statistics, session energy, link health counters and, for the simulator, fault injection. |
+| Power monitor | Key 4. Rolling supply and load from the simulator or a real controller, latest reading with a calibration label on every value, 30 s statistics, session energy, link health counters and, for the simulator, fault injection. |
 | Sources | Demo, CSV, simulated and serial sources, recent load errors with line numbers, and the capability registry with what this build really provides. |
+| DC supply | Key 7. The programmable DC supply as its controller reports it: measured voltage, current and power, output state, regulation mode and protection, setpoints and output switch. Details below. |
+| Sensors | Key 8. Every sensor channel the controller sends, with calibration, quality, age and a 60 s sparkline. |
+| Generator | Key 9. The AD9833 waveform generator, separate from the DC supply: waveform, frequency, step and output switch, with a calculated preview of the shape. |
+| Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source until an RTL-SDR backend exists. |
+| Diagnostics | This computer (the same checks as `mv-deck-doctor`), the controller link with request outcomes and log, and this application's memory and frame interval. |
 | Settings | Gear button or key 6. Supply calibration against a multimeter, shunt resistance for load current, serial speed, captures folder, start view and full screen at login. |
 
 Recorded misses are orange crossed squares and shaded bands. Intervals with no record at all are hatched and labelled *no record*. Shape and text carry the meaning, not colour alone.
@@ -84,25 +96,46 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 
 ![Settings view at 1024 × 600](screenshots/settings-1024x600.png)
 
+**DC supply.** The application assumes nothing about the supply board. Its limits and features are not specified yet (question HW-08 for Codex).
+- **Only what is reported.** A setpoint can be changed only if the controller reports it as writable, along with its minimum, maximum and step. The ± buttons move by 10 and 100 reported steps, and **Apply** sends the value. A refusal (invalid, unsafe, unsupported) or a missing answer is shown under the setting, and the controller's own value stays on screen.
+- **Two presses to switch on.** **Switch output on…** arms the switch for 5 s and shows the setpoint and current limit; **Confirm: switch on** sends it. Switching off is one press. The encoder dial never changes a supply setpoint.
+- **Protection** appears as orange chips for each active flag. **Clear protection** is offered only if the controller allows it.
+- **Simulator.** Its limits (0–15 V in 10 mV, 0–2 A in 1 mA) are illustrative and labelled as the simulator's. Its load switches between 10 Ω and 4 Ω every 8 s, so both constant-voltage and constant-current operation appear. **Trip over-current (simulated)** tests the protection path.
+- **No supply reported:** a controller without one (today's ESP32 firmware) gets an explanation and no controls.
+
+![DC supply at 5 V with a 1 A limit, in constant current on the simulator's 4 Ω load](screenshots/supply-1024x600.png)
+
+![Generator with a square wave switched on, simulated](screenshots/generator-1024x600.png)
+
+![Sensors: synthetic distance, temperature and humidity](screenshots/sensors-1024x600.png)
+
+![Spectrum: synthetic sweeps, peak hold and waterfall](screenshots/spectrum-1024x600.png)
+
+![Diagnostics: this computer, the controller link and this application](screenshots/diagnostics-1024x600.png)
+
+The hardware abstraction layer behind these applications, and how a real backend is added, is described in [docs/hal.md](../docs/hal.md).
+
 **Errors.** A failed load keeps the current capture on screen and reports the file, line and a hint. The app never replaces a failed source with demo data.
 
 ## Controls
 
 | Key | Action |
 | --- | --- |
-| Space or Enter | Play or pause (from the end, replays from the start). In Live: start or stop the stream. |
-| ← → | Step one report |
-| `[` `]`, `,` `.` or mouse wheel over the chart | Dial: scrub one report per detent |
+| Space or Enter | On the launcher: open the selected application. In Replay: play or pause (from the end, replays from the start). In the power monitor: start or stop the stream. |
+| ← → ↑ ↓ | On the launcher: move between tiles. In Replay: ← → step one report |
+| `[` `]`, `,` `.` or mouse wheel over the chart | Dial: on the launcher, the next or previous tile; in Replay, scrub one report per detent; in the generator, step the frequency. Never a DC supply setpoint. |
 | C or F14 | Dial: ×1 or ×10 reports per detent. The panel controller sends the encoder push as F14. |
 | N, P | Next or previous miss episode |
 | Home, End | Start, end |
-| ↑ ↓ | Faster, slower (0.25× to 10× capture time) |
+| ↑ ↓ in Replay | Faster, slower (0.25× to 10× capture time) |
 | O | Open CSV |
-| 1 2 3 4 5 6 | Dashboard, Replay, Compare, Live, Sources, Settings |
+| 1 2 3 4 5 6 | Dashboard, Replay, Compare, Power monitor, Sources, Settings |
+| 7 8 9 0 | DC supply, Sensors, Generator, Spectrum |
+| F13 (panel FN) | Home: the launcher, from anywhere |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
 | H | Help. Also **Keys and controls** in Settings. |
 | Tab | Focus controls. Arrows then move focus and Enter presses, like the five-way pad. |
-| Esc | Back: closes help or the picker, pauses, returns to the dashboard, leaves full screen |
+| Esc | Back: closes help or the picker, pauses, returns to the launcher, leaves full screen |
 
 Touch: tap or drag the chart or timeline to seek. All controls are at least 46 px tall. Every input maps to one `Action` in [`model.rs`](src/model.rs), so the panel controller can drive the same actions later. Touchpad scrolling is accumulated into whole detents so one notch fires once.
 
@@ -115,7 +148,7 @@ cargo test --locked
 cargo build --release --locked
 ```
 
-The tests run without a display or GPU. They cover playback (every record reached once across pause and resume), seeking and clamping, miss navigation, coarse dial mode, failed and stale loads, 257 and 1,000-record windows, background loading, the file picker, wheel detents, and UI tests at exactly 1024 × 600 with [egui_kittest](https://crates.io/crates/egui_kittest): controls on screen and touch-sized, keyboard-only operation, Tab reaching every replay control, error banners with line numbers, and the Live view end to end: stream, corrupt, reboot, save and reopen in Replay.
+The tests run without a display or GPU. They cover playback (every record reached once across pause and resume), seeking and clamping, miss navigation, coarse dial mode, failed and stale loads, 257 and 1,000-record windows, background loading, the file picker, wheel detents, and UI tests at exactly 1024 × 600 with [egui_kittest](https://crates.io/crates/egui_kittest): controls on screen and touch-sized, keyboard-only operation, Tab reaching every replay control, error banners with line numbers, the Live view end to end (stream, corrupt, reboot, save and reopen in Replay), the launcher by touch, pad, digits and FN, and each device application against the simulator: the DC supply's setpoints, two-press switch-on, protection trip and clear; the generator's waveform, frequency and dial; sensors, spectrum and diagnostics. A controller that reports no DC supply gets no supply controls.
 
 ## Measurements
 
@@ -154,12 +187,12 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 
 | File | Role |
 | --- | --- |
-| `src/model.rs` | Application state, actions and playback clock. No GUI types. |
+| `src/model.rs` | Application state, views, launcher tiles, actions and playback clock. No GUI types. |
 | `src/loader.rs` | Worker-thread CSV loading with progress and cancellation |
-| `src/live.rs` | Live sources (simulator or serial port), bounded queue, deframer, session, recorder and raw session log |
+| `src/live.rs` | One worker loop for every `Transport` (simulator or `SerialTransport`), bounded queue, deframer, session, recorder, `Devices` and raw session log |
 | `src/input.rs` | Keyboard and wheel mapping |
 | `src/browser.rs` | File picker listing, capped at 500 entries |
-| `src/ui/` | Shell, dashboard, replay, live, sources, chart and drawing helpers |
+| `src/ui/` | Shell and top bar, launcher (`home.rs`), the applications (`dashboard`, `replay`, `compare`, `live_view`, `supply`, `sensors`, `generator`, `spectrum`, `diagnostics`, `sources`, `settings`), their shared drafts and states (`apps.rs`), charts and drawing helpers |
 | `src/theme.rs` | Palette and type scale |
 | `assets/fonts/` | Inter subset with tabular digits, [SIL OFL 1.1](assets/fonts/LICENSE-OFL.md) |
 

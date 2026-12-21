@@ -6,8 +6,9 @@
 use mv_deck_protocol as wire;
 
 pub use wire::{
-    command, crc16, status, Calibration, Device, EncodeError, FrameError, Quality, Unit,
-    HEADER_LEN, MAX_BODY, MAX_ENCODED, MAX_PAYLOAD, MAX_WIRE, VERSION,
+    capability, channel, command, crc16, field, level, state_flag, status, subsystem, Calibration,
+    Device, EncodeError, FrameError, Quality, Unit, HEADER_LEN, MAX_BODY, MAX_ENCODED, MAX_PAYLOAD,
+    MAX_WIRE, VERSION,
 };
 
 /// COBS-encode `data` and append it to `out`, without a delimiter.
@@ -54,6 +55,12 @@ pub enum Message {
     Ack {
         correlation: u16,
         status: u8,
+    },
+    State {
+        subsystem: u8,
+        field: u8,
+        flags: u8,
+        value: i32,
     },
     Log {
         level: u8,
@@ -130,6 +137,17 @@ impl Message {
                 correlation: *correlation,
                 status: *status,
             },
+            Self::State {
+                subsystem,
+                field,
+                flags,
+                value,
+            } => wire::Message::State {
+                subsystem: *subsystem,
+                field: *field,
+                flags: *flags,
+                value: *value,
+            },
             Self::Log { level, text } => wire::Message::Log {
                 level: *level,
                 text: text.as_bytes(),
@@ -198,6 +216,17 @@ impl From<wire::Message<'_>> for Message {
             } => Self::Ack {
                 correlation,
                 status,
+            },
+            wire::Message::State {
+                subsystem,
+                field,
+                flags,
+                value,
+            } => Self::State {
+                subsystem,
+                field,
+                flags,
+                value,
             },
             wire::Message::Log { level, text } => Self::Log {
                 level,
@@ -342,6 +371,20 @@ mod tests {
                     },
                 },
                 "04 01 11 02 04 c0 5c 15 01 01 05 ff ff 55 23 00",
+            ),
+            (
+                "STATE DC supply voltage setpoint 5 V, writable",
+                Frame {
+                    seq: 3,
+                    ticks: 1_500_000,
+                    message: Message::State {
+                        subsystem: subsystem::DC_SUPPLY,
+                        field: field::dc::VOLTAGE_SET,
+                        flags: state_flag::WRITABLE,
+                        value: 5_000_000,
+                    },
+                },
+                "04 01 12 03 04 60 e3 16 04 01 02 01 04 40 4b 4c 03 19 ae 00",
             ),
         ]
     }

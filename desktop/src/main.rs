@@ -25,8 +25,9 @@ const USAGE: &str =
 Opens the bundled synthetic demo, or the given capture.
   --fullscreen   start full screen (Esc on the dashboard or F11 leaves it)
   --size WxH     window size in logical pixels, default 1024x600
-  --view NAME    first view: dashboard, replay, compare, live, sources or settings
-                 (default: the start view chosen in Settings)
+  --view NAME    first view: home, dashboard, replay, compare, power, supply,
+                 sensors, generator, spectrum, diagnostics, sources or settings
+                 (default: the start view chosen in Settings, normally home)
   --simulate     start the simulated controller stream and open Live
   --compare FILE open Compare with this capture as B
   --serial PORT  stream from a controller, e.g. /dev/ttyACM0, /dev/ttyS6@921600 or COM5";
@@ -82,12 +83,8 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
             Some("--view") => {
                 let v = it.next().ok_or("--view needs a name")?;
                 out.view = Some(
-                    model::View::ALL_WITH_SETTINGS
-                        .into_iter()
-                        .find(|x| x.title().eq_ignore_ascii_case(&v.to_string_lossy()))
-                        .ok_or(
-                            "--view must be dashboard, replay, compare, live, sources or settings",
-                        )?,
+                    model::View::from_key(&v.to_string_lossy())
+                        .ok_or("unknown --view name; see --help for the list")?,
                 );
             }
             Some("-h" | "--help") => return Err(USAGE.into()),

@@ -384,7 +384,7 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
         Rect::from_min_size(pos2(b.left() + 70.0, y), vec2(b.width() - 70.0, TOUCH)),
         |u| {
             u.spacing_mut().item_spacing.x = 4.0;
-            for v in [View::Dashboard, View::Replay, View::Live, View::Sources] {
+            for v in [View::Home, View::Dashboard, View::Live, View::Supply] {
                 if toggle(u, v.title(), st.settings.start_view == v, vec2(94.0, TOUCH)).clicked() {
                     out.push(Action::Settings(Cmd::SetStartView(v)));
                 }

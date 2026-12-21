@@ -1,0 +1,257 @@
+//! System diagnostics: this computer (the same checks as mv-deck-doctor),
+//! the controller link and this application. Everything shown is read from
+//! the system or counted by the app; nothing is estimated.
+use super::apps::{resident_kib, DiagState};
+use super::widgets::{self, button, chip, eyebrow, Tone};
+use crate::live::Live;
+use crate::model::{Action, DeviceCommand as Dev};
+use crate::theme::*;
+use egui::{pos2, vec2, Align2, Color32, Rect, Ui, UiBuilder};
+use mv_deck::hostcheck::Level;
+use mv_deck::protocol::capability;
+
+pub fn level_color(l: Level) -> Color32 {
+    match l {
+        Level::Ok => MINT,
+        Level::Info => MUTED,
+        Level::Warn => AMBER,
+        Level::Fail => ORANGE,
+    }
+}
+
+pub fn capability_names(bits: u32) -> Vec<&'static str> {
+    [
+        (capability::HID_INPUT, "HID input"),
+        (capability::STATUS, "status"),
+        (capability::SAMPLES, "samples"),
+        (capability::REPORTS, "radio reports"),
+        (capability::DC_SUPPLY, "DC supply"),
+        (capability::GENERATOR, "generator"),
+    ]
+    .iter()
+    .filter(|(b, _)| bits & b != 0)
+    .map(|(_, n)| *n)
+    .collect()
+}
+
+fn rows(ui: &Ui, a: Rect, mut y: f32, items: &[(&str, String)]) -> f32 {
+    for (k, v) in items {
+        ui.painter()
+            .text(pos2(a.left(), y), Align2::LEFT_TOP, *k, body(12.5), MUTED);
+        ui.painter()
+            .text(pos2(a.right(), y), Align2::RIGHT_TOP, v, strong(12.5), TEXT);
+        y += 19.0;
+    }
+    y
+}
+
+pub fn show(ui: &mut Ui, area: Rect, diag: &DiagState, live: &Live, frame_ms: f32) -> Vec<Action> {
+    let mut out = Vec::new();
+    let left = Rect::from_min_max(area.min, pos2(area.left() + 560.0, area.bottom()));
+    let right = Rect::from_min_max(pos2(left.right() + 10.0, area.top()), area.max);
+
+    // This computer.
+    let a = widgets::card(ui, left);
+    eyebrow(
+        ui,
+        a.left_top(),
+        "THIS COMPUTER · SAME CHECKS AS mv-deck-doctor",
+        MUTED,
+    );
+    let br = Rect::from_min_size(pos2(a.right() - 110.0, a.top() - 6.0), vec2(110.0, 36.0));
+    let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
+    if button(&mut bu, "Run again", Tone::Normal, br.size()).clicked() {
+        out.push(Action::Device(Dev::RunChecks));
+    }
+    let mut y = a.top() + 38.0;
+    let room = ((a.bottom() - y - 22.0) / 31.0) as usize;
+    for f in diag.findings.iter().take(room) {
+        chip(
+            ui,
+            pos2(a.left(), y),
+            Align2::LEFT_TOP,
+            f.level.tag(),
+            level_color(f.level),
+            f.level == Level::Fail,
+        );
+        ui.painter().text(
+            pos2(a.left() + 62.0, y + 1.0),
+            Align2::LEFT_TOP,
+            f.topic,
+            strong(12.5),
+            MUTED,
+        );
+        let text = super::truncate(&f.text, 52);
+        ui.painter().text(
+            pos2(a.left() + 140.0, y + 1.0),
+            Align2::LEFT_TOP,
+            &text,
+            body(12.5),
+            TEXT,
+        );
+        if let Some(h) = &f.hint {
+            ui.painter().text(
+                pos2(a.left() + 140.0, y + 16.0),
+                Align2::LEFT_TOP,
+                super::truncate(&format!("→ {h}"), 70),
+                body(11.0),
+                FAINT,
+            );
+        }
+        y += 31.0;
+    }
+    let count = |l: Level| diag.findings.iter().filter(|f| f.level == l).count();
+    let summary = match diag.at {
+        Some(t) => format!(
+            "{} OK · {} WARN · {} FAIL · checked {:.0} s ago",
+            count(Level::Ok),
+            count(Level::Warn),
+            count(Level::Fail),
+            t.elapsed().as_secs_f32()
+        ),
+        None => "Not checked yet".into(),
+    };
+    ui.painter().text(
+        a.left_bottom(),
+        Align2::LEFT_BOTTOM,
+        summary,
+        body(12.5),
+        MUTED,
+    );
+
+    // Controller link.
+    let r1 = Rect::from_min_size(right.min, vec2(right.width(), 330.0));
+    let b = widgets::card(ui, r1);
+    eyebrow(ui, b.left_top(), "CONTROLLER LINK", MUTED);
+    let d = &live.devices;
+    let s = live.session.stats;
+    let origin = if !live.running() {
+        "not streaming".to_owned()
+    } else if live.source.is_hardware() {
+        format!("hardware · {}", live.source.label())
+    } else {
+        "simulated controller".to_owned()
+    };
+    let ident = d.epoch.map_or_else(
+        || "no HELLO yet".to_owned(),
+        |e| {
+            format!(
+                "{} · fw {}.{}.{} · boot {:08x}",
+                e.device.name(),
+                e.firmware[0],
+                e.firmware[1],
+                e.firmware[2],
+                e.boot_id
+            )
+        },
+    );
+    let caps = d
+        .epoch
+        .map(|e| capability_names(e.capabilities).join(", "))
+        .unwrap_or_default();
+    let r = &d.requests;
+    let y = rows(
+        ui,
+        b,
+        b.top() + 22.0,
+        &[
+            ("Source", origin),
+            ("Controller", super::truncate(&ident, 44)),
+            (
+                "Capabilities",
+                if caps.is_empty() {
+                    "—".into()
+                } else {
+                    super::truncate(&caps, 44)
+                },
+            ),
+            ("Frames · epochs", format!("{} · {}", s.frames, s.epochs)),
+            (
+                "CRC · framing · lost",
+                format!(
+                    "{} · {} · {}",
+                    s.crc_errors, s.framing_errors, s.lost_frames
+                ),
+            ),
+            (
+                "Heartbeat",
+                if d.heartbeat_flags & 1 != 0 {
+                    "DEGRADED".into()
+                } else {
+                    "ok".into()
+                },
+            ),
+            (
+                "Requests sent · accepted",
+                format!("{} · {}", r.sent, r.accepted),
+            ),
+            (
+                "Refused · no answer",
+                format!("{} · {}", r.refused, r.timeouts),
+            ),
+            (
+                "Write errors",
+                live.write_errors
+                    .load(std::sync::atomic::Ordering::Relaxed)
+                    .to_string(),
+            ),
+        ],
+    );
+    let mut y = y + 6.0;
+    eyebrow(ui, pos2(b.left(), y), "CONTROLLER LOG", MUTED);
+    y += 18.0;
+    if d.logs.is_empty() {
+        ui.painter().text(
+            pos2(b.left(), y),
+            Align2::LEFT_TOP,
+            "No LOG frames.",
+            body(12.0),
+            FAINT,
+        );
+    }
+    for (_, level, text) in d.logs.iter().rev().take(((b.bottom() - y) / 17.0) as usize) {
+        let col = if *level >= 2 { AMBER } else { MUTED };
+        ui.painter().text(
+            pos2(b.left(), y),
+            Align2::LEFT_TOP,
+            super::truncate(text, 58),
+            body(12.0),
+            col,
+        );
+        y += 17.0;
+    }
+
+    // This application.
+    let r2 = Rect::from_min_max(pos2(right.left(), r1.bottom() + 10.0), right.max);
+    let c = widgets::card(ui, r2);
+    eyebrow(ui, c.left_top(), "THIS APPLICATION", MUTED);
+    rows(
+        ui,
+        c,
+        c.top() + 22.0,
+        &[
+            (
+                "Version",
+                format!(
+                    "{} {} · {}",
+                    crate::PRODUCT,
+                    env!("CARGO_PKG_VERSION"),
+                    std::env::consts::ARCH
+                ),
+            ),
+            (
+                "Resident memory",
+                resident_kib().map_or_else(
+                    || "not reported".into(),
+                    |k| format!("{:.1} MiB", k as f64 / 1024.0),
+                ),
+            ),
+            ("Frame interval", format!("{frame_ms:.1} ms")),
+            (
+                "Link bytes · queue drops",
+                format!("{} · {}", live.bytes, live.host_drops()),
+            ),
+        ],
+    );
+    out
+}

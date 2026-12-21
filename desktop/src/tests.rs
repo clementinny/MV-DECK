@@ -3,12 +3,21 @@ use crate::model::{Action, Capture, LoadError, SourceKind, View};
 use crate::theme;
 use crate::ui::Shell;
 use egui::{vec2, Key, Rect};
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 
 const SCREEN: Rect = Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1024.0, 600.0));
 
+/// The Replay application at 1024 x 600, as the launcher opens it.
 fn harness() -> Harness<'static, Shell> {
+    let mut h = home_harness();
+    h.state_mut().app.view = View::Dashboard;
+    h.run_steps(2);
+    h
+}
+
+/// The application as it starts: on the launcher.
+fn home_harness() -> Harness<'static, Shell> {
     let ctx = egui::Context::default();
     let shell = Shell::new(&ctx, None, false);
     let mut h = Harness::builder()
@@ -56,7 +65,9 @@ fn dashboard_shows_demo_fault_and_route_to_replay() {
         "Load demo",
         "Dashboard",
         "Replay",
-        "Sources",
+        "Compare",
+        "Home",
+        "Settings",
         "Full screen",
     ] {
         assert!(
@@ -131,7 +142,7 @@ fn keyboard_drives_replay_without_a_mouse() {
     assert!(!h.state().app.playback.playing);
     h.key_press(Key::Escape);
     h.run_steps(1);
-    assert_eq!(h.state().app.view, View::Dashboard);
+    assert_eq!(h.state().app.view, View::Home, "Esc leaves the application");
 }
 
 #[test]
@@ -195,7 +206,7 @@ fn failed_load_shows_line_number_and_keeps_demo() {
 #[test]
 fn every_view_renders_at_target_size() {
     let mut h = harness();
-    for v in View::ALL_WITH_SETTINGS {
+    for v in View::EVERY {
         h.state_mut().app.apply(Action::Show(v));
         h.run_steps(2);
     }
@@ -223,8 +234,7 @@ fn tab_cycle_reaches_every_replay_control() {
         "Dashboard",
         "Replay",
         "Compare",
-        "Live",
-        "Sources",
+        "Home",
         "Settings",
         "Full screen",
         "Replay from start",
@@ -740,8 +750,276 @@ fn uncalibrated_controller_is_labelled_and_the_shunt_gives_current() {
     assert_eq!(rec.supply_cal, Some(Calibration::User));
     assert_eq!(rec.supply.last().unwrap().value, 3_333_000);
     on_screen(&h, "supply user calibrated");
+    // This controller reports no DC supply: the application says so and
+    // offers no control.
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    assert!(h.query_by_label("Switch output on…").is_none());
+    assert!(h.query_by_label("Apply").is_none());
     h.state_mut().live.stop();
     // Nothing reads the pty any more, so the feeder may block on a write.
     let _ = feeder.kill();
     let _ = feeder.wait();
+}
+
+/// Start the simulated controller from an application's own button and
+/// wait until it has reported its subsystems.
+fn start_simulator_here(h: &mut Harness<'_, Shell>) {
+    h.state_mut().live.log_root = None;
+    h.get_by_label("Start simulator").click();
+    h.run_steps(2);
+    wait_for(h, 3_000, |s| {
+        s.live.devices.requests.accepted >= 2 && !s.live.devices.sensors.is_empty()
+    });
+    h.run_steps(2);
+}
+
+#[test]
+fn launcher_opens_every_application_by_touch_and_pad() {
+    let mut h = home_harness();
+    assert_eq!(h.state().app.view, View::Home);
+    for label in [
+        "Replay",
+        "Compare",
+        "Power monitor",
+        "DC supply",
+        "Sensors",
+        "Generator",
+        "Spectrum",
+        "Diagnostics",
+        "Sources",
+        "Settings",
+    ] {
+        let r = h
+            .get_all_by_label(label)
+            .map(|n| n.rect())
+            .find(|r| r.height() > 150.0)
+            .unwrap_or_else(|| panic!("no tile for {label}"));
+        assert!(SCREEN.contains_rect(r), "{label} tile off screen");
+        assert!(r.width() >= 150.0, "{label} tile too narrow for touch");
+    }
+    // The five-way pad: right twice, OK opens the power monitor.
+    h.key_press(Key::ArrowRight);
+    h.key_press(Key::ArrowRight);
+    h.key_press(Key::Enter);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Live);
+    h.key_press(Key::Escape);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Home);
+    // The panel's FN key goes home from inside any application.
+    h.key_press(Key::Num0);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Spectrum);
+    h.key_press(Key::F13);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Home);
+    // Touch: a tile opens its application; the Home button comes back.
+    h.get_all_by_label("DC supply")
+        .find(|n| n.rect().height() > 150.0)
+        .unwrap()
+        .click();
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Supply);
+    on_screen(&h, "Home").height();
+    h.get_by_label("Home").click();
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Home);
+    assert_eq!(crate::model::TILES[h.state().app.tile], View::Supply);
+}
+
+#[test]
+fn dc_supply_end_to_end_with_the_simulator() {
+    use mv_deck::protocol::field::dc;
+    use mv_deck::protocol::subsystem::DC_SUPPLY;
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    // Nothing connected: no value, no control, an honest explanation.
+    on_screen(&h, "Start simulator");
+    assert!(h.query_by_label("Switch output on…").is_none());
+    start_simulator_here(&mut h);
+    assert_eq!(
+        h.state().app.view,
+        View::Supply,
+        "starting stays in the app"
+    );
+    h.get_by_label_contains("SIMULATED STREAM");
+    // 5 V and a 1 A limit, in steps the controller reported.
+    for _ in 0..5 {
+        h.get_by_label("+1 V").click();
+        h.run_steps(1);
+    }
+    for _ in 0..9 {
+        let r = on_screen(&h, "+0.1 A");
+        assert!(r.height() >= 44.0);
+        h.get_by_label("+0.1 A").click();
+        h.run_steps(1);
+    }
+    assert_eq!(h.state().drafts.dc_voltage, Some(5_000_000));
+    assert_eq!(h.state().drafts.dc_current, Some(1_000_000));
+    let d = &h.state().live.devices;
+    assert_eq!(
+        d.value(DC_SUPPLY, dc::VOLTAGE_SET),
+        Some(0),
+        "drafts are not sent"
+    );
+    for _ in 0..2 {
+        h.get_all_by_label("Apply")
+            .find(|n| !n.accesskit_node().is_disabled())
+            .unwrap()
+            .click();
+        h.run_steps(2);
+    }
+    wait_for(&mut h, 2_000, |s| {
+        s.live.devices.value(DC_SUPPLY, dc::CURRENT_SET) == Some(1_000_000)
+            && s.live.devices.value(DC_SUPPLY, dc::VOLTAGE_SET) == Some(5_000_000)
+    });
+    // Switching on takes two presses.
+    let sent = h.state().live.devices.requests.sent;
+    h.get_by_label("Switch output on…").click();
+    h.run_steps(2);
+    assert_eq!(
+        h.state().live.devices.requests.sent,
+        sent,
+        "arming sends nothing"
+    );
+    on_screen(&h, "Cancel");
+    h.get_by_label("Confirm: switch on").click();
+    h.run_steps(2);
+    wait_for(&mut h, 2_000, |s| {
+        s.live.devices.value(DC_SUPPLY, dc::OUTPUT) == Some(1)
+            && s.live
+                .devices
+                .sensor(
+                    mv_deck::protocol::channel::DC_VOLTAGE,
+                    mv_deck::protocol::Unit::Microvolt,
+                )
+                .and_then(|x| x.last_valid())
+                .is_some_and(|p| p.value > 3_000_000)
+    });
+    h.run_steps(2);
+    let mode = h.state().live.devices.value(DC_SUPPLY, dc::MODE);
+    assert!(matches!(mode, Some(1 | 2)), "{mode:?}");
+    on_screen(&h, "Switch output off");
+    // A simulated trip latches protection and switches the output off.
+    h.get_by_label("Trip over-current (simulated)").click();
+    h.run_steps(2);
+    wait_for(&mut h, 2_000, |s| {
+        s.live.devices.value(DC_SUPPLY, dc::PROTECTION) != Some(0)
+            && s.live.devices.value(DC_SUPPLY, dc::OUTPUT) == Some(0)
+    });
+    h.run_steps(2);
+    assert!(h
+        .get_by_label("Switch output on…")
+        .accesskit_node()
+        .is_disabled());
+    h.get_by_label("Clear protection").click();
+    h.run_steps(2);
+    wait_for(&mut h, 2_000, |s| {
+        s.live.devices.value(DC_SUPPLY, dc::PROTECTION) == Some(0)
+    });
+    let r = h.state().live.devices.requests;
+    assert_eq!(r.refused + r.timeouts, 0, "{r:?}");
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn generator_sends_waveform_and_frequency_and_the_dial_steps_it() {
+    use mv_deck::protocol::field::generator as g;
+    use mv_deck::protocol::subsystem::GENERATOR;
+    let mut h = home_harness();
+    h.key_press(Key::Num9);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Generator);
+    start_simulator_here(&mut h);
+    h.get_by_label("Square").click();
+    h.run_steps(2);
+    wait_for(&mut h, 2_000, |s| {
+        s.live.devices.value(GENERATOR, g::WAVEFORM) == Some(2)
+    });
+    h.get_by_label("1 kHz").click();
+    h.run_steps(1);
+    h.get_by_label("+ 1 kHz").click();
+    h.get_by_label("+ 1 kHz").click();
+    h.run_steps(1);
+    // The dial steps the draft too.
+    h.key_press(Key::CloseBracket);
+    h.run_steps(2);
+    assert_eq!(h.state().drafts.frequency, Some(400_000));
+    h.get_by_label("Apply frequency").click();
+    h.run_steps(2);
+    wait_for(&mut h, 2_000, |s| {
+        s.live.devices.value(GENERATOR, g::FREQUENCY) == Some(400_000)
+    });
+    h.run_steps(2);
+    h.get_by_label_contains("Frequency 4.00000 kHz");
+    h.get_by_label("Switch output on").click();
+    h.run_steps(2);
+    wait_for(&mut h, 2_000, |s| {
+        s.live.devices.value(GENERATOR, g::OUTPUT) == Some(1)
+    });
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn sensors_list_synthetic_channels_with_their_labels() {
+    let mut h = home_harness();
+    h.key_press(Key::Num8);
+    h.run_steps(2);
+    on_screen(&h, "Start simulator");
+    start_simulator_here(&mut h);
+    wait_for(&mut h, 3_000, |s| {
+        s.live
+            .devices
+            .sensor(
+                mv_deck::protocol::channel::TEMPERATURE,
+                mv_deck::protocol::Unit::MilliCelsius,
+            )
+            .is_some()
+    });
+    h.run_steps(2);
+    h.get_by_label_contains("Temperature");
+    h.get_by_label_contains("Relative humidity");
+    h.get_by_label_contains("Distance");
+    assert!(
+        h.query_by_label_contains("Channel 8").is_none(),
+        "the DC supply output belongs to its own application"
+    );
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn spectrum_is_labelled_synthetic_and_retunes() {
+    let mut h = home_harness();
+    h.key_press(Key::Num0);
+    for _ in 0..8 {
+        h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(110));
+    }
+    h.get_by_label_contains("SYNTHETIC SPECTRUM");
+    assert!(h.state().spectrum.sweeps >= 3);
+    h.get_by_label_contains("dBFS at");
+    h.get_by_label("868.30 MHz").click();
+    h.run_steps(2);
+    assert_eq!(h.state().spectrum.source.center_hz(), 868_300_000);
+    h.get_by_label("Pause").click();
+    h.run_steps(2);
+    let n = h.state().spectrum.sweeps;
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    h.run_steps(2);
+    assert_eq!(h.state().spectrum.sweeps, n, "paused means no new sweeps");
+}
+
+#[test]
+fn diagnostics_runs_the_computer_checks() {
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Diagnostics));
+    h.run_steps(2);
+    assert!(!h.state().diag.findings.is_empty());
+    let first = h.state().diag.at.unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    h.get_by_label("Run again").click();
+    h.run_steps(2);
+    assert!(h.state().diag.at.unwrap() > first);
 }

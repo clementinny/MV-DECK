@@ -308,43 +308,103 @@ impl fmt::Display for LoadError {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
+    /// The launcher.
+    Home,
     Dashboard,
     Replay,
     Compare,
+    /// Power monitor: supply, load, energy and the link.
     Live,
+    /// Programmable DC power supply.
+    Supply,
+    Sensors,
+    /// Waveform generator (AD9833).
+    Generator,
+    Spectrum,
+    Diagnostics,
     Sources,
     Settings,
 }
 
 impl View {
-    /// The views with a tab. Settings opens from its own button.
-    pub const ALL: [Self; 5] = [
+    /// The Replay application's own tabs.
+    pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
+    pub const EVERY: [Self; 12] = [
+        Self::Home,
         Self::Dashboard,
         Self::Replay,
         Self::Compare,
         Self::Live,
-        Self::Sources,
-    ];
-    pub const ALL_WITH_SETTINGS: [Self; 6] = [
-        Self::Dashboard,
-        Self::Replay,
-        Self::Compare,
-        Self::Live,
+        Self::Supply,
+        Self::Sensors,
+        Self::Generator,
+        Self::Spectrum,
+        Self::Diagnostics,
         Self::Sources,
         Self::Settings,
     ];
 
     pub fn title(self) -> &'static str {
         match self {
+            Self::Home => "Home",
             Self::Dashboard => "Dashboard",
             Self::Replay => "Replay",
             Self::Compare => "Compare",
-            Self::Live => "Live",
+            Self::Live => "Power",
+            Self::Supply => "DC supply",
+            Self::Sensors => "Sensors",
+            Self::Generator => "Generator",
+            Self::Spectrum => "Spectrum",
+            Self::Diagnostics => "Diagnostics",
             Self::Sources => "Sources",
             Self::Settings => "Settings",
         }
     }
+
+    /// A name for the command line and the settings file.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Home => "home",
+            Self::Dashboard => "dashboard",
+            Self::Replay => "replay",
+            Self::Compare => "compare",
+            Self::Live => "power",
+            Self::Supply => "supply",
+            Self::Sensors => "sensors",
+            Self::Generator => "generator",
+            Self::Spectrum => "spectrum",
+            Self::Diagnostics => "diagnostics",
+            Self::Sources => "sources",
+            Self::Settings => "settings",
+        }
+    }
+
+    pub fn from_key(k: &str) -> Option<Self> {
+        let k = k.to_ascii_lowercase();
+        // "live" was the power monitor's earlier name.
+        let k = if k == "live" { "power".to_owned() } else { k };
+        Self::EVERY.into_iter().find(|v| v.key() == k)
+    }
+
+    pub fn in_replay(self) -> bool {
+        Self::REPLAY_TABS.contains(&self)
+    }
 }
+
+/// Launcher tiles, in order: five per row.
+pub const TILES: [View; 10] = [
+    View::Dashboard,
+    View::Compare,
+    View::Live,
+    View::Supply,
+    View::Sensors,
+    View::Generator,
+    View::Spectrum,
+    View::Diagnostics,
+    View::Sources,
+    View::Settings,
+];
+pub const TILE_COLUMNS: usize = 5;
 
 /// Replay speeds relative to the capture's own clock.
 pub const SPEEDS: [f64; 6] = [0.25, 0.5, 1.0, 2.0, 4.0, 10.0];
@@ -388,6 +448,12 @@ pub enum Action {
     Settings(SettingsCommand),
     /// Back or cancel: closes the topmost layer.
     Back,
+    /// Go to the launcher (panel FN key).
+    Home,
+    /// A request for a controller subsystem or the spectrum view.
+    Device(DeviceCommand),
+    /// Select launcher tile `n`.
+    SelectTile(usize),
 }
 
 /// Something the shell must do outside the model.
@@ -400,6 +466,35 @@ pub enum Effect {
     /// Read page `.0` of the main capture's file, cursor at `.1`.
     LoadPage(usize, PageCursor),
     Settings(SettingsCommand),
+    Device(DeviceCommand),
+}
+
+/// Requests from the DC supply, generator, spectrum and diagnostics views.
+/// Text and drafts live in the shell, so every command stays `Copy`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceCommand {
+    /// Move a draft value: (subsystem, field, steps of the reported step).
+    Nudge(u8, u8, i32),
+    /// Send the draft for (subsystem, field).
+    Apply(u8, u8),
+    /// First press of the DC output switch: ask for confirmation.
+    ArmOutput,
+    CancelArm,
+    /// Switch an output: (subsystem, on).
+    Output(u8, bool),
+    /// Write 0 to the DC supply's protection field.
+    ClearProtection,
+    /// Select a generator waveform and send it.
+    Waveform(i32),
+    /// Generator frequency step, as an index into the step list.
+    FrequencyStep(usize),
+    /// Retune the spectrum source to preset n.
+    Tune(usize),
+    PauseSpectrum,
+    PeakHold,
+    ClearPeak,
+    /// Run the computer checks again.
+    RunChecks,
 }
 
 /// Requests from the Settings view. Text fields are read from the view's
@@ -455,6 +550,10 @@ pub enum LiveCommand {
     RefreshPorts,
     /// Switch between the supported baud rates.
     CycleBaud,
+    /// Trip the simulated DC supply's over-current protection.
+    TripProtection,
+    /// Start the simulated controller without leaving the current view.
+    SimulateHere,
 }
 
 /// A short message shown briefly near the transport controls.
@@ -512,6 +611,8 @@ pub enum LoadTarget {
 
 pub struct App {
     pub view: View,
+    /// The selected launcher tile.
+    pub tile: usize,
     pub capture: Capture,
     pub playback: Playback,
     pub coarse: bool,
@@ -537,7 +638,8 @@ impl App {
     pub fn new(capture: Capture) -> Self {
         let cursor = initial_cursor(&capture);
         Self {
-            view: View::Dashboard,
+            view: View::Home,
+            tile: 0,
             playback: Playback::at(cursor, &capture),
             capture,
             coarse: false,
@@ -584,12 +686,47 @@ impl App {
 
     pub fn apply(&mut self, action: Action) -> Effect {
         let cursor = self.playback.cursor;
+        // On the launcher the five-way pad and the dial move between tiles
+        // and OK opens one.
+        if self.view == View::Home && !self.browser_open && !self.help_open {
+            let step = match action {
+                Action::StepBack => Some(-1),
+                Action::StepForward => Some(1),
+                Action::Faster => Some(-(TILE_COLUMNS as i32)),
+                Action::Slower => Some(TILE_COLUMNS as i32),
+                Action::Scrub(n) => Some(n),
+                _ => None,
+            };
+            if let Some(d) = step {
+                self.tile = (self.tile as i32 + d).clamp(0, TILES.len() as i32 - 1) as usize;
+                return Effect::None;
+            }
+            if action == Action::TogglePlay {
+                return self.apply(Action::Show(TILES[self.tile]));
+            }
+        }
         match action {
+            Action::Home => {
+                self.help_open = false;
+                self.browser_open = false;
+                self.go_home();
+            }
+            Action::SelectTile(n) => self.tile = n.min(TILES.len() - 1),
             Action::TogglePlay if self.view == View::Live => {
                 return Effect::Live(LiveCommand::Toggle);
             }
             Action::Live(c) => return Effect::Live(c),
             Action::Settings(c) => return Effect::Settings(c),
+            Action::Device(c) => return Effect::Device(c),
+            // The dial steps the generator frequency; it never moves a
+            // supply setpoint, so a bump cannot change a voltage.
+            Action::Scrub(n) if self.view == View::Generator => {
+                return Effect::Device(DeviceCommand::Nudge(
+                    mv_deck::protocol::subsystem::GENERATOR,
+                    mv_deck::protocol::field::generator::FREQUENCY,
+                    n,
+                ));
+            }
             Action::TogglePlay => self.toggle_play(),
             Action::StepBack => self.seek(cursor.saturating_sub(1)),
             Action::StepForward => self.seek(cursor + 1),
@@ -720,8 +857,8 @@ impl App {
                     self.error = None;
                 } else if self.playback.playing {
                     self.playback.playing = false;
-                } else if self.view != View::Dashboard {
-                    self.view = View::Dashboard;
+                } else if self.view != View::Home {
+                    self.go_home();
                 } else if self.fullscreen {
                     self.fullscreen = false;
                     return Effect::SetFullscreen(false);
@@ -729,6 +866,20 @@ impl App {
             }
         }
         Effect::None
+    }
+
+    /// Back to the launcher, with the app just left selected.
+    fn go_home(&mut self) {
+        // Replay's timeline belongs to the Replay tile; Compare has its own.
+        let from = if self.view == View::Replay {
+            View::Dashboard
+        } else {
+            self.view
+        };
+        if let Some(i) = TILES.iter().position(|v| *v == from) {
+            self.tile = i;
+        }
+        self.view = View::Home;
     }
 
     fn toggle_play(&mut self) {
@@ -885,6 +1036,13 @@ fn initial_cursor(c: &Capture) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The Replay application, as the launcher opens it.
+    fn replay_app(c: Capture) -> App {
+        let mut a = App::new(c);
+        a.view = View::Dashboard;
+        a
+    }
     use mv_deck::CAPACITY;
 
     fn capture(csv: &str) -> Result<Capture, LoadError> {
@@ -903,7 +1061,7 @@ mod tests {
 
     #[test]
     fn demo_opens_on_first_miss() {
-        let app = App::new(Capture::demo());
+        let app = replay_app(Capture::demo());
         assert_eq!(app.capture.samples.len(), 31);
         assert_eq!(app.selected().ms, 1400);
         assert!(!app.selected().received);
@@ -914,7 +1072,7 @@ mod tests {
 
     #[test]
     fn stepping_and_seeking_clamp() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         app.apply(Action::SeekStart);
         app.apply(Action::StepBack);
         assert_eq!(app.playback.cursor, 0);
@@ -933,7 +1091,7 @@ mod tests {
 
     #[test]
     fn scrub_respects_coarse_mode() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         app.apply(Action::SeekStart);
         app.apply(Action::Scrub(3));
         assert_eq!(app.playback.cursor, 3);
@@ -949,7 +1107,7 @@ mod tests {
     #[test]
     fn next_and_previous_miss_jump_between_runs() {
         let csv = "ms,mv,received\n0,1,1\n1,1,0\n2,1,0\n3,1,1\n4,1,0\n5,1,1\n";
-        let mut app = App::new(capture(csv).unwrap());
+        let mut app = replay_app(capture(csv).unwrap());
         assert_eq!(app.playback.cursor, 1);
         app.apply(Action::StepForward);
         app.apply(Action::NextMiss);
@@ -965,7 +1123,7 @@ mod tests {
 
     #[test]
     fn playback_reaches_each_record_once_across_pause() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         app.apply(Action::SeekStart);
         app.apply(Action::TogglePlay);
         let mut seen = Vec::new();
@@ -991,7 +1149,7 @@ mod tests {
 
     #[test]
     fn play_at_end_restarts_and_speed_scales_time() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         app.apply(Action::SeekEnd);
         app.apply(Action::TogglePlay);
         assert_eq!(app.playback.cursor, 0);
@@ -1011,7 +1169,7 @@ mod tests {
 
     #[test]
     fn manual_seek_pauses_playback() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         app.apply(Action::TogglePlay);
         assert!(app.playback.playing);
         app.apply(Action::StepForward);
@@ -1020,7 +1178,7 @@ mod tests {
 
     #[test]
     fn long_capture_keeps_latest_window_and_whole_file_stats() {
-        let app = App::new(capture(&rows(1000)).unwrap());
+        let app = replay_app(capture(&rows(1000)).unwrap());
         let c = &app.capture;
         assert_eq!(c.samples.len(), CAPACITY);
         assert!(c.truncated());
@@ -1042,7 +1200,7 @@ mod tests {
 
     #[test]
     fn failed_load_keeps_previous_capture_and_reports_line() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         let g = app.begin_load("bad.csv".into());
         let err = capture("ms,mv,received\n0,1,1\n0,1,1\n").unwrap_err();
         assert_eq!(err.line(), Some(3));
@@ -1061,7 +1219,7 @@ mod tests {
 
     #[test]
     fn failed_load_over_import_never_falls_back_to_demo() {
-        let mut app = App::new(capture(&rows(10)).unwrap());
+        let mut app = replay_app(capture(&rows(10)).unwrap());
         let g = app.begin_load("x".into());
         app.finish_load(g, Err(capture("nope\n").unwrap_err()));
         assert_eq!(app.capture.source, SourceKind::Imported("t.csv".into()));
@@ -1069,7 +1227,7 @@ mod tests {
 
     #[test]
     fn stale_load_results_are_ignored() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         let old = app.begin_load("a".into());
         let new = app.begin_load("b".into());
         app.progress(old, 99);
@@ -1083,7 +1241,7 @@ mod tests {
 
     #[test]
     fn error_history_is_bounded() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         for _ in 0..20 {
             let g = app.begin_load("x".into());
             app.finish_load(g, Err(capture("").unwrap_err()));
@@ -1093,7 +1251,7 @@ mod tests {
 
     #[test]
     fn back_unwinds_layers_in_order() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         app.apply(Action::Show(View::Replay));
         assert_eq!(
             app.apply(Action::ToggleFullscreen),
@@ -1111,24 +1269,80 @@ mod tests {
         app.apply(Action::Back);
         assert!(!app.playback.playing);
         app.apply(Action::Back);
-        assert_eq!(app.view, View::Dashboard);
+        assert_eq!(app.view, View::Home, "back from an application goes home");
         assert_eq!(app.apply(Action::Back), Effect::SetFullscreen(false));
         assert_eq!(app.apply(Action::Back), Effect::None);
     }
 
     #[test]
+    fn launcher_is_driven_by_the_pad_and_the_dial() {
+        let mut app = App::new(Capture::demo());
+        assert_eq!(app.view, View::Home);
+        assert_eq!(app.tile, 0);
+        // Right, down, then the dial: the selection moves and clamps.
+        app.apply(Action::StepForward);
+        app.apply(Action::Slower);
+        assert_eq!(app.tile, 1 + TILE_COLUMNS);
+        app.apply(Action::Scrub(20));
+        assert_eq!(app.tile, TILES.len() - 1);
+        app.apply(Action::Faster);
+        assert_eq!(app.tile, TILES.len() - 1 - TILE_COLUMNS);
+        app.apply(Action::Scrub(-50));
+        assert_eq!(app.tile, 0);
+        // The launcher never moves the replay cursor.
+        let cursor = app.playback.cursor;
+        app.apply(Action::StepForward);
+        assert_eq!(app.playback.cursor, cursor);
+        // OK opens the selected application; Esc comes back to it.
+        assert_eq!(TILES[1], View::Compare);
+        app.apply(Action::TogglePlay);
+        assert_eq!(app.view, View::Compare);
+        assert!(!app.playback.playing, "OK on the launcher does not play");
+        app.apply(Action::Back);
+        assert_eq!(app.view, View::Home);
+        assert_eq!(app.tile, 1, "the application just left stays selected");
+        // FN goes home from anywhere, closing overlays.
+        app.apply(Action::Show(View::Spectrum));
+        app.apply(Action::ToggleHelp);
+        app.apply(Action::Home);
+        assert_eq!(app.view, View::Home);
+        assert!(!app.help_open);
+        assert_eq!(TILES[app.tile], View::Spectrum);
+        // Every tile names a different view, and every view has a key.
+        let mut seen = TILES.to_vec();
+        seen.dedup();
+        assert_eq!(seen.len(), TILES.len());
+        for v in View::EVERY {
+            assert_eq!(View::from_key(v.key()), Some(v));
+        }
+        assert_eq!(View::from_key("live"), Some(View::Live));
+    }
+
+    #[test]
+    fn the_dial_steps_the_generator_but_never_the_supply() {
+        let mut app = App::new(Capture::demo());
+        app.apply(Action::Show(View::Generator));
+        assert!(matches!(
+            app.apply(Action::Scrub(2)),
+            Effect::Device(DeviceCommand::Nudge(_, _, 2))
+        ));
+        app.apply(Action::Show(View::Supply));
+        assert!(!matches!(app.apply(Action::Scrub(2)), Effect::Device(_)));
+    }
+
+    #[test]
     fn clean_and_all_missed_captures_open() {
-        let clean = App::new(capture("ms,mv,received\n0,1,1\n1,1,1\n").unwrap());
+        let clean = replay_app(capture("ms,mv,received\n0,1,1\n1,1,1\n").unwrap());
         assert_eq!(clean.playback.cursor, 1);
         assert!(clean.capture.analysis.runs.is_empty());
-        let all = App::new(capture("ms,mv,received\n0,1,0\n1,1,0\n").unwrap());
+        let all = replay_app(capture("ms,mv,received\n0,1,0\n1,1,0\n").unwrap());
         assert_eq!(all.playback.cursor, 0);
         assert_eq!(all.capture.total.missed, 2);
     }
 
     #[test]
     fn live_commands_reach_the_shell_and_space_toggles_the_stream() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         app.apply(Action::Show(View::Live));
         assert_eq!(
             app.apply(Action::TogglePlay),
@@ -1147,7 +1361,7 @@ mod tests {
 
     #[test]
     fn compare_loads_into_its_own_slot_and_swaps() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         app.apply(Action::OpenCompare);
         assert!(app.browser_open);
         let g = app.begin_load("after.csv".into());
@@ -1190,7 +1404,7 @@ mod tests {
             |_| true,
         )
         .unwrap();
-        App::new(c)
+        replay_app(c)
     }
 
     fn follow(app: &mut App, e: Effect) {
@@ -1253,10 +1467,10 @@ mod tests {
 
     #[test]
     fn short_and_memory_only_captures_do_not_page() {
-        let mut app = App::new(Capture::demo());
+        let mut app = replay_app(Capture::demo());
         assert_eq!(app.apply(Action::Page(PageMove::Earlier)), Effect::None);
         assert!(app.capture.pages.is_none());
-        let mut big = App::new(capture(&rows(1000)).unwrap());
+        let mut big = replay_app(capture(&rows(1000)).unwrap());
         assert!(big.capture.pages.is_some());
         // "t.csv" does not exist on disk, but more to the point a session
         // log or demo has no file; NextMiss past the window just notifies.

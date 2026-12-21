@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.5, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.6, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -26,7 +26,7 @@ User input from the panel goes over **HID only**. The CDC link reports panel sta
 | J3 EC11 push | keyboard F14 | ×1 / ×10 dial |
 | J4 left/right | mouse buttons 1 and 2 | click |
 | J5 ESC | keyboard Escape | back |
-| J5 FN | keyboard F13 | reserved, no action yet |
+| J5 FN | keyboard F13 | home: the application launcher |
 
 The firmware sends an all-keys-up and no-buttons report when the MCP23017 stops answering, before USB suspend and on any watchdog reset, so a key is never left held.
 
@@ -55,6 +55,7 @@ All values are integers. Physical values are in micro-units, so no floating poin
 | 0x02 | HEARTBEAT | flags u8, dropped u32 | 5 |
 | 0x10 | SAMPLE | channel u8, unit u8, quality u8, calibration u8, value i32 | 8 |
 | 0x11 | REPORT | link u8, outcome u8 (0 missed, 1 received), node_seq u16 (0xFFFF unknown) | 4 |
+| 0x12 | STATE | subsystem u8, field u8, flags u8, reserved u8 (0), value i32 | 8 |
 | 0x20 | REQUEST | correlation u16, command u8, arguments | 3 + n |
 | 0x21 | ACK | correlation u16, status u8 | 3 |
 | 0x30 | LOG | level u8, UTF-8 text | 1 + n |
@@ -63,9 +64,9 @@ A receiver counts and ignores unknown types, so new types can be added without a
 
 **Device codes:** 1 panel controller (RP2040), 2 radio and sensor controller (ESP32), 0x7F simulator.
 
-**Units:** 1 µV, 2 µA, 3 µm, 4 m°C. Other codes are shown raw.
+**Units:** 1 µV, 2 µA, 3 µm, 4 m°C, 5 m%RH (relative humidity). Other codes are shown raw.
 
-**Channels** are numbered per controller. In wire version 1: channel 0 is the supply voltage (µV), channel 1 the load current (µA), channel 2 the VL53L0X distance (µm) and channel 3 the voltage across the current shunt (µV, signed). Receivers match both the channel and the unit, so a mismatched sample is never plotted as the wrong quantity.
+**Channels** are numbered per controller. In wire version 1: channel 0 is the supply voltage (µV), channel 1 the load current (µA), channel 2 the VL53L0X distance (µm), channel 3 the voltage across the current shunt (µV, signed), channel 4 the ambient temperature (m°C), channel 5 the relative humidity (m%RH), channel 8 the DC supply's output voltage (µV) and channel 9 its output current (µA). Receivers match both the channel and the unit, so a mismatched sample is never plotted as the wrong quantity.
 
 A controller that cannot know its shunt resistance sends channel 3 instead of channel 1. The host turns it into current only after the user enters the resistance, and labels the result as user calibration. If a controller sends channel 1 itself, channel 3 is ignored, so current is never counted twice.
 
@@ -73,7 +74,7 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 
 **Calibration:** 0 uncalibrated, 1 factory, 2 user, 3 synthetic. The user interface shows this state next to every measurement.
 
-**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames. The panel sends 0x3; the radio and sensor controller sends 0x6.
+**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem. The panel sends 0x3; the radio and sensor controller sends 0x6; the simulator sends 0x3E.
 
 **HEARTBEAT flags:** bit 0 DEGRADED, meaning a peripheral the controller needs is not responding. A LOG frame names it when the condition starts.
 
@@ -81,9 +82,55 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 
 **REPORT** stands for one expected report opportunity on a radio link. The controller decides when one was due, for example when a node's period elapsed. `outcome 0` is an **explicit radio miss**. It is not the same as a frame lost on the serial link, which shows up as a sequence gap.
 
-**Commands** (REQUEST): 0x01 PING and 0x02 GET_HELLO only. Commands that drive outputs, such as RF transmission, the signal generator, the DAC or RS485 transmit, are deliberately not defined in wire version 1.
+**Commands** (REQUEST):
+
+| Code | Name | Arguments | Answer |
+| --- | --- | --- | --- |
+| 0x01 | PING | none | ACK |
+| 0x02 | GET_HELLO | none | HELLO, then ACK |
+| 0x10 | SET | subsystem u8, field u8, value i32 | ACK; if accepted, a STATE frame with the new value |
+| 0x11 | GET_STATE | subsystem u8 | one STATE frame per supported field, then ACK |
+
+RF transmission, RS485 transmit and any other output stay undefined. A controller answers any command it does not implement with ACK 1 (unsupported); today's RP2040 and ESP32 firmware do so for SET and GET_STATE.
 
 **ACK status:** 0 ok, 1 unsupported, 2 invalid arguments, 3 busy, 4 refused as unsafe.
+
+### Subsystems and STATE fields
+
+A subsystem is something the host can read and, where the controller allows, set: today a DC power supply (subsystem 1) and a waveform generator (subsystem 2). **The controller describes itself.** It reports every field it supports with GET_STATE and whenever a value changes. Each STATE frame carries `flags` bit 0, **writable**. The host:
+- offers a control only for a field the controller reports as writable;
+- accepts a value only inside the minimum and maximum the controller reports, and on its reported step;
+- offers nothing where nothing is reported.
+
+So no electrical limit and no control feature is assumed on the host. The numbers come from the device, and the DC supply board's real limits will come from its own firmware once its specification is final (HW-08).
+
+| Subsystem | Field | Meaning | Unit |
+| --- | --- | --- | --- |
+| 1 DC supply | 0x01 OUTPUT | 0 off, 1 on | |
+| | 0x02 VOLTAGE_SET | voltage setpoint | µV |
+| | 0x03 CURRENT_SET | current limit | µA |
+| | 0x04 MODE | 0 off, 1 constant voltage, 2 constant current (status) | |
+| | 0x05 PROTECTION | bit 0 over-voltage, 1 over-current, 2 over-temperature, 3 input low, 4 fault. Writing 0 clears latched protection, if writable. | |
+| | 0x10–0x15 | VOLTAGE_MIN, VOLTAGE_MAX, VOLTAGE_STEP, CURRENT_MIN, CURRENT_MAX, CURRENT_STEP (limits, read-only) | µV, µA |
+| 2 generator | 0x01 OUTPUT | 0 off, 1 on | |
+| | 0x02 FREQUENCY | output frequency | 0.01 Hz |
+| | 0x03 WAVEFORM | 0 sine, 1 triangle, 2 square | |
+| | 0x10–0x13 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP (0.01 Hz), WAVEFORMS (bit n set when waveform n is offered) | |
+
+Measured DC supply output arrives as SAMPLE channels 8 and 9, not as STATE, so it carries quality and calibration like every other measurement.
+
+## Error handling
+
+| Where | What happens |
+| --- | --- |
+| Bytes on the link | COBS resynchronises at the next 0x00. A bad CRC, version, length or field value is counted (CRC or framing error) and the frame is dropped. A sequence gap is counted as lost frames. |
+| Timing | A link with no valid frame for 1.5 s is **stale**: last values are shown dimmed, never as zero. A clock reset ends the epoch and data waits for the next HELLO. |
+| Before a SET | The host checks the field is reported, writable and, for setpoints and frequency, inside the reported range and step. Otherwise nothing is sent and the reason is shown. |
+| The controller's answer | ACK 0 ok, 1 unsupported (unknown command, subsystem or read-only field), 2 invalid (out of range, off the step, bad length), 3 busy, 4 unsafe (for example switching a DC output on while protection is latched). The UI shows the refusal and keeps the controller's reported value. |
+| No answer | A request without an ACK after **1 s** is shown as "no answer". The host does not retry on its own; the person decides. |
+| Reboot | A HELLO with a new boot id voids every STATE value the old boot reported. The host asks again with GET_STATE. |
+| Link loss | The host never re-sends a SET after a reconnect. A controller that drives an output must return it to a safe idle state on its own when the link drops; this is a firmware requirement for the DC supply and the generator. |
+| Switching a DC output on | Needs two presses in the UI: arm, then confirm within 5 s, showing the setpoint and the current limit. The encoder dial never changes a supply setpoint. |
 
 ## Session rules
 
@@ -92,7 +139,7 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 3. **Tick wrap versus clock reset.** `ticks` going backwards from the top quarter of the u32 range to the bottom quarter is a wrap, and the host extends the clock by 2³². Any other backward jump is a clock reset: the host ends the epoch and holds data until the next HELLO. At 1 MHz the counter wraps every 71.6 minutes, so a heartbeat every 500 ms keeps wraps unambiguous.
 4. **Heartbeat.** A controller sends HEARTBEAT at least every 500 ms. `dropped` counts frames the controller could not queue since boot.
 5. **Health.** The host marks a link **stale** after 1.5 s without a valid frame. A stale link shows its last values as not current. The host never substitutes demo data or zeros.
-6. **Requests.** Every REQUEST carries a fresh correlation id and expects an ACK within 250 ms. The host retries a read-only request at most twice. It never repeats a command after a reconnect without the user confirming again. When the link drops, the controller returns its outputs to a safe idle state on its own.
+6. **Requests.** Every REQUEST carries a fresh correlation id and expects an ACK within 1 s; see *Error handling*. The host does not retry by itself and never repeats a command after a reconnect. When the link drops, a controller returns its outputs to a safe idle state on its own.
 
 ## Time alignment
 
@@ -115,6 +162,9 @@ Wire bytes in hex, delimiter included. Firmware must produce these bytes exactly
 | HELLO, seq 0, ticks 0: simulator, hw_rev 3, firmware 0.1.0, boot_id 0x12345678, tick_hz 1 000 000, capabilities 0x3 | `03 01 01 01 01 01 01 01 03 7f 03 02 01 01 08 78 56 34 12 40 42 0f 02 03 01 01 03 77 44 00` |
 | SAMPLE, seq 1, ticks 100 000: channel 0, µV, valid, synthetic, 3 300 000 | `04 01 10 01 04 a0 86 01 01 02 01 05 03 a0 5a 32 03 e2 62 00` |
 | REPORT, seq 2, ticks 1 400 000: link 0, missed, node_seq unknown | `04 01 11 02 04 c0 5c 15 01 01 05 ff ff 55 23 00` |
+| STATE, seq 3, ticks 1 500 000: DC supply, VOLTAGE_SET, writable, 5 000 000 µV | `04 01 12 03 04 60 e3 16 04 01 02 01 04 40 4b 4c 03 19 ae 00` |
+
+The STATE vector was computed by an independent Python implementation of CRC-16/CCITT-FALSE and COBS, which reproduces the SAMPLE vector above byte for byte, and is checked in both the `no_std` crate and the host tests.
 
 Worked decode of the SAMPLE:
 - **COBS blocks:** `04 [01 10 01]` `04 [a0 86 01]` `01 []` `02 [01]` `05 [03 a0 5a 32]` `03 [e2 62]`, then the delimiter.
@@ -143,6 +193,7 @@ These were reviewed in the software session from the P03 pin map, the design not
 | P-02 | RP2040 resource plan. Hardware UART0 on GP0/1 for RS232 and UART1 on GP4/5 for RS485. **PIO0:** I²S clock and amplifier output, I²S microphone input, IR receive. **PIO1:** GPS receive on GP14, RFID receive on GP15. **GPIO interrupts** for the EC11 on GP12/13, not PIO. Hardware PWM slice 6B on GP29 for the 38 kHz IR carrier. ADC for the joystick on GP26/27. USB uses the native controller with TinyUSB, not PIO. | GP14 and GP15 are not UART receive pins on the RP2040, so they need PIO. Each PIO block has four state machines and 32 instruction words. The common PIO quadrature program must load at address 0 and takes most of a block's instruction memory, so the slow mechanical encoder is better on interrupts. That leaves five of eight state machines used and room to spare. | A ten-minute run with audio, IR, GPS, RFID, RS232/RS485 and USB HID + CDC together, logging dropped frames and USB resets (the shared-interfaces test in [design.md](design.md#validation-plan)). Whether GP29 is reachable on the RP2040-Zero board in hand. |
 | P-03 | Both controllers count ticks at **1 MHz**: `time_us_32()` on the RP2040 and the low 32 bits of `esp_timer_get_time()` on the ESP32. HELLO reports `tick_hz = 1 000 000`. | Both SDKs provide a free-running 64-bit microsecond timer from boot. The low 32 bits wrap every 71.6 minutes, which the session rules handle. | None for the format. Crystal drift is measured when the first real capture is aligned. |
 | P-04 | **No input events on CDC.** The panel's inputs use the HID mapping in the table under *Scope*. | A detent or click must arrive exactly once. Linux treats HID input natively, so it also works outside MV-DECK ZERO. | The EC11 type: 20 detents with 20 pulses, or 30 detents with 15 pulses. The firmware divides quadrature edges by 4 or 2 per detent, set after counting 100 known detents. |
+| P-05 | The panel's **FN key (F13) opens the launcher** from anywhere. Esc goes back one level, and from an application to the launcher. | FN had no action. A dedicated home key keeps the five-way pad free for moving between tiles. | None beyond B2 (each key once). |
 
 ## Change log
 
@@ -153,3 +204,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.3, wire 1 | 21 Dec 2026 | P-01 confirmed against the R76S wiki: UART6 on CON7 pins 4 and 6, `/dev/ttyS6`. Corrected the ESP32 direction to IO16 RX and IO17 TX, which matches the P03 nets. |
 | draft 0.4, wire 1 | 21 Dec 2026 | Capability bits, the DEGRADED heartbeat flag and log levels. The codec moved to the shared `no_std` crate. No change on the wire. |
 | draft 0.5, wire 1 | 21 Dec 2026 | Channel 3, shunt voltage in µV. A new channel number only: older receivers ignore it. |
+| draft 0.6, wire 1 | 21 Dec 2026 | STATE message (0x12), SET and GET_STATE commands, DC supply and generator subsystems described by the device, capability bits 4 and 5, channels 4, 5, 8 and 9, unit 5, the error-handling table, FN as home (P-05). Additive: older receivers count STATE as an unknown type and ignore it. |

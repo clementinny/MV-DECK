@@ -14,12 +14,18 @@ pub enum Tone {
 
 /// A touch-sized button with a visible keyboard focus ring.
 pub fn button(ui: &mut Ui, text: &str, tone: Tone, size: Vec2) -> Response {
+    button_text(ui, text, 15.0, tone, size)
+}
+
+/// A touch-sized button with a smaller label, for narrow steppers.
+pub fn button_text(ui: &mut Ui, text: &str, font: f32, tone: Tone, size: Vec2) -> Response {
     let (fill, color) = match tone {
         Tone::Primary => (MINT, BG),
         Tone::Normal => (CARD_HI, TEXT),
         Tone::Quiet => (Color32::TRANSPARENT, MUTED),
     };
-    let b = egui::Button::new(RichText::new(text).font(strong(15.0)).color(color))
+    let b = egui::Button::new(RichText::new(text).font(strong(font)).color(color))
+        .wrap_mode(egui::TextWrapMode::Extend)
         .fill(fill)
         .stroke(if tone == Tone::Primary {
             Stroke::NONE
@@ -43,6 +49,8 @@ pub enum Icon {
     Forward,
     NextMiss,
     Gear,
+    /// Nine squares: the launcher.
+    Grid,
 }
 
 fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
@@ -88,6 +96,14 @@ fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
                 p.line_segment([c + d * 6.0, c + d * 10.0], Stroke::new(3.2, color));
             }
             p.circle_stroke(c, 6.5, Stroke::new(3.0, color));
+        }
+        Icon::Grid => {
+            for i in 0..3 {
+                for j in 0..3 {
+                    let o = vec2(i as f32 - 1.0, j as f32 - 1.0) * 7.0;
+                    p.rect_filled(Rect::from_center_size(c + o, vec2(4.5, 4.5)), 1, color);
+                }
+            }
         }
     }
 }
@@ -305,6 +321,53 @@ pub fn time(ms: u32) -> String {
     }
     let s = format!("{}.{:03}", ms / 1000, ms % 1000);
     format!("{} s", s.trim_end_matches('0').trim_end_matches('.'))
+}
+
+/// Where an application needs a controller that is not there: say why,
+/// and offer the simulator or the Sources view. Never shows a value.
+pub fn missing(ui: &mut Ui, rect: Rect, title: &str, text: &str) -> Vec<crate::model::Action> {
+    use crate::model::{Action, LiveCommand, View};
+    let mut out = Vec::new();
+    let a = card(ui, rect);
+    let mut y = a.top() + 6.0;
+    ui.painter().text(
+        pos2(a.left(), y),
+        Align2::LEFT_TOP,
+        title,
+        strong(20.0),
+        TEXT,
+    );
+    y += 34.0;
+    y += paragraph(
+        ui,
+        pos2(a.left(), y),
+        a.width().min(640.0),
+        text,
+        14.0,
+        MUTED,
+    ) + 18.0;
+    let row = Rect::from_min_size(pos2(a.left(), y), vec2(a.width(), theme::TOUCH));
+    let mut u = ui.new_child(
+        egui::UiBuilder::new()
+            .max_rect(row)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    u.spacing_mut().item_spacing.x = 8.0;
+    if button(
+        &mut u,
+        "Start simulator",
+        Tone::Primary,
+        vec2(170.0, theme::TOUCH),
+    )
+    .on_hover_text("Synthetic data, labelled SIMULATED everywhere")
+    .clicked()
+    {
+        out.push(Action::Live(LiveCommand::SimulateHere));
+    }
+    if button(&mut u, "Sources…", Tone::Normal, vec2(120.0, theme::TOUCH)).clicked() {
+        out.push(Action::Show(View::Sources));
+    }
+    out
 }
 
 /// Format millivolts as volts with three decimals.
