@@ -1,0 +1,144 @@
+//! MV-DECK ZERO desktop replay instrument.
+//!
+//! Runs as a normal Linux window at 1024 x 600, or full screen on the
+//! handheld display. Works offline with no hardware attached.
+#![forbid(unsafe_code)]
+
+mod browser;
+mod input;
+mod loader;
+mod model;
+mod theme;
+mod ui;
+
+use std::path::PathBuf;
+
+/// Product name shown to people. Binaries and packages keep the `mv-deck` id.
+pub const PRODUCT: &str = "MV-DECK ZERO";
+use std::process::ExitCode;
+
+const USAGE: &str =
+    "usage: mv-deck [--fullscreen] [--size WIDTHxHEIGHT] [--view NAME] [capture.csv]
+
+Opens the bundled synthetic demo, or the given capture.
+  --fullscreen   start full screen (Esc on the dashboard or F11 leaves it)
+  --size WxH     window size in logical pixels, default 1024x600
+  --view NAME    first view: dashboard, replay or sources";
+
+struct Args {
+    path: Option<PathBuf>,
+    fullscreen: bool,
+    size: [f32; 2],
+    view: model::View,
+}
+
+fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, String> {
+    let mut out = Args {
+        path: None,
+        fullscreen: false,
+        size: [1024.0, 600.0],
+        view: model::View::Dashboard,
+    };
+    let mut it = args.into_iter();
+    while let Some(a) = it.next() {
+        match a.to_str() {
+            Some("--fullscreen") => out.fullscreen = true,
+            Some("--size") => {
+                let v = it.next().ok_or("--size needs WIDTHxHEIGHT")?;
+                let v = v.to_string_lossy();
+                let (w, h) = v.split_once('x').ok_or("--size needs WIDTHxHEIGHT")?;
+                let w: f32 = w.parse().map_err(|_| "invalid width")?;
+                let h: f32 = h.parse().map_err(|_| "invalid height")?;
+                if !(320.0..=8192.0).contains(&w) || !(240.0..=8192.0).contains(&h) {
+                    return Err("size out of range".into());
+                }
+                out.size = [w, h];
+            }
+            Some("--view") => {
+                let v = it.next().ok_or("--view needs a name")?;
+                out.view = model::View::ALL
+                    .into_iter()
+                    .find(|x| x.title().eq_ignore_ascii_case(&v.to_string_lossy()))
+                    .ok_or("--view must be dashboard, replay or sources")?;
+            }
+            Some("-h" | "--help") => return Err(USAGE.into()),
+            Some("--version") => return Err(format!("{PRODUCT} {}", env!("CARGO_PKG_VERSION"))),
+            Some(s) if s.starts_with("--") => return Err(format!("unknown option {s}\n{USAGE}")),
+            _ if out.path.is_none() => out.path = Some(PathBuf::from(a)),
+            _ => return Err(USAGE.into()),
+        }
+    }
+    Ok(out)
+}
+
+fn main() -> ExitCode {
+    let args = match parse(std::env::args_os().skip(1)) {
+        Ok(a) => a,
+        Err(msg) => {
+            // --help and --version are requests, not errors.
+            let asked =
+                std::env::args().any(|a| matches!(a.as_str(), "-h" | "--help" | "--version"));
+            if asked {
+                println!("{msg}");
+                return ExitCode::SUCCESS;
+            }
+            eprintln!("{msg}");
+            return ExitCode::from(2);
+        }
+    };
+    let viewport = egui::ViewportBuilder::default()
+        .with_title(PRODUCT)
+        .with_app_id("mv-deck")
+        .with_inner_size(args.size)
+        .with_min_inner_size([800.0, 480.0])
+        .with_fullscreen(args.fullscreen);
+    let options = eframe::NativeOptions {
+        viewport,
+        ..Default::default()
+    };
+    let (path, fullscreen, view) = (args.path, args.fullscreen, args.view);
+    let result = eframe::run_native(
+        PRODUCT,
+        options,
+        Box::new(move |cc| {
+            let mut shell = ui::Shell::new(&cc.egui_ctx, path, fullscreen);
+            shell.app.apply(model::Action::Show(view));
+            Ok(Box::new(shell))
+        }),
+    );
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("mv-deck: cannot start the display: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+mod arg_tests {
+    use super::*;
+
+    fn p(v: &[&str]) -> Result<Args, String> {
+        parse(v.iter().map(std::ffi::OsString::from))
+    }
+
+    #[test]
+    fn parses_arguments() {
+        let a = p(&[]).unwrap();
+        assert_eq!(a.size, [1024.0, 600.0]);
+        assert!(a.path.is_none() && !a.fullscreen);
+        let a = p(&["--fullscreen", "--size", "1280x800", "x.csv"]).unwrap();
+        assert!(a.fullscreen);
+        assert_eq!(a.size, [1280.0, 800.0]);
+        assert_eq!(a.path, Some(PathBuf::from("x.csv")));
+        assert!(p(&["--size", "10x10"]).is_err());
+        assert!(p(&["--bogus"]).is_err());
+        assert!(p(&["a.csv", "b.csv"]).is_err());
+        assert_eq!(p(&["--view", "Replay"]).unwrap().view, model::View::Replay);
+        assert!(p(&["--view", "nope"]).is_err());
+    }
+}

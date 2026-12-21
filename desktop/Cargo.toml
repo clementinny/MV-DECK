@@ -1,0 +1,23 @@
+[package]
+name = "mv-deck-desktop"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "MV-DECK ZERO replay instrument for Linux desktops and the 1024x600 handheld display"
+
+[[bin]]
+name = "mv-deck"
+path = "src/main.rs"
+
+[dependencies]
+mv-deck = { path = "../rust" }
+eframe = { version = "0.38", default-features = false, features = ["glow", "x11", "wayland", "default_fonts"] }
+egui = { version = "0.38", default-features = false }
+
+[dev-dependencies]
+egui_kittest = "0.38"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

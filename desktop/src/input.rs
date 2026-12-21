@@ -1,0 +1,122 @@
+//! Maps keyboard and wheel input onto [`Action`]s.
+//!
+//! Two modes keep the keyboard predictable. With no widget focused the
+//! instrument keys drive the replay. After Tab focuses a control, arrows move
+//! focus and Enter or Space press the control, as a five-way pad would.
+//! Escape always means back.
+use crate::model::{Action, View};
+use egui::{Event, InputState, Key, Modifiers, MouseWheelUnit};
+
+/// Points of smooth scrolling that count as one detent.
+const POINTS_PER_DETENT: f32 = 40.0;
+
+/// Shortcut table, also rendered in the help strip.
+pub const SHORTCUTS: &[(&str, &str)] = &[
+    ("Space", "play / pause"),
+    ("← →", "step one report"),
+    ("[ ] or wheel", "dial: scrub"),
+    ("C", "dial: coarse / fine"),
+    ("N / P", "next / previous miss"),
+    ("Home / End", "start / end"),
+    ("↑ ↓", "speed"),
+    ("O", "open CSV"),
+    ("1 2 3", "views"),
+    ("F11", "full screen"),
+    ("Tab", "focus controls"),
+    ("H", "this help"),
+    ("Esc", "back"),
+];
+
+/// Turns wheel motion into whole detents. Mouse wheels report lines; touch
+/// pads report points, which are accumulated so one notch fires once.
+#[derive(Default, Debug)]
+pub struct Detents {
+    residue: f32,
+}
+
+impl Detents {
+    pub fn feed(&mut self, unit: MouseWheelUnit, delta_y: f32) -> i32 {
+        let units = match unit {
+            MouseWheelUnit::Line => delta_y,
+            MouseWheelUnit::Page => delta_y * 10.0,
+            MouseWheelUnit::Point => delta_y / POINTS_PER_DETENT,
+        };
+        self.residue += units;
+        let whole = self.residue.trunc();
+        self.residue -= whole;
+        // Wheel down (negative y) moves later in time.
+        -(whole as i32)
+    }
+
+    pub fn collect(&mut self, input: &InputState) -> i32 {
+        input
+            .events
+            .iter()
+            .map(|e| match e {
+                Event::MouseWheel { unit, delta, .. } => self.feed(*unit, delta.y),
+                _ => 0,
+            })
+            .sum()
+    }
+}
+
+/// Consume instrument keys for this frame. `focused` is whether a widget held
+/// keyboard focus at the end of the previous frame.
+pub fn keyboard(input: &mut InputState, focused: bool) -> Vec<Action> {
+    let mut out = Vec::new();
+    let mut key = |k: Key, a: Action, out: &mut Vec<Action>| {
+        while input.consume_key(Modifiers::NONE, k) {
+            out.push(a);
+        }
+    };
+    if !focused {
+        key(Key::Space, Action::TogglePlay, &mut out);
+        key(Key::Enter, Action::TogglePlay, &mut out);
+        key(Key::ArrowLeft, Action::StepBack, &mut out);
+        key(Key::ArrowRight, Action::StepForward, &mut out);
+        key(Key::ArrowUp, Action::Faster, &mut out);
+        key(Key::ArrowDown, Action::Slower, &mut out);
+        key(Key::Escape, Action::Back, &mut out);
+    }
+    key(Key::OpenBracket, Action::Scrub(-1), &mut out);
+    key(Key::CloseBracket, Action::Scrub(1), &mut out);
+    key(Key::Comma, Action::Scrub(-1), &mut out);
+    key(Key::Period, Action::Scrub(1), &mut out);
+    key(Key::C, Action::ToggleCoarse, &mut out);
+    key(Key::N, Action::NextMiss, &mut out);
+    key(Key::P, Action::PrevMiss, &mut out);
+    key(Key::Home, Action::SeekStart, &mut out);
+    key(Key::End, Action::SeekEnd, &mut out);
+    key(Key::O, Action::OpenBrowser, &mut out);
+    key(Key::F11, Action::ToggleFullscreen, &mut out);
+    key(Key::H, Action::ToggleHelp, &mut out);
+    key(Key::Num1, Action::Show(View::Dashboard), &mut out);
+    key(Key::Num2, Action::Show(View::Replay), &mut out);
+    key(Key::Num3, Action::Show(View::Sources), &mut out);
+    if input.consume_key(Modifiers::COMMAND, Key::O) {
+        out.push(Action::OpenBrowser);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_wheel_fires_one_action_per_notch() {
+        let mut d = Detents::default();
+        assert_eq!(d.feed(MouseWheelUnit::Line, -1.0), 1);
+        assert_eq!(d.feed(MouseWheelUnit::Line, 2.0), -2);
+        assert_eq!(d.feed(MouseWheelUnit::Line, 0.0), 0);
+    }
+
+    #[test]
+    fn touchpad_points_accumulate_without_double_firing() {
+        let mut d = Detents::default();
+        let fired: i32 = (0..10).map(|_| d.feed(MouseWheelUnit::Point, -10.0)).sum();
+        assert_eq!(fired, 2, "100 points is two detents and a remainder");
+        assert_eq!(d.feed(MouseWheelUnit::Point, -20.0), 1);
+        assert_eq!(d.feed(MouseWheelUnit::Point, 15.0), 0);
+    }
+}

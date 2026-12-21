@@ -1,0 +1,359 @@
+//! Shared drawing helpers: cards, buttons, chips and status marks.
+use crate::theme::{self, *};
+use egui::{
+    pos2, vec2, Align2, Color32, CornerRadius, Rect, Response, RichText, Sense, Shape, Stroke,
+    StrokeKind, Ui, Vec2,
+};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    Primary,
+    Normal,
+    Quiet,
+}
+
+/// A touch-sized button with a visible keyboard focus ring.
+pub fn button(ui: &mut Ui, text: &str, tone: Tone, size: Vec2) -> Response {
+    let (fill, color) = match tone {
+        Tone::Primary => (MINT, BG),
+        Tone::Normal => (CARD_HI, TEXT),
+        Tone::Quiet => (Color32::TRANSPARENT, MUTED),
+    };
+    let b = egui::Button::new(RichText::new(text).font(strong(15.0)).color(color))
+        .fill(fill)
+        .stroke(if tone == Tone::Primary {
+            Stroke::NONE
+        } else {
+            Stroke::new(1.0, BORDER)
+        })
+        .corner_radius(RADIUS)
+        .min_size(size);
+    let r = ui.add_sized(size, b);
+    focus_ring(ui, &r);
+    r
+}
+
+/// Vector icons, so controls never depend on a font having a glyph.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Icon {
+    Start,
+    Back,
+    Play,
+    Pause,
+    Forward,
+    NextMiss,
+}
+
+fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
+    let p = ui.painter();
+    let tri = |x: f32, dir: f32, h: f32| {
+        Shape::convex_polygon(
+            vec![
+                pos2(x - dir * h * 0.45, c.y - h / 2.0),
+                pos2(x + dir * h * 0.55, c.y),
+                pos2(x - dir * h * 0.45, c.y + h / 2.0),
+            ],
+            color,
+            Stroke::NONE,
+        )
+    };
+    let bar = |x: f32, h: f32| Rect::from_center_size(pos2(x, c.y), vec2(3.0, h));
+    match icon {
+        Icon::Play => {
+            p.add(tri(c.x, 1.0, 16.0));
+        }
+        Icon::Pause => {
+            p.rect_filled(bar(c.x - 4.0, 15.0), 1, color);
+            p.rect_filled(bar(c.x + 4.0, 15.0), 1, color);
+        }
+        Icon::Start => {
+            p.rect_filled(bar(c.x - 7.0, 14.0), 1, color);
+            p.add(tri(c.x + 2.0, -1.0, 14.0));
+        }
+        Icon::Back => {
+            p.add(tri(c.x, -1.0, 14.0));
+        }
+        Icon::Forward => {
+            p.add(tri(c.x, 1.0, 14.0));
+        }
+        Icon::NextMiss => {
+            p.add(tri(c.x - 2.0, 1.0, 14.0));
+            p.rect_filled(bar(c.x + 7.0, 14.0), 1, color);
+        }
+    }
+}
+
+/// A touch-sized button with a vector icon, optional text and an accessible
+/// label. Keyboard focus shows an amber ring.
+pub fn icon_button(
+    ui: &mut Ui,
+    icon: Icon,
+    text: Option<&str>,
+    label: &str,
+    tone: Tone,
+    size: Vec2,
+) -> Response {
+    let (rect, r) = ui.allocate_exact_size(size, Sense::click());
+    let label = label.to_owned();
+    r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
+    let (fill, color) = match tone {
+        Tone::Primary => (MINT, BG),
+        Tone::Normal => (CARD_HI, TEXT),
+        Tone::Quiet => (Color32::TRANSPARENT, MUTED),
+    };
+    let fill = if r.is_pointer_button_down_on() {
+        if tone == Tone::Primary {
+            MINT.gamma_multiply(0.8)
+        } else {
+            TEAL
+        }
+    } else if r.hovered() && tone != Tone::Primary {
+        Color32::from_rgb(0x1a, 0x3a, 0x41)
+    } else {
+        fill
+    };
+    let stroke = if tone == Tone::Primary {
+        Stroke::NONE
+    } else {
+        Stroke::new(1.0, BORDER)
+    };
+    ui.painter()
+        .rect(rect, RADIUS, fill, stroke, StrokeKind::Inside);
+    match text {
+        None => paint_icon(ui, icon, rect.center(), color),
+        Some(t) => {
+            let g = ui
+                .painter()
+                .layout_no_wrap(t.to_owned(), strong(15.0), color);
+            let w = 18.0 + 8.0 + g.size().x;
+            let x0 = rect.center().x - w / 2.0;
+            paint_icon(ui, icon, pos2(x0 + 9.0, rect.center().y), color);
+            ui.painter().galley(
+                pos2(x0 + 26.0, rect.center().y - g.size().y / 2.0),
+                g,
+                color,
+            );
+        }
+    }
+    focus_ring(ui, &r);
+    r
+}
+
+/// A selectable tab or toggle.
+pub fn toggle(ui: &mut Ui, text: &str, on: bool, size: Vec2) -> Response {
+    let b = egui::Button::new(RichText::new(text).font(strong(15.0)).color(if on {
+        TEXT
+    } else {
+        MUTED
+    }))
+    .fill(if on { CARD_HI } else { Color32::TRANSPARENT })
+    .stroke(if on {
+        Stroke::new(1.0, BORDER)
+    } else {
+        Stroke::NONE
+    })
+    .corner_radius(RADIUS)
+    .min_size(size);
+    let r = ui.add_sized(size, b);
+    if on {
+        let y = r.rect.bottom() - 3.0;
+        ui.painter().line_segment(
+            [
+                pos2(r.rect.left() + 14.0, y),
+                pos2(r.rect.right() - 14.0, y),
+            ],
+            Stroke::new(2.5, MINT),
+        );
+    }
+    focus_ring(ui, &r);
+    r
+}
+
+pub fn focus_ring(ui: &Ui, r: &Response) {
+    if r.has_focus() {
+        ui.painter().rect_stroke(
+            r.rect.expand(3.0),
+            CornerRadius::same(RADIUS + 3),
+            Stroke::new(2.0, AMBER),
+            StrokeKind::Outside,
+        );
+    }
+}
+
+/// Paint a card background and return its inner rect.
+pub fn card(ui: &Ui, rect: Rect) -> Rect {
+    ui.painter().rect(
+        rect,
+        RADIUS,
+        CARD,
+        Stroke::new(1.0, BORDER),
+        StrokeKind::Inside,
+    );
+    rect.shrink2(vec2(16.0, 14.0))
+}
+
+/// Small uppercase section label.
+pub fn eyebrow(ui: &Ui, pos: egui::Pos2, text: &str, color: Color32) -> Rect {
+    ui.painter()
+        .text(pos, Align2::LEFT_TOP, text, strong(11.5), color)
+}
+
+/// A rounded status chip. `filled` chips are reserved for alarms.
+pub fn chip(
+    ui: &Ui,
+    pos: egui::Pos2,
+    anchor: Align2,
+    text: &str,
+    color: Color32,
+    filled: bool,
+) -> Rect {
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        strong(12.0),
+        if filled { BG } else { color },
+    );
+    let size = galley.size() + vec2(20.0, 10.0);
+    let rect = anchor.anchor_size(pos, size);
+    if filled {
+        ui.painter().rect_filled(rect, 99, color);
+    } else {
+        ui.painter().rect(
+            rect,
+            99,
+            color.gamma_multiply(0.12),
+            Stroke::new(1.0, color.gamma_multiply(0.7)),
+            StrokeKind::Inside,
+        );
+    }
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, color);
+    rect
+}
+
+/// Received: filled rounded square. Missed: hollow square with a cross.
+/// Shape, not only colour, carries the meaning.
+pub fn report_mark(ui: &Ui, center: egui::Pos2, size: f32, received: bool) {
+    let r = Rect::from_center_size(center, vec2(size, size));
+    if received {
+        ui.painter().rect_filled(r, 3, MINT);
+    } else {
+        ui.painter()
+            .rect_stroke(r, 3, Stroke::new(2.0, ORANGE), StrokeKind::Inside);
+        let k = size * 0.28;
+        let s = Stroke::new(2.0, ORANGE);
+        ui.painter()
+            .line_segment([center + vec2(-k, -k), center + vec2(k, k)], s);
+        ui.painter()
+            .line_segment([center + vec2(-k, k), center + vec2(k, -k)], s);
+    }
+}
+
+/// A hollow ring for "not connected", a filled dot for "available".
+pub fn status_dot(ui: &Ui, center: egui::Pos2, available: bool) {
+    if available {
+        ui.painter().circle_filled(center, 5.0, MINT);
+    } else {
+        ui.painter()
+            .circle_stroke(center, 4.5, Stroke::new(1.5, FAINT));
+    }
+}
+
+/// MV-DECK ZERO pulse mark, echoing the published chart.
+pub fn logo(ui: &Ui, origin: egui::Pos2, color: Color32) {
+    let pts = [
+        (0.0, 8.0),
+        (6.0, 8.0),
+        (9.0, -1.0),
+        (14.0, 17.0),
+        (18.0, 4.0),
+        (21.0, 8.0),
+        (28.0, 8.0),
+    ]
+    .map(|(x, y)| origin + vec2(x, y));
+    ui.painter()
+        .add(Shape::line(pts.to_vec(), Stroke::new(2.6, color)));
+}
+
+/// A clickable full-rect region with an accessible label, for custom widgets.
+pub fn region(ui: &mut Ui, rect: Rect, id: &str, label: &str, sense: Sense) -> Response {
+    let r = ui.interact(rect, ui.scope_id().with(id), sense);
+    let label = label.to_owned();
+    r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Canvas, true, label.clone()));
+    r
+}
+
+/// Expose painted text to assistive technology and UI tests.
+pub fn announce(ui: &mut Ui, rect: Rect, id: &str, text: &str) {
+    let r = ui.interact(rect, ui.scope_id().with(id), Sense::hover());
+    let text = text.to_owned();
+    r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Label, true, text.clone()));
+}
+
+/// Capture time for prose: milliseconds below 100 s, else trimmed seconds.
+pub fn time(ms: u32) -> String {
+    if ms < 100_000 {
+        return format!("{ms} ms");
+    }
+    let s = format!("{}.{:03}", ms / 1000, ms % 1000);
+    format!("{} s", s.trim_end_matches('0').trim_end_matches('.'))
+}
+
+/// Format millivolts as volts with three decimals.
+pub fn volts(mv: u16) -> String {
+    format!("{}.{:03} V", mv / 1000, mv % 1000)
+}
+
+/// Wrapped paragraph painted at a position; returns its height.
+pub fn paragraph(
+    ui: &Ui,
+    pos: egui::Pos2,
+    width: f32,
+    text: &str,
+    size: f32,
+    color: Color32,
+) -> f32 {
+    let g = ui
+        .painter()
+        .layout(text.to_owned(), theme::body(size), color, width);
+    let h = g.size().y;
+    ui.painter().galley(pos, g, color);
+    h
+}
+
+pub fn paragraph_strong(
+    ui: &Ui,
+    pos: egui::Pos2,
+    width: f32,
+    text: &str,
+    size: f32,
+    color: Color32,
+) -> f32 {
+    let g = ui
+        .painter()
+        .layout(text.to_owned(), theme::strong(size), color, width);
+    let h = g.size().y;
+    ui.painter().galley(pos, g, color);
+    h
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn times_switch_to_seconds() {
+        assert_eq!(time(1400), "1400 ms");
+        assert_eq!(time(99_999), "99999 ms");
+        assert_eq!(time(99_976_400), "99976.4 s");
+        assert_eq!(time(100_000), "100 s");
+        assert_eq!(time(u32::MAX), "4294967.295 s");
+    }
+
+    #[test]
+    fn volts_are_exact() {
+        assert_eq!(volts(2810), "2.810 V");
+        assert_eq!(volts(3090), "3.090 V");
+        assert_eq!(volts(0), "0.000 V");
+        assert_eq!(volts(65535), "65.535 V");
+    }
+}
