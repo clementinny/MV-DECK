@@ -63,7 +63,7 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 - The dip rule is a fixed median minus 150 mV over the loaded window. It is not configurable in the UI yet.
 - Not run on the NanoPi R76S. GPU driver, display mode, touch device and DPI on the real image are unknown.
 - Screenshots come from software rendering under Xvfb, not the target panel.
-- Root `README.md` is unchanged. A link to the desktop app is proposed for review with Vasi and Codex.
+- Root `README.md` uses the name MV-DECK ZERO and links to the desktop app, at Vasi's request.
 
 ## Next step
 
@@ -80,6 +80,6 @@ M2: draft `docs/protocol.md` with golden frames, a simulator source behind the s
 | HW-05 | UART6 path, logic levels and console conflicts for U20 ↔ U10 | Transport for the ESP32 protocol | simulator unblocked · waiting for bench |
 | HW-06 | Supply monitor for real captures: INA226 on CH1 or the DC board | Source of the `mv` column in live sessions | waiting for decision |
 
-The product name is **MV-DECK ZERO** from 21 December 2026. Software now shows it in the window title, top bar, `--version` and documentation. Technical identifiers stay `mv-deck` (binary, Cargo packages, app id) so scripts and CI keep working. The root README, hardware documents and published PDFs are left for you.
+The product name is **MV-DECK ZERO** from 21 December 2026. Software now shows it in the window title, top bar, `--version` and documentation. Technical identifiers stay `mv-deck` (binary, Cargo packages, app id) so scripts and CI keep working. The root README now uses the new name too. Hardware documents and published PDFs are left for you.
 
 Desktop CI was added as a separate `desktop` job in `.github/workflows/design.yml`. The existing hardware and Rust jobs are unchanged. Nothing under `hardware/`, KiCad files, published PDFs or enclosure assets was touched.
