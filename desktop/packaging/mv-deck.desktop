@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MV-DECK ZERO
+GenericName=Signal replay instrument
+Comment=Replay and watch supply, radio reports and controller links
+Exec=mv-deck
+Icon=mv-deck
+Terminal=false
+Categories=Utility;Electronics;Engineering;
+Keywords=replay;serial;oscilloscope;lab;
+StartupWMClass=mv-deck

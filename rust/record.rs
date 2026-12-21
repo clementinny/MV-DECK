@@ -2,6 +2,7 @@
 use crate::link::Event;
 use crate::protocol::{Message, Quality, Unit};
 use crate::sim::{CH_CURRENT, CH_SUPPLY};
+use mv_deck_protocol::channel::DISTANCE as CH_DISTANCE;
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 
@@ -110,6 +111,8 @@ impl Energy {
 pub struct Recorder {
     pub supply: Ring<Point>,
     pub current: Ring<Point>,
+    /// Distance in µm from channel 2.
+    pub distance: Ring<Point>,
     pub reports: Ring<ReportPoint>,
     pub energy: Energy,
     /// Data dropped because its aligned time went backwards.
@@ -121,6 +124,7 @@ impl Default for Recorder {
         Self {
             supply: Ring::new(HISTORY),
             current: Ring::new(HISTORY),
+            distance: Ring::new(HISTORY),
             reports: Ring::new(HISTORY),
             energy: Energy::default(),
             out_of_order: 0,
@@ -148,12 +152,13 @@ impl Recorder {
                 value,
                 ..
             } if (channel == CH_SUPPLY && unit == Unit::Microvolt)
-                || (channel == CH_CURRENT && unit == Unit::Microamp) =>
+                || (channel == CH_CURRENT && unit == Unit::Microamp)
+                || (channel == CH_DISTANCE && unit == Unit::Micrometre) =>
             {
-                let ring = if unit == Unit::Microvolt {
-                    &mut self.supply
-                } else {
-                    &mut self.current
+                let ring = match unit {
+                    Unit::Microvolt => &mut self.supply,
+                    Unit::Microamp => &mut self.current,
+                    _ => &mut self.distance,
                 };
                 if ring.last().is_some_and(|p| at < p.t_us) {
                     self.out_of_order += 1;
@@ -165,7 +170,9 @@ impl Recorder {
                     value,
                     valid,
                 });
-                self.power_point();
+                if unit != Unit::Micrometre {
+                    self.power_point();
+                }
             }
             Message::Report { received, .. } => {
                 if self.reports.last().is_some_and(|r| at <= r.t_us) {
@@ -326,6 +333,17 @@ mod tests {
         };
         rec.ingest(&data(0, distance));
         assert!(rec.current.is_empty());
+        assert!(rec.distance.is_empty(), "distance belongs on channel 2");
+        let on_two = Message::Sample {
+            channel: 2,
+            unit: Unit::Micrometre,
+            quality: Quality::OutOfRange,
+            calibration: Calibration::Uncalibrated,
+            value: 0,
+        };
+        rec.ingest(&data(1, on_two));
+        assert_eq!(rec.distance.len(), 1);
+        assert!(!rec.distance.last().unwrap().valid);
         rec.ingest(&data(0, sample(0, 3_300_000, Quality::Valid)));
         assert_eq!(rec.supply.len(), 1);
     }

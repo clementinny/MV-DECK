@@ -123,3 +123,42 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --release -- -D warnings -A linker_messages
           cargo build --locked --release
+
+  package:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Cross toolchain for the NanoPi
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu
+          rustup target add aarch64-unknown-linux-gnu
+      - name: Build for amd64 and arm64
+        run: |
+          for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
+            (cd rust && cargo build --release --locked --target "$target")
+            (cd desktop && cargo build --release --locked --target "$target")
+          done
+      - name: Debian packages
+        run: |
+          desktop/packaging/build-deb.sh amd64 desktop/target/x86_64-unknown-linux-gnu/release rust/target/x86_64-unknown-linux-gnu/release dist
+          desktop/packaging/build-deb.sh arm64 desktop/target/aarch64-unknown-linux-gnu/release rust/target/aarch64-unknown-linux-gnu/release dist
+          dpkg-deb --info dist/mv-deck_*_arm64.deb
+      - name: Install and smoke-test the amd64 package
+        run: |
+          set -o pipefail
+          sudo apt-get install -y ./dist/mv-deck_*_amd64.deb
+          mv-deck --version
+          mv-deck-simstream 13 | mv-deck-linkmon - | tail -n 1 | grep -q 'lost 0 · CRC errors 0 · framing errors 0'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mv-deck-arm64
+          path: dist/mv-deck_*_arm64.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mv-deck-amd64
+          path: dist/mv-deck_*_amd64.deb

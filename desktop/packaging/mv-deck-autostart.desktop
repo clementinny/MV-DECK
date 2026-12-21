@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=MV-DECK ZERO (full screen at login)
+Comment=Start MV-DECK ZERO full screen when the desktop session starts
+Exec=mv-deck --fullscreen
+Icon=mv-deck
+Terminal=false
+X-GNOME-Autostart-enabled=true
