@@ -315,3 +315,12 @@ fn live_view_streams_counts_faults_and_exports_to_replay() {
     h.get_by_label_contains("SIMULATED · simulated-");
     let _ = std::fs::remove_dir_all(&data);
 }
+
+#[test]
+fn encoder_push_from_panel_toggles_coarse_dial() {
+    let mut h = harness();
+    assert!(!h.state().app.coarse);
+    h.key_press(Key::F14);
+    h.run_steps(1);
+    assert!(h.state().app.coarse);
+}

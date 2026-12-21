@@ -59,7 +59,7 @@ Recorded misses are orange crossed squares and shaded bands. Intervals with no r
 | Space or Enter | Play or pause (from the end, replays from the start). In Live: start or stop the stream. |
 | ← → | Step one report |
 | `[` `]`, `,` `.` or mouse wheel over the chart | Dial: scrub one report per detent |
-| C | Dial: ×1 or ×10 reports per detent |
+| C or F14 | Dial: ×1 or ×10 reports per detent. The panel controller sends the encoder push as F14. |
 | N, P | Next or previous miss episode |
 | Home, End | Start, end |
 | ↑ ↓ | Faster, slower (0.25× to 10× capture time) |

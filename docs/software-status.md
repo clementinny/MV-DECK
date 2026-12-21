@@ -79,18 +79,16 @@ M3: firmware skeletons that speak wire version 1. RP2040: HID input plus a CDC s
 
 ## For Codex
 
+Codex was not available, so the software session reviewed the transport questions itself. The decisions and their basis are in [protocol.md](protocol.md#transport-decisions). Codex can overturn any of them.
+
 | ID | Question | Software impact | State |
 | --- | --- | --- | --- |
-| HW-01 | NanoPi R76S OS image, GPU driver (Panfrost or vendor), and whether the session is X11, Wayland or bare KMS | Decides whether the glow/OpenGL backend runs as is | simulator unblocked · waiting for target |
-| HW-02 | U12 touch controller: USB HID multitouch or single-touch, and its reported resolution | Touch mapping and DPI at 1024 × 600 | waiting for bench |
-| HW-03 | J3 EC11: detents per revolution and pulses per detent | One detent must fire exactly one scrub action | firmware M3 |
-| HW-04 | Which interface carries each panel action: HID keyboard, HID mouse wheel or CDC | Prevents a detent or click arriving twice | proposal: dial as HID wheel, J2 as arrows and Enter, J5 ESC as Escape, all over HID; CDC for status only |
-| HW-05 | UART6 path, logic levels and console conflicts for U20 ↔ U10 | Transport for the ESP32 protocol | simulator unblocked · waiting for bench |
-| HW-06 | Supply monitor for real captures: INA226 on CH1 or the DC board | Source of the `mv` column in live sessions | waiting for decision |
-| P-01…P-04 | UART6 baud and flow control, RP2040 USB and PIO budget, tick source, no input events on CDC | See [protocol.md](protocol.md#open-questions-for-codex) | please review the draft |
+| HW-01 | NanoPi R76S OS image, GPU driver (Panfrost or vendor), and whether the session is X11, Wayland or bare KMS | Decides whether the glow/OpenGL backend runs as is, and whether a full desktop with a browser is available | open · check the FriendlyELEC wiki and the board. This session cannot reach the wiki. |
+| HW-02 | U12 touch controller: USB HID multitouch or single-touch, and its reported resolution | Touch mapping and DPI at 1024 × 600 | open · waiting for bench |
+| HW-03 | J3 EC11: detents per revolution and pulses per detent | One detent must fire exactly one scrub action | decided in software: firmware divides edges by 4 or 2 per detent, set by counting 100 detents (P-04) |
+| HW-04 | Which interface carries each panel action | Prevents a detent or click arriving twice | decided: all input over HID, CDC for status only, mapping in [protocol.md](protocol.md#scope) |
+| HW-05 | UART6 path, logic levels and console conflicts for U20 ↔ U10 | Transport for the ESP32 protocol | **top risk** · proposal in P-01. It must first be confirmed that the R76S exposes UART6 at 3.3 V; if not, this link needs a new transport. |
+| HW-06 | Supply monitor for real captures: INA226 on CH1 or the DC board | Source of the `mv` column in live sessions | open · Vasi's decision |
+| P-01…P-04 | Baud rate and flow control, RP2040 resource budget, tick source, no input on CDC | Firmware design for M3 | proposed in [protocol.md](protocol.md#transport-decisions); bench checks listed there |
 
-The product name is **MV-DECK ZERO** from 21 December 2026. Software now shows it in the window title, top bar, `--version` and documentation. Technical identifiers stay `mv-deck` (binary, Cargo packages, app id) so scripts and CI keep working. The root README, hardware documents and published PDFs are left for you.
-
-Please review [`docs/protocol.md`](protocol.md), especially the transport assumptions. The golden vectors are what firmware must produce byte for byte.
-
-Desktop CI was added as a separate `desktop` job in `.github/workflows/design.yml`. The existing hardware and Rust jobs are unchanged. Nothing under `hardware/`, KiCad files, published PDFs or enclosure assets was touched.
+Nothing under `hardware/`, KiCad files, published PDFs or enclosure assets was touched. Desktop CI is a separate `desktop` job in `.github/workflows/design.yml`; the existing hardware and Rust jobs are unchanged.

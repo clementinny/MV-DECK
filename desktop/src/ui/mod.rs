@@ -565,7 +565,7 @@ impl Shell {
 /// knows which keyboard key stands in for which physical control.
 const HANDHELD: &[(&str, &str)] = &[
     ("Touchscreen", "tap or drag the chart and timeline"),
-    ("EC11 dial (J3)", "turn to scrub · press for ×1 / ×10"),
+    ("EC11 dial (J3)", "turn: wheel · press: F14, ×1 / ×10"),
     ("Five-way pad (J2)", "focus and press controls"),
     ("ESC key (J5)", "back or cancel"),
     ("Joystick (J1)", "pointer, after calibration"),

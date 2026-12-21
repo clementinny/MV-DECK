@@ -15,7 +15,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Space", "play / pause"),
     ("← →", "step one report"),
     ("[ ] or wheel", "dial: scrub"),
-    ("C", "dial: coarse / fine"),
+    ("C or F14", "dial: coarse / fine"),
     ("N / P", "next / previous miss"),
     ("Home / End", "start / end"),
     ("↑ ↓", "speed"),
@@ -83,6 +83,8 @@ pub fn keyboard(input: &mut InputState, focused: bool) -> Vec<Action> {
     key(Key::Comma, Action::Scrub(-1), &mut out);
     key(Key::Period, Action::Scrub(1), &mut out);
     key(Key::C, Action::ToggleCoarse, &mut out);
+    // The panel controller sends the EC11 push switch as F14 (protocol P-04).
+    key(Key::F14, Action::ToggleCoarse, &mut out);
     key(Key::N, Action::NextMiss, &mut out);
     key(Key::P, Action::PrevMiss, &mut out);
     key(Key::Home, Action::SeekStart, &mut out);

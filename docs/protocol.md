@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.1, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pins, baud rates and transport paths belong to the hardware notes and are not decided here.
+**Status: draft 0.2, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The reference codec is [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -15,7 +15,20 @@ The host side currently implements framing, the session rules and time alignment
 
 Both links carry the same frames and message types. The protocol is for low-rate control and telemetry, up to a few hundred frames per second. Camera video, SDR samples and raw audio never travel on it.
 
-User input from the panel goes over **HID only**: the dial as a mouse wheel, the five-way pad as arrow keys and Enter, ESC as Escape. The CDC link reports panel status and never repeats an input event, so a single detent or click cannot arrive twice. This split is a proposal for Codex to confirm (HW-04 in [software-status.md](software-status.md)).
+User input from the panel goes over **HID only**. The CDC link reports panel status and never repeats an input event, so a single detent or click cannot arrive twice. The RP2040 enumerates as a composite device: HID keyboard, HID mouse and CDC.
+
+| Control | HID report | App action |
+| --- | --- | --- |
+| J1 joystick | mouse X/Y, after dead zone and calibration | pointer |
+| J1 push | mouse left button | click |
+| J2 up/down/left/right/OK | keyboard arrows and Enter | focus and press, or step and play |
+| J3 EC11 turn | mouse wheel, one notch per detent | scrub one report |
+| J3 EC11 push | keyboard F14 | ×1 / ×10 dial |
+| J4 left/right | mouse buttons 1 and 2 | click |
+| J5 ESC | keyboard Escape | back |
+| J5 FN | keyboard F13 | reserved, no action yet |
+
+The firmware sends an all-keys-up and no-buttons report when the MCP23017 stops answering, before USB suspend and on any watchdog reset, so a key is never left held.
 
 ## Framing
 
@@ -112,17 +125,20 @@ The same tests also cover:
 - reboot with a new boot id;
 - stale-link timing.
 
-## Open questions for Codex
+## Transport decisions
 
-| ID | Question |
-| --- | --- |
-| P-01 | UART6 baud rate and whether hardware flow control is wired. 921 600 baud is proposed if the path is clean; frames are small at any rate. |
-| P-02 | Whether the RP2040 can sustain HID plus CDC with I²S, IR and GPS receive in PIO without starving USB. |
-| P-03 | Tick source on each controller: a 1 MHz free-running timer on both is assumed. |
-| P-04 | Confirm that no input event is ever sent on CDC (see HW-04). |
+These were reviewed in the software session from the P03 pin map, the design notes and the controller datasheets, because Codex was not available. Each one still needs the bench check in the last column. Codex can overturn any of them.
+
+| ID | Decision | Basis | Still to verify on the bench |
+| --- | --- | --- | --- |
+| P-01 | ESP32 link: UART2 routed to IO16 (TX) and IO17 (RX), 8N1, **no hardware flow control**. Bring-up at **115 200 baud**, then **921 600 baud** once the error counters stay at zero for ten minutes. | The P03 pin map has TX and RX only, no RTS or CTS. IO16 and IO17 are free on the WROOM-32U (they are taken by PSRAM only on WROVER modules) and are not strapping pins. The ESP32 boot log goes to UART0, not to this link. A SAMPLE frame is 20 bytes on the wire, so 115 200 baud carries about 570 frames per second and 921 600 baud about 4 600. Loss is detected by sequence and CRC, so occasional overruns are visible, not silent. | That the R76S actually exposes UART6 on a header, its voltage (3.3 V is assumed on both sides), and that Linux does not run a console on it. **If the R76S has no usable UART, this link needs a new transport.** All four hub ports are already allocated. |
+| P-02 | RP2040 resource plan. Hardware UART0 on GP0/1 for RS232 and UART1 on GP4/5 for RS485. **PIO0:** I²S clock and amplifier output, I²S microphone input, IR receive. **PIO1:** GPS receive on GP14, RFID receive on GP15. **GPIO interrupts** for the EC11 on GP12/13, not PIO. Hardware PWM slice 6B on GP29 for the 38 kHz IR carrier. ADC for the joystick on GP26/27. USB uses the native controller with TinyUSB, not PIO. | GP14 and GP15 are not UART receive pins on the RP2040, so they need PIO. Each PIO block has four state machines and 32 instruction words. The common PIO quadrature program must load at address 0 and takes most of a block's instruction memory, so the slow mechanical encoder is better on interrupts. That leaves five of eight state machines used and room to spare. | A ten-minute run with audio, IR, GPS, RFID, RS232/RS485 and USB HID + CDC together, logging dropped frames and USB resets (the shared-interfaces test in [design.md](design.md#validation-plan)). Whether GP29 is reachable on the RP2040-Zero board in hand. |
+| P-03 | Both controllers count ticks at **1 MHz**: `time_us_32()` on the RP2040 and the low 32 bits of `esp_timer_get_time()` on the ESP32. HELLO reports `tick_hz = 1 000 000`. | Both SDKs provide a free-running 64-bit microsecond timer from boot. The low 32 bits wrap every 71.6 minutes, which the session rules handle. | None for the format. Crystal drift is measured when the first real capture is aligned. |
+| P-04 | **No input events on CDC.** The panel's inputs use the HID mapping in the table under *Scope*. | A detent or click must arrive exactly once. Linux treats HID input natively, so it also works outside MV-DECK ZERO. | The EC11 type: 20 detents with 20 pulses, or 30 detents with 15 pulses. The firmware divides quadrature edges by 4 or 2 per detent, set after counting 100 known detents. |
 
 ## Change log
 
 | Version | Date | Change |
 | --- | --- | --- |
 | draft 0.1, wire 1 | 21 Dec 2026 | First draft with reference codec, session rules, simulator and golden vectors. |
+| draft 0.2, wire 1 | 21 Dec 2026 | Transport decisions P-01 to P-04 and the panel HID mapping. No change on the wire. |
