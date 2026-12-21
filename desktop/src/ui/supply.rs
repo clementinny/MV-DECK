@@ -492,7 +492,8 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         )
     } else {
         (
-            tr("Simulated supply. Its limits are the simulator's, not the supply board's, which are not specified yet.").into(),
+            tr("Simulated supply. Its limits are the simulator's, not those of the MVZ-PSU board.")
+                .into(),
             FAINT,
         )
     };

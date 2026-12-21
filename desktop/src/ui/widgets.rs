@@ -2,8 +2,7 @@
 use crate::i18n::t as tr;
 use crate::theme::{self, *};
 use egui::{
-    pos2, vec2, Align2, Color32, CornerRadius, Rect, Response, RichText, Sense, Shape, Stroke,
-    StrokeKind, Ui, Vec2,
+    pos2, vec2, Align2, Color32, Rect, Response, Sense, Shape, Stroke, StrokeKind, Ui, Vec2,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -20,11 +19,16 @@ pub fn button(ui: &mut Ui, text: &str, tone: Tone, size: Vec2) -> Response {
 
 /// A touch-sized button with a smaller label, for narrow steppers.
 pub fn button_text(ui: &mut Ui, text: &str, font: f32, tone: Tone, size: Vec2) -> Response {
-    let (fill, color) = match tone {
-        Tone::Primary => (MINT, BG),
-        Tone::Normal => (CARD_HI, TEXT),
-        Tone::Quiet => (Color32::TRANSPARENT, MUTED),
+    let (rect, r) = ui.allocate_exact_size(size, Sense::click());
+    let enabled = ui.is_enabled();
+    let label = text.to_owned();
+    r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, enabled, label.clone()));
+    let color = match tone {
+        Tone::Primary => BG,
+        Tone::Normal => TEXT,
+        Tone::Quiet => MUTED,
     };
+    paint_button(ui, rect, &r, tone);
     // Longer translations shrink the label rather than the layout.
     let mut font = font;
     while font > 11.0
@@ -37,19 +41,58 @@ pub fn button_text(ui: &mut Ui, text: &str, font: f32, tone: Tone, size: Vec2) -
     {
         font -= 0.5;
     }
-    let b = egui::Button::new(RichText::new(text).font(strong(font)).color(color))
-        .wrap_mode(egui::TextWrapMode::Extend)
-        .fill(fill)
-        .stroke(if tone == Tone::Primary {
-            Stroke::NONE
-        } else {
-            Stroke::new(1.0, BORDER)
-        })
-        .corner_radius(RADIUS)
-        .min_size(size);
-    let r = ui.add_sized(size, b);
+    let color = if enabled {
+        color
+    } else {
+        color.gamma_multiply(0.45)
+    };
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        text,
+        strong(font),
+        color,
+    );
     focus_ring(ui, &r);
     r
+}
+
+/// The chamfered neon body shared by every button.
+fn paint_button(ui: &Ui, rect: Rect, r: &Response, tone: Tone) {
+    let enabled = ui.is_enabled();
+    let down = r.is_pointer_button_down_on();
+    let hover = r.hovered() && enabled;
+    let cut = (rect.height() / 4.0).min(10.0);
+    let p = ui.painter();
+    match tone {
+        Tone::Primary => {
+            let fill = if !enabled {
+                MINT.gamma_multiply(0.35)
+            } else if down {
+                MINT.gamma_multiply(0.75)
+            } else {
+                MINT
+            };
+            super::neon::frame(p, rect, cut, fill, MINT, if hover { 0.9 } else { 0.4 });
+        }
+        Tone::Normal => {
+            let fill = if down { TEAL } else { CARD_HI };
+            let edge = if hover { MINT } else { BORDER };
+            super::neon::frame(p, rect, cut, fill, edge, if hover { 0.6 } else { 0.0 });
+        }
+        Tone::Quiet => {
+            if hover || down {
+                super::neon::frame(
+                    p,
+                    rect,
+                    cut,
+                    if down { TEAL } else { Color32::TRANSPARENT },
+                    BORDER,
+                    0.0,
+                );
+            }
+        }
+    }
 }
 
 /// Vector icons, so controls never depend on a font having a glyph.
@@ -134,29 +177,12 @@ pub fn icon_button(
     let (rect, r) = ui.allocate_exact_size(size, Sense::click());
     let label = label.to_owned();
     r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
-    let (fill, color) = match tone {
-        Tone::Primary => (MINT, BG),
-        Tone::Normal => (CARD_HI, TEXT),
-        Tone::Quiet => (Color32::TRANSPARENT, MUTED),
+    let color = match tone {
+        Tone::Primary => BG,
+        Tone::Normal => TEXT,
+        Tone::Quiet => MUTED,
     };
-    let fill = if r.is_pointer_button_down_on() {
-        if tone == Tone::Primary {
-            MINT.gamma_multiply(0.8)
-        } else {
-            TEAL
-        }
-    } else if r.hovered() && tone != Tone::Primary {
-        Color32::from_rgb(0x1a, 0x3a, 0x41)
-    } else {
-        fill
-    };
-    let stroke = if tone == Tone::Primary {
-        Stroke::NONE
-    } else {
-        Stroke::new(1.0, BORDER)
-    };
-    ui.painter()
-        .rect(rect, RADIUS, fill, stroke, StrokeKind::Inside);
+    paint_button(ui, rect, &r, tone);
     match text {
         None => paint_icon(ui, icon, rect.center(), color),
         Some(t) => {
@@ -179,6 +205,12 @@ pub fn icon_button(
 
 /// A selectable tab or toggle.
 pub fn toggle(ui: &mut Ui, text: &str, on: bool, size: Vec2) -> Response {
+    let (rect, r) = ui.allocate_exact_size(size, Sense::click());
+    let enabled = ui.is_enabled();
+    let label = text.to_owned();
+    r.widget_info(move || {
+        egui::WidgetInfo::selected(egui::Role::Button, enabled, on, label.clone())
+    });
     let mut font = 15.0;
     while font > 11.0
         && ui
@@ -190,53 +222,55 @@ pub fn toggle(ui: &mut Ui, text: &str, on: bool, size: Vec2) -> Response {
     {
         font -= 0.5;
     }
-    let b = egui::Button::new(RichText::new(text).font(strong(font)).color(if on {
-        TEXT
-    } else {
-        MUTED
-    }))
-    .fill(if on { CARD_HI } else { Color32::TRANSPARENT })
-    .stroke(if on {
-        Stroke::new(1.0, BORDER)
-    } else {
-        Stroke::NONE
-    })
-    .corner_radius(RADIUS)
-    .min_size(size);
-    let r = ui.add_sized(size, b);
+    let hover = r.hovered() && enabled;
+    let cut = (rect.height() / 4.0).min(10.0);
     if on {
-        let y = r.rect.bottom() - 3.0;
+        super::neon::frame(ui.painter(), rect, cut, CARD_HI, MINT, 0.35);
+        let y = rect.bottom() - 4.0;
         ui.painter().line_segment(
-            [
-                pos2(r.rect.left() + 14.0, y),
-                pos2(r.rect.right() - 14.0, y),
-            ],
+            [pos2(rect.left() + 14.0, y), pos2(rect.right() - 14.0, y)],
             Stroke::new(2.5, MINT),
         );
+    } else if hover || r.is_pointer_button_down_on() {
+        super::neon::frame(ui.painter(), rect, cut, Color32::TRANSPARENT, BORDER, 0.0);
     }
+    let color = if on { TEXT } else { MUTED };
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        text,
+        strong(font),
+        if enabled {
+            color
+        } else {
+            color.gamma_multiply(0.45)
+        },
+    );
     focus_ring(ui, &r);
     r
 }
 
 pub fn focus_ring(ui: &Ui, r: &Response) {
     if r.has_focus() {
-        ui.painter().rect_stroke(
-            r.rect.expand(3.0),
-            CornerRadius::same(RADIUS + 3),
-            Stroke::new(2.0, AMBER),
-            StrokeKind::Outside,
-        );
+        let rect = r.rect.expand(3.0);
+        ui.painter().add(egui::epaint::PathShape::closed_line(
+            super::neon::chamfer(rect, (rect.height() / 4.0).min(12.0)),
+            egui::epaint::PathStroke::new(2.0, AMBER),
+        ));
     }
 }
 
 /// Paint a card background and return its inner rect.
 pub fn card(ui: &Ui, rect: Rect) -> Rect {
-    ui.painter().rect(
-        rect,
-        RADIUS,
-        CARD,
-        Stroke::new(1.0, BORDER),
-        StrokeKind::Inside,
+    let p = ui.painter();
+    super::neon::frame(p, rect, CUT, CARD, BORDER, 0.0);
+    // A bright tick along the cut corner.
+    p.line_segment(
+        [
+            pos2(rect.left(), rect.top() + CUT),
+            pos2(rect.left() + CUT, rect.top()),
+        ],
+        Stroke::new(2.0, MINT.gamma_multiply(0.8)),
     );
     rect.shrink2(vec2(16.0, 14.0))
 }
@@ -261,18 +295,24 @@ pub fn chip(
         strong(12.0),
         if filled { BG } else { color },
     );
-    let size = galley.size() + vec2(20.0, 10.0);
+    let size = galley.size() + vec2(22.0, 10.0);
     let rect = anchor.anchor_size(pos, size);
+    let k = 5.0;
+    let pts = vec![
+        pos2(rect.left() + k, rect.top()),
+        rect.right_top(),
+        pos2(rect.right() - k, rect.bottom()),
+        rect.left_bottom(),
+    ];
     if filled {
-        ui.painter().rect_filled(rect, 99, color);
+        ui.painter()
+            .add(Shape::convex_polygon(pts, color, Stroke::NONE));
     } else {
-        ui.painter().rect(
-            rect,
-            99,
+        ui.painter().add(Shape::convex_polygon(
+            pts,
             color.gamma_multiply(0.12),
-            Stroke::new(1.0, color.gamma_multiply(0.7)),
-            StrokeKind::Inside,
-        );
+            Stroke::new(1.0, color.gamma_multiply(0.75)),
+        ));
     }
     ui.painter()
         .galley(rect.center() - galley.size() / 2.0, galley, color);

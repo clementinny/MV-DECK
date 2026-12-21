@@ -39,7 +39,15 @@ fn tile_title(v: View) -> &'static str {
     }
 }
 
-pub fn show(ui: &mut Ui, area: Rect, app: &App, status: &[TileStatus]) -> Vec<Action> {
+/// `enter` is the time in seconds since the launcher appeared, when motion
+/// is on: tiles slide in one after another.
+pub fn show(
+    ui: &mut Ui,
+    area: Rect,
+    app: &App,
+    status: &[TileStatus],
+    enter: Option<f32>,
+) -> Vec<Action> {
     let mut out = Vec::new();
     eyebrow(
         ui,
@@ -61,8 +69,11 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, status: &[TileStatus]) -> Vec<Ac
     let h = (grid.height() - gap * (rows as f32 - 1.0)) / rows as f32;
     for (i, v) in TILES.iter().enumerate() {
         let (c, r) = (i % TILE_COLUMNS, i / TILE_COLUMNS);
+        let lift = enter.map_or(0.0, |t| {
+            (1.0 - super::neon::ease((t - i as f32 * 0.035) / 0.35)) * 18.0
+        });
         let rect = Rect::from_min_size(
-            grid.min + vec2(c as f32 * (w + gap), r as f32 * (h + gap)),
+            grid.min + vec2(c as f32 * (w + gap), r as f32 * (h + gap) + lift),
             vec2(w, h),
         );
         let resp = ui.interact(
@@ -81,20 +92,35 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, status: &[TileStatus]) -> Vec<Ac
         } else {
             CARD
         };
-        p.rect(
-            rect,
-            RADIUS,
-            fill,
-            Stroke::new(
-                if selected { 2.0 } else { 1.0 },
-                if selected { MINT } else { BORDER },
-            ),
-            StrokeKind::Inside,
+        let (edge, glow) = if selected {
+            (MINT, 1.0)
+        } else if resp.hovered() {
+            (VIOLET, 0.5)
+        } else {
+            (BORDER, 0.0)
+        };
+        super::neon::frame(p, rect, 16.0, fill, edge, glow);
+        if selected {
+            super::neon::brackets(p, rect.expand(5.0), 14.0, MAGENTA);
+        }
+        p.text(
+            rect.right_top() + vec2(-12.0, 10.0),
+            Align2::RIGHT_TOP,
+            format!("{:02}", i + 1),
+            egui::FontId::monospace(11.0),
+            if selected { MINT } else { FAINT },
         );
         widgets::focus_ring(ui, &resp);
         let inner = rect.shrink(16.0);
         let icon = Rect::from_min_size(inner.min, vec2(48.0, 48.0));
-        ui.painter().rect_filled(icon, RADIUS, BG);
+        super::neon::frame(
+            ui.painter(),
+            icon,
+            8.0,
+            BG,
+            if selected { MINT } else { BORDER },
+            0.0,
+        );
         app_icon(ui, *v, icon.center(), if selected { MINT } else { TEXT });
         ui.painter().text(
             pos2(inner.left(), icon.bottom() + 14.0),

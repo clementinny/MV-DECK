@@ -543,6 +543,8 @@ pub enum SettingsCommand {
     /// Create or remove the per-user autostart entry.
     Autostart(bool),
     Language(crate::i18n::Lang),
+    /// Turn the backdrop sweep and entrance animations on or off.
+    Motion(bool),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

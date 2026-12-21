@@ -12,6 +12,10 @@ The Replay application opens on a **synthetic** capture, always labelled DEMO, i
 
 <sub>Real screenshots of the running app at 1024 × 600, rendered by Mesa llvmpipe under Xvfb. The data is the bundled synthetic sample.</sub>
 
+## Look
+
+A neon instrument look: near-black blue glass panels with cut corners and a soft glow, a faint grid with scanlines behind every screen, aqua for good and received, electric blue for current, warm yellow for simulated data and attention, pink-red for misses and alarms, magenta and violet as accents. Selected launcher tiles get a glowing edge and corner brackets, and tiles slide in when the launcher opens. **Settings → Animations → None** stops the backdrop sweep and the entrance animations to save CPU; the rest of the look stays. All of it is drawn with plain shapes, with no shader or image assets.
+
 ## Run it
 
 From this directory, with a recent stable Rust toolchain:
@@ -54,7 +58,7 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 | Bench tests | The bench checklist B1–B13 from `docs/firmware.md`: what to do, when it passes, and Pass, Fail, Skip or Clear for each. The person decides every verdict. Evidence is shown only from links on a real serial port (controller, firmware, boot id, time open, frames, CRC and framing errors, lost frames, epochs) and is kept with the verdict; simulated and recorded links are left out and counted. Verdicts survive a restart in `bench.conf`; **Save report** writes a Markdown report with the `mv-deck-doctor` checks to `bench/` in the captures folder. Up, down and the dial move through the list. |
 | Settings | Gear button or key 6. Supply calibration against a multimeter, shunt resistance for load current, serial speed, captures folder, start view and full screen at login. |
 
-Recorded misses are orange crossed squares and shaded bands. Intervals with no record at all are hatched and labelled *no record*. Shape and text carry the meaning, not colour alone.
+Recorded misses are pink-red crossed squares and shaded bands. Intervals with no record at all are hatched and labelled *no record*. Shape and text carry the meaning, not colour alone.
 
 **Dip detection.** The dip limit is the median supply voltage of the loaded window minus 150 mV. A dip leads a miss episode if it started at or before the first miss and was still below the limit on the record before it. The rule lives in [`rust/analysis.rs`](../rust/analysis.rs) and is not tuned to the demo.
 
@@ -102,7 +106,7 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 **DC supply.** The application assumes nothing about the supply board. Its limits and features are not specified yet (question HW-08 for Codex).
 - **Only what is reported.** A setpoint can be changed only if the controller reports it as writable, along with its minimum, maximum and step. The ± buttons move by 10 and 100 reported steps, and **Apply** sends the value. A refusal (invalid, unsafe, unsupported) or a missing answer is shown under the setting, and the controller's own value stays on screen.
 - **Two presses to switch on.** **Switch output on…** arms the switch for 5 s and shows the setpoint and current limit; **Confirm: switch on** sends it. Switching off is one press. The encoder dial never changes a supply setpoint.
-- **Protection** appears as orange chips for each active flag. **Clear protection** is offered only if the controller allows it.
+- **Protection** appears as pink-red chips for each active flag. **Clear protection** is offered only if the controller allows it.
 - **Simulator.** Its limits (0–15 V in 10 mV, 0–2 A in 1 mA) are illustrative and labelled as the simulator's. Its load switches between 10 Ω and 4 Ω every 8 s, so both constant-voltage and constant-current operation appear. **Trip over-current (simulated)** tests the protection path.
 - **No supply reported:** a controller without one (today's ESP32 firmware) gets an explanation and no controls.
 
