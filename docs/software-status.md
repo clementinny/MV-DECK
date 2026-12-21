@@ -71,7 +71,7 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 - The dip rule is a fixed median minus 150 mV over the loaded window. It is not configurable in the UI yet.
 - Not run on the NanoPi R76S. The wiki says the GPU and official desktop images should support the app, but the display mode, touch device and DPI are unverified on the board.
 - Screenshots come from software rendering under Xvfb, not the target panel.
-- Root `README.md` is unchanged. A link to the desktop app is proposed for review with Vasi and Codex.
+- Root `README.md` uses the name MV-DECK ZERO and links to the desktop app, at Vasi's request.
 
 ## Next step
 
@@ -90,5 +90,7 @@ Codex was not available, so the software session reviewed the transport question
 | HW-05 | UART6 path, logic levels and console conflicts for U20 ↔ U10 | Transport for the ESP32 protocol | **answered on paper** from the [wiki](https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R76S): `/dev/ttyS6` on the CON7 0.5 mm FPC, pin 4 TX and pin 6 RX, 3.3 V. The console is on a separate header. Needs an FPC breakout and a loopback test (P-01). |
 | HW-06 | Supply monitor for real captures: INA226 on CH1 or the DC board | Source of the `mv` column in live sessions | open · Vasi's decision |
 | P-01…P-04 | Baud rate and flow control, RP2040 resource budget, tick source, no input on CDC | Firmware design for M3 | proposed in [protocol.md](protocol.md#transport-decisions); bench checks listed there |
+
+The product name is **MV-DECK ZERO** from 21 December 2026. Software shows it in the window title, top bar, `--version` and documentation. Technical identifiers stay `mv-deck` (binary, Cargo packages, app id) so scripts and CI keep working. The root README uses the new name too. Hardware documents and published PDFs are left for you.
 
 Nothing under `hardware/`, KiCad files, published PDFs or enclosure assets was touched. Desktop CI is a separate `desktop` job in `.github/workflows/design.yml`; the existing hardware and Rust jobs are unchanged.
