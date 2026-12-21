@@ -1,0 +1,186 @@
+//! Bench monitor for a controller link. Reads raw bytes from a serial
+//! device, a capture file or standard input, decodes wire-format frames
+//! and prints one line per frame plus link counters.
+//!
+//! Configure a serial port first, for example:
+//!   stty -F /dev/ttyS6 115200 raw -echo
+//!   linkmon /dev/ttyS6
+#![forbid(unsafe_code)]
+use mv_deck::link::{Event, Session};
+use mv_deck::protocol::{Deframer, Message, Unit};
+use std::fs::File;
+use std::io::{self, Read, Write};
+use std::process::ExitCode;
+use std::time::Instant;
+
+/// One human-readable line for a decoded message.
+fn describe(m: &Message) -> String {
+    match m {
+        Message::Hello {
+            device,
+            firmware,
+            boot_id,
+            tick_hz,
+            capabilities,
+            hw_rev,
+        } => format!(
+            "HELLO {} fw {}.{}.{} hw P{hw_rev:02} boot {boot_id:08x} {tick_hz} Hz caps {capabilities:#x}",
+            device.name(),
+            firmware[0],
+            firmware[1],
+            firmware[2]
+        ),
+        Message::Heartbeat { flags, dropped } => {
+            let state = if flags & 1 != 0 { "DEGRADED" } else { "ok" };
+            format!("HEARTBEAT {state} dropped {dropped}")
+        }
+        Message::Sample {
+            channel,
+            unit,
+            quality,
+            calibration,
+            value,
+        } => {
+            let v = f64::from(*value) / 1e6;
+            let shown = match unit {
+                Unit::Microvolt => format!("{v:.4} V"),
+                Unit::Microamp => format!("{v:.4} A"),
+                Unit::Micrometre => format!("{:.1} mm", v * 1000.0),
+                Unit::MilliCelsius => format!("{:.2} °C", f64::from(*value) / 1000.0),
+                Unit::Other(u) => format!("{value} (unit {u})"),
+            };
+            format!("SAMPLE ch{channel} {shown} {quality:?} {calibration:?}")
+        }
+        Message::Report {
+            link,
+            received,
+            node_seq,
+        } => {
+            let seq = node_seq.map_or("?".to_owned(), |s| s.to_string());
+            let outcome = if *received { "received" } else { "MISSED" };
+            format!("REPORT link{link} {outcome} node seq {seq}")
+        }
+        Message::Request {
+            correlation,
+            command,
+            ..
+        } => format!("REQUEST #{correlation} command {command:#04x}"),
+        Message::Ack { correlation, status } => format!("ACK #{correlation} status {status}"),
+        Message::Log { level, text } => format!("LOG {level} {text}"),
+        Message::Unknown { kind, payload } => {
+            format!("UNKNOWN type {kind:#04x}, {} bytes", payload.len())
+        }
+    }
+}
+
+fn run() -> Result<(), String> {
+    let mut args = std::env::args_os().skip(1);
+    let path = args.next().ok_or("usage: linkmon <device|file|->")?;
+    if args.next().is_some() {
+        return Err("usage: linkmon <device|file|->".into());
+    }
+    let mut input: Box<dyn Read> = if path == "-" {
+        Box::new(io::stdin().lock())
+    } else {
+        Box::new(File::open(&path).map_err(|e| format!("open {}: {e}", path.to_string_lossy()))?)
+    };
+    let start = Instant::now();
+    let (mut deframer, mut session) = (Deframer::default(), Session::default());
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    let mut buf = [0u8; 4096];
+    loop {
+        let n = match input.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(format!("read: {e}")),
+        };
+        let host_us = start.elapsed().as_micros() as u64;
+        let mut lines = Vec::new();
+        deframer.push(&buf[..n], |r| match r {
+            Ok(f) => {
+                let seq = f.seq;
+                session.frame(f, host_us, |e| match e {
+                    Event::Data(t) => lines.push(format!(
+                        "{:>10.3} s  seq {seq:>5}  {}",
+                        t.device_us as f64 / 1e6,
+                        describe(&t.message)
+                    )),
+                    Event::Epoch(ep) => lines.push(format!(
+                        "--- new epoch: {} boot {:08x}",
+                        ep.device.name(),
+                        ep.boot_id
+                    )),
+                    Event::ClockReset => lines.push("--- clock reset without HELLO".into()),
+                });
+            }
+            Err(e) => {
+                lines.push(format!("!!! {e}"));
+                session.error(e);
+            }
+        });
+        for l in lines {
+            writeln!(out, "{l}").map_err(|e| e.to_string())?;
+        }
+        out.flush().map_err(|e| e.to_string())?;
+    }
+    let s = session.stats;
+    writeln!(
+        out,
+        "frames {} · lost {} · CRC errors {} · framing errors {} · out of order {} · unsynced {} · epochs {}",
+        s.frames, s.lost_frames, s.crc_errors, s.framing_errors, s.out_of_order, s.unsynced, s.epochs
+    )
+    .map_err(|e| e.to_string())
+}
+
+fn main() -> ExitCode {
+    if let Err(e) = run() {
+        eprintln!("linkmon: {e}");
+        return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mv_deck::protocol::{Calibration, Device, Quality};
+
+    #[test]
+    fn describes_messages_for_the_bench() {
+        let s = describe(&Message::Sample {
+            channel: 0,
+            unit: Unit::Microvolt,
+            quality: Quality::Valid,
+            calibration: Calibration::Uncalibrated,
+            value: 3_301_250,
+        });
+        assert_eq!(s, "SAMPLE ch0 3.3013 V Valid Uncalibrated");
+        let h = describe(&Message::Hello {
+            device: Device::RadioSensor,
+            hw_rev: 3,
+            firmware: [0, 1, 0],
+            boot_id: 0xDEAD_BEEF,
+            tick_hz: 1_000_000,
+            capabilities: 6,
+        });
+        assert!(
+            h.contains("ESP32") && h.contains("deadbeef") && h.contains("P03"),
+            "{h}"
+        );
+        assert_eq!(
+            describe(&Message::Heartbeat {
+                flags: 1,
+                dropped: 2
+            }),
+            "HEARTBEAT DEGRADED dropped 2"
+        );
+        assert_eq!(
+            describe(&Message::Log {
+                level: 2,
+                text: "MCP23017 not responding".into()
+            }),
+            "LOG 2 MCP23017 not responding"
+        );
+    }
+}

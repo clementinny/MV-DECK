@@ -32,6 +32,12 @@ jobs:
           set -o pipefail
           target/release/fixture 1000000 | target/release/replay - > report.svg
           grep -q '256 of 1000000 samples shown' report.svg
+      - name: Decode a simulated controller stream
+        run: |
+          set -o pipefail
+          target/release/simstream 13 | target/release/linkmon - > link.txt
+          grep -q 'MISSED' link.txt
+          grep -q 'lost 0 · CRC errors 0 · framing errors 0' link.txt
 
   desktop:
     runs-on: ubuntu-latest
@@ -46,3 +52,68 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo build --release --locked
+
+  protocol:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: protocol
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup target add thumbv6m-none-eabi
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - name: Build without std for the RP2040 target
+        run: cargo build --locked --target thumbv6m-none-eabi
+
+  firmware-rp2040:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup target add thumbv6m-none-eabi
+      - name: Panel logic tests
+        working-directory: firmware/panel-logic
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Panel firmware
+        working-directory: firmware/panel-rp2040
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --release -- -D warnings
+          cargo build --locked --release
+      - name: UF2 image
+        run: python3 tools/uf2.py firmware/panel-rp2040/target/thumbv6m-none-eabi/release/mv-deck-panel mv-deck-panel.uf2
+
+  firmware-esp32:
+    runs-on: ubuntu-latest
+    env:
+      ESP_RUST: "1.100.0.0"
+      ESP_GCC: "esp-16.2.0_20261109"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install the Xtensa Rust toolchain and linker
+        run: |
+          set -euo pipefail
+          base=https://github.com/esp-rs/rust-build/releases/download/v$ESP_RUST
+          curl -sSfL "$base/rust-$ESP_RUST-x86_64-unknown-linux-gnu.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          curl -sSfL "$base/rust-src-$ESP_RUST.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          for d in "$RUNNER_TEMP"/rust-nightly-x86_64-unknown-linux-gnu "$RUNNER_TEMP"/rust-src-nightly; do
+            bash "$d/install.sh" --destdir="$HOME/.rustup/toolchains/esp" --prefix="" --without=rust-docs-json-preview,rust-docs
+          done
+          curl -sSfL "https://github.com/espressif/crosstool-NG/releases/download/$ESP_GCC/xtensa-esp-elf-${ESP_GCC#esp-}-x86_64-linux-gnu.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xtensa-esp-elf/bin" >> "$GITHUB_PATH"
+      - name: Sensor firmware
+        working-directory: firmware/sensor-esp32
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --release -- -D warnings -A linker_messages
+          cargo build --locked --release

@@ -24,3 +24,11 @@ path = "runtime.rs"
 [[bin]]
 name = "fixture"
 path = "fixture.rs"
+
+[[bin]]
+name = "linkmon"
+path = "linkmon.rs"
+
+[[bin]]
+name = "simstream"
+path = "simstream.rs"

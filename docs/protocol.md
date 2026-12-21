@@ -1,10 +1,10 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.3, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.4, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
-The reference codec is [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
+The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
-The host side currently implements framing, the session rules and time alignment, and the desktop app runs them against the simulator. REQUEST and ACK are specified but the host does not send requests yet. No firmware implements the protocol yet.
+The host side implements framing, the session rules and time alignment, and the desktop app runs them against the simulator. Both firmware skeletons ([firmware.md](firmware.md)) send HELLO, HEARTBEAT and LOG and answer PING and GET_HELLO; neither has run on hardware yet. The host does not send requests yet.
 
 ## Scope
 
@@ -69,7 +69,11 @@ A receiver counts and ignores unknown types, so new types can be added without a
 
 **Calibration:** 0 uncalibrated, 1 factory, 2 user, 3 synthetic. The user interface shows this state next to every measurement.
 
-**Capabilities:** a bit field reserved for the capability registry. Bit assignments will be defined together with the firmware skeletons in M3.
+**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames. The panel sends 0x3; the radio and sensor controller sends 0x6.
+
+**HEARTBEAT flags:** bit 0 DEGRADED, meaning a peripheral the controller needs is not responding. A LOG frame names it when the condition starts.
+
+**LOG levels:** 1 info, 2 warning, 3 error.
 
 **REPORT** stands for one expected report opportunity on a radio link. The controller decides when one was due, for example when a node's period elapsed. `outcome 0` is an **explicit radio miss**. It is not the same as a frame lost on the serial link, which shows up as a sequence gap.
 
@@ -143,3 +147,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.1, wire 1 | 21 Dec 2026 | First draft with reference codec, session rules, simulator and golden vectors. |
 | draft 0.2, wire 1 | 21 Dec 2026 | Transport decisions P-01 to P-04 and the panel HID mapping. No change on the wire. |
 | draft 0.3, wire 1 | 21 Dec 2026 | P-01 confirmed against the R76S wiki: UART6 on CON7 pins 4 and 6, `/dev/ttyS6`. Corrected the ESP32 direction to IO16 RX and IO17 TX, which matches the P03 nets. |
+| draft 0.4, wire 1 | 21 Dec 2026 | Capability bits, the DEGRADED heartbeat flag and log levels. The codec moved to the shared `no_std` crate. No change on the wire. |

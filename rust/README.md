@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Rust tools
 
-Three small binaries share one Cargo package with the `mv_deck` library. All use the standard library and forbid unsafe code. The library ([`lib.rs`](lib.rs)) holds the streaming CSV reader, the 256-record window, whole-file statistics, timing analysis, and the [controller protocol](../docs/protocol.md) codec with its link session, simulator and recorder. The [desktop replay app](../desktop/) reuses it. Run these commands from this directory with a recent stable Rust toolchain. The examples below use a POSIX shell.
+Five small binaries share one Cargo package with the `mv_deck` library. All forbid unsafe code and depend only on the standard library and the in-repository [wire-format crate](../protocol/). The library ([`lib.rs`](lib.rs)) holds the streaming CSV reader, the 256-record window, whole-file statistics, timing analysis, and the [controller protocol](../docs/protocol.md) codec with its link session, simulator and recorder. The [desktop replay app](../desktop/) reuses it. Run these commands from this directory with a recent stable Rust toolchain. The examples below use a POSIX shell.
 
 ## Replay a capture
 
@@ -68,6 +68,18 @@ cargo run --quiet --bin runtime -- 26.64 0.85 5:1:0.90 3.3:0.5:0.85
 The first two numbers are nominal watt-hours and the usable fraction. Each additional argument gives volts, average amps and conversion efficiency for one independent output rail, separated by colons. Sum the input watts for each rail and divide usable watt-hours by that total.
 
 The illustrative inputs above deliver 6.65 W and draw about 7.50 W, for an estimated 3.02 hours. Actual loads and regulator efficiencies remain unmeasured. Count downstream devices once. See [power planning](../docs/power.md) for the measurement procedure.
+
+## Watch a controller link
+
+`linkmon` decodes the [controller protocol](../docs/protocol.md) from a serial device, a file or standard input and prints one line per frame with the link counters. `simstream` writes the simulated controller's bytes, so the pair works without hardware:
+
+```sh
+cargo build --release
+target/release/simstream 15 | target/release/linkmon -
+stty -F /dev/ttyS6 115200 raw -echo && target/release/linkmon /dev/ttyS6
+```
+
+See [firmware.md](../docs/firmware.md) for the bench checklist.
 
 ## Verify the tools
 
