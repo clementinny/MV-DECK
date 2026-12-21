@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/cover.png" width="100%" alt="MV-DECK. A handheld lab for connected devices. Concept render with a touchscreen, navigation pad, joystick and tuning dial.">
+<img src="docs/cover.png" width="100%" alt="MV-DECK ZERO. A handheld lab for connected devices. Concept render with a touchscreen, navigation pad, joystick and tuning dial.">
 
-[**See a fault**](#four-missing-messages)　 · 　[**Run the Rust demo**](rust/)　 · 　[**Explore the hardware**](docs/design.md)　 · 　[**View the design checks**](https://github.com/clementinny/MV-DECK/actions/workflows/design.yml)
+[**See a fault**](#four-missing-messages)　 · 　[**Open the desktop app**](desktop/)　 · 　[**Run the Rust demo**](rust/)　 · 　[**Explore the hardware**](docs/design.md)　 · 　[**View the design checks**](https://github.com/clementinny/MV-DECK/actions/workflows/design.yml)
 
 </div>
 
@@ -10,10 +10,10 @@
 
 A wireless sensor misses four updates, then starts working again. By the time you open a laptop, the fault is gone.
 
-I'm building **MV-DECK** to capture those few seconds in the field. The idea is to hold one device, turn a dial to rewind, and see what happened to power, radio activity and device messages at the same moment.
+I'm building **MV-DECK ZERO** to capture those few seconds in the field. The idea is to hold one device, turn a dial to rewind, and see what happened to power, radio activity and device messages at the same moment.
 
-**Available today** · Offline Rust tools, a reproducible demo and two KiCad signal diagrams.<br>
-**In development** · The handheld, live capture and the Linux touchscreen interface.
+**Available today** · A desktop replay app, offline Rust tools, a reproducible demo and two KiCad signal diagrams.<br>
+**In development** · The handheld, live capture from real hardware and the on-device build of the interface.
 
 ## Four missing messages
 
@@ -31,6 +31,8 @@ cargo run --quiet --locked --offline > report.svg
 ```
 
 [Sample data](rust/demo.csv) · [Use your own capture](rust/#replay-a-capture) · [How the graph is drawn](rust/plot.rs)
+
+The same capture opens in the [desktop app](desktop/), sized for the handheld's 1024 × 600 screen. You can scrub to any report, step between misses and compare the window with the whole file.
 
 ## What I want to carry into the field
 
@@ -71,4 +73,4 @@ One design decision freed **eight GPIOs**. Ten button contacts moved to a two-wi
 
 ---
 
-**Vasile Miron** · MV-DECK · Hardware revision P03 · Independent engineering project
+**Vasile Miron** · MV-DECK ZERO · Hardware revision P03 · Independent engineering project
