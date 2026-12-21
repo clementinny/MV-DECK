@@ -95,7 +95,7 @@ It checks the system, the display session, the GPU, memory, temperature, `dialou
 3. Run `mv-deck-doctor` again: it should report `1209:0001 MV-DECK panel controller` and `/dev/ttyACM0 opens`.
 4. In MV-DECK ZERO: **Sources → Refresh → Connect** on `/dev/ttyACM0`. In Live, **LINK** should show HELLO and HEARTBEAT frames rising, with zero CRC errors.
 
-This is bench check B1 in [firmware.md](firmware.md#bench-checklist). Checks B2–B5 (keys, expander unplug, dial, joystick) follow once the panel is wired. **Send:** the doctor output and a photo of the LINK card.
+This is bench check B1 in [firmware.md](firmware.md#bench-checklist); open **Bench tests** in the app to record it as you go, and **Save report** at the end of each session. Checks B2–B5 (keys, expander unplug, dial, joystick) follow once the panel is wired. **Send:** the doctor output and a photo of the LINK card.
 
 ## 8. UART6 loopback, before connecting the ESP32
 
@@ -171,6 +171,8 @@ At 1024 × 600 the LXQt panel and other applications are small for touch. In **P
 | What | Where |
 | --- | --- |
 | Settings | `~/.config/mv-deck/settings.conf` |
+| Bench checklist verdicts | `~/.config/mv-deck/bench.conf` |
+| Bench reports | `~/.local/share/mv-deck/captures/bench/bench-<unix time>.md`, or `bench/` in the folder chosen in Settings |
 | Session logs (raw bytes and receive times) | `~/.local/share/mv-deck/captures/sessions/`, or the folder chosen in Settings |
 | Saved CSV captures | the session folder they were recorded in |
 | Reports | `~/.local/share/mv-deck/captures/reports/` |

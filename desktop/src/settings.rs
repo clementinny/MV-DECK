@@ -44,7 +44,7 @@ pub fn default_path() -> Option<PathBuf> {
     config_root().map(|d| d.join("mv-deck").join("settings.conf"))
 }
 
-fn config_root() -> Option<PathBuf> {
+pub fn config_root() -> Option<PathBuf> {
     let env = |k: &str| {
         std::env::var_os(k)
             .filter(|v| !v.is_empty())

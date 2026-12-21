@@ -4,6 +4,7 @@
 //! handheld display. Works offline with no hardware attached.
 #![forbid(unsafe_code)]
 
+mod bench;
 mod browser;
 pub mod i18n;
 mod i18n_ro;
@@ -29,7 +30,8 @@ Opens the bundled synthetic demo, or the given capture.
   --fullscreen   start full screen (Esc on the dashboard or F11 leaves it)
   --size WxH     window size in logical pixels, default 1024x600
   --view NAME    first view: home, dashboard, replay, compare, power, supply,
-                 sensors, generator, spectrum, diagnostics, sources or settings
+                 sensors, generator, spectrum, diagnostics, bench, sources or
+                 settings
                  (default: the start view chosen in Settings, normally home)
   --simulate     start the simulated controller stream and open Live
   --compare FILE open Compare with this capture as B
@@ -152,6 +154,9 @@ fn main() -> ExitCode {
         Box::new(move |cc| {
             let mut shell = ui::Shell::new(&cc.egui_ctx, path, fullscreen);
             shell.use_settings_file(settings::default_path(), settings::autostart_path());
+            if let Some(file) = bench::Bench::default_file() {
+                shell.bench = bench::Bench::open(file);
+            }
             let view = view.unwrap_or(shell.prefs.settings.start_view);
             shell.app.apply(model::Action::Show(view));
             if let Some(file) = compare {
