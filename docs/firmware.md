@@ -101,7 +101,7 @@ target/release/simstream 15 | target/release/linkmon -   # no hardware
 
 ## Bench checklist
 
-Record the board revision, firmware commit and date with each result. None of these has been done yet.
+Record the board revision, firmware commit and date with each result. None of these has been done yet. The desktop app's **Bench tests** application walks through the same list, keeps each verdict with the link counters of that moment, and saves a report to send back.
 
 | # | Check | Pass when |
 | --- | --- | --- |
@@ -113,5 +113,5 @@ Record the board revision, firmware commit and date with each result. None of th
 | B6 | R76S UART6 loopback | CON7 pins 4 and 6 joined: bytes written to `/dev/ttyS6` read back unchanged. |
 | B7 | ESP32 link | `linkmon /dev/ttyS6` shows HELLO, a HEARTBEAT every 0.5 s, and zero CRC and framing errors over 10 minutes. Then repeat at 921 600 baud. |
 | B8 | Sensor identity and calibration | LOG lines report the INA226 identified and the VL53L0X initialised. The channel 0 voltage agrees with a multimeter within the INA226 bus accuracy before any correction. With a known load and the shunt value entered in Settings, the current agrees with a meter in series; record both errors. Then apply the one-point supply correction and check a second voltage. |
-| B10 | Distance | Matte target at 100, 300, 500 and 1000 mm, 20 readings each, with and without the enclosure mask: record the valid count and the median error. |
 | B9 | Reboot | Resetting either controller produces a new epoch in `linkmon` and no stuck keys. |
+| B10 | Distance | Matte target at 100, 300, 500 and 1000 mm, 20 readings each, with and without the enclosure mask: record the valid count and the median error. |

@@ -1,0 +1,502 @@
+//! The bench checklist from docs/firmware.md, B1 to B10, as a guided list.
+//!
+//! The person decides every verdict. The app only shows evidence it has
+//! counted itself, and only from links opened on a real serial port: a
+//! simulated or recorded link is never evidence. When a verdict is set, the
+//! evidence of that moment is kept with it, and both go into the report.
+use crate::live::Live;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Verdict {
+    #[default]
+    Untested,
+    Pass,
+    Fail,
+    Skipped,
+}
+
+impl Verdict {
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Untested => "untested",
+            Self::Pass => "pass",
+            Self::Fail => "fail",
+            Self::Skipped => "skipped",
+        }
+    }
+
+    fn from_key(k: &str) -> Option<Self> {
+        [Self::Untested, Self::Pass, Self::Fail, Self::Skipped]
+            .into_iter()
+            .find(|v| v.key() == k)
+    }
+}
+
+/// Which links can back a check with evidence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Evidence {
+    /// Nothing the app can count: keys, dial, joystick, distances by hand.
+    None,
+    /// Links whose HELLO names the panel controller.
+    Panel,
+    /// Links whose HELLO names the radio and sensor controller.
+    Sensor,
+    /// Every hardware link.
+    AnyController,
+    /// The computer's own serial port checks.
+    Ports,
+}
+
+pub struct Check {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub steps: &'static str,
+    pub pass: &'static str,
+    pub evidence: Evidence,
+}
+
+pub const CHECKS: [Check; 10] = [
+    Check {
+        id: "B1",
+        title: "RP2040 enumerates on Linux",
+        steps: "Plug the panel RP2040 into a USB port. Run lsusb, then add its /dev/ttyACM port in Sources.",
+        pass: "lsusb shows 1209:0001. A keyboard, a mouse and /dev/ttyACM* appear. HELLO arrives, then a HEARTBEAT every 0.5 s.",
+        evidence: Evidence::Panel,
+    },
+    Check {
+        id: "B2",
+        title: "Every panel key",
+        steps: "Run evtest on the panel keyboard. Press each of the 11 contacts 50 times.",
+        pass: "Each push gives exactly one press and one release, with no duplicates.",
+        evidence: Evidence::None,
+    },
+    Check {
+        id: "B3",
+        title: "Expander unplugged while a key is held",
+        steps: "Hold a key and unplug the key expander. Plug it back in and press keys again.",
+        pass: "The key is released within 10 ms. A LOG line and DEGRADED appear. Keys work again without a reset.",
+        evidence: Evidence::Panel,
+    },
+    Check {
+        id: "B4",
+        title: "EC11 detents",
+        steps: "Turn the dial 100 detents one way, then 100 detents back.",
+        pass: "100 wheel notches each way. If not, set EDGES_PER_DETENT to 2.",
+        evidence: Evidence::None,
+    },
+    Check {
+        id: "B5",
+        title: "Joystick",
+        steps: "Leave the joystick at rest, then push it fully in all four directions.",
+        pass: "No drift at rest. Full deflection moves the pointer at full speed every way. Flip INVERT_Y if needed.",
+        evidence: Evidence::None,
+    },
+    Check {
+        id: "B6",
+        title: "R76S UART6 loopback",
+        steps: "Join CON7 pins 4 and 6. Write bytes to /dev/ttyS6 and read them back.",
+        pass: "Every byte reads back unchanged.",
+        evidence: Evidence::Ports,
+    },
+    Check {
+        id: "B7",
+        title: "ESP32 link",
+        steps: "Connect the ESP32 to UART6 and open /dev/ttyS6 in Sources. Leave it 10 minutes, then repeat at 921 600 baud.",
+        pass: "HELLO, a HEARTBEAT every 0.5 s, and zero CRC and framing errors over 10 minutes at both rates.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B8",
+        title: "Sensor identity and calibration",
+        steps: "Read the LOG lines. Compare channel 0 with a multimeter. Enter the shunt value in Settings and check the current with a meter in series.",
+        pass: "INA226 and VL53L0X reported. Voltage within the INA226 bus accuracy before correction. Both errors recorded, and the one-point correction checked at a second voltage.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B9",
+        title: "Reboot",
+        steps: "Reset each controller in turn while its link is open.",
+        pass: "Each reset starts a new epoch, and no key stays pressed.",
+        evidence: Evidence::AnyController,
+    },
+    Check {
+        id: "B10",
+        title: "Distance",
+        steps: "Matte target at 100, 300, 500 and 1000 mm, 20 readings each, with and without the enclosure mask.",
+        pass: "Valid count and median error recorded at each distance.",
+        evidence: Evidence::Sensor,
+    },
+];
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Entry {
+    pub verdict: Verdict,
+    /// Unix seconds when the verdict was set.
+    pub at: u64,
+    /// Evidence lines shown when the verdict was set.
+    pub evidence: Vec<String>,
+}
+
+pub struct Bench {
+    pub entries: Vec<Entry>,
+    pub selected: usize,
+    /// Where the checklist is kept between runs; `None` keeps it in memory.
+    state_file: Option<PathBuf>,
+    /// The last report written, or why it failed.
+    pub saved: Option<Result<PathBuf, String>>,
+}
+
+impl Default for Bench {
+    fn default() -> Self {
+        Self::in_memory()
+    }
+}
+
+pub fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// `YYYY-MM-DD HH:MM:SS UTC` without a date library.
+pub fn utc(secs: u64) -> String {
+    let days = (secs / 86_400) as i64;
+    let rem = secs % 86_400;
+    // Civil date from days since 1970-01-01 (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02} UTC",
+        rem / 3600,
+        rem / 60 % 60,
+        rem % 60
+    )
+}
+
+fn clean(s: &str) -> String {
+    s.replace(['\n', '\r', '|'], " ")
+}
+
+impl Bench {
+    pub fn in_memory() -> Self {
+        Self {
+            entries: vec![Entry::default(); CHECKS.len()],
+            selected: 0,
+            state_file: None,
+            saved: None,
+        }
+    }
+
+    /// The checklist kept beside the settings file.
+    pub fn open(file: PathBuf) -> Self {
+        let mut b = Self::in_memory();
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            b.parse(&text);
+        }
+        b.state_file = Some(file);
+        b
+    }
+
+    pub fn default_file() -> Option<PathBuf> {
+        crate::settings::config_root().map(|r| r.join("mv-deck").join("bench.conf"))
+    }
+
+    fn parse(&mut self, text: &str) {
+        for line in text.lines() {
+            let Some((id, rest)) = line.split_once('=') else {
+                continue;
+            };
+            let Some(i) = CHECKS.iter().position(|c| c.id == id.trim()) else {
+                continue;
+            };
+            let mut parts = rest.split('|');
+            let Some(verdict) = parts.next().and_then(Verdict::from_key) else {
+                continue;
+            };
+            let at = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+            let evidence = parts.map(str::to_owned).filter(|s| !s.is_empty());
+            self.entries[i] = Entry {
+                verdict,
+                at,
+                evidence: evidence.collect(),
+            };
+        }
+    }
+
+    pub fn serialize(&self) -> String {
+        let mut s =
+            String::from("# MV-DECK ZERO bench checklist: id=verdict|unix time|evidence|...\n");
+        for (c, e) in CHECKS.iter().zip(&self.entries) {
+            if e.verdict == Verdict::Untested {
+                continue;
+            }
+            let _ = write!(s, "{}={}|{}", c.id, e.verdict.key(), e.at);
+            for line in &e.evidence {
+                let _ = write!(s, "|{}", clean(line));
+            }
+            s.push('\n');
+        }
+        s
+    }
+
+    fn store(&self) -> Result<(), String> {
+        let Some(f) = &self.state_file else {
+            return Ok(());
+        };
+        if let Some(d) = f.parent() {
+            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(f, self.serialize()).map_err(|e| e.to_string())
+    }
+
+    pub fn select(&mut self, delta: i32) {
+        self.selected = (self.selected as i32 + delta).clamp(0, CHECKS.len() as i32 - 1) as usize;
+    }
+
+    /// Set the selected check's verdict with the evidence shown right now.
+    pub fn mark(
+        &mut self,
+        verdict: Verdict,
+        evidence: Vec<String>,
+        now: u64,
+    ) -> Result<(), String> {
+        self.entries[self.selected] = if verdict == Verdict::Untested {
+            Entry::default()
+        } else {
+            Entry {
+                verdict,
+                at: now,
+                evidence: evidence.iter().map(|l| clean(l)).collect(),
+            }
+        };
+        self.store()
+    }
+
+    pub fn count(&self, v: Verdict) -> usize {
+        self.entries.iter().filter(|e| e.verdict == v).count()
+    }
+
+    /// A Markdown report: the checklist, then the computer checks.
+    pub fn report(&self, host: &str, now: u64) -> String {
+        let mut s = format!(
+            "# MV-DECK ZERO bench report\n\nWritten {} by mv-deck-desktop {} ({}).\n\n",
+            utc(now),
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::ARCH
+        );
+        let _ = writeln!(
+            s,
+            "{} pass · {} fail · {} skipped · {} untested\n",
+            self.count(Verdict::Pass),
+            self.count(Verdict::Fail),
+            self.count(Verdict::Skipped),
+            self.count(Verdict::Untested)
+        );
+        s.push_str("Verdicts were set by the person at the bench. Evidence lines are what the app counted on real serial links at that moment; simulated and recorded links are never evidence.\n\n");
+        for (c, e) in CHECKS.iter().zip(&self.entries) {
+            let _ = writeln!(
+                s,
+                "## {} · {} · {}\n",
+                c.id,
+                c.title,
+                e.verdict.key().to_uppercase()
+            );
+            let _ = writeln!(s, "Pass when: {}\n", c.pass);
+            if e.verdict != Verdict::Untested {
+                let _ = writeln!(s, "Set {}.\n", utc(e.at));
+            }
+            for line in &e.evidence {
+                let _ = writeln!(s, "- {line}");
+            }
+            if !e.evidence.is_empty() {
+                s.push('\n');
+            }
+        }
+        s.push_str("## This computer\n\n```\n");
+        s.push_str(host);
+        if !host.ends_with('\n') {
+            s.push('\n');
+        }
+        s.push_str("```\n");
+        s
+    }
+
+    /// Write the report into `dir` and remember where it went.
+    pub fn save_report(&mut self, dir: &Path, host: &str, now: u64) {
+        let path = dir.join(format!("bench-{now}.md"));
+        let result = std::fs::create_dir_all(dir)
+            .and_then(|()| std::fs::write(&path, self.report(host, now)))
+            .map(|()| path)
+            .map_err(|e| format!("cannot write the report in {}: {e}", dir.display()));
+        self.saved = Some(result);
+    }
+}
+
+fn uptime(us: u64) -> String {
+    let s = us / 1_000_000;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+/// One line per hardware link of the kind this check needs.
+pub fn link_lines(check: &Check, links: &[&Live]) -> (Vec<String>, usize) {
+    use mv_deck::protocol::Device;
+    let mut lines = Vec::new();
+    let mut ignored = 0;
+    for l in links {
+        if !l.source.is_hardware() {
+            if l.running() {
+                ignored += 1;
+            }
+            continue;
+        }
+        let device = l.session.epoch().map(|e| e.device);
+        let wanted = match check.evidence {
+            Evidence::Panel => device == Some(Device::Panel),
+            Evidence::Sensor => device == Some(Device::RadioSensor),
+            Evidence::AnyController => true,
+            Evidence::None | Evidence::Ports => false,
+        };
+        if !wanted {
+            continue;
+        }
+        let st = &l.session.stats;
+        let state = match l.state() {
+            None => "stopped",
+            Some(mv_deck::link::LinkState::Waiting) => "waiting",
+            Some(mv_deck::link::LinkState::Live) => "live",
+            Some(mv_deck::link::LinkState::Stale) => "stale",
+        };
+        let who = l.session.epoch().map_or_else(
+            || "no HELLO yet".to_owned(),
+            |e| {
+                format!(
+                    "{} fw {}.{}.{} boot {:08x}",
+                    e.device.name(),
+                    e.firmware[0],
+                    e.firmware[1],
+                    e.firmware[2],
+                    e.boot_id
+                )
+            },
+        );
+        let open = l.started_us.map_or(0, |s| l.now_us().saturating_sub(s));
+        lines.push(format!(
+            "{} · {who} · {state} for {} · {} frames · CRC {} · framing {} · lost {} · epochs {}",
+            l.source.label(),
+            uptime(open),
+            st.frames,
+            st.crc_errors,
+            st.framing_errors,
+            st.lost_frames,
+            st.epochs
+        ));
+    }
+    (lines, ignored)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dates_are_utc() {
+        assert_eq!(utc(0), "1970-01-01 00:00:00 UTC");
+        assert_eq!(utc(951_782_400), "2000-02-29 00:00:00 UTC");
+        assert_eq!(utc(1_798_243_199), "2026-12-25 23:59:59 UTC");
+    }
+
+    #[test]
+    fn checks_follow_the_firmware_doc() {
+        let doc = include_str!("../../docs/firmware.md");
+        for (i, c) in CHECKS.iter().enumerate() {
+            assert_eq!(c.id, format!("B{}", i + 1));
+            assert!(
+                doc.contains(&format!("| {} | {} |", c.id, c.title)),
+                "{} differs from docs/firmware.md",
+                c.id
+            );
+        }
+    }
+
+    #[test]
+    fn verdicts_survive_a_restart() {
+        let dir = std::env::temp_dir().join(format!("mv-bench-{}", std::process::id()));
+        let file = dir.join("bench.conf");
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut b = Bench::open(file.clone());
+        b.select(6);
+        b.mark(
+            Verdict::Pass,
+            vec!["/dev/ttyS6 · CRC 0 | odd".into()],
+            1_798_000_000,
+        )
+        .unwrap();
+        b.select(-5);
+        b.mark(Verdict::Fail, vec![], 1_798_000_100).unwrap();
+        let again = Bench::open(file.clone());
+        assert_eq!(again.entries, b.entries);
+        assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
+        assert_eq!(again.entries[6].verdict, Verdict::Pass);
+        assert_eq!(again.entries[1].verdict, Verdict::Fail);
+        assert_eq!(again.count(Verdict::Untested), 8);
+        // Back to untested drops the line.
+        let mut b = again;
+        b.selected = 1;
+        b.mark(Verdict::Untested, vec!["ignored".into()], 1)
+            .unwrap();
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 9);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn report_lists_every_check_and_the_computer() {
+        let mut b = Bench::in_memory();
+        b.selected = 9;
+        b.mark(
+            Verdict::Skipped,
+            vec!["no target yet".into()],
+            1_798_243_199,
+        )
+        .unwrap();
+        let r = b.report("OK    system     test host\n", 1_798_243_199);
+        for c in &CHECKS {
+            assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
+        }
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 9 untested"));
+        assert!(r.contains("## B10 · Distance · SKIPPED"));
+        assert!(r.contains("- no target yet"));
+        assert!(r.contains("OK    system     test host"));
+        assert!(r.contains("Written 2026-12-25 23:59:59 UTC"));
+
+        let dir = std::env::temp_dir().join(format!("mv-bench-report-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        b.save_report(&dir, "host", 7);
+        let path = b.saved.clone().unwrap().unwrap();
+        assert_eq!(path, dir.join("bench-7.md"));
+        assert!(std::fs::read_to_string(&path).unwrap().contains("## B1 · "));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn simulated_links_are_never_evidence() {
+        let mut sim = Live::default();
+        sim.start(|| {});
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        sim.poll();
+        let (lines, ignored) = link_lines(&CHECKS[0], &[&sim]);
+        assert!(lines.is_empty());
+        assert_eq!(ignored, 1);
+        let (lines, _) = link_lines(&CHECKS[8], &[&sim]);
+        assert!(lines.is_empty());
+        sim.stop();
+    }
+}

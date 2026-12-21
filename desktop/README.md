@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Desktop application
 
-The handheld's software: a native Rust program for its 1024 × 600 touch display, with no browser or Electron underneath. It also runs as an ordinary Linux window and needs no hardware. It opens on a **launcher** with ten applications: Replay, Compare, Power monitor, DC supply, Sensors, Generator, Spectrum, Diagnostics, Sources and Settings.
+The handheld's software: a native Rust program for its 1024 × 600 touch display, with no browser or Electron underneath. It also runs as an ordinary Linux window and needs no hardware. It opens on a **launcher** with ten applications: Replay (with its Compare tab), Bench tests, Power monitor, DC supply, Sensors, Generator, Spectrum, Diagnostics, Sources and Settings.
 
 ![The launcher at 1024 × 600 with the simulated controller streaming](screenshots/home-1024x600.png)
 
@@ -51,6 +51,7 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 | Generator | Key 9. The AD9833 waveform generator, separate from the DC supply: waveform, frequency, step and output switch, with a calculated preview of the shape. |
 | Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source until an RTL-SDR backend exists. |
 | Diagnostics | This computer (the same checks as `mv-deck-doctor`), the controller link with request outcomes and log, and this application's memory and frame interval. |
+| Bench tests | The bench checklist B1–B10 from `docs/firmware.md`: what to do, when it passes, and Pass, Fail, Skip or Clear for each. The person decides every verdict. Evidence is shown only from links on a real serial port (controller, firmware, boot id, time open, frames, CRC and framing errors, lost frames, epochs) and is kept with the verdict; simulated and recorded links are left out and counted. Verdicts survive a restart in `bench.conf`; **Save report** writes a Markdown report with the `mv-deck-doctor` checks to `bench/` in the captures folder. Up, down and the dial move through the list. |
 | Settings | Gear button or key 6. Supply calibration against a multimeter, shunt resistance for load current, serial speed, captures folder, start view and full screen at login. |
 
 Recorded misses are orange crossed squares and shaded bands. Intervals with no record at all are hatched and labelled *no record*. Shape and text carry the meaning, not colour alone.
@@ -73,6 +74,8 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 ![Live view with the simulated controller](screenshots/live-1024x600.png)
 
 ![Compare view: the synthetic demo against a steady repeat](screenshots/compare-1024x600.png)
+
+![Bench tests with the simulator running: no evidence, because a simulated link never counts](screenshots/bench-1024x600.png)
 
 **Real controllers.** *Sources* lists the serial ports the system reports, each with **Connect**, plus **Refresh** and a 115 200 / 921 600 baud toggle.
 - **Same path as the simulator:** a serial port feeds the same bounded queue, decoder and Live view.

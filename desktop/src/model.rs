@@ -323,6 +323,8 @@ pub enum View {
     Generator,
     Spectrum,
     Diagnostics,
+    /// Guided bench checklist, B1 to B10.
+    Bench,
     Sources,
     Settings,
 }
@@ -330,7 +332,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 12] = [
+    pub const EVERY: [Self; 13] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -341,6 +343,7 @@ impl View {
         Self::Generator,
         Self::Spectrum,
         Self::Diagnostics,
+        Self::Bench,
         Self::Sources,
         Self::Settings,
     ];
@@ -357,6 +360,7 @@ impl View {
             Self::Generator => tr("Generator"),
             Self::Spectrum => tr("Spectrum"),
             Self::Diagnostics => tr("Diagnostics"),
+            Self::Bench => tr("Bench tests"),
             Self::Sources => tr("Sources"),
             Self::Settings => tr("Settings"),
         }
@@ -375,6 +379,7 @@ impl View {
             Self::Generator => "generator",
             Self::Spectrum => "spectrum",
             Self::Diagnostics => "diagnostics",
+            Self::Bench => "bench",
             Self::Sources => "sources",
             Self::Settings => "settings",
         }
@@ -392,10 +397,10 @@ impl View {
     }
 }
 
-/// Launcher tiles, in order: five per row.
+/// Launcher tiles, in order: five per row. Compare opens from Replay.
 pub const TILES: [View; 10] = [
     View::Dashboard,
-    View::Compare,
+    View::Bench,
     View::Live,
     View::Supply,
     View::Sensors,
@@ -457,6 +462,17 @@ pub enum Action {
     Device(DeviceCommand),
     /// Select launcher tile `n`.
     SelectTile(usize),
+    Bench(BenchCommand),
+}
+
+/// Requests from the bench checklist.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BenchCommand {
+    /// Move the selection by this many checks.
+    Move(i32),
+    Select(usize),
+    Mark(crate::bench::Verdict),
+    SaveReport,
 }
 
 /// Something the shell must do outside the model.
@@ -470,6 +486,7 @@ pub enum Effect {
     LoadPage(usize, PageCursor),
     Settings(SettingsCommand),
     Device(DeviceCommand),
+    Bench(BenchCommand),
 }
 
 /// Requests from the DC supply, generator, spectrum and diagnostics views.
@@ -730,6 +747,17 @@ impl App {
             Action::Live(c) => return Effect::Live(c),
             Action::Settings(c) => return Effect::Settings(c),
             Action::Device(c) => return Effect::Device(c),
+            Action::Bench(c) => return Effect::Bench(c),
+            // The pad and the dial move through the checklist.
+            Action::Faster | Action::StepBack if self.view == View::Bench => {
+                return Effect::Bench(BenchCommand::Move(-1));
+            }
+            Action::Slower | Action::StepForward if self.view == View::Bench => {
+                return Effect::Bench(BenchCommand::Move(1));
+            }
+            Action::Scrub(n) if self.view == View::Bench => {
+                return Effect::Bench(BenchCommand::Move(n));
+            }
             // The dial steps the generator frequency; it never moves a
             // supply setpoint, so a bump cannot change a voltage.
             Action::Scrub(n) if self.view == View::Generator => {
@@ -1310,10 +1338,20 @@ mod tests {
         app.apply(Action::StepForward);
         assert_eq!(app.playback.cursor, cursor);
         // OK opens the selected application; Esc comes back to it.
-        assert_eq!(TILES[1], View::Compare);
+        assert_eq!(TILES[1], View::Bench);
         app.apply(Action::TogglePlay);
-        assert_eq!(app.view, View::Compare);
+        assert_eq!(app.view, View::Bench);
         assert!(!app.playback.playing, "OK on the launcher does not play");
+        // In the checklist the pad and the dial move between checks.
+        assert_eq!(
+            app.apply(Action::Slower),
+            Effect::Bench(BenchCommand::Move(1))
+        );
+        assert_eq!(
+            app.apply(Action::Scrub(-3)),
+            Effect::Bench(BenchCommand::Move(-3))
+        );
+        assert_eq!(app.playback.cursor, cursor);
         app.apply(Action::Back);
         assert_eq!(app.view, View::Home);
         assert_eq!(app.tile, 1, "the application just left stays selected");

@@ -24,6 +24,7 @@ pub fn subtitle(v: View) -> &'static str {
         View::Generator => tr("Waveform generator, AD9833"),
         View::Spectrum => tr("Radio spectrum and waterfall"),
         View::Diagnostics => tr("This computer and the links"),
+        View::Bench => tr("Guided board checks, B1 to B10"),
         View::Sources => tr("Data sources and capabilities"),
         View::Settings => tr("Calibration and preferences"),
         _ => "",
@@ -233,6 +234,26 @@ pub fn app_icon(ui: &Ui, v: View, c: Pos2, color: Color32) {
                 c + vec2(15.0, 2.0),
             ];
             p.add(Shape::line(pts, s));
+        }
+        View::Bench => {
+            p.rect_stroke(
+                Rect::from_center_size(c + vec2(0.0, 1.0), vec2(22.0, 28.0)),
+                3,
+                s,
+                StrokeKind::Middle,
+            );
+            p.line_segment(
+                [c + vec2(-5.0, -13.0), c + vec2(5.0, -13.0)],
+                Stroke::new(4.0, color),
+            );
+            p.add(Shape::line(
+                vec![
+                    c + vec2(-6.0, 2.0),
+                    c + vec2(-1.5, 7.0),
+                    c + vec2(7.0, -4.0),
+                ],
+                s,
+            ));
         }
         View::Sources => {
             p.rect_stroke(

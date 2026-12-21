@@ -1,6 +1,7 @@
 //! The application shell: launcher, top bar, views, overlays and the frame
 //! loop.
 pub mod apps;
+pub mod bench;
 pub mod chart;
 pub mod compare;
 pub mod dashboard;
@@ -55,6 +56,8 @@ pub struct Shell {
     pub drafts: apps::Drafts,
     pub spectrum: apps::SpectrumState,
     pub diag: apps::DiagState,
+    /// The bench checklist and its verdicts.
+    pub bench: crate::bench::Bench,
     frame_ms: f32,
 }
 
@@ -86,6 +89,7 @@ impl Shell {
             drafts: apps::Drafts::default(),
             spectrum: apps::SpectrumState::default(),
             diag: apps::DiagState::default(),
+            bench: crate::bench::Bench::default(),
             frame_ms: 0.0,
         };
         if let Some(path) = initial {
@@ -138,6 +142,7 @@ impl Shell {
             }
             Effect::Settings(c) => self.settings_command(c),
             Effect::Device(c) => self.device_command(c),
+            Effect::Bench(c) => self.bench_command(c),
             Effect::None => {}
         }
         if a == Action::LoadDemo {
@@ -614,6 +619,10 @@ impl Shell {
                 let links: Vec<&Live> = self.links().collect();
                 diagnostics::show(ui, content, &self.diag, &links, self.frame_ms)
             }
+            View::Bench => {
+                let ev = self.bench_evidence();
+                bench::show(ui, content, &self.bench, &ev)
+            }
             View::Dashboard => dashboard::show(ui, content, &self.app),
             View::Replay => replay::show(ui, content, &self.app, &mut self.detents),
             View::Live => live_view::show(ui, content, &self.live),
@@ -872,10 +881,20 @@ impl Shell {
                     };
                     st(kind, col, Some(crate::tf!("{} missed", c.total.missed)))
                 }
-                View::Compare => match &self.app.compare {
-                    Some(_) => st("B LOADED", MINT, None),
-                    None => st("CHOOSE B", FAINT, None),
-                },
+                View::Bench => {
+                    use crate::bench::Verdict;
+                    let b = &self.bench;
+                    let (pass, fail) = (b.count(Verdict::Pass), b.count(Verdict::Fail));
+                    let done = b.entries.len() - b.count(Verdict::Untested);
+                    let value = Some(crate::tf!("{} of {} done", done, b.entries.len()));
+                    if done == 0 {
+                        st("NOT STARTED", FAINT, value)
+                    } else if fail > 0 {
+                        st(&crate::tf!("{} FAIL", fail), ORANGE, value)
+                    } else {
+                        st(&crate::tf!("{} PASS", pass), MINT, value)
+                    }
+                }
                 View::Live => {
                     if !running {
                         return st("NOT STREAMING", FAINT, None);

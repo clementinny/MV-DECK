@@ -4,6 +4,7 @@
 //! [`mv_deck::hal::Devices`] and is never overwritten by a draft.
 use super::Shell;
 use crate::i18n::t as tr;
+use crate::live::Live;
 use crate::model::DeviceCommand;
 use mv_deck::hal::{SpectrumSource, Sweep, SyntheticSpectrum, SYNTHETIC_PRESETS};
 use mv_deck::hostcheck::Finding;
@@ -213,6 +214,65 @@ impl Shell {
         self.extra
             .iter()
             .position(|l| l.running() && l.devices.has(cap))
+    }
+
+    /// What the app can count right now for the selected bench check.
+    pub(super) fn bench_evidence(&mut self) -> (Vec<String>, usize) {
+        use crate::bench::{Evidence, CHECKS};
+        let check = &CHECKS[self.bench.selected];
+        if check.evidence == Evidence::Ports {
+            if self.diag.at.is_none() {
+                self.diag.run();
+            }
+            let lines = self
+                .diag
+                .findings
+                .iter()
+                .filter(|f| f.topic == "serial")
+                .map(|f| format!("{} {}", f.level.tag(), f.text))
+                .collect();
+            return (lines, 0);
+        }
+        let links: Vec<&Live> = self.links().collect();
+        crate::bench::link_lines(check, &links)
+    }
+
+    pub(super) fn bench_command(&mut self, c: crate::model::BenchCommand) {
+        use crate::model::BenchCommand as B;
+        match c {
+            B::Move(d) => self.bench.select(d),
+            B::Select(i) => self.bench.selected = i.min(crate::bench::CHECKS.len() - 1),
+            B::Mark(v) => {
+                if v != crate::bench::Verdict::Untested
+                    && crate::bench::CHECKS[self.bench.selected].evidence
+                        == crate::bench::Evidence::Ports
+                {
+                    self.diag.run();
+                }
+                let (mut lines, ignored) = self.bench_evidence();
+                if ignored > 0 {
+                    lines.push(format!("{ignored} simulated or recorded link(s) left out"));
+                }
+                if let Err(e) = self.bench.mark(v, lines, crate::bench::unix_now()) {
+                    self.app
+                        .notify(crate::tf!("Cannot save the checklist: {}", e));
+                }
+            }
+            B::SaveReport => {
+                let host = mv_deck::hostcheck::Host::here("/".into());
+                let (text, _) = mv_deck::hostcheck::report(&host);
+                let dir = self.captures_root().join("bench");
+                self.bench
+                    .save_report(&dir, &text, crate::bench::unix_now());
+                match &self.bench.saved {
+                    Some(Ok(p)) => self
+                        .app
+                        .notify(crate::tf!("Bench report saved: {}", p.display())),
+                    Some(Err(e)) => self.app.notify(e.clone()),
+                    None => {}
+                }
+            }
+        }
     }
 
     pub(super) fn device_command(&mut self, c: DeviceCommand) {

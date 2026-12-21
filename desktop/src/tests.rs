@@ -780,7 +780,7 @@ fn launcher_opens_every_application_by_touch_and_pad() {
     assert_eq!(h.state().app.view, View::Home);
     for label in [
         "Replay",
-        "Compare",
+        "Bench tests",
         "Power monitor",
         "DC supply",
         "Sensors",
@@ -1330,5 +1330,54 @@ fn romanian_interface_renders_every_view_on_screen() {
     again.run_steps(2);
     again.get_by_label("Acasă");
     crate::i18n::set(Lang::En);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
+    use crate::bench::Verdict;
+    let dir = std::env::temp_dir().join(format!("mv-bench-ui-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut h = home_harness();
+    h.state_mut().prefs.settings.captures_dir = Some(dir.clone());
+    h.get_all_by_label("Bench tests")
+        .find(|n| n.rect().height() > 150.0)
+        .unwrap()
+        .click();
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Bench);
+    for id in ["B1", "B10"] {
+        let r = h.get_by_label_contains(&format!("{id} ")).rect();
+        assert!(SCREEN.contains_rect(r), "{id} row off screen");
+    }
+    // B2 has nothing the app can count; the pad moves down to it.
+    h.key_press(Key::ArrowDown);
+    h.run_steps(2);
+    assert_eq!(h.state().bench.selected, 1);
+    let pass = on_screen(&h, "Pass");
+    assert!(pass.height() >= 44.0, "verdict buttons are touch sized");
+    h.get_by_label("Pass").click();
+    h.run_steps(2);
+    assert_eq!(h.state().bench.entries[1].verdict, Verdict::Pass);
+    assert!(h.state().bench.entries[1].evidence.is_empty());
+    // Touch a row, then fail it: the simulator is not evidence.
+    h.state_mut().live.start(|| {});
+    h.run_steps(2);
+    h.get_by_label("B9 Reboot").click();
+    h.run_steps(2);
+    assert_eq!(h.state().bench.selected, 8);
+    h.get_by_label("Fail").click();
+    h.run_steps(2);
+    let e = &h.state().bench.entries[8];
+    assert_eq!(e.verdict, Verdict::Fail);
+    assert_eq!(e.evidence, ["1 simulated or recorded link(s) left out"]);
+    h.get_by_label("Save report").click();
+    h.run_steps(2);
+    let saved = h.state().bench.saved.clone().unwrap().unwrap();
+    let text = std::fs::read_to_string(&saved).unwrap();
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 8 untested"));
+    assert!(text.contains("## B9 · Reboot · FAIL"));
+    assert!(text.contains("MV-DECK ZERO doctor"));
+    h.state_mut().live.stop();
     let _ = std::fs::remove_dir_all(&dir);
 }
