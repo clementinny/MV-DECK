@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.6, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.7, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -110,11 +110,14 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x02 VOLTAGE_SET | voltage setpoint | µV |
 | | 0x03 CURRENT_SET | current limit | µA |
 | | 0x04 MODE | 0 off, 1 constant voltage, 2 constant current (status) | |
-| | 0x05 PROTECTION | bit 0 over-voltage, 1 over-current, 2 over-temperature, 3 input low, 4 fault. Writing 0 clears latched protection, if writable. | |
+| | 0x05 PROTECTION | bit 0 over-voltage, 1 over-current, 2 over-temperature, 3 input low, 4 fault (including an off that could not be confirmed), 5 link lost (P-06). Writing 0 clears latched protection, if writable. | |
 | | 0x10–0x15 | VOLTAGE_MIN, VOLTAGE_MAX, VOLTAGE_STEP, CURRENT_MIN, CURRENT_MAX, CURRENT_STEP (limits, read-only) | µV, µA |
 | 2 generator | 0x01 OUTPUT | 0 off, 1 on | |
 | | 0x02 FREQUENCY | output frequency | 0.01 Hz |
 | | 0x03 WAVEFORM | 0 sine, 1 triangle, 2 square | |
+| | 0x04 PHASE | phase offset, 0 to 359 999 | millidegree |
+| | 0x05 AMPLITUDE | nominal output amplitude, read-only; −1 when not characterised for the waveform | µV peak to peak |
+| | 0x06 OFFSET | nominal DC offset, read-only; −1 when not characterised | µV |
 | | 0x10–0x13 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP (0.01 Hz), WAVEFORMS (bit n set when waveform n is offered) | |
 
 Measured DC supply output arrives as SAMPLE channels 8 and 9, not as STATE, so it carries quality and calibration like every other measurement.
@@ -129,7 +132,7 @@ Measured DC supply output arrives as SAMPLE channels 8 and 9, not as STATE, so i
 | The controller's answer | ACK 0 ok, 1 unsupported (unknown command, subsystem or read-only field), 2 invalid (out of range, off the step, bad length), 3 busy, 4 unsafe (for example switching a DC output on while protection is latched). The UI shows the refusal and keeps the controller's reported value. |
 | No answer | A request without an ACK after **1 s** is shown as "no answer". The host does not retry on its own; the person decides. |
 | Reboot | A HELLO with a new boot id voids every STATE value the old boot reported. The host asks again with GET_STATE. |
-| Link loss | The host never re-sends a SET after a reconnect. A controller that drives an output must return it to a safe idle state on its own when the link drops; this is a firmware requirement for the DC supply and the generator. |
+| Link loss | The host never re-sends a SET after a reconnect. While a DC output is reported on, the host sends a PING at least every 250 ms; the controller switches the output off when no valid host frame has arrived for 1 s, latches protection bit 5, and leaves the output off after a reconnect (P-06). The host shows OUTPUT STATE UNKNOWN while the link is not live and the last report said on. |
 | Switching a DC output on | Needs two presses in the UI: arm, then confirm within 5 s, showing the setpoint and the current limit. The encoder dial never changes a supply setpoint. |
 
 ## Session rules
@@ -194,6 +197,7 @@ These were reviewed in the software session from the P03 pin map, the design not
 | P-03 | Both controllers count ticks at **1 MHz**: `time_us_32()` on the RP2040 and the low 32 bits of `esp_timer_get_time()` on the ESP32. HELLO reports `tick_hz = 1 000 000`. | Both SDKs provide a free-running 64-bit microsecond timer from boot. The low 32 bits wrap every 71.6 minutes, which the session rules handle. | None for the format. Crystal drift is measured when the first real capture is aligned. |
 | P-04 | **No input events on CDC.** The panel's inputs use the HID mapping in the table under *Scope*. | A detent or click must arrive exactly once. Linux treats HID input natively, so it also works outside MV-DECK ZERO. | The EC11 type: 20 detents with 20 pulses, or 30 detents with 15 pulses. The firmware divides quadrature edges by 4 or 2 per detent, set after counting 100 known detents. |
 | P-05 | The panel's **FN key (F13) opens the launcher** from anywhere. Esc goes back one level, and from an application to the launcher. | FN had no action. A dedicated home key keeps the five-way pad free for moving between tiles. | None beyond B2 (each key once). |
+| P-06 | **DC output link watchdog.** While a DC supply output is on, the host sends a frame (a PING) at least every **250 ms**. The controller switches the output off (TPS55289 MODE register, OE = 0) when no valid host frame arrives for **1 000 ms**, latches PROTECTION bit 5 (link lost) and reports it. A reconnect leaves the output off; the person clears protection and switches on again with the two-step confirmation. The output is off at boot and after any reset. If the off cannot be read back from the converter, FAULT is latched and the host shows the output state as unknown. | Codex's HW-08 answer. The firmware rules live in `firmware/drivers/src/outputs.rs` and are tested on the host; the simulator follows the same rule. | Revision A1 cannot guarantee the off if the ESP32 hangs or the I²C bus fails: the converter keeps its last setting. An independent hardware shutdown is planned for A2. Until then the firmware is built with the output locked (`dc-output-unlocked` off). |
 
 ## Change log
 
@@ -205,3 +209,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.4, wire 1 | 21 Dec 2026 | Capability bits, the DEGRADED heartbeat flag and log levels. The codec moved to the shared `no_std` crate. No change on the wire. |
 | draft 0.5, wire 1 | 21 Dec 2026 | Channel 3, shunt voltage in µV. A new channel number only: older receivers ignore it. |
 | draft 0.6, wire 1 | 21 Dec 2026 | STATE message (0x12), SET and GET_STATE commands, DC supply and generator subsystems described by the device, capability bits 4 and 5, channels 4, 5, 8 and 9, unit 5, the error-handling table, FN as home (P-05). Additive: older receivers count STATE as an unknown type and ignore it. |
+| draft 0.7, wire 1 | 21 Dec 2026 | Generator fields PHASE, AMPLITUDE and OFFSET (HW-07), PROTECTION bit 5 link lost, and the DC output link watchdog P-06 (HW-08). Additive. |

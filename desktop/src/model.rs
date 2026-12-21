@@ -323,7 +323,7 @@ pub enum View {
     Generator,
     Spectrum,
     Diagnostics,
-    /// Guided bench checklist, B1 to B10.
+    /// Guided bench checklist, B1 to B13.
     Bench,
     Sources,
     Settings,
@@ -508,6 +508,8 @@ pub enum DeviceCommand {
     Waveform(i32),
     /// Generator frequency step, as an index into the step list.
     FrequencyStep(usize),
+    /// Move the generator phase by this many millidegrees and send it.
+    Phase(i32),
     /// Retune the spectrum source to preset n.
     Tune(usize),
     PauseSpectrum,

@@ -77,6 +77,17 @@ cargo install espflash --locked
 espflash flash --monitor --chip esp32 target/xtensa-esp32-none-elf/release/mv-deck-sensor
 ```
 
+### Build features (ESP32)
+
+| Feature | What it adds | Default |
+| --- | --- | --- |
+| *(none)* | Status, INA226, VL53L0X and TH06 samples. No output can change. | yes |
+| `generator` | AD9833 on SPI: frequency, phase and waveform (subsystem 2). Amplitude and offset are fixed by the module and reported as nominal values. MCLK assumed 25 MHz until the module is read (HW-07). | no |
+| `dc-supply` | TPS55289 at 0x75 on the main I²C bus: setpoints, status and protection (subsystem 1). The output stays off; OUTPUT = 1 is refused as unsafe. | no |
+| `dc-output-unlocked` | Lets OUTPUT = 1 through, with the 1 s link watchdog (P-06). Only after the board has passed its design checks and B13; revision A1 has no independent shutdown if the ESP32 hangs. | no |
+
+Example: `cargo build --release --features generator,dc-supply`. The driver code and the output rules are in [`firmware/drivers`](../firmware/drivers/), tested on the host with `cargo test`.
+
 ## Watching a link on the bench
 
 [`linkmon`](../rust/linkmon.rs) decodes any link and prints one line per frame, followed by a summary of the link counters. Typical lines:
@@ -115,3 +126,6 @@ Record the board revision, firmware commit and date with each result. None of th
 | B8 | Sensor identity and calibration | LOG lines report the INA226 identified and the VL53L0X initialised. The channel 0 voltage agrees with a multimeter within the INA226 bus accuracy before any correction. With a known load and the shunt value entered in Settings, the current agrees with a meter in series; record both errors. Then apply the one-point supply correction and check a second voltage. |
 | B9 | Reboot | Resetting either controller produces a new epoch in `linkmon` and no stuck keys. |
 | B10 | Distance | Matte target at 100, 300, 500 and 1000 mm, 20 readings each, with and without the enclosure mask: record the valid count and the median error. |
+| B11 | TH06 identity and readings | LOG reports the TH06 on channel 0 with its device-type byte: record it. After 10 minutes in still air, temperature and humidity agree with a reference within the TH06 data sheet accuracy. |
+| B12 | AD9833 waveforms | Built with `--features generator`. On an oscilloscope at the BNC, with no load: 1 kHz sine, triangle and square at the set frequency; a phase step moves the trace against a second channel. Record the oscillator found on the module and the measured levels. |
+| B13 | TPS55289 registers, output locked | Only after the MVZ-PSU-A1 design checks. Built with `--features dc-supply`: LOG reports the converter found and the output confirmed off, setpoints are accepted, OUTPUT = 1 is refused as unsafe, and the output terminals stay at 0 V. |

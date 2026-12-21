@@ -48,11 +48,23 @@ pub fn protection_names(bits: i32) -> Vec<&'static str> {
         (protection::OVER_TEMPERATURE, tr("OVER-TEMPERATURE")),
         (protection::INPUT_LOW, tr("INPUT LOW")),
         (protection::FAULT, tr("FAULT")),
+        (protection::LINK_LOST, tr("LINK LOST")),
     ]
     .iter()
     .filter(|(b, _)| bits & b != 0)
     .map(|(_, n)| *n)
     .collect()
+}
+
+/// Whether the link is live enough to trust the last reported output state.
+/// A recorded session shows what was recorded.
+pub fn link_confirms(live: &Live) -> bool {
+    if live.source.is_recording() {
+        return true;
+    }
+    let open =
+        !live.source.is_hardware() || live.port.open.load(std::sync::atomic::Ordering::Relaxed);
+    open && live.state() == Some(mv_deck::link::LinkState::Live)
 }
 
 /// The status line under a setting: sending, accepted, refused, no answer.
@@ -167,6 +179,9 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     let y = a.top() + 128.0;
     let output = d.value(SUB, dc::OUTPUT);
     let (otext, ocol, filled) = match output {
+        // Last reported on, but the link is gone: the controller should
+        // have switched off after 1 s, but nobody can confirm it.
+        Some(1) if !link_confirms(live) => (tr("OUTPUT STATE UNKNOWN"), AMBER, true),
         Some(1) => (tr("OUTPUT ON"), MINT, true),
         Some(_) => (tr("OUTPUT OFF"), MUTED, false),
         None => (tr("OUTPUT ?"), FAINT, false),

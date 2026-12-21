@@ -40,6 +40,9 @@ pub mod sim_limits {
     pub const GEN_FREQ_STEP: i32 = 10;
     /// Sine, triangle and square.
     pub const GEN_WAVEFORMS: i32 = 0b111;
+    /// Nominal sine and triangle level, as the AD9833 module reports it.
+    pub const GEN_AMPLITUDE_UVPP: i32 = 612_000;
+    pub const GEN_OFFSET_UV: i32 = 344_000;
 }
 
 /// The simulated DC supply: a regulator into a load that switches between
@@ -61,6 +64,7 @@ struct Gen {
     output: bool,
     freq: i32,
     waveform: i32,
+    phase: i32,
 }
 
 /// Transport faults applied to the next frames the device emits.
@@ -100,6 +104,8 @@ pub struct SimDevice {
     requests: Vec<(u16, u8, Vec<u8>)>,
     psu: Psu,
     gen: Gen,
+    /// Device time of the last valid frame from the host.
+    last_host_us: u64,
 }
 
 const PSU_OFF: Psu = Psu {
@@ -115,7 +121,12 @@ const GEN_OFF: Gen = Gen {
     output: false,
     freq: 100_000,
     waveform: field::waveform::SINE,
+    phase: 0,
 };
+
+/// While the DC output is on, the controller switches it off when no host
+/// frame has arrived for this long (protocol P-06).
+pub const LINK_TIMEOUT_US: u64 = 1_000_000;
 
 impl SimDevice {
     pub fn new(seed: u64) -> Self {
@@ -135,6 +146,7 @@ impl SimDevice {
             requests: Vec::new(),
             psu: PSU_OFF,
             gen: GEN_OFF,
+            last_host_us: 0,
         };
         d.boot_id = d.random() as u32;
         d
@@ -180,8 +192,10 @@ impl SimDevice {
     /// [`advance`](Self::advance); everything else is ignored.
     pub fn receive(&mut self, bytes: &[u8]) {
         let requests = &mut self.requests;
+        let mut seen = false;
         self.incoming.push(bytes, |r| {
             if let Ok(f) = r {
+                seen = true;
                 if let Message::Request {
                     correlation,
                     command,
@@ -192,6 +206,9 @@ impl SimDevice {
                 }
             }
         });
+        if seen {
+            self.last_host_us = self.now_us;
+        }
     }
 
     /// Latch an over-current trip and switch the simulated output off.
@@ -220,13 +237,21 @@ impl SimDevice {
         ]
     }
 
-    fn gen_fields(&self) -> [(u8, i32, bool); 7] {
+    fn gen_fields(&self) -> [(u8, i32, bool); 10] {
         use field::generator as g;
         use sim_limits::*;
+        let square = self.gen.waveform == field::waveform::SQUARE;
         [
             (g::OUTPUT, i32::from(self.gen.output), true),
             (g::FREQUENCY, self.gen.freq, true),
             (g::WAVEFORM, self.gen.waveform, true),
+            (g::PHASE, self.gen.phase, true),
+            (
+                g::AMPLITUDE,
+                if square { -1 } else { GEN_AMPLITUDE_UVPP },
+                false,
+            ),
+            (g::OFFSET, if square { -1 } else { GEN_OFFSET_UV }, false),
             (g::FREQUENCY_MIN, GEN_FREQ_MIN, false),
             (g::FREQUENCY_MAX, GEN_FREQ_MAX, false),
             (g::FREQUENCY_STEP, GEN_FREQ_STEP, false),
@@ -297,6 +322,12 @@ impl SimDevice {
                     return status::INVALID;
                 }
                 self.gen.freq = v;
+            }
+            (subsystem::GENERATOR, g::PHASE) => {
+                if !(0..360_000).contains(&v) {
+                    return status::INVALID;
+                }
+                self.gen.phase = v;
             }
             (subsystem::GENERATOR, g::WAVEFORM) => {
                 if !(0..3).contains(&v) || GEN_WAVEFORMS & (1 << v) == 0 {
@@ -475,6 +506,19 @@ impl SimDevice {
             if next == self.next_hello_us {
                 self.next_hello_us += HELLO_PERIOD_US;
                 self.hello(out);
+            }
+            if self.psu.output && next.saturating_sub(self.last_host_us) > LINK_TIMEOUT_US {
+                self.psu.output = false;
+                self.psu.protection |= field::protection::LINK_LOST;
+                self.frame(
+                    Message::Log {
+                        level: level::WARNING,
+                        text: "DC output off: no host frame for 1 s".into(),
+                    },
+                    out,
+                );
+                self.state(subsystem::DC_SUPPLY, field::dc::PROTECTION, out);
+                self.state(subsystem::DC_SUPPLY, field::dc::OUTPUT, out);
             }
             if next == self.next_state_us {
                 self.next_state_us += STATE_PERIOD_US;

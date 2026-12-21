@@ -130,10 +130,23 @@ jobs:
           cargo +stable fmt --check
           cargo +stable clippy --locked --all-targets -- -D warnings
           cargo +stable test --locked
-      - name: Sensor firmware
+      - name: Driver and output-safety tests
+        working-directory: firmware/drivers
+        run: |
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets -- -D warnings
+          cargo +stable test --locked
+      - name: Sensor firmware, every feature set
         working-directory: firmware/sensor-esp32
         run: |
           cargo fmt --check
+          for f in generator dc-supply generator,dc-output-unlocked; do
+            cargo clippy --locked --release --features "$f" -- -D warnings -A linker_messages
+            cargo build --locked --release --features "$f"
+          done
+      - name: Sensor firmware, default build (outputs locked)
+        working-directory: firmware/sensor-esp32
+        run: |
           cargo clippy --locked --release -- -D warnings -A linker_messages
           cargo build --locked --release
       - name: Flashable image

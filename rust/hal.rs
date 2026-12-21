@@ -214,6 +214,10 @@ impl Transport for RecordingTransport {
 
 /// A request without an answer after this long has timed out.
 pub const REQUEST_TIMEOUT_US: u64 = 1_000_000;
+/// While a DC output is reported on, the host sends a frame at least this
+/// often; the controller switches the output off after 1 s without one
+/// (protocol P-06).
+pub const KEEPALIVE_US: u64 = 250_000;
 /// Points kept per sensor series.
 pub const SENSOR_HISTORY: usize = 600;
 /// Log lines kept.
@@ -313,6 +317,9 @@ pub struct RequestStats {
     pub timeouts: u64,
     /// ACKs that matched no pending request.
     pub unmatched: u64,
+    /// Keepalive PINGs sent while a DC output was on, and their ACKs.
+    pub keepalives: u64,
+    pub keepalive_acks: u64,
 }
 
 /// Why the host refused to send a SET.
@@ -389,6 +396,9 @@ pub struct Devices {
     host_seq: u16,
     /// Encoded frames waiting for the transport.
     outbox: Vec<u8>,
+    last_keepalive_us: Option<u64>,
+    /// Correlations of keepalive PINGs still unanswered.
+    keepalive_open: VecDeque<u16>,
 }
 
 impl Devices {
@@ -506,6 +516,11 @@ impl Devices {
                     correlation,
                     status: st,
                 } => {
+                    if let Some(k) = self.keepalive_open.iter().position(|c| c == correlation) {
+                        self.keepalive_open.remove(k);
+                        self.requests.keepalive_acks += 1;
+                        return;
+                    }
                     let Some(i) = self
                         .pending
                         .iter()
@@ -529,8 +544,20 @@ impl Devices {
         }
     }
 
-    /// Expire requests that got no answer.
+    /// Expire requests that got no answer, and keep a powered DC output
+    /// alive with a PING every [`KEEPALIVE_US`].
     pub fn tick(&mut self, now_us: u64) {
+        let output_on = self.value(subsystem::DC_SUPPLY, field::dc::OUTPUT) == Some(1);
+        if output_on && !self.passive {
+            let due = self
+                .last_keepalive_us
+                .is_none_or(|t| now_us.saturating_sub(t) >= KEEPALIVE_US);
+            if due {
+                self.keepalive(now_us);
+            }
+        } else {
+            self.last_keepalive_us = None;
+        }
         let (late, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut self.pending)
             .into_iter()
             .partition(|p| now_us.saturating_sub(p.sent_us) > REQUEST_TIMEOUT_US);
@@ -552,6 +579,28 @@ impl Devices {
             outcome,
             at_us: now_us,
         });
+    }
+
+    fn keepalive(&mut self, now_us: u64) {
+        let correlation = self.next_correlation;
+        self.next_correlation = self.next_correlation.wrapping_add(1);
+        let f = Frame {
+            seq: self.host_seq,
+            ticks: now_us as u32,
+            message: Message::Request {
+                correlation,
+                command: command::PING,
+                args: Vec::new(),
+            },
+        };
+        self.host_seq = self.host_seq.wrapping_add(1);
+        self.outbox.extend(f.encode());
+        self.last_keepalive_us = Some(now_us);
+        self.requests.keepalives += 1;
+        if self.keepalive_open.len() == 8 {
+            self.keepalive_open.pop_front();
+        }
+        self.keepalive_open.push_back(correlation);
     }
 
     /// Queue a REQUEST frame. Returns its correlation number.
@@ -921,6 +970,35 @@ mod tests {
         // The load steps to 4 Ω at 8 s: constant current at the 1 A limit.
         r.run(8_000_000 - r.now + 200_000);
         assert_eq!(r.devices.value(subsystem::DC_SUPPLY, dc::MODE), Some(2));
+    }
+
+    #[test]
+    fn keepalives_hold_the_output_and_silence_drops_it() {
+        let mut r = Rig::new();
+        r.run(600_000);
+        for (f, v) in [(dc::VOLTAGE_SET, 5_000_000), (dc::OUTPUT, 1)] {
+            r.devices
+                .set(r.now, subsystem::DC_SUPPLY, f, v, "x")
+                .unwrap();
+        }
+        r.run(3_000_000);
+        let d = &r.devices;
+        assert_eq!(d.value(subsystem::DC_SUPPLY, dc::OUTPUT), Some(1));
+        assert!(d.requests.keepalives >= 10, "{:?}", d.requests);
+        assert!(d.requests.keepalive_acks >= 10);
+        assert_eq!(d.requests.unmatched, 0);
+        assert_eq!(d.requests.timeouts, 0);
+        // The host goes quiet: the controller switches off and latches.
+        r.devices.passive = true;
+        r.run(1_600_000);
+        r.devices.passive = false;
+        let d = &r.devices;
+        assert_eq!(d.value(subsystem::DC_SUPPLY, dc::OUTPUT), Some(0));
+        assert_eq!(
+            d.value(subsystem::DC_SUPPLY, dc::PROTECTION),
+            Some(crate::protocol::field::protection::LINK_LOST)
+        );
+        assert!(d.logs.iter().any(|l| l.2.contains("no host frame")));
     }
 
     #[test]

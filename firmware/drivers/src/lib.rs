@@ -1,0 +1,17 @@
+//! Device drivers for the MV-DECK ZERO radio and sensor controller, and the
+//! logic that decides what the DC supply and the generator may do.
+//!
+//! Everything here is `no_std` and generic over `embedded-hal` 1.0, so it is
+//! tested on the host against register-level fakes. Register maps follow the
+//! manufacturers' data sheets as read for HW-07 to HW-10 in
+//! `docs/software-status.md`; none of it has run on the real parts yet.
+#![no_std]
+
+pub mod ad9833;
+pub mod outputs;
+pub mod tca9548a;
+pub mod th06;
+pub mod tps55289;
+
+#[cfg(test)]
+extern crate std;

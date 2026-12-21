@@ -423,6 +423,24 @@ impl Shell {
             }
             DeviceCommand::ClearPeak => self.spectrum.peak = None,
             DeviceCommand::RunChecks => self.diag.run(),
+            DeviceCommand::Phase(delta) => {
+                let link = match self.link_index(subsystem::GENERATOR) {
+                    Some(i) => &mut self.extra[i],
+                    None => &mut self.live,
+                };
+                if let Some(ph) = link
+                    .devices
+                    .value(subsystem::GENERATOR, field::generator::PHASE)
+                {
+                    let v = (ph + delta).rem_euclid(360_000);
+                    let what = format!("phase {:.1}°", f64::from(v) / 1000.0);
+                    if let Err(e) =
+                        link.set(subsystem::GENERATOR, field::generator::PHASE, v, &what)
+                    {
+                        self.drafts.message = Some(e.to_string());
+                    }
+                }
+            }
         }
     }
 }

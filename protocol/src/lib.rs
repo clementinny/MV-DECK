@@ -81,6 +81,9 @@ pub mod field {
         pub const OVER_TEMPERATURE: i32 = 1 << 2;
         pub const INPUT_LOW: i32 = 1 << 3;
         pub const FAULT: i32 = 1 << 4;
+        /// The controller switched the output off because no host frame
+        /// arrived for 1 s while it was on (protocol P-06).
+        pub const LINK_LOST: i32 = 1 << 5;
     }
     /// Waveform generator fields.
     pub mod generator {
@@ -90,6 +93,13 @@ pub mod field {
         pub const FREQUENCY: u8 = 0x02;
         /// One of [`super::waveform`].
         pub const WAVEFORM: u8 = 0x03;
+        /// Phase offset in millidegrees, 0 to 359 999.
+        pub const PHASE: u8 = 0x04;
+        /// Nominal output amplitude in µV peak to peak, read only; -1 when
+        /// not characterised for the current waveform.
+        pub const AMPLITUDE: u8 = 0x05;
+        /// Nominal DC offset in µV, read only; -1 when not characterised.
+        pub const OFFSET: u8 = 0x06;
         pub const FREQUENCY_MIN: u8 = 0x10;
         pub const FREQUENCY_MAX: u8 = 0x11;
         pub const FREQUENCY_STEP: u8 = 0x12;

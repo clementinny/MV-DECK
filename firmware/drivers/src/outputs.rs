@@ -1,0 +1,307 @@
+//! What the DC supply and the generator may do, independent of the
+//! hardware, so the rules are tested on the host.
+//!
+//! DC supply rules (HW-08):
+//! - off at boot and after every reset;
+//! - the output can only be switched on in a build made with the output
+//!   unlocked, and never while protection is latched;
+//! - any valid frame from the host is a sign of life; while the output is
+//!   on and none arrives for [`LINK_TIMEOUT_US`], the output goes off and
+//!   `LINK_LOST` is latched, so a reconnect leaves it off until the person
+//!   clears protection and switches it on again;
+//! - if switching off cannot be confirmed by reading the converter back,
+//!   `FAULT` is latched and reported.
+use mv_deck_protocol::field::{dc, generator as g, protection, waveform};
+use mv_deck_protocol::status;
+
+/// The host sends a frame at least every 250 ms while a DC output is on.
+pub const HOST_KEEPALIVE_US: u64 = 250_000;
+pub const LINK_TIMEOUT_US: u64 = 1_000_000;
+
+/// Design targets of MVZ-PSU-A1, not yet measured (HW-08).
+pub mod dc_limits {
+    pub const VOLTAGE_MIN_UV: i32 = 1_000_000;
+    pub const VOLTAGE_MAX_UV: i32 = 12_000_000;
+    pub const VOLTAGE_STEP_UV: i32 = 10_000;
+    pub const CURRENT_MIN_UA: i32 = 10_000;
+    pub const CURRENT_MAX_UA: i32 = 1_000_000;
+    pub const CURRENT_STEP_UA: i32 = 10_000;
+}
+
+/// AD9833 at the provisional 25 MHz clock (HW-07).
+pub mod gen_limits {
+    pub const FREQUENCY_MIN_CHZ: i32 = 0;
+    /// MCLK / 2, the theoretical limit; the useful range at the BNC is lower.
+    pub const FREQUENCY_MAX_CHZ: i32 = 1_250_000_000;
+    pub const FREQUENCY_STEP_CHZ: i32 = 1;
+    pub const PHASE_MAX_MDEG: i32 = 359_999;
+    /// Nominal sine and triangle output of the bare chip, µVpp and µV.
+    pub const AMPLITUDE_UVPP: i32 = 612_000;
+    pub const OFFSET_UV: i32 = 344_000;
+}
+
+fn in_range(v: i32, lo: i32, hi: i32, step: i32) -> bool {
+    v >= lo && v <= hi && (v - lo) % step == 0
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DcSupply {
+    pub output: bool,
+    pub voltage_uv: i32,
+    pub current_ua: i32,
+    pub protection: i32,
+    /// From the converter's status: constant current while limiting.
+    pub constant_current: bool,
+    /// Set at build time; without it OUTPUT = 1 is refused as unsafe.
+    pub unlocked: bool,
+    last_host_us: u64,
+}
+
+impl DcSupply {
+    pub fn new(unlocked: bool) -> Self {
+        Self {
+            output: false,
+            voltage_uv: dc_limits::VOLTAGE_MIN_UV,
+            current_ua: 100_000,
+            protection: 0,
+            constant_current: false,
+            unlocked,
+            last_host_us: 0,
+        }
+    }
+
+    pub fn mode(&self) -> i32 {
+        match (self.output, self.constant_current) {
+            (false, _) => 0,
+            (true, false) => 1,
+            (true, true) => 2,
+        }
+    }
+
+    /// A valid frame arrived from the host.
+    pub fn host_seen(&mut self, now_us: u64) {
+        self.last_host_us = now_us;
+    }
+
+    /// Apply a SET. Returns the ACK status; the caller programs the
+    /// converter when it is OK.
+    pub fn set(&mut self, field: u8, value: i32, now_us: u64) -> u8 {
+        use dc_limits::*;
+        match field {
+            dc::OUTPUT => match value {
+                0 => self.output = false,
+                1 if !self.unlocked || self.protection != 0 => return status::UNSAFE,
+                1 => {
+                    self.output = true;
+                    self.last_host_us = now_us;
+                }
+                _ => return status::INVALID,
+            },
+            dc::VOLTAGE_SET if in_range(value, VOLTAGE_MIN_UV, VOLTAGE_MAX_UV, VOLTAGE_STEP_UV) => {
+                self.voltage_uv = value;
+            }
+            dc::CURRENT_SET if in_range(value, CURRENT_MIN_UA, CURRENT_MAX_UA, CURRENT_STEP_UA) => {
+                self.current_ua = value;
+            }
+            dc::PROTECTION if value == 0 => self.protection = 0,
+            dc::VOLTAGE_SET | dc::CURRENT_SET | dc::PROTECTION => return status::INVALID,
+            _ => return status::UNSUPPORTED,
+        }
+        status::OK
+    }
+
+    /// Call every loop. True when the link timeout just switched the output off.
+    pub fn tick(&mut self, now_us: u64) -> bool {
+        if self.output && now_us.saturating_sub(self.last_host_us) > LINK_TIMEOUT_US {
+            self.output = false;
+            self.protection |= protection::LINK_LOST;
+            return true;
+        }
+        false
+    }
+
+    /// Fold the converter's status in. Short circuit and over-voltage latch
+    /// and switch the output off.
+    pub fn converter_status(&mut self, short_circuit: bool, over_voltage: bool, limiting: bool) {
+        self.constant_current = self.output && limiting;
+        if short_circuit {
+            self.protection |= protection::FAULT;
+        }
+        if over_voltage {
+            self.protection |= protection::OVER_VOLTAGE;
+        }
+        if short_circuit || over_voltage {
+            self.output = false;
+        }
+    }
+
+    /// Switching off was not confirmed by reading the converter back.
+    pub fn off_unconfirmed(&mut self) {
+        self.output = false;
+        self.protection |= protection::FAULT;
+    }
+
+    /// Every field as (field, value, writable), for STATE.
+    pub fn fields(&self) -> [(u8, i32, bool); 11] {
+        use dc_limits::*;
+        [
+            (dc::OUTPUT, i32::from(self.output), true),
+            (dc::VOLTAGE_SET, self.voltage_uv, true),
+            (dc::CURRENT_SET, self.current_ua, true),
+            (dc::MODE, self.mode(), false),
+            (dc::PROTECTION, self.protection, true),
+            (dc::VOLTAGE_MIN, VOLTAGE_MIN_UV, false),
+            (dc::VOLTAGE_MAX, VOLTAGE_MAX_UV, false),
+            (dc::VOLTAGE_STEP, VOLTAGE_STEP_UV, false),
+            (dc::CURRENT_MIN, CURRENT_MIN_UA, false),
+            (dc::CURRENT_MAX, CURRENT_MAX_UA, false),
+            (dc::CURRENT_STEP, CURRENT_STEP_UA, false),
+        ]
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Generator {
+    pub output: bool,
+    pub frequency_chz: i32,
+    pub waveform: i32,
+    pub phase_mdeg: i32,
+}
+
+impl Default for Generator {
+    fn default() -> Self {
+        Self {
+            output: false,
+            frequency_chz: 100_000,
+            waveform: waveform::SINE,
+            phase_mdeg: 0,
+        }
+    }
+}
+
+impl Generator {
+    pub fn set(&mut self, field: u8, value: i32) -> u8 {
+        use gen_limits::*;
+        match field {
+            g::OUTPUT if (0..=1).contains(&value) => self.output = value == 1,
+            g::FREQUENCY
+                if in_range(
+                    value,
+                    FREQUENCY_MIN_CHZ,
+                    FREQUENCY_MAX_CHZ,
+                    FREQUENCY_STEP_CHZ,
+                ) =>
+            {
+                self.frequency_chz = value;
+            }
+            g::WAVEFORM if (0..=2).contains(&value) => self.waveform = value,
+            g::PHASE if (0..=PHASE_MAX_MDEG).contains(&value) => self.phase_mdeg = value,
+            g::OUTPUT | g::FREQUENCY | g::WAVEFORM | g::PHASE => return status::INVALID,
+            _ => return status::UNSUPPORTED,
+        }
+        status::OK
+    }
+
+    /// Nominal amplitude, or -1 where it is not characterised (square).
+    pub fn amplitude_uvpp(&self) -> i32 {
+        if self.waveform == waveform::SQUARE {
+            -1
+        } else {
+            gen_limits::AMPLITUDE_UVPP
+        }
+    }
+
+    pub fn offset_uv(&self) -> i32 {
+        if self.waveform == waveform::SQUARE {
+            -1
+        } else {
+            gen_limits::OFFSET_UV
+        }
+    }
+
+    pub fn fields(&self) -> [(u8, i32, bool); 10] {
+        use gen_limits::*;
+        [
+            (g::OUTPUT, i32::from(self.output), true),
+            (g::FREQUENCY, self.frequency_chz, true),
+            (g::WAVEFORM, self.waveform, true),
+            (g::PHASE, self.phase_mdeg, true),
+            (g::AMPLITUDE, self.amplitude_uvpp(), false),
+            (g::OFFSET, self.offset_uv(), false),
+            (g::FREQUENCY_MIN, FREQUENCY_MIN_CHZ, false),
+            (g::FREQUENCY_MAX, FREQUENCY_MAX_CHZ, false),
+            (g::FREQUENCY_STEP, FREQUENCY_STEP_CHZ, false),
+            (g::WAVEFORMS, 0b111, false),
+        ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn locked_build_refuses_the_output() {
+        let mut s = DcSupply::new(false);
+        assert!(!s.output, "off at boot");
+        assert_eq!(s.set(dc::OUTPUT, 1, 0), status::UNSAFE);
+        assert_eq!(s.set(dc::VOLTAGE_SET, 5_000_000, 0), status::OK);
+        assert_eq!(s.set(dc::VOLTAGE_SET, 5_005_000, 0), status::INVALID);
+        assert_eq!(s.set(dc::VOLTAGE_SET, 12_010_000, 0), status::INVALID);
+        assert_eq!(s.set(dc::CURRENT_SET, 1_000_000, 0), status::OK);
+        assert_eq!(s.set(dc::MODE, 1, 0), status::UNSUPPORTED);
+    }
+
+    #[test]
+    fn link_loss_switches_off_and_latches() {
+        let mut s = DcSupply::new(true);
+        assert_eq!(s.set(dc::OUTPUT, 1, 10_000_000), status::OK);
+        for t in (10_250_000..=11_000_000).step_by(250_000) {
+            s.host_seen(t);
+            assert!(!s.tick(t + 1));
+        }
+        assert!(s.output);
+        assert!(!s.tick(12_000_000), "exactly the timeout is still alive");
+        assert!(s.tick(12_000_001));
+        assert!(!s.output);
+        assert_eq!(s.protection, protection::LINK_LOST);
+        // Reconnecting does not switch it back on; clearing then asking does.
+        s.host_seen(13_000_000);
+        assert_eq!(s.set(dc::OUTPUT, 1, 13_000_000), status::UNSAFE);
+        assert_eq!(s.set(dc::PROTECTION, 0, 13_000_000), status::OK);
+        assert_eq!(s.set(dc::OUTPUT, 1, 13_000_000), status::OK);
+        assert!(!s.tick(13_900_000));
+    }
+
+    #[test]
+    fn converter_faults_latch() {
+        let mut s = DcSupply::new(true);
+        s.set(dc::OUTPUT, 1, 0);
+        s.converter_status(false, false, true);
+        assert_eq!(s.mode(), 2);
+        s.converter_status(true, false, false);
+        assert!(!s.output);
+        assert_eq!(s.protection, protection::FAULT);
+        let mut s = DcSupply::new(true);
+        s.off_unconfirmed();
+        assert_eq!(s.protection, protection::FAULT);
+        assert_eq!(s.fields()[0], (dc::OUTPUT, 0, true));
+    }
+
+    #[test]
+    fn generator_fields_and_nominal_levels() {
+        let mut gen = Generator::default();
+        assert_eq!(gen.set(g::FREQUENCY, 1_250_000_000), status::OK);
+        assert_eq!(gen.set(g::FREQUENCY, 1_250_000_001), status::INVALID);
+        assert_eq!(gen.set(g::PHASE, 360_000), status::INVALID);
+        assert_eq!(gen.set(g::PHASE, 90_000), status::OK);
+        assert_eq!(gen.amplitude_uvpp(), 612_000);
+        assert_eq!(gen.set(g::WAVEFORM, waveform::SQUARE), status::OK);
+        assert_eq!(gen.amplitude_uvpp(), -1);
+        assert_eq!(gen.set(g::AMPLITUDE, 1), status::UNSUPPORTED);
+        assert!(gen
+            .fields()
+            .iter()
+            .all(|f| f.2 == matches!(f.0, g::OUTPUT | g::FREQUENCY | g::WAVEFORM | g::PHASE)));
+    }
+}
