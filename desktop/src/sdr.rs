@@ -179,7 +179,7 @@ mod tests {
     impl IqReader for Tone {
         fn read(&mut self, buf: &mut [u8]) -> Result<usize, String> {
             std::thread::sleep(Duration::from_millis(5));
-            for pair in buf.chunks_exact_mut(2) {
+            for pair in buf.as_chunks_mut::<2>().0 {
                 let ph = std::f64::consts::TAU * self.offset_hz * self.t as f64 / f64::from(RATE);
                 pair[0] = (127.5 + 100.0 * ph.cos()).round() as u8;
                 pair[1] = (127.5 + 100.0 * ph.sin()).round() as u8;

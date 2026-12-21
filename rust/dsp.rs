@@ -92,7 +92,7 @@ impl Estimator {
         self.acc.iter_mut().for_each(|a| *a = 0.0);
         for b in 0..blocks {
             let block = &iq[b * 2 * self.n..(b + 1) * 2 * self.n];
-            for (k, pair) in block.chunks_exact(2).enumerate() {
+            for (k, pair) in block.as_chunks::<2>().0.iter().enumerate() {
                 let w = self.window[k];
                 self.re[k] = (f32::from(pair[0]) - 127.5) / 127.5 * w;
                 self.im[k] = (f32::from(pair[1]) - 127.5) / 127.5 * w;
