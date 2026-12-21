@@ -394,9 +394,9 @@ fn overlay(ui: &Ui, rect: Rect, a: &Capture, b: Option<&Capture>) {
         inner.right_top(),
         Align2::RIGHT_TOP,
         if b.is_some() {
-            tr("A solid · B dashed · misses in orange")
+            tr("A solid · B dashed · misses in red")
         } else {
-            tr("A · misses in orange")
+            tr("A · misses in red")
         },
         body(12.0),
         MUTED,

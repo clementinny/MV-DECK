@@ -9,6 +9,7 @@ pub mod diagnostics;
 pub mod generator;
 pub mod home;
 pub mod live_view;
+pub mod neon;
 pub mod replay;
 pub mod sensors;
 pub mod settings;
@@ -59,6 +60,8 @@ pub struct Shell {
     /// The bench checklist and its verdicts.
     pub bench: crate::bench::Bench,
     frame_ms: f32,
+    /// The view on screen and when it appeared, for the entrance animation.
+    shown: (View, f64),
 }
 
 impl Shell {
@@ -91,6 +94,7 @@ impl Shell {
             diag: apps::DiagState::default(),
             bench: crate::bench::Bench::default(),
             frame_ms: 0.0,
+            shown: (View::Home, 0.0),
         };
         if let Some(path) = initial {
             shell.load(path);
@@ -274,6 +278,7 @@ impl Shell {
                 st.settings.language = l;
                 crate::i18n::set(l);
             }
+            C::Motion(on) => st.settings.motion = on,
             C::Autostart(on) => {
                 let Some(path) = st.autostart.clone() else {
                     return;
@@ -584,7 +589,24 @@ impl Shell {
         }
 
         let full = ui.max_rect();
-        ui.painter().rect_filled(full, 0, BG);
+        let now = ui.input(|i| i.time);
+        let motion = self.prefs.settings.motion;
+        if self.shown.0 != self.app.view {
+            self.shown = (self.app.view, now);
+        }
+        let since = now - self.shown.1;
+        neon::backdrop(ui.painter(), full, now, motion);
+        if motion {
+            // The sweep moves slowly: 20 frames a second is plenty, and only
+            // the launcher keeps it running; entrances need a few frames.
+            if self.app.view == View::Home {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(50));
+            }
+            if since < 0.6 {
+                ui.ctx().request_repaint();
+            }
+        }
         actions.extend(self.top_bar(ui, Rect::from_min_size(full.min, vec2(full.width(), TOP_H))));
         let mut content = Rect::from_min_max(
             pos2(full.left() + 12.0, full.top() + TOP_H),
@@ -596,7 +618,13 @@ impl Shell {
         actions.extend(match self.app.view {
             View::Home => {
                 let status = self.tile_status();
-                home::show(ui, content, &self.app, &status)
+                home::show(
+                    ui,
+                    content,
+                    &self.app,
+                    &status,
+                    motion.then_some(since as f32),
+                )
             }
             View::Supply => supply::show(
                 ui,
@@ -652,6 +680,11 @@ impl Shell {
             }
             View::Settings => settings::show(ui, content, &mut self.prefs, &self.live),
         });
+        if motion && self.app.view != View::Home && since < 0.2 {
+            let a = 1.0 - neon::ease(since as f32 / 0.2);
+            ui.painter()
+                .rect_filled(content.expand(4.0), 0, BG.gamma_multiply(a));
+        }
         self.notice(ui, full);
         if self.browser.is_some() {
             actions.extend(self.browser_overlay(ui, full));
@@ -668,13 +701,23 @@ impl Shell {
     fn top_bar(&mut self, ui: &mut Ui, bar: Rect) -> Vec<Action> {
         let mut actions = Vec::new();
         let p = ui.painter();
-        p.rect_filled(bar, 0, PANEL);
+        neon::gradient(p, bar, PANEL, PANEL.gamma_multiply(0.6));
         p.line_segment(
             [bar.left_bottom(), bar.right_bottom()],
             egui::Stroke::new(1.0, BORDER),
         );
+        // Neon accents on the bar's lower edge.
+        p.line_segment(
+            [bar.left_bottom(), bar.left_bottom() + vec2(200.0, 0.0)],
+            egui::Stroke::new(2.0, MINT),
+        );
+        p.line_segment(
+            [bar.right_bottom() - vec2(90.0, 0.0), bar.right_bottom()],
+            egui::Stroke::new(2.0, MAGENTA),
+        );
         widgets::logo(ui, pos2(bar.left() + 16.0, bar.center().y - 8.0), MINT);
-        let name = p.text(
+        let name = neon::glitch_text(
+            p,
             pos2(bar.left() + 54.0, bar.center().y),
             Align2::LEFT_CENTER,
             tr("MV-DECK"),

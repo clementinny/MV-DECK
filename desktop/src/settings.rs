@@ -25,6 +25,8 @@ pub struct Settings {
     pub start_view: View,
     /// Interface language.
     pub language: crate::i18n::Lang,
+    /// Backdrop sweep and entrance animations. Off saves CPU.
+    pub motion: bool,
 }
 
 impl Default for Settings {
@@ -35,6 +37,7 @@ impl Default for Settings {
             captures_dir: None,
             start_view: View::Home,
             language: crate::i18n::Lang::En,
+            motion: true,
         }
     }
 }
@@ -104,6 +107,17 @@ impl Settings {
                     .map(|l| s.language = l)
                     .is_some(),
                 "start_view" => View::from_key(value).map(|v| s.start_view = v).is_some(),
+                "motion" => match value {
+                    "on" => {
+                        s.motion = true;
+                        true
+                    }
+                    "off" => {
+                        s.motion = false;
+                        true
+                    }
+                    _ => false,
+                },
                 _ => {
                     notes.push(format!("line {}: unknown setting {key:?}", n + 1));
                     continue;
@@ -121,6 +135,7 @@ impl Settings {
         let _ = writeln!(t, "baud = {}", self.baud);
         let _ = writeln!(t, "start_view = {}", self.start_view.key());
         let _ = writeln!(t, "language = {}", self.language.key());
+        let _ = writeln!(t, "motion = {}", if self.motion { "on" } else { "off" });
         if let Some(g) = self.correction.supply_gain {
             let _ = writeln!(t, "supply_gain = {g}");
         }
@@ -183,6 +198,7 @@ mod tests {
             captures_dir: Some(PathBuf::from("/media/card/captures")),
             start_view: View::Live,
             language: crate::i18n::Lang::Ro,
+            motion: false,
         };
         let (back, notes) = Settings::parse(&s.to_text());
         assert!(notes.is_empty(), "{notes:?}");

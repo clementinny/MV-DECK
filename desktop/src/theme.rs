@@ -1,28 +1,35 @@
-//! Instrument palette, type scale and egui style.
+//! Neon instrument palette, type scale and egui style: near-black blue
+//! glass, aqua for good, blue for current, yellow for attention, pink-red
+//! for alarms, magenta and violet as frame accents.
 use egui::{Color32, FontData, FontDefinitions, FontFamily, FontId, Stroke, Visuals};
 use std::sync::Arc;
 
-pub const BG: Color32 = Color32::from_rgb(0x06, 0x10, 0x13);
-pub const PANEL: Color32 = Color32::from_rgb(0x0a, 0x19, 0x1d);
-pub const CARD: Color32 = Color32::from_rgb(0x0e, 0x21, 0x26);
-pub const CARD_HI: Color32 = Color32::from_rgb(0x13, 0x2b, 0x31);
-pub const BORDER: Color32 = Color32::from_rgb(0x1d, 0x3a, 0x41);
-pub const GRID: Color32 = Color32::from_rgb(0x17, 0x2f, 0x35);
-pub const TEXT: Color32 = Color32::from_rgb(0xf1, 0xf5, 0xec);
-pub const MUTED: Color32 = Color32::from_rgb(0x93, 0xae, 0xb0);
-pub const FAINT: Color32 = Color32::from_rgb(0x5d, 0x7a, 0x7e);
-/// Supply trace and received reports.
-pub const MINT: Color32 = Color32::from_rgb(0x5f, 0xe3, 0xc0);
-/// Recorded misses.
-pub const ORANGE: Color32 = Color32::from_rgb(0xff, 0x7d, 0x45);
-/// Dip threshold and attention accents.
-pub const AMBER: Color32 = Color32::from_rgb(0xff, 0xb8, 0x4d);
-/// Load current trace.
-pub const CYAN: Color32 = Color32::from_rgb(0x6c, 0xc8, 0xff);
-/// Petroleum teal from the enclosure grips.
-pub const TEAL: Color32 = Color32::from_rgb(0x1f, 0x6f, 0x78);
+pub const BG: Color32 = Color32::from_rgb(0x04, 0x05, 0x0d);
+pub const PANEL: Color32 = Color32::from_rgb(0x07, 0x09, 0x16);
+pub const CARD: Color32 = Color32::from_rgb(0x0a, 0x0e, 0x20);
+pub const CARD_HI: Color32 = Color32::from_rgb(0x12, 0x18, 0x34);
+pub const BORDER: Color32 = Color32::from_rgb(0x22, 0x2e, 0x5c);
+pub const GRID: Color32 = Color32::from_rgb(0x15, 0x1d, 0x3d);
+pub const TEXT: Color32 = Color32::from_rgb(0xe9, 0xf4, 0xff);
+pub const MUTED: Color32 = Color32::from_rgb(0x8c, 0xa2, 0xcc);
+pub const FAINT: Color32 = Color32::from_rgb(0x52, 0x62, 0x8c);
+/// Supply trace, received reports and "good": neon aqua.
+pub const MINT: Color32 = Color32::from_rgb(0x2b, 0xff, 0xd0);
+/// Recorded misses and alarms: hot pink-red.
+pub const ORANGE: Color32 = Color32::from_rgb(0xff, 0x3b, 0x7a);
+/// Dip threshold, simulated data and attention: warm signal yellow.
+pub const AMBER: Color32 = Color32::from_rgb(0xff, 0xc8, 0x3d);
+/// Load current trace: electric blue.
+pub const CYAN: Color32 = Color32::from_rgb(0x3d, 0xb8, 0xff);
+/// Pressed state: deep violet.
+pub const TEAL: Color32 = Color32::from_rgb(0x3a, 0x1f, 0x7a);
+/// Second neon accent for frames, glitch shadows and highlights.
+pub const MAGENTA: Color32 = Color32::from_rgb(0xff, 0x3d, 0xf0);
+pub const VIOLET: Color32 = Color32::from_rgb(0x8a, 0x5c, 0xff);
 
-pub const RADIUS: u8 = 10;
+pub const RADIUS: u8 = 3;
+/// Corner cut of neon frames, in points.
+pub const CUT: f32 = 12.0;
 /// Minimum touch target edge in points.
 pub const TOUCH: f32 = 46.0;
 
@@ -87,8 +94,8 @@ pub fn apply(ctx: &egui::Context) {
         w.inactive.weak_bg_fill = CARD_HI;
         w.inactive.bg_stroke = Stroke::new(1.0, BORDER);
         w.inactive.fg_stroke = Stroke::new(1.0, TEXT);
-        w.hovered.bg_fill = Color32::from_rgb(0x1a, 0x3a, 0x41);
-        w.hovered.weak_bg_fill = Color32::from_rgb(0x1a, 0x3a, 0x41);
+        w.hovered.bg_fill = Color32::from_rgb(0x1a, 0x22, 0x4a);
+        w.hovered.weak_bg_fill = Color32::from_rgb(0x1a, 0x22, 0x4a);
         w.hovered.bg_stroke = Stroke::new(1.0, MINT.gamma_multiply(0.6));
         w.hovered.fg_stroke = Stroke::new(1.0, TEXT);
         w.active.bg_fill = TEAL;

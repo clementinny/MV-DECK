@@ -237,6 +237,23 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
     rule(ui, a, y);
     y += 12.0;
     eyebrow(ui, pos2(a.left(), y), tr("LATEST LIVE VALUES"), MUTED);
+    // Motion, in the free corner beside the live values.
+    let mx = a.right() - 2.0 * 80.0 - 4.0;
+    eyebrow(ui, pos2(mx, y), tr("ANIMATIONS"), MUTED);
+    row(
+        ui,
+        Rect::from_min_size(pos2(mx, y + 20.0), vec2(a.right() - mx, TOUCH)),
+        |u| {
+            u.spacing_mut().item_spacing.x = 4.0;
+            let on = st.settings.motion;
+            if toggle(u, tr("Full"), on, vec2(80.0, TOUCH)).clicked() && !on {
+                out.push(Action::Settings(Cmd::Motion(true)));
+            }
+            if toggle(u, tr("None"), !on, vec2(80.0, TOUCH)).clicked() && on {
+                out.push(Action::Settings(Cmd::Motion(false)));
+            }
+        },
+    );
     y += 20.0;
     let latest = |ring: &mv_deck::record::Ring<mv_deck::record::Point>| {
         ring.iter().rev().find(|p| p.valid).map(|p| p.value)
@@ -273,7 +290,7 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
             let (t, c) = super::live_view::cal_label(cal);
             chip(
                 ui,
-                pos2(a.left() + 200.0, y + 11.0),
+                pos2(a.left() + 165.0, y + 11.0),
                 Align2::LEFT_CENTER,
                 t,
                 c,
