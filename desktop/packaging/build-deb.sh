@@ -36,7 +36,7 @@ Installed-Size: $size
 Depends: libc6, libgcc-s1, libxkbcommon0, libxkbcommon-x11-0 | libwayland-client0, libgl1 | libegl1
 Section: electronics
 Priority: optional
-Homepage: https://github.com/clementinny/MV-DECK
+Homepage: https://github.com/clementinny/MV-DECK-ZERO
 Description: MV-DECK ZERO signal replay instrument
  Replays aligned supply and radio-report captures, streams live data
  from MV-DECK ZERO controllers over a serial port, and logs every
