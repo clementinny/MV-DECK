@@ -4,7 +4,7 @@
 # Usage: desktop/packaging/build-deb.sh ARCH BIN_DIR TOOLS_DIR OUT_DIR
 #   ARCH       Debian architecture: arm64 or amd64
 #   BIN_DIR    folder with the desktop binary `mv-deck`
-#   TOOLS_DIR  folder with `linkmon` and `simstream` from rust/
+#   TOOLS_DIR  folder with `linkmon`, `simstream` and `doctor` from rust/
 #   OUT_DIR    where to write mv-deck_<version>_<arch>.deb
 #
 # Run from the repository root. Needs dpkg-deb.
@@ -19,6 +19,7 @@ trap 'rm -rf "$root"' EXIT
 install -D -m 0755 "$bin/mv-deck" "$root/usr/bin/mv-deck"
 install -D -m 0755 "$tools/linkmon" "$root/usr/bin/mv-deck-linkmon"
 install -D -m 0755 "$tools/simstream" "$root/usr/bin/mv-deck-simstream"
+install -D -m 0755 "$tools/doctor" "$root/usr/bin/mv-deck-doctor"
 install -D -m 0644 desktop/packaging/mv-deck.desktop "$root/usr/share/applications/mv-deck.desktop"
 install -D -m 0644 desktop/packaging/mv-deck-autostart.desktop "$root/usr/share/mv-deck/mv-deck-autostart.desktop"
 install -D -m 0644 desktop/packaging/mv-deck.svg "$root/usr/share/icons/hicolor/scalable/apps/mv-deck.svg"
@@ -41,7 +42,8 @@ Description: MV-DECK ZERO signal replay instrument
  Replays aligned supply and radio-report captures, streams live data
  from MV-DECK ZERO controllers over a serial port, and logs every
  session to disk. Includes mv-deck-linkmon, a bench monitor for the
- controller links, and mv-deck-simstream, a synthetic stream for tests.
+ controller links, mv-deck-simstream, a synthetic stream for tests, and
+ mv-deck-doctor, read-only bring-up checks for the board.
 CONTROL
 
 mkdir -p "$out"

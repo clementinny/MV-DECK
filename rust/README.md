@@ -81,6 +81,14 @@ stty -F /dev/ttyS6 115200 raw -echo && target/release/linkmon /dev/ttyS6
 
 See [firmware.md](../docs/firmware.md) for the bench checklist.
 
+## Check a board
+
+`doctor` (installed as `mv-deck-doctor`) runs read-only checks for MV-DECK ZERO: system and board model, display session, GPU device nodes, memory, temperature, `dialout` membership, `/dev/ttyS6` and USB serial ports, known controllers on USB, the touch screen, and the app's folders. Each problem comes with a hint, and the exit status is 1 if any check fails. Home folders are printed as `~` and no user or host name appears, so the report can be pasted as it is.
+
+```sh
+target/release/doctor
+```
+
 ## Verify the tools
 
 ```sh

@@ -67,6 +67,8 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 - **Lost port:** the reader reopens it every second and counts reconnects. While it is closed, the badge reads **HARDWARE · NO PORT** and the bar shows the error, for example *board not plugged in*, or on Linux a missing `dialout` group membership. Nothing is shown as current while no data arrives.
 - **Fault buttons:** the simulator's buttons are hidden for real hardware.
 
+![Sources view: capture sources, serial ports and what this build really provides](screenshots/sources-1024x600.png)
+
 **Session logs.** Every Live session, simulated or hardware, is written to `…/mv-deck/captures/sessions/<kind>-<unix time>/`:
 - **Files:** raw bytes in `link-NNNN.bin` (readable by [`linkmon`](../rust/linkmon.rs)), plus `link-NNNN.idx` with the host receive time of every chunk.
 - **Limits:** segments rotate at 8 MiB, with at most 32 per session.
@@ -128,7 +130,7 @@ One run each, read from `/proc/<pid>/status` VmHWM about six seconds after start
 
 ## Install on the NanoPi
 
-Every CI run builds `mv-deck_<version>_arm64.deb` (and an amd64 one) as a downloadable artifact. Step-by-step installation, serial permissions and full-screen autostart are in [docs/install.md](../docs/install.md). To build the package yourself:
+Every CI run builds `mv-deck_<version>_arm64.deb` (and an amd64 one) as a downloadable artifact. The first-start guide, from a blank board to calibrated readings, is [docs/install.md](../docs/install.md). It starts with `mv-deck-doctor`, which checks the board and prints a report to send back. To build the package yourself:
 
 ```sh
 desktop/packaging/build-deb.sh arm64 desktop/target/aarch64-unknown-linux-gnu/release rust/target/aarch64-unknown-linux-gnu/release dist

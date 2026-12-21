@@ -27,7 +27,7 @@ The panel's input logic (debounce, quadrature, joystick curve, HID reports) is a
 
 **USB identity:** VID 0x1209, PID 0x0001, the pid.codes test pair. It must be replaced before any unit leaves the bench.
 
-Build and flash:
+Every CI run publishes the image as the `mv-deck-panel-uf2` artifact, so building is optional. To build and flash it yourself:
 
 ```sh
 rustup target add thumbv6m-none-eabi

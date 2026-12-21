@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Software status
 
-Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi, M6 compare, report export and session replay, M7 paging through long files, M8 settings and calibration. Nothing has run on the target hardware yet.
+Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi, M6 compare, report export and session replay, M7 paging through long files, M8 settings and calibration, M9 bring-up kit. Nothing has run on the target hardware yet.
 
 ## Working now
 
@@ -8,7 +8,7 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 | --- | --- | --- |
 | Desktop replay app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 61 tests |
 | Bundled synthetic demo, always labelled DEMO | `desktop/src/model.rs` | Opens on the first miss at 1400 ms |
-| Dashboard, Replay, Live and Sources views with honest capability status | `desktop/src/ui/` | Only Replay is marked available; power is marked simulated |
+| Dashboard, Replay, Compare, Live, Sources and Settings views with honest capability status | `desktop/src/ui/` | Only Replay is marked available; power, distance and panel input are marked "not on hardware yet" |
 | Play, pause, step, dial scrub, coarse dial, seek by chart or timeline, next/previous miss, speed 0.25×–10× | `desktop/src/model.rs` | Model and UI tests |
 | CSV loading on a worker thread with progress, cancellation and line-numbered errors | `desktop/src/loader.rs` | A failed load keeps the previous capture |
 | Bounded memory: latest 256 records plus constant-size whole-file statistics | `rust/capture.rs` | 1,000,000-row file adds a few MiB |
@@ -24,7 +24,7 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 | Serial source in the desktop app: port list, baud toggle, `--serial`, reconnect, honest NO PORT state | `desktop/src/live.rs` | End-to-end test through a real pseudo-terminal (`tools/ptyfeed.py`) |
 | Raw session log on disk with rotation and drop counters | `rust/rawlog.rs` | Round trip, rotation limits and corrupt-index tests |
 | VL53L0X ranging on the ESP32 (SAMPLE channel 2, µm, device validity) | [`firmware/vl53l0x`](../firmware/vl53l0x/) | 4 tests against a register-level sensor model. **Not run on hardware.** |
-| Debian packages (arm64 and amd64) with menu entry, icon, optional full-screen autostart and the bench tools | `desktop/packaging/`, [install.md](install.md) | The amd64 package installs and runs `mv-deck --version` and `linkmon` in CI; arm64 is built as an artifact |
+| Debian packages (arm64 and amd64) with menu entry, icon, optional full-screen autostart and the bench tools | `desktop/packaging/`, [install.md](install.md) | The amd64 package installs and runs `mv-deck --version`, `linkmon` and `mv-deck-doctor` in CI; arm64 is built as an artifact |
 | Distance in the Live view (lower plot and latest reading) when a controller sends it | `desktop/src/ui/live_view.rs` | Recorder test for channel and unit matching |
 | Compare view: two captures, nine measures with changes, overlaid traces, careful verdict | `desktop/src/ui/compare.rs`, `rust/analysis.rs` | Metrics and verdict tests; end-to-end UI test |
 | Shareable SVG report from the app, same renderer as the CLI, no file names | `rust/plot.rs` (now in the library) | CLI SVG still byte-identical; UI test checks the file |
@@ -32,6 +32,10 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 | Bench link monitor and simulated byte stream | `rust/linkmon.rs`, `rust/simstream.rs` | `simstream 13 \| linkmon -` decodes with zero errors in CI |
 | Settings view (gear button or key 6), saved at once to `settings.conf` in the user's config folder: serial speed, captures folder, start view, full-screen autostart at login | `desktop/src/settings.rs`, `desktop/src/ui/settings.rs` | Round-trip and bad-line tests; UI test saves, restarts and reads back; text fields do not trigger shortcuts |
 | Calibration: one-point supply correction against a multimeter (limited to ±10 %), shunt resistance turning channel 3 shunt voltage into current; synthetic values are never corrected | `rust/record.rs`, [protocol.md](protocol.md) channel 3 | Recorder tests; end-to-end test through a pseudo-terminal with an uncalibrated controller |
+| Bring-up checks: `mv-deck-doctor` reports system, display, GPU, memory, temperature, `dialout`, `/dev/ttyS6`, USB controllers, touch and folders, with a hint per problem and no user or host names | [`rust/doctor.rs`](../rust/doctor.rs), [install.md](install.md) | 4 tests against fake `/proc`, `/sys`, `/dev` trees, including touch detection by capability bits; installed and run in CI |
+| Ready-to-flash firmware from CI: `mv-deck-panel-uf2` and `mv-deck-sensor-esp32` (merged image for address 0x0, plus the ELF) | `.github/workflows/design.yml` | CI checks the bootloader, partition table and application magic bytes in the merged image |
+| First-start guide in order, from blank board to calibrated readings, with what to send back at each step | [install.md](install.md) | Written from the wiki; not yet followed on a board |
+| Receive path robustness: 40,000 random frames with valid CRCs and noise through deframer, session and recorder with corrections on | `rust/record.rs` | No panic, bounded history |
 | Calibration label beside every live value: UNCAL, FACTORY, USER or SYNTHETIC | `desktop/src/ui/live_view.rs` | Checked in the pseudo-terminal test |
 
 ## Launch
@@ -56,7 +60,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `python3 -m unittest discover -s tests -v` | 10 passed, including the UF2 converter |
 | `cd rust && cargo fmt --check` | clean |
 | `cd rust && cargo clippy --locked --offline --all-targets -- -D warnings` | clean |
-| `cd rust && cargo test --locked --offline` | 68 passed (56 library, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
+| `cd rust && cargo test --locked --offline` | 73 passed (57 library, 4 doctor, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
 | `cd protocol && cargo test --locked` and `cargo build --target thumbv6m-none-eabi` | 5 passed; builds without std |
 | `cd firmware/panel-logic && cargo test --locked` | 8 passed |
 | `cd firmware/panel-rp2040 && cargo build --locked --release`, then `tools/uf2.py` | 24 KB, 95 UF2 blocks |
@@ -99,7 +103,7 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 
 ## Next step
 
-Bench bring-up with the checklist B1–B10 in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback). Install the arm64 package on the board following [install.md](install.md).
+Follow [install.md](install.md) on the board, step by step, and send back the `mv-deck-doctor` report first. Then the bench checklist B1–B10 in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback).
 
 ## For Codex
 

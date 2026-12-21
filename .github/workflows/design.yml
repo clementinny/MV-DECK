@@ -90,6 +90,10 @@ jobs:
           cargo build --locked --release
       - name: UF2 image
         run: python3 tools/uf2.py firmware/panel-rp2040/target/thumbv6m-none-eabi/release/mv-deck-panel mv-deck-panel.uf2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mv-deck-panel-uf2
+          path: mv-deck-panel.uf2
 
   firmware-esp32:
     runs-on: ubuntu-latest
@@ -123,6 +127,23 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --release -- -D warnings -A linker_messages
           cargo build --locked --release
+      - name: Flashable image
+        env:
+          ESPFLASH: "4.7.0"
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/espflash.zip" "https://github.com/esp-rs/espflash/releases/download/v$ESPFLASH/espflash-x86_64-unknown-linux-gnu.zip"
+          unzip -q -o "$RUNNER_TEMP/espflash.zip" -d "$RUNNER_TEMP"
+          elf=firmware/sensor-esp32/target/xtensa-esp32-none-elf/release/mv-deck-sensor
+          mkdir -p esp32
+          "$RUNNER_TEMP/espflash" save-image --chip esp32 --merge --skip-padding "$elf" esp32/mv-deck-sensor-merged.bin
+          cp "$elf" esp32/mv-deck-sensor.elf
+          # Bootloader at 0x1000, partition table at 0x8000, application at 0x10000.
+          python3 -c "d=open('esp32/mv-deck-sensor-merged.bin','rb').read(); assert d[0x1000]==0xE9 and d[0x8000:0x8002]==bytes([0xAA,0x50]) and d[0x10000]==0xE9"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mv-deck-sensor-esp32
+          path: esp32/
 
   package:
     runs-on: ubuntu-latest
@@ -153,6 +174,10 @@ jobs:
           set -o pipefail
           sudo apt-get install -y ./dist/mv-deck_*_amd64.deb
           mv-deck --version
+          mv-deck-doctor --version
+          # No display on the runner, so the doctor reports a failure; the
+          # report itself must still be complete.
+          (mv-deck-doctor || true) | tail -n 1 | grep -q 'Paste this whole report'
           mv-deck-simstream 13 | mv-deck-linkmon - | tail -n 1 | grep -q 'lost 0 · CRC errors 0 · framing errors 0'
       - uses: actions/upload-artifact@v4
         with:
