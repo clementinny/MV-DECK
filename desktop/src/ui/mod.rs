@@ -86,6 +86,11 @@ impl Shell {
             }
             Effect::Live(c) => self.live_command(ctx, c),
             Effect::ExportReport => self.export_report(),
+            Effect::LoadPage(k, at) => {
+                let current = self.app.capture.clone();
+                let g = self.app.begin_page_load(at);
+                self.loader.run(g, move || current.read_page(k));
+            }
             Effect::None => {}
         }
         if a == Action::LoadDemo {
@@ -453,7 +458,12 @@ impl Shell {
     /// Loading progress or the last load error. Returns its height.
     fn banner(&mut self, ui: &mut Ui, area: Rect, actions: &mut Vec<Action>) -> Option<f32> {
         let top = area.top() + 8.0;
-        if let Some(l) = &self.app.loading {
+        if let Some(l) = self
+            .app
+            .loading
+            .as_ref()
+            .filter(|l| l.page_cursor.is_none())
+        {
             let r = Rect::from_min_size(pos2(area.left(), top), vec2(area.width(), 40.0));
             widgets::announce(ui, r, "loading", &format!("Loading {}", l.source));
             ui.painter().rect(

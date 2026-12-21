@@ -452,3 +452,43 @@ fn a_raw_session_log_opens_in_replay_with_its_origin() {
     assert_eq!(app.view, View::Replay);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn long_files_page_through_the_whole_file() {
+    let dir = std::env::temp_dir().join(format!("mv-deck-ui-pages-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("long.csv");
+    let mut s = String::from("ms,mv,received\n");
+    for i in 0..1000 {
+        s.push_str(&format!("{},3300,{}\n", i * 10, u8::from(i != 50)));
+    }
+    std::fs::write(&path, s).unwrap();
+    let mut h = harness();
+    h.state_mut().load(path);
+    wait_for(&mut h, 3_000, |s| s.app.loading.is_none());
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Replay);
+    assert_eq!(h.state().app.capture.page, 3);
+    assert!(on_screen(&h, "Earlier records").height() >= 44.0);
+    on_screen(&h, "File map");
+    h.get_by_label("Earlier records").click();
+    wait_for(&mut h, 3_000, |s| {
+        s.app.capture.page == 2 && s.app.loading.is_none()
+    });
+    assert_eq!(h.state().app.capture.first_record_number(), 513);
+    // Next miss from here goes back to the only miss, on page 0.
+    h.key_press(Key::P);
+    wait_for(&mut h, 3_000, |s| {
+        s.app.capture.page == 0 && s.app.loading.is_none()
+    });
+    assert_eq!(h.state().app.selected().ms, 500);
+    assert!(!h.state().app.selected().received);
+    // Clicking the right end of the file map jumps to the last page.
+    let map = h.get_by_label("File map").rect();
+    click_at(&mut h, map.right_center() - vec2(2.0, 0.0));
+    wait_for(&mut h, 3_000, |s| {
+        s.app.capture.page == 3 && s.app.loading.is_none()
+    });
+    assert_eq!(h.state().app.capture.total.records, 1000);
+    let _ = std::fs::remove_dir_all(&dir);
+}

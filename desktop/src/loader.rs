@@ -37,6 +37,28 @@ impl Loader {
         }
     }
 
+    /// Run any capture-producing job on a worker thread, for example
+    /// reading one page of a long file.
+    pub fn run(
+        &self,
+        generation: u64,
+        job: impl FnOnce() -> Result<Capture, LoadError> + Send + 'static,
+    ) {
+        self.current.store(generation, Ordering::Relaxed);
+        let tx = self.tx.clone();
+        let wake = Arc::clone(&self.wake);
+        std::thread::Builder::new()
+            .name("capture-page".into())
+            .spawn(move || {
+                let _ = tx.send(Event::Done {
+                    generation,
+                    result: Box::new(job()),
+                });
+                wake();
+            })
+            .expect("spawn page thread");
+    }
+
     pub fn load(&self, generation: u64, path: PathBuf, kind: fn(PathBuf) -> SourceKind) {
         self.current.store(generation, Ordering::Relaxed);
         let tx = self.tx.clone();

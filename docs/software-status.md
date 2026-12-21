@@ -12,6 +12,7 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 | Play, pause, step, dial scrub, coarse dial, seek by chart or timeline, next/previous miss, speed 0.25×–10× | `desktop/src/model.rs` | Model and UI tests |
 | CSV loading on a worker thread with progress, cancellation and line-numbered errors | `desktop/src/loader.rs` | A failed load keeps the previous capture |
 | Bounded memory: latest 256 records plus constant-size whole-file statistics | `rust/capture.rs` | 1,000,000-row file adds a few MiB |
+| Paging through long files: a seekable index of 256-record pages (byte offset, line, first record, miss count); Earlier/Later, a clickable file map and next/previous miss across pages; each page is re-read and re-validated on demand | `rust/pages.rs`, `desktop/src/ui/replay.rs` | 1,000,000 rows give 3,907 pages, about 160 KB of index; a file changed after opening is reported, not shown |
 | Shared dependency-free core: streaming reader, window, summary, miss runs, dips, gaps | `rust/lib.rs` | CLI SVG still byte-identical |
 | Controller protocol draft 0.1, wire version 1: COBS, CRC-16, typed messages, golden vectors | [`docs/protocol.md`](protocol.md), `rust/protocol.rs` | Golden vectors and COBS reference vectors in tests |
 | Link session: epochs per boot, sequence-gap loss, tick wrap versus clock reset, time alignment with spread, stale detection | `rust/link.rs` | Unit tests |
@@ -80,7 +81,8 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 
 ## Limitations
 
-- Only the latest 256 records of a file are viewable. Whole-file statistics are shown separately and labelled. Paging through earlier windows with a seekable index is still to do.
+- Paging works for files on disk only. Captures held in memory (demo, the live stream before it is saved) show their latest 256 records.
+- A page is re-read from the file when shown. If the file changes after it was opened, the page is refused with a message; reopen the file.
 - The serial path is tested through a pseudo-terminal, not a real board. The Live view shows distance only when there is no load current, in the lower plot.
 - Both firmware images are untested on hardware. Constants that need the bench are named in [firmware.md](firmware.md): the MCP23017 address, encoder edges per detent and joystick direction.
 - Live history is kept in memory for about five minutes per series and is not written to disk continuously. Rotated on-disk logs and raw-stream capture belong to M4.
@@ -92,7 +94,7 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 
 ## Next step
 
-Bench bring-up with the checklist B1–B10 in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback). Install the arm64 package on the board following [install.md](install.md). In software: a seekable index so Replay can page through long recordings.
+Bench bring-up with the checklist B1–B10 in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback). Install the arm64 package on the board following [install.md](install.md).
 
 ## For Codex
 

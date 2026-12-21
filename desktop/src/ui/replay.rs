@@ -5,11 +5,12 @@ use super::widgets::{
     volts, Icon, Tone,
 };
 use crate::input::Detents;
-use crate::model::{Action, App};
+use crate::model::{Action, App, PageMove};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Rect, Ui, UiBuilder};
 
 pub const TRANSPORT_H: f32 = 62.0;
+const PAGER_H: f32 = 48.0;
 const INSPECTOR_W: f32 = 300.0;
 
 pub fn show(ui: &mut Ui, area: Rect, app: &App, detents: &mut Detents) -> Vec<Action> {
@@ -18,12 +19,21 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App, detents: &mut Detents) -> Vec<Ac
         area.min,
         pos2(area.right(), area.bottom() - TRANSPORT_H - 10.0),
     );
+    let paged = app.capture.page_count() > 1 && app.capture.file().is_some();
+    let pager_h = if paged { PAGER_H + 8.0 } else { 0.0 };
     let chart_rect = Rect::from_min_max(
         body.min,
-        pos2(body.right() - INSPECTOR_W - 10.0, body.bottom()),
+        pos2(body.right() - INSPECTOR_W - 10.0, body.bottom() - pager_h),
     );
     let side = Rect::from_min_max(pos2(chart_rect.right() + 10.0, body.top()), body.max);
     actions.extend(chart::replay_chart(ui, chart_rect, app, detents));
+    if paged {
+        let r = Rect::from_min_max(
+            pos2(chart_rect.left(), chart_rect.bottom() + 8.0),
+            pos2(chart_rect.right(), body.bottom()),
+        );
+        actions.extend(pager(ui, r, app));
+    }
     inspector(ui, side, app);
     let bar = Rect::from_min_max(pos2(area.left(), area.bottom() - TRANSPORT_H), area.max);
     actions.extend(transport(ui, bar, app, detents));
@@ -400,6 +410,148 @@ fn transport(ui: &mut Ui, bar: Rect, app: &App, detents: &mut Detents) -> Vec<Ac
         .clicked()
     {
         actions.push(Action::ToggleCoarse);
+    }
+    actions
+}
+
+/// Page through a long file: earlier and later windows, and a map of every
+/// page in the file with its misses. One page is held in memory at a time.
+fn pager(ui: &mut Ui, rect: Rect, app: &App) -> Vec<Action> {
+    let mut actions = Vec::new();
+    let c = &app.capture;
+    let Some(index) = &c.pages else {
+        return actions;
+    };
+    ui.painter().rect(
+        rect,
+        RADIUS,
+        PANEL,
+        egui::Stroke::new(1.0, BORDER),
+        egui::StrokeKind::Inside,
+    );
+    let inner = rect.shrink2(vec2(4.0, 2.0));
+    let h = inner.height();
+    let mut child = ui.new_child(
+        UiBuilder::new()
+            .max_rect(inner)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    let u = &mut child;
+    u.spacing_mut().item_spacing.x = 4.0;
+    let loading = app.loading.is_some();
+    u.add_enabled_ui(!loading && c.page > 0, |u| {
+        if icon_button(
+            u,
+            Icon::Back,
+            Some("Earlier"),
+            "Earlier records",
+            Tone::Normal,
+            vec2(104.0, h),
+        )
+        .on_hover_text("Show the previous 256 records")
+        .clicked()
+        {
+            actions.push(Action::Page(PageMove::Earlier));
+        }
+    });
+    u.add_enabled_ui(!loading && c.page + 1 < c.page_count(), |u| {
+        if icon_button(
+            u,
+            Icon::Forward,
+            Some("Later"),
+            "Later records",
+            Tone::Normal,
+            vec2(96.0, h),
+        )
+        .on_hover_text("Show the next 256 records")
+        .clicked()
+        {
+            actions.push(Action::Page(PageMove::Later));
+        }
+    });
+    let first = c.first_record_number();
+    let last = first + c.samples.len() as u64 - 1;
+    let label = format!("{first}–{last} of {}", c.total.records);
+    let lw = u
+        .painter()
+        .layout_no_wrap(label.clone(), strong(12.5), TEXT)
+        .size()
+        .x
+        + 12.0;
+    let x0 = u.min_rect().right() + 8.0;
+    let map = Rect::from_min_max(
+        pos2(x0, inner.top() + 6.0),
+        pos2(inner.right() - lw, inner.bottom() - 6.0),
+    );
+    u.painter().text(
+        pos2(inner.right() - 4.0, inner.center().y),
+        Align2::RIGHT_CENTER,
+        &label,
+        strong(12.5),
+        TEXT,
+    );
+    // The file map: one column per group of pages, orange where misses are.
+    let resp = widgets::region(
+        u,
+        map,
+        "file-map",
+        "File map",
+        egui::Sense::click_and_drag(),
+    );
+    let p = u.painter();
+    p.rect_filled(map, 4, BG);
+    let n = index.len();
+    // One column per page, or per group of pages when there are more
+    // pages than pixels; a column shows the most misses in its group.
+    let cols = (map.width() as usize).clamp(1, n);
+    let col_w = map.width() / cols as f32;
+    let peak = index
+        .pages
+        .iter()
+        .map(|pg| pg.missed)
+        .max()
+        .unwrap_or(0)
+        .max(1);
+    for col in 0..cols {
+        let (a, b) = (
+            col * n / cols,
+            ((col + 1) * n / cols).max(col * n / cols + 1),
+        );
+        let missed = index.pages[a..b.min(n)]
+            .iter()
+            .map(|pg| pg.missed)
+            .max()
+            .unwrap_or(0);
+        if missed > 0 {
+            let x = map.left() + col_w * col as f32;
+            let frac = (missed as f32 / peak as f32).sqrt().max(0.3);
+            let top = map.bottom() - map.height() * frac;
+            p.rect_filled(
+                Rect::from_min_max(pos2(x, top), pos2(x + col_w.max(1.0), map.bottom())),
+                0,
+                ORANGE.gamma_multiply(0.85),
+            );
+        }
+    }
+    let here_l = map.left() + map.width() * c.page as f32 / n as f32;
+    let here_r = map.left() + map.width() * (c.page + 1) as f32 / n as f32;
+    p.rect(
+        Rect::from_min_max(
+            pos2(here_l, map.top()),
+            pos2(here_r.max(here_l + 3.0), map.bottom()),
+        ),
+        2,
+        TEAL.gamma_multiply(0.4),
+        egui::Stroke::new(1.5, TEXT),
+        egui::StrokeKind::Middle,
+    );
+    if !loading && resp.clicked() {
+        if let Some(pos) = resp.interact_pointer_pos() {
+            let k = (((pos.x - map.left()) / map.width()) * n as f32)
+                .floor()
+                .clamp(0.0, (n - 1) as f32) as usize;
+            actions.push(Action::Page(PageMove::To(k)));
+        }
     }
     actions
 }
