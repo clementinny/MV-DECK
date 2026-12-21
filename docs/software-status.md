@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Software status
 
-Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware skeletons building for both controllers (not yet run on hardware).
+Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging. Nothing has run on the target hardware yet.
 
 ## Working now
 
@@ -20,6 +20,9 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 | Shared `no_std` wire crate used by firmware and Linux | [`protocol/`](../protocol/) | Golden vectors checked in the crate and in the host tests; builds for thumbv6m |
 | RP2040 panel firmware: HID keyboard and mouse, CDC status, expander-loss release, watchdog | [`firmware/panel-rp2040`](../firmware/panel-rp2040/), [`firmware/panel-logic`](../firmware/panel-logic/) | Builds to a 24 KB UF2; 8 logic tests. **Not run on hardware.** |
 | ESP32 sensor firmware: UART link, HELLO/HEARTBEAT, INA226 bus voltage, VL53L0X identity | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | Builds; `espflash save-image` accepts it. **Not run on hardware.** |
+| Serial source in the desktop app: port list, baud toggle, `--serial`, reconnect, honest NO PORT state | `desktop/src/live.rs` | End-to-end test through a real pseudo-terminal (`tools/ptyfeed.py`) |
+| Raw session log on disk with rotation and drop counters | `rust/rawlog.rs` | Round trip, rotation limits and corrupt-index tests |
+| VL53L0X ranging on the ESP32 (SAMPLE channel 2, µm, device validity) | [`firmware/vl53l0x`](../firmware/vl53l0x/) | 4 tests against a register-level sensor model. **Not run on hardware.** |
 | Bench link monitor and simulated byte stream | `rust/linkmon.rs`, `rust/simstream.rs` | `simstream 13 \| linkmon -` decodes with zero errors in CI |
 
 ## Launch
@@ -73,7 +76,7 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 ## Limitations
 
 - Only the latest 256 records of a file are viewable. Whole-file statistics are shown separately and labelled. Paging through earlier windows with a seekable index is still to do.
-- The desktop app's only live source is the simulator. `linkmon` reads real serial links on the bench, but the app does not yet.
+- The serial path is tested through a pseudo-terminal, not a real board. The Live view plots supply and load only; distance appears in `linkmon` but not yet in the app.
 - Both firmware images are untested on hardware. Constants that need the bench are named in [firmware.md](firmware.md): the MCP23017 address, encoder edges per detent and joystick direction.
 - Live history is kept in memory for about five minutes per series and is not written to disk continuously. Rotated on-disk logs and raw-stream capture belong to M4.
 - Protocol requests and acknowledgements are specified but the host does not send them yet. Clock drift is not corrected within an epoch.
@@ -84,7 +87,7 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 
 ## Next step
 
-Bench bring-up with the checklist in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback). In software: a serial source in the desktop app behind the same bounded queue as the simulator, VL53L0X ranging on the ESP32, and rotated on-disk logs (M4).
+Bench bring-up with the checklist B1–B10 in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback). In software: show distance and other channels in the app, and add a seekable index so Replay can page through long recordings.
 
 ## For Codex
 

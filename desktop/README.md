@@ -20,6 +20,9 @@ Open a capture, start full screen or choose the first view:
 cargo run --release -- ../rust/demo.csv
 cargo run --release -- --fullscreen --view replay
 cargo run --release -- --simulate
+cargo run --release -- --serial /dev/ttyACM0          # a real controller
+cargo run --release -- --serial /dev/ttyS6@921600     # ESP32 on the R76S UART6
+cargo run --release -- --serial COM5                  # Windows
 ```
 
 `mv-deck --help` lists the options. A capture can also be dropped onto the window or opened with **Open CSV…**, which uses a built-in touch-friendly picker. The CSV contract is the same one the [CLI](../rust/README.md#replay-a-capture) reads.
@@ -49,6 +52,17 @@ Recorded misses are orange crossed squares and shaded bands. Intervals with no r
 - **Bounded memory:** about five minutes per series is kept in memory, and the reader queue is bounded, with visible drop counters.
 
 ![Live view with the simulated controller](screenshots/live-1024x600.png)
+
+**Real controllers.** *Sources* lists the serial ports the system reports, each with **Connect**, plus **Refresh** and a 115 200 / 921 600 baud toggle.
+- **Same path as the simulator:** a serial port feeds the same bounded queue, decoder and Live view.
+- **Lost port:** the reader reopens it every second and counts reconnects. While it is closed, the badge reads **HARDWARE · NO PORT** and the bar shows the error, for example *board not plugged in*, or on Linux a missing `dialout` group membership. Nothing is shown as current while no data arrives.
+- **Fault buttons:** the simulator's buttons are hidden for real hardware.
+
+**Session logs.** Every Live session, simulated or hardware, is written to `…/mv-deck/captures/sessions/<kind>-<unix time>/`:
+- **Files:** raw bytes in `link-NNNN.bin` (readable by [`linkmon`](../rust/linkmon.rs)), plus `link-NNNN.idx` with the host receive time of every chunk.
+- **Limits:** segments rotate at 8 MiB, with at most 32 per session.
+- **Writing:** the writer has its own thread and queue. Chunks it could not keep up with are counted, not hidden.
+- **Save and replay** puts the aligned CSV in the same folder. A hardware session reopens as **RECORDED**.
 
 **Errors.** A failed load keeps the current capture on screen and reports the file, line and a hint. The app never replaces a failed source with demo data.
 
@@ -114,7 +128,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | --- | --- |
 | `src/model.rs` | Application state, actions and playback clock. No GUI types. |
 | `src/loader.rs` | Worker-thread CSV loading with progress and cancellation |
-| `src/live.rs` | Simulated controller thread, bounded queue, deframer, session and recorder |
+| `src/live.rs` | Live sources (simulator or serial port), bounded queue, deframer, session, recorder and raw session log |
 | `src/input.rs` | Keyboard and wheel mapping |
 | `src/browser.rs` | File picker listing, capped at 500 entries |
 | `src/ui/` | Shell, dashboard, replay, live, sources, chart and drawing helpers |

@@ -65,6 +65,8 @@ A receiver counts and ignores unknown types, so new types can be added without a
 
 **Units:** 1 µV, 2 µA, 3 µm, 4 m°C. Other codes are shown raw.
 
+**Channels** are numbered per controller. In wire version 1: channel 0 is the supply voltage (µV), channel 1 the load current (µA) and channel 2 the VL53L0X distance (µm). Receivers match both the channel and the unit, so a mismatched sample is never plotted as the wrong quantity.
+
 **Quality:** 0 valid, 1 out of range, 2 sensor error, 3 not ready. Only valid values are plotted or used in calculations. A missing or invalid value is never treated as zero.
 
 **Calibration:** 0 uncalibrated, 1 factory, 2 user, 3 synthetic. The user interface shows this state next to every measurement.

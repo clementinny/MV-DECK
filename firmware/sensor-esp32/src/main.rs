@@ -5,8 +5,9 @@
 //!   115 200 baud 8N1, wire format version 1 (protocol P-01);
 //! - HELLO at boot and every 5 s, HEARTBEAT every 500 ms, ACK to PING and
 //!   GET_HELLO;
-//! - TCA9548A on IO21/IO22: identifies the VL53L0X on channel 7 by its
-//!   model ID register (0xEE), not only by an address ACK;
+//! - TCA9548A on IO21/IO22: initialises the VL53L0X on channel 7 after
+//!   checking its model ID (0xEE), then sends its range as SAMPLE channel
+//!   2 in µm every 200 ms, with the device's own validity status;
 //! - INA226 on channel 1, identified by its manufacturer and die IDs:
 //!   bus voltage as SAMPLE channel 0 every 100 ms, marked uncalibrated.
 //!
@@ -26,6 +27,7 @@ use mv_deck_protocol::{
     capability, command, heartbeat, level, status, Calibration, Deframer, Device, Frame, Message,
     Quality, Unit, MAX_WIRE,
 };
+use mv_deck_vl53l0x::{Error as TofError, Vl53l0x};
 
 esp_bootloader_esp_idf::esp_app_desc!();
 
@@ -41,11 +43,13 @@ const BAUD: u32 = 115_200;
 
 const TCA9548A: u8 = 0x70;
 const INA226: u8 = 0x40;
-const VL53L0X: u8 = 0x29;
 const CH_INA226: u8 = 1;
 const CH_VL53L0X: u8 = 7;
 /// Protocol channel for the supply bus voltage.
 const CH_SUPPLY: u8 = 0;
+/// Protocol channel for the VL53L0X distance.
+const CH_DISTANCE: u8 = 2;
+const RANGE_US: u64 = 200_000;
 
 const SAMPLE_US: u64 = 100_000;
 const HEARTBEAT_US: u64 = 500_000;
@@ -122,14 +126,36 @@ fn identify_ina226(bus: &mut Bus) -> bool {
     ok
 }
 
-/// VL53L0X model ID register 0xC0 reads 0xEE.
-fn identify_vl53l0x(bus: &mut Bus) -> bool {
-    let mut id = [0u8; 1];
-    let ok = select(bus, CH_VL53L0X)
-        && bus.write_read(VL53L0X, &[0xC0], &mut id).is_ok()
-        && id[0] == 0xEE;
+/// Check the model ID (0xEE) and run the ST initialisation sequence.
+fn init_vl53l0x(bus: &mut Bus, delay: &mut Delay, tof: &mut Vl53l0x) -> Result<(), &'static str> {
+    if !select(bus, CH_VL53L0X) {
+        return Err("mux channel 7 not selectable");
+    }
+    let r = tof.init(bus, delay, true);
     deselect(bus);
-    ok
+    match r {
+        Ok(()) => Ok(()),
+        Err(TofError::WrongModel(_)) => Err("device on channel 7 is not a VL53L0X"),
+        Err(TofError::Timeout) => Err("VL53L0X timed out during init"),
+        Err(TofError::Bus(_)) => Err("VL53L0X not found on channel 7"),
+        Err(TofError::Budget) => Err("VL53L0X timing budget rejected"),
+    }
+}
+
+/// One range in µm with its validity, or None on a bus or timeout error.
+fn read_range(bus: &mut Bus, delay: &mut Delay, tof: &mut Vl53l0x) -> Option<(Quality, i32)> {
+    if !select(bus, CH_VL53L0X) {
+        return None;
+    }
+    let r = tof.read_single(bus, delay);
+    deselect(bus);
+    let reading = r.ok()?;
+    let quality = if reading.valid() {
+        Quality::Valid
+    } else {
+        Quality::OutOfRange
+    };
+    Some((quality, i32::from(reading.mm) * 1000))
 }
 
 /// Bus voltage in µV. The INA226 bus register LSB is 1.25 mV.
@@ -146,7 +172,7 @@ fn read_bus_microvolts(bus: &mut Bus) -> Option<i32> {
 #[esp_hal::main]
 fn main() -> ! {
     let p = esp_hal::init(esp_hal::Config::default());
-    let delay = Delay::new();
+    let mut delay = Delay::new();
     let boot_id = Rng::new().random();
 
     let uart = Uart::new(p.UART2, UartConfig::default().with_baudrate(BAUD))
@@ -178,6 +204,10 @@ fn main() -> ! {
 
     let mut mux_ok = false;
     let mut ina_ok = false;
+    let mut tof = Vl53l0x::default();
+    let mut tof_ok = false;
+    let mut tof_reported: Option<&'static str> = None;
+    let mut next_range = RANGE_US;
     let mut next_probe = 0u64;
     let mut next_sample = SAMPLE_US;
     let mut next_heartbeat = HEARTBEAT_US;
@@ -213,11 +243,17 @@ fn main() -> ! {
                         "INA226 not found on channel 1"
                     },
                 );
-                // Only reported once per boot to keep the log short.
-                if identify_vl53l0x(&mut bus) {
-                    link.log(level::INFO, "VL53L0X identified on channel 7 (model 0xEE)");
-                } else {
-                    link.log(level::INFO, "VL53L0X not identified on channel 7");
+            }
+            if mux_ok && !tof_ok {
+                // Log only when the outcome changes, not every retry.
+                let outcome = match init_vl53l0x(&mut bus, &mut delay, &mut tof) {
+                    Ok(()) => "VL53L0X initialised on channel 7 (model 0xEE)",
+                    Err(e) => e,
+                };
+                tof_ok = outcome.starts_with("VL53L0X initialised");
+                if tof_reported != Some(outcome) {
+                    link.log(level::INFO, outcome);
+                    tof_reported = Some(outcome);
                 }
             }
         }
@@ -269,6 +305,25 @@ fn main() -> ! {
             link.send(Message::Sample {
                 channel: CH_SUPPLY,
                 unit: Unit::Microvolt,
+                quality,
+                calibration: Calibration::Uncalibrated,
+                value,
+            });
+        }
+        if tof_ok && now >= next_range {
+            next_range = now_us() + RANGE_US;
+            let (quality, value) = match read_range(&mut bus, &mut delay, &mut tof) {
+                Some(r) => r,
+                None => {
+                    tof_ok = false;
+                    tof_reported = None;
+                    link.log(level::WARNING, "VL53L0X stopped answering");
+                    (Quality::SensorError, 0)
+                }
+            };
+            link.send(Message::Sample {
+                channel: CH_DISTANCE,
+                unit: Unit::Micrometre,
                 quality,
                 calibration: Calibration::Uncalibrated,
                 value,

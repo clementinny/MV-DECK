@@ -111,6 +111,12 @@ jobs:
           done
           curl -sSfL "https://github.com/espressif/crosstool-NG/releases/download/$ESP_GCC/xtensa-esp-elf-${ESP_GCC#esp-}-x86_64-linux-gnu.tar.xz" | tar -xJ -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/xtensa-esp-elf/bin" >> "$GITHUB_PATH"
+      - name: VL53L0X driver tests
+        working-directory: firmware/vl53l0x
+        run: |
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets -- -D warnings
+          cargo +stable test --locked
       - name: Sensor firmware
         working-directory: firmware/sensor-esp32
         run: |
