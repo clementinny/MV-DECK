@@ -1,228 +1,27 @@
-//! Wire format for the controller links, draft wire version 1.
+//! Host-side view of the controller wire format.
 //!
-//! Every frame is `COBS(body) 0x00`. The body is
-//! `version u8 · type u8 · seq u16 · ticks u32 · payload · crc u16`, all
-//! little-endian. The CRC is CRC-16/CCITT-FALSE over everything before it.
-//! See `docs/protocol.md` for semantics; this module is the reference codec.
-use std::fmt;
+//! The format itself lives in the `mv-deck-protocol` crate, the same code
+//! the firmware links. This module adds owned message types and
+//! `Vec`-based helpers that are convenient on Linux. See `docs/protocol.md`.
+use mv_deck_protocol as wire;
 
-/// Wire version carried in every frame. Incompatible changes increment it.
-pub const VERSION: u8 = 1;
-/// Largest decoded body, header and CRC included.
-pub const MAX_BODY: usize = 128;
-/// Header bytes before the payload.
-pub const HEADER_LEN: usize = 8;
-/// Largest payload.
-pub const MAX_PAYLOAD: usize = MAX_BODY - HEADER_LEN - 2;
-/// Largest encoded frame, delimiter excluded.
-pub const MAX_ENCODED: usize = MAX_BODY + MAX_BODY.div_ceil(254);
+pub use wire::{
+    command, crc16, status, Calibration, Device, EncodeError, FrameError, Quality, Unit,
+    HEADER_LEN, MAX_BODY, MAX_ENCODED, MAX_PAYLOAD, MAX_WIRE, VERSION,
+};
 
-/// CRC-16/CCITT-FALSE: poly 0x1021, init 0xFFFF, no reflection, no xorout.
-pub fn crc16(data: &[u8]) -> u16 {
-    let mut crc: u16 = 0xFFFF;
-    for &b in data {
-        crc ^= u16::from(b) << 8;
-        for _ in 0..8 {
-            crc = if crc & 0x8000 != 0 {
-                (crc << 1) ^ 0x1021
-            } else {
-                crc << 1
-            };
-        }
-    }
-    crc
-}
-
-/// Consistent Overhead Byte Stuffing. Appends to `out`; adds no delimiter.
+/// COBS-encode `data` and append it to `out`, without a delimiter.
 pub fn cobs_encode(data: &[u8], out: &mut Vec<u8>) {
-    let mut code_at = out.len();
-    out.push(0);
-    let mut code = 1u8;
-    for (i, &b) in data.iter().enumerate() {
-        if b == 0 {
-            out[code_at] = code;
-            code_at = out.len();
-            out.push(0);
-            code = 1;
-            continue;
-        }
-        out.push(b);
-        code += 1;
-        // A full block of 254 data bytes ends without an implied zero.
-        if code == 0xFF && i + 1 < data.len() {
-            out[code_at] = code;
-            code_at = out.len();
-            out.push(0);
-            code = 1;
-        }
-    }
-    out[code_at] = code;
+    let mut buf = vec![0u8; data.len() + data.len() / 254 + 2];
+    let n = wire::cobs_encode(data, &mut buf).expect("buffer sized for worst case");
+    out.extend_from_slice(&buf[..n]);
 }
 
-/// Decode one COBS block (no delimiter) into `out`. Returns the length.
-pub fn cobs_decode(data: &[u8], out: &mut [u8]) -> Result<usize, FrameError> {
-    let mut i = 0;
-    let mut n = 0;
-    while i < data.len() {
-        let code = data[i];
-        if code == 0 {
-            return Err(FrameError::Cobs);
-        }
-        let end = i + code as usize;
-        if end > data.len() {
-            return Err(FrameError::Cobs);
-        }
-        for &b in &data[i + 1..end] {
-            if b == 0 {
-                return Err(FrameError::Cobs);
-            }
-            *out.get_mut(n).ok_or(FrameError::TooLong)? = b;
-            n += 1;
-        }
-        i = end;
-        if code != 0xFF && i < data.len() {
-            *out.get_mut(n).ok_or(FrameError::TooLong)? = 0;
-            n += 1;
-        }
-    }
-    Ok(n)
-}
+pub use wire::cobs_decode;
 
-/// Which controller sent a HELLO.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Device {
-    Panel,
-    RadioSensor,
-    Simulator,
-    Other(u8),
-}
-
-impl Device {
-    fn from_u8(v: u8) -> Self {
-        match v {
-            1 => Self::Panel,
-            2 => Self::RadioSensor,
-            0x7F => Self::Simulator,
-            x => Self::Other(x),
-        }
-    }
-
-    fn to_u8(self) -> u8 {
-        match self {
-            Self::Panel => 1,
-            Self::RadioSensor => 2,
-            Self::Simulator => 0x7F,
-            Self::Other(x) => x,
-        }
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Panel => "Panel controller (RP2040)",
-            Self::RadioSensor => "Radio and sensor controller (ESP32)",
-            Self::Simulator => "Simulated controller",
-            Self::Other(_) => "Unknown controller",
-        }
-    }
-}
-
-/// Physical unit of a SAMPLE value. Values are integers in micro-units.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Unit {
-    Microvolt,
-    Microamp,
-    Micrometre,
-    MilliCelsius,
-    Other(u8),
-}
-
-impl Unit {
-    fn from_u8(v: u8) -> Self {
-        match v {
-            1 => Self::Microvolt,
-            2 => Self::Microamp,
-            3 => Self::Micrometre,
-            4 => Self::MilliCelsius,
-            x => Self::Other(x),
-        }
-    }
-
-    fn to_u8(self) -> u8 {
-        match self {
-            Self::Microvolt => 1,
-            Self::Microamp => 2,
-            Self::Micrometre => 3,
-            Self::MilliCelsius => 4,
-            Self::Other(x) => x,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Quality {
-    Valid,
-    OutOfRange,
-    SensorError,
-    NotReady,
-    Other(u8),
-}
-
-impl Quality {
-    fn from_u8(v: u8) -> Self {
-        match v {
-            0 => Self::Valid,
-            1 => Self::OutOfRange,
-            2 => Self::SensorError,
-            3 => Self::NotReady,
-            x => Self::Other(x),
-        }
-    }
-
-    fn to_u8(self) -> u8 {
-        match self {
-            Self::Valid => 0,
-            Self::OutOfRange => 1,
-            Self::SensorError => 2,
-            Self::NotReady => 3,
-            Self::Other(x) => x,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Calibration {
-    Uncalibrated,
-    Factory,
-    User,
-    Synthetic,
-    Other(u8),
-}
-
-impl Calibration {
-    fn from_u8(v: u8) -> Self {
-        match v {
-            0 => Self::Uncalibrated,
-            1 => Self::Factory,
-            2 => Self::User,
-            3 => Self::Synthetic,
-            x => Self::Other(x),
-        }
-    }
-
-    fn to_u8(self) -> u8 {
-        match self {
-            Self::Uncalibrated => 0,
-            Self::Factory => 1,
-            Self::User => 2,
-            Self::Synthetic => 3,
-            Self::Other(x) => x,
-        }
-    }
-}
-
+/// An owned message, convertible to and from the wire crate's borrowed form.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Message {
-    /// First frame after boot and the answer to GET_HELLO.
     Hello {
         device: Device,
         hw_rev: u8,
@@ -231,8 +30,6 @@ pub enum Message {
         tick_hz: u32,
         capabilities: u32,
     },
-    /// Sent at least every 500 ms. `dropped` counts frames the device could
-    /// not queue since boot.
     Heartbeat {
         flags: u8,
         dropped: u32,
@@ -244,7 +41,6 @@ pub enum Message {
         calibration: Calibration,
         value: i32,
     },
-    /// One expected report opportunity on a radio link.
     Report {
         link: u8,
         received: bool,
@@ -263,7 +59,6 @@ pub enum Message {
         level: u8,
         text: String,
     },
-    /// A type this build does not know. Counted and ignored.
     Unknown {
         kind: u8,
         payload: Vec<u8>,
@@ -272,19 +67,11 @@ pub enum Message {
 
 impl Message {
     pub fn kind(&self) -> u8 {
-        match self {
-            Self::Hello { .. } => 0x01,
-            Self::Heartbeat { .. } => 0x02,
-            Self::Sample { .. } => 0x10,
-            Self::Report { .. } => 0x11,
-            Self::Request { .. } => 0x20,
-            Self::Ack { .. } => 0x21,
-            Self::Log { .. } => 0x30,
-            Self::Unknown { kind, .. } => *kind,
-        }
+        self.as_wire().kind()
     }
 
-    fn write_payload(&self, out: &mut Vec<u8>) {
+    /// Borrow as the wire crate's message.
+    pub fn as_wire(&self) -> wire::Message<'_> {
         match self {
             Self::Hello {
                 device,
@@ -293,153 +80,138 @@ impl Message {
                 boot_id,
                 tick_hz,
                 capabilities,
-            } => {
-                out.extend([
-                    device.to_u8(),
-                    *hw_rev,
-                    firmware[0],
-                    firmware[1],
-                    firmware[2],
-                    0,
-                ]);
-                out.extend(boot_id.to_le_bytes());
-                out.extend(tick_hz.to_le_bytes());
-                out.extend(capabilities.to_le_bytes());
-            }
-            Self::Heartbeat { flags, dropped } => {
-                out.push(*flags);
-                out.extend(dropped.to_le_bytes());
-            }
+            } => wire::Message::Hello {
+                device: *device,
+                hw_rev: *hw_rev,
+                firmware: *firmware,
+                boot_id: *boot_id,
+                tick_hz: *tick_hz,
+                capabilities: *capabilities,
+            },
+            Self::Heartbeat { flags, dropped } => wire::Message::Heartbeat {
+                flags: *flags,
+                dropped: *dropped,
+            },
             Self::Sample {
                 channel,
                 unit,
                 quality,
                 calibration,
                 value,
-            } => {
-                out.extend([*channel, unit.to_u8(), quality.to_u8(), calibration.to_u8()]);
-                out.extend(value.to_le_bytes());
-            }
+            } => wire::Message::Sample {
+                channel: *channel,
+                unit: *unit,
+                quality: *quality,
+                calibration: *calibration,
+                value: *value,
+            },
             Self::Report {
                 link,
                 received,
                 node_seq,
-            } => {
-                out.extend([*link, u8::from(*received)]);
-                out.extend(node_seq.unwrap_or(0xFFFF).to_le_bytes());
-            }
+            } => wire::Message::Report {
+                link: *link,
+                received: *received,
+                node_seq: *node_seq,
+            },
             Self::Request {
                 correlation,
                 command,
                 args,
-            } => {
-                out.extend(correlation.to_le_bytes());
-                out.push(*command);
-                out.extend(args);
-            }
+            } => wire::Message::Request {
+                correlation: *correlation,
+                command: *command,
+                args,
+            },
             Self::Ack {
                 correlation,
                 status,
-            } => {
-                out.extend(correlation.to_le_bytes());
-                out.push(*status);
-            }
-            Self::Log { level, text } => {
-                out.push(*level);
-                out.extend(text.as_bytes());
-            }
-            Self::Unknown { payload, .. } => out.extend(payload),
-        }
-    }
-
-    fn parse(kind: u8, p: &[u8]) -> Result<Self, FrameError> {
-        let u16_at = |i: usize| u16::from_le_bytes([p[i], p[i + 1]]);
-        let u32_at = |i: usize| u32::from_le_bytes([p[i], p[i + 1], p[i + 2], p[i + 3]]);
-        let need = |n: usize| {
-            if p.len() == n {
-                Ok(())
-            } else {
-                Err(FrameError::Length { kind })
-            }
-        };
-        Ok(match kind {
-            0x01 => {
-                need(18)?;
-                Self::Hello {
-                    device: Device::from_u8(p[0]),
-                    hw_rev: p[1],
-                    firmware: [p[2], p[3], p[4]],
-                    boot_id: u32_at(6),
-                    tick_hz: u32_at(10),
-                    capabilities: u32_at(14),
-                }
-            }
-            0x02 => {
-                need(5)?;
-                Self::Heartbeat {
-                    flags: p[0],
-                    dropped: u32_at(1),
-                }
-            }
-            0x10 => {
-                need(8)?;
-                Self::Sample {
-                    channel: p[0],
-                    unit: Unit::from_u8(p[1]),
-                    quality: Quality::from_u8(p[2]),
-                    calibration: Calibration::from_u8(p[3]),
-                    value: u32_at(4) as i32,
-                }
-            }
-            0x11 => {
-                need(4)?;
-                let outcome = match p[1] {
-                    0 => false,
-                    1 => true,
-                    _ => return Err(FrameError::Length { kind }),
-                };
-                let seq = u16_at(2);
-                Self::Report {
-                    link: p[0],
-                    received: outcome,
-                    node_seq: (seq != 0xFFFF).then_some(seq),
-                }
-            }
-            0x20 => {
-                if p.len() < 3 {
-                    return Err(FrameError::Length { kind });
-                }
-                Self::Request {
-                    correlation: u16_at(0),
-                    command: p[2],
-                    args: p[3..].to_vec(),
-                }
-            }
-            0x21 => {
-                need(3)?;
-                Self::Ack {
-                    correlation: u16_at(0),
-                    status: p[2],
-                }
-            }
-            0x30 => {
-                if p.is_empty() {
-                    return Err(FrameError::Length { kind });
-                }
-                Self::Log {
-                    level: p[0],
-                    text: String::from_utf8_lossy(&p[1..]).into_owned(),
-                }
-            }
-            _ => Self::Unknown {
-                kind,
-                payload: p.to_vec(),
+            } => wire::Message::Ack {
+                correlation: *correlation,
+                status: *status,
             },
-        })
+            Self::Log { level, text } => wire::Message::Log {
+                level: *level,
+                text: text.as_bytes(),
+            },
+            Self::Unknown { kind, payload } => wire::Message::Unknown {
+                kind: *kind,
+                payload,
+            },
+        }
     }
 }
 
-/// A decoded frame. `ticks` is the sender's monotonic clock at send time.
+impl From<wire::Message<'_>> for Message {
+    fn from(m: wire::Message<'_>) -> Self {
+        match m {
+            wire::Message::Hello {
+                device,
+                hw_rev,
+                firmware,
+                boot_id,
+                tick_hz,
+                capabilities,
+            } => Self::Hello {
+                device,
+                hw_rev,
+                firmware,
+                boot_id,
+                tick_hz,
+                capabilities,
+            },
+            wire::Message::Heartbeat { flags, dropped } => Self::Heartbeat { flags, dropped },
+            wire::Message::Sample {
+                channel,
+                unit,
+                quality,
+                calibration,
+                value,
+            } => Self::Sample {
+                channel,
+                unit,
+                quality,
+                calibration,
+                value,
+            },
+            wire::Message::Report {
+                link,
+                received,
+                node_seq,
+            } => Self::Report {
+                link,
+                received,
+                node_seq,
+            },
+            wire::Message::Request {
+                correlation,
+                command,
+                args,
+            } => Self::Request {
+                correlation,
+                command,
+                args: args.to_vec(),
+            },
+            wire::Message::Ack {
+                correlation,
+                status,
+            } => Self::Ack {
+                correlation,
+                status,
+            },
+            wire::Message::Log { level, text } => Self::Log {
+                level,
+                text: String::from_utf8_lossy(text).into_owned(),
+            },
+            wire::Message::Unknown { kind, payload } => Self::Unknown {
+                kind,
+                payload: payload.to_vec(),
+            },
+        }
+    }
+}
+
+/// An owned frame. `ticks` is the sender's monotonic clock at send time.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Frame {
     pub seq: u16,
@@ -448,126 +220,53 @@ pub struct Frame {
 }
 
 impl Frame {
+    pub fn as_wire(&self) -> wire::Frame<'_> {
+        wire::Frame {
+            seq: self.seq,
+            ticks: self.ticks,
+            message: self.message.as_wire(),
+        }
+    }
+
     /// Full wire bytes: COBS-encoded body followed by the 0x00 delimiter.
+    /// Panics if the payload exceeds [`MAX_PAYLOAD`].
     pub fn encode(&self) -> Vec<u8> {
-        let mut body = Vec::with_capacity(MAX_BODY);
-        body.push(VERSION);
-        body.push(self.message.kind());
-        body.extend(self.seq.to_le_bytes());
-        body.extend(self.ticks.to_le_bytes());
-        self.message.write_payload(&mut body);
-        assert!(
-            body.len() + 2 <= MAX_BODY,
-            "payload exceeds {MAX_PAYLOAD} bytes"
-        );
-        let crc = crc16(&body);
-        body.extend(crc.to_le_bytes());
-        let mut out = Vec::with_capacity(MAX_ENCODED + 1);
-        cobs_encode(&body, &mut out);
-        out.push(0);
-        out
+        let mut out = [0u8; MAX_WIRE];
+        let n = self
+            .as_wire()
+            .encode(&mut out)
+            .unwrap_or_else(|e| panic!("payload exceeds {MAX_PAYLOAD} bytes: {e:?}"));
+        out[..n].to_vec()
     }
 
     /// Decode one body after COBS decoding.
     pub fn decode_body(body: &[u8]) -> Result<Self, FrameError> {
-        if body.len() < HEADER_LEN + 2 {
-            return Err(FrameError::Short);
-        }
-        let (data, crc) = body.split_at(body.len() - 2);
-        if crc16(data) != u16::from_le_bytes([crc[0], crc[1]]) {
-            return Err(FrameError::Crc);
-        }
-        if data[0] != VERSION {
-            return Err(FrameError::Version(data[0]));
-        }
-        Ok(Self {
-            seq: u16::from_le_bytes([data[2], data[3]]),
-            ticks: u32::from_le_bytes([data[4], data[5], data[6], data[7]]),
-            message: Message::parse(data[1], &data[HEADER_LEN..])?,
-        })
+        wire::Frame::decode_body(body).map(Self::from)
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FrameError {
-    /// Malformed COBS block.
-    Cobs,
-    /// More than [`MAX_ENCODED`] bytes before a delimiter.
-    TooLong,
-    /// Fewer bytes than a header and CRC.
-    Short,
-    Crc,
-    /// A wire version this build does not speak.
-    Version(u8),
-    /// Payload length or field value invalid for a known type.
-    Length {
-        kind: u8,
-    },
-}
-
-impl fmt::Display for FrameError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Cobs => write!(f, "malformed COBS"),
-            Self::TooLong => write!(f, "frame longer than {MAX_ENCODED} bytes"),
-            Self::Short => write!(f, "frame shorter than header and CRC"),
-            Self::Crc => write!(f, "CRC mismatch"),
-            Self::Version(v) => write!(f, "unsupported wire version {v}"),
-            Self::Length { kind } => write!(f, "invalid payload for type 0x{kind:02x}"),
-        }
-    }
-}
-
-/// Splits a byte stream into frames. Memory is fixed: one encoded frame.
-/// After an error it resynchronises at the next 0x00.
-pub struct Deframer {
-    buf: [u8; MAX_ENCODED],
-    len: usize,
-    overflow: bool,
-}
-
-impl Default for Deframer {
-    fn default() -> Self {
+impl From<wire::Frame<'_>> for Frame {
+    fn from(f: wire::Frame<'_>) -> Self {
         Self {
-            buf: [0; MAX_ENCODED],
-            len: 0,
-            overflow: false,
+            seq: f.seq,
+            ticks: f.ticks,
+            message: f.message.into(),
         }
     }
 }
+
+/// Splits a byte stream into owned frames, using the wire crate's deframer.
+#[derive(Default)]
+pub struct Deframer(wire::Deframer);
 
 impl Deframer {
-    /// Feed bytes in any chunking; `emit` receives each frame or error.
     pub fn push(&mut self, bytes: &[u8], mut emit: impl FnMut(Result<Frame, FrameError>)) {
-        for &b in bytes {
-            if b != 0 {
-                if self.len == MAX_ENCODED {
-                    self.overflow = true;
-                } else {
-                    self.buf[self.len] = b;
-                    self.len += 1;
-                }
-                continue;
-            }
-            let (len, overflow) = (self.len, self.overflow);
-            self.len = 0;
-            self.overflow = false;
-            if overflow {
-                emit(Err(FrameError::TooLong));
-            } else if len > 0 {
-                let mut body = [0u8; MAX_BODY];
-                emit(
-                    cobs_decode(&self.buf[..len], &mut body)
-                        .and_then(|n| Frame::decode_body(&body[..n])),
-                );
-            }
-            // Empty frames (repeated delimiters) are idle fill and ignored.
-        }
+        self.0.push(bytes, |r| emit(r.map(Frame::from)));
     }
 
     /// Bytes held for an unfinished frame.
     pub fn pending(&self) -> usize {
-        self.len
+        self.0.pending()
     }
 }
 
@@ -645,6 +344,19 @@ mod tests {
                 "04 01 11 02 04 c0 5c 15 01 01 05 ff ff 55 23 00",
             ),
         ]
+    }
+
+    #[test]
+    fn host_vectors_match_the_wire_crate() {
+        let ours: Vec<String> = golden().into_iter().map(|g| g.2.to_owned()).collect();
+        let theirs: Vec<String> = mv_deck_protocol::golden::ALL
+            .iter()
+            .map(|(f, bytes)| {
+                assert_eq!(Frame::from(*f).encode(), *bytes);
+                hex(bytes)
+            })
+            .collect();
+        assert_eq!(ours, theirs);
     }
 
     #[test]

@@ -1184,6 +1184,9 @@ dependencies = [
 [[package]]
 name = "mv-deck"
 version = "0.1.0"
+dependencies = [
+ "mv-deck-protocol",
+]
 
 [[package]]
 name = "mv-deck-desktop"
@@ -1194,6 +1197,10 @@ dependencies = [
  "egui_kittest",
  "mv-deck",
 ]
+
+[[package]]
+name = "mv-deck-protocol"
+version = "0.1.0"
 
 [[package]]
 name = "naga"

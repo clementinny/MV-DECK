@@ -1,0 +1,707 @@
+//! MV-DECK ZERO controller wire format, wire version 1.
+//!
+//! Every frame is `COBS(body) 0x00`. The body is
+//! `version u8 · type u8 · seq u16 · ticks u32 · payload · crc u16`, all
+//! little-endian. The CRC is CRC-16/CCITT-FALSE over everything before it.
+//!
+//! This crate is the single implementation of the format. It needs no
+//! standard library and no allocator, so the RP2040 and ESP32 firmware and
+//! the Linux host all link the same code. Semantics are in
+//! `docs/protocol.md`.
+#![cfg_attr(not(test), no_std)]
+#![forbid(unsafe_code)]
+
+use core::fmt;
+
+/// Wire version carried in every frame. Incompatible changes increment it.
+pub const VERSION: u8 = 1;
+/// Largest decoded body, header and CRC included.
+pub const MAX_BODY: usize = 128;
+/// Header bytes before the payload.
+pub const HEADER_LEN: usize = 8;
+/// Largest payload.
+pub const MAX_PAYLOAD: usize = MAX_BODY - HEADER_LEN - 2;
+/// Largest encoded frame, delimiter excluded.
+pub const MAX_ENCODED: usize = MAX_BODY + MAX_BODY.div_ceil(254);
+/// Buffer size that always holds one encoded frame and its delimiter.
+pub const MAX_WIRE: usize = MAX_ENCODED + 1;
+
+/// REQUEST command codes defined in wire version 1.
+pub mod command {
+    pub const PING: u8 = 0x01;
+    pub const GET_HELLO: u8 = 0x02;
+}
+
+/// ACK status codes.
+pub mod status {
+    pub const OK: u8 = 0;
+    pub const UNSUPPORTED: u8 = 1;
+    pub const INVALID: u8 = 2;
+    pub const BUSY: u8 = 3;
+    pub const UNSAFE: u8 = 4;
+}
+
+/// CRC-16/CCITT-FALSE: poly 0x1021, init 0xFFFF, no reflection, no xorout.
+pub fn crc16(data: &[u8]) -> u16 {
+    let mut crc: u16 = 0xFFFF;
+    for &b in data {
+        crc ^= u16::from(b) << 8;
+        for _ in 0..8 {
+            crc = if crc & 0x8000 != 0 {
+                (crc << 1) ^ 0x1021
+            } else {
+                crc << 1
+            };
+        }
+    }
+    crc
+}
+
+/// Consistent Overhead Byte Stuffing into `out`, without a delimiter.
+/// Returns the encoded length.
+pub fn cobs_encode(data: &[u8], out: &mut [u8]) -> Result<usize, EncodeError> {
+    let mut put = |i: usize, b: u8| -> Result<(), EncodeError> {
+        *out.get_mut(i).ok_or(EncodeError::BufferTooSmall)? = b;
+        Ok(())
+    };
+    let mut code_at = 0;
+    let mut n = 1;
+    let mut code = 1u8;
+    put(0, 0)?;
+    for (i, &b) in data.iter().enumerate() {
+        if b == 0 {
+            put(code_at, code)?;
+            code_at = n;
+            put(n, 0)?;
+            n += 1;
+            code = 1;
+            continue;
+        }
+        put(n, b)?;
+        n += 1;
+        code += 1;
+        // A full block of 254 data bytes ends without an implied zero.
+        if code == 0xFF && i + 1 < data.len() {
+            put(code_at, code)?;
+            code_at = n;
+            put(n, 0)?;
+            n += 1;
+            code = 1;
+        }
+    }
+    put(code_at, code)?;
+    Ok(n)
+}
+
+/// Decode one COBS block (no delimiter) into `out`. Returns the length.
+pub fn cobs_decode(data: &[u8], out: &mut [u8]) -> Result<usize, FrameError> {
+    let mut i = 0;
+    let mut n = 0;
+    while i < data.len() {
+        let code = data[i];
+        if code == 0 {
+            return Err(FrameError::Cobs);
+        }
+        let end = i + code as usize;
+        if end > data.len() {
+            return Err(FrameError::Cobs);
+        }
+        for &b in &data[i + 1..end] {
+            if b == 0 {
+                return Err(FrameError::Cobs);
+            }
+            *out.get_mut(n).ok_or(FrameError::TooLong)? = b;
+            n += 1;
+        }
+        i = end;
+        if code != 0xFF && i < data.len() {
+            *out.get_mut(n).ok_or(FrameError::TooLong)? = 0;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+macro_rules! code_enum {
+    ($(#[$m:meta])* $name:ident { $($(#[$vm:meta])* $v:ident = $n:expr),* $(,)? }) => {
+        $(#[$m])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum $name {
+            $($(#[$vm])* $v,)*
+            /// A code this build does not know, kept as received.
+            Other(u8),
+        }
+
+        impl $name {
+            pub fn from_u8(v: u8) -> Self {
+                match v {
+                    $($n => Self::$v,)*
+                    x => Self::Other(x),
+                }
+            }
+
+            pub fn to_u8(self) -> u8 {
+                match self {
+                    $(Self::$v => $n,)*
+                    Self::Other(x) => x,
+                }
+            }
+        }
+    };
+}
+
+code_enum!(
+    /// Which controller sent a HELLO.
+    Device { Panel = 1, RadioSensor = 2, Simulator = 0x7F }
+);
+code_enum!(
+    /// Physical unit of a SAMPLE value. Values are integers in micro-units.
+    Unit { Microvolt = 1, Microamp = 2, Micrometre = 3, MilliCelsius = 4 }
+);
+code_enum!(
+    Quality { Valid = 0, OutOfRange = 1, SensorError = 2, NotReady = 3 }
+);
+code_enum!(
+    Calibration { Uncalibrated = 0, Factory = 1, User = 2, Synthetic = 3 }
+);
+
+impl Device {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Panel => "Panel controller (RP2040)",
+            Self::RadioSensor => "Radio and sensor controller (ESP32)",
+            Self::Simulator => "Simulated controller",
+            Self::Other(_) => "Unknown controller",
+        }
+    }
+}
+
+/// A message. Variable-length fields borrow from the frame buffer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Message<'a> {
+    /// First frame after boot, every 5 s, and the answer to GET_HELLO.
+    Hello {
+        device: Device,
+        hw_rev: u8,
+        firmware: [u8; 3],
+        boot_id: u32,
+        tick_hz: u32,
+        capabilities: u32,
+    },
+    /// Sent at least every 500 ms. `dropped` counts frames the device could
+    /// not queue since boot.
+    Heartbeat {
+        flags: u8,
+        dropped: u32,
+    },
+    Sample {
+        channel: u8,
+        unit: Unit,
+        quality: Quality,
+        calibration: Calibration,
+        value: i32,
+    },
+    /// One expected report opportunity on a radio link.
+    Report {
+        link: u8,
+        received: bool,
+        node_seq: Option<u16>,
+    },
+    Request {
+        correlation: u16,
+        command: u8,
+        args: &'a [u8],
+    },
+    Ack {
+        correlation: u16,
+        status: u8,
+    },
+    /// `text` is UTF-8 as sent; receivers decode it lossily.
+    Log {
+        level: u8,
+        text: &'a [u8],
+    },
+    /// A type this build does not know. Counted and ignored.
+    Unknown {
+        kind: u8,
+        payload: &'a [u8],
+    },
+}
+
+impl Message<'_> {
+    pub fn kind(&self) -> u8 {
+        match self {
+            Self::Hello { .. } => 0x01,
+            Self::Heartbeat { .. } => 0x02,
+            Self::Sample { .. } => 0x10,
+            Self::Report { .. } => 0x11,
+            Self::Request { .. } => 0x20,
+            Self::Ack { .. } => 0x21,
+            Self::Log { .. } => 0x30,
+            Self::Unknown { kind, .. } => *kind,
+        }
+    }
+}
+
+/// Appends into a fixed buffer.
+struct Writer<'b> {
+    buf: &'b mut [u8],
+    len: usize,
+}
+
+impl Writer<'_> {
+    fn put(&mut self, bytes: &[u8]) -> Result<(), EncodeError> {
+        let end = self.len + bytes.len();
+        self.buf
+            .get_mut(self.len..end)
+            .ok_or(EncodeError::PayloadTooLong)?
+            .copy_from_slice(bytes);
+        self.len = end;
+        Ok(())
+    }
+}
+
+/// A frame. `ticks` is the sender's monotonic clock at send time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Frame<'a> {
+    pub seq: u16,
+    pub ticks: u32,
+    pub message: Message<'a>,
+}
+
+impl<'a> Frame<'a> {
+    /// Encode into `out` as COBS plus the 0x00 delimiter. `out` should be
+    /// at least [`MAX_WIRE`] bytes. Returns the number of bytes written.
+    pub fn encode(&self, out: &mut [u8]) -> Result<usize, EncodeError> {
+        let mut body = [0u8; MAX_BODY];
+        let mut w = Writer {
+            buf: &mut body[..MAX_BODY - 2],
+            len: 0,
+        };
+        w.put(&[VERSION, self.message.kind()])?;
+        w.put(&self.seq.to_le_bytes())?;
+        w.put(&self.ticks.to_le_bytes())?;
+        match self.message {
+            Message::Hello {
+                device,
+                hw_rev,
+                firmware,
+                boot_id,
+                tick_hz,
+                capabilities,
+            } => {
+                w.put(&[
+                    device.to_u8(),
+                    hw_rev,
+                    firmware[0],
+                    firmware[1],
+                    firmware[2],
+                    0,
+                ])?;
+                w.put(&boot_id.to_le_bytes())?;
+                w.put(&tick_hz.to_le_bytes())?;
+                w.put(&capabilities.to_le_bytes())?;
+            }
+            Message::Heartbeat { flags, dropped } => {
+                w.put(&[flags])?;
+                w.put(&dropped.to_le_bytes())?;
+            }
+            Message::Sample {
+                channel,
+                unit,
+                quality,
+                calibration,
+                value,
+            } => {
+                w.put(&[channel, unit.to_u8(), quality.to_u8(), calibration.to_u8()])?;
+                w.put(&value.to_le_bytes())?;
+            }
+            Message::Report {
+                link,
+                received,
+                node_seq,
+            } => {
+                w.put(&[link, u8::from(received)])?;
+                w.put(&node_seq.unwrap_or(0xFFFF).to_le_bytes())?;
+            }
+            Message::Request {
+                correlation,
+                command,
+                args,
+            } => {
+                w.put(&correlation.to_le_bytes())?;
+                w.put(&[command])?;
+                w.put(args)?;
+            }
+            Message::Ack {
+                correlation,
+                status,
+            } => {
+                w.put(&correlation.to_le_bytes())?;
+                w.put(&[status])?;
+            }
+            Message::Log { level, text } => {
+                w.put(&[level])?;
+                w.put(text)?;
+            }
+            Message::Unknown { payload, .. } => w.put(payload)?,
+        }
+        let len = w.len;
+        let crc = crc16(&body[..len]);
+        body[len..len + 2].copy_from_slice(&crc.to_le_bytes());
+        let n = cobs_encode(&body[..len + 2], out)?;
+        *out.get_mut(n).ok_or(EncodeError::BufferTooSmall)? = 0;
+        Ok(n + 1)
+    }
+
+    /// Decode one body after COBS decoding. Variable fields borrow `body`.
+    pub fn decode_body(body: &'a [u8]) -> Result<Self, FrameError> {
+        if body.len() < HEADER_LEN + 2 {
+            return Err(FrameError::Short);
+        }
+        let (data, crc) = body.split_at(body.len() - 2);
+        if crc16(data) != u16::from_le_bytes([crc[0], crc[1]]) {
+            return Err(FrameError::Crc);
+        }
+        if data[0] != VERSION {
+            return Err(FrameError::Version(data[0]));
+        }
+        Ok(Self {
+            seq: u16::from_le_bytes([data[2], data[3]]),
+            ticks: u32::from_le_bytes([data[4], data[5], data[6], data[7]]),
+            message: parse(data[1], &data[HEADER_LEN..])?,
+        })
+    }
+}
+
+fn parse(kind: u8, p: &[u8]) -> Result<Message<'_>, FrameError> {
+    let u16_at = |i: usize| u16::from_le_bytes([p[i], p[i + 1]]);
+    let u32_at = |i: usize| u32::from_le_bytes([p[i], p[i + 1], p[i + 2], p[i + 3]]);
+    let need = |n: usize| {
+        if p.len() == n {
+            Ok(())
+        } else {
+            Err(FrameError::Length { kind })
+        }
+    };
+    Ok(match kind {
+        0x01 => {
+            need(18)?;
+            Message::Hello {
+                device: Device::from_u8(p[0]),
+                hw_rev: p[1],
+                firmware: [p[2], p[3], p[4]],
+                boot_id: u32_at(6),
+                tick_hz: u32_at(10),
+                capabilities: u32_at(14),
+            }
+        }
+        0x02 => {
+            need(5)?;
+            Message::Heartbeat {
+                flags: p[0],
+                dropped: u32_at(1),
+            }
+        }
+        0x10 => {
+            need(8)?;
+            Message::Sample {
+                channel: p[0],
+                unit: Unit::from_u8(p[1]),
+                quality: Quality::from_u8(p[2]),
+                calibration: Calibration::from_u8(p[3]),
+                value: u32_at(4) as i32,
+            }
+        }
+        0x11 => {
+            need(4)?;
+            let received = match p[1] {
+                0 => false,
+                1 => true,
+                _ => return Err(FrameError::Length { kind }),
+            };
+            let seq = u16_at(2);
+            Message::Report {
+                link: p[0],
+                received,
+                node_seq: (seq != 0xFFFF).then_some(seq),
+            }
+        }
+        0x20 => {
+            if p.len() < 3 {
+                return Err(FrameError::Length { kind });
+            }
+            Message::Request {
+                correlation: u16_at(0),
+                command: p[2],
+                args: &p[3..],
+            }
+        }
+        0x21 => {
+            need(3)?;
+            Message::Ack {
+                correlation: u16_at(0),
+                status: p[2],
+            }
+        }
+        0x30 => {
+            if p.is_empty() {
+                return Err(FrameError::Length { kind });
+            }
+            Message::Log {
+                level: p[0],
+                text: &p[1..],
+            }
+        }
+        _ => Message::Unknown { kind, payload: p },
+    })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EncodeError {
+    /// The payload exceeds [`MAX_PAYLOAD`].
+    PayloadTooLong,
+    /// The output buffer is smaller than the encoded frame.
+    BufferTooSmall,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameError {
+    /// Malformed COBS block.
+    Cobs,
+    /// More than [`MAX_ENCODED`] bytes before a delimiter.
+    TooLong,
+    /// Fewer bytes than a header and CRC.
+    Short,
+    Crc,
+    /// A wire version this build does not speak.
+    Version(u8),
+    /// Payload length or field value invalid for a known type.
+    Length {
+        kind: u8,
+    },
+}
+
+impl fmt::Display for FrameError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Cobs => write!(f, "malformed COBS"),
+            Self::TooLong => write!(f, "frame longer than {MAX_ENCODED} bytes"),
+            Self::Short => write!(f, "frame shorter than header and CRC"),
+            Self::Crc => write!(f, "CRC mismatch"),
+            Self::Version(v) => write!(f, "unsupported wire version {v}"),
+            Self::Length { kind } => write!(f, "invalid payload for type 0x{kind:02x}"),
+        }
+    }
+}
+
+/// Splits a byte stream into frames. Memory is fixed: one encoded frame.
+/// After an error it resynchronises at the next 0x00.
+pub struct Deframer {
+    buf: [u8; MAX_ENCODED],
+    len: usize,
+    overflow: bool,
+}
+
+impl Default for Deframer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Deframer {
+    pub const fn new() -> Self {
+        Self {
+            buf: [0; MAX_ENCODED],
+            len: 0,
+            overflow: false,
+        }
+    }
+
+    /// Feed bytes in any chunking; `emit` receives each frame or error. A
+    /// frame borrows a scratch buffer and is only valid inside the call.
+    pub fn push(&mut self, bytes: &[u8], mut emit: impl FnMut(Result<Frame<'_>, FrameError>)) {
+        for &b in bytes {
+            if b != 0 {
+                if self.len == MAX_ENCODED {
+                    self.overflow = true;
+                } else {
+                    self.buf[self.len] = b;
+                    self.len += 1;
+                }
+                continue;
+            }
+            let (len, overflow) = (self.len, self.overflow);
+            self.len = 0;
+            self.overflow = false;
+            if overflow {
+                emit(Err(FrameError::TooLong));
+            } else if len > 0 {
+                let mut body = [0u8; MAX_BODY];
+                match cobs_decode(&self.buf[..len], &mut body) {
+                    Ok(n) => emit(Frame::decode_body(&body[..n])),
+                    Err(e) => emit(Err(e)),
+                }
+            }
+            // Empty frames (repeated delimiters) are idle fill and ignored.
+        }
+    }
+
+    /// Bytes held for an unfinished frame.
+    pub fn pending(&self) -> usize {
+        self.len
+    }
+}
+
+/// Golden vectors shared with the host tests and docs/protocol.md.
+/// Changing one is a wire change.
+pub mod golden {
+    use super::*;
+
+    pub const HELLO: Frame<'static> = Frame {
+        seq: 0,
+        ticks: 0,
+        message: Message::Hello {
+            device: Device::Simulator,
+            hw_rev: 3,
+            firmware: [0, 1, 0],
+            boot_id: 0x1234_5678,
+            tick_hz: 1_000_000,
+            capabilities: 0x0000_0003,
+        },
+    };
+    pub const HELLO_WIRE: &[u8] = &[
+        0x03, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x03, 0x7f, 0x03, 0x02, 0x01, 0x01, 0x08,
+        0x78, 0x56, 0x34, 0x12, 0x40, 0x42, 0x0f, 0x02, 0x03, 0x01, 0x01, 0x03, 0x77, 0x44, 0x00,
+    ];
+
+    pub const SAMPLE: Frame<'static> = Frame {
+        seq: 1,
+        ticks: 100_000,
+        message: Message::Sample {
+            channel: 0,
+            unit: Unit::Microvolt,
+            quality: Quality::Valid,
+            calibration: Calibration::Synthetic,
+            value: 3_300_000,
+        },
+    };
+    pub const SAMPLE_WIRE: &[u8] = &[
+        0x04, 0x01, 0x10, 0x01, 0x04, 0xa0, 0x86, 0x01, 0x01, 0x02, 0x01, 0x05, 0x03, 0xa0, 0x5a,
+        0x32, 0x03, 0xe2, 0x62, 0x00,
+    ];
+
+    pub const REPORT: Frame<'static> = Frame {
+        seq: 2,
+        ticks: 1_400_000,
+        message: Message::Report {
+            link: 0,
+            received: false,
+            node_seq: None,
+        },
+    };
+    pub const REPORT_WIRE: &[u8] = &[
+        0x04, 0x01, 0x11, 0x02, 0x04, 0xc0, 0x5c, 0x15, 0x01, 0x01, 0x05, 0xff, 0xff, 0x55, 0x23,
+        0x00,
+    ];
+
+    pub const ALL: [(Frame<'static>, &[u8]); 3] = [
+        (HELLO, HELLO_WIRE),
+        (SAMPLE, SAMPLE_WIRE),
+        (REPORT, REPORT_WIRE),
+    ];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wire(f: &Frame) -> Vec<u8> {
+        let mut out = [0u8; MAX_WIRE];
+        let n = f.encode(&mut out).unwrap();
+        out[..n].to_vec()
+    }
+
+    #[test]
+    fn golden_vectors_without_allocation() {
+        for (frame, bytes) in golden::ALL {
+            let mut out = [0u8; MAX_WIRE];
+            let n = frame.encode(&mut out).unwrap();
+            assert_eq!(&out[..n], bytes);
+            let mut d = Deframer::new();
+            let mut seen = 0;
+            d.push(bytes, |r| {
+                assert_eq!(r, Ok(frame));
+                seen += 1;
+            });
+            assert_eq!(seen, 1);
+        }
+    }
+
+    #[test]
+    fn crc_check_value() {
+        assert_eq!(crc16(b"123456789"), 0x29B1);
+    }
+
+    #[test]
+    fn cobs_reference_vectors_and_buffer_limits() {
+        for (raw, cobs) in [
+            (&[][..], &[0x01][..]),
+            (&[0x00][..], &[0x01, 0x01][..]),
+            (
+                &[0x11, 0x22, 0x00, 0x33][..],
+                &[0x03, 0x11, 0x22, 0x02, 0x33][..],
+            ),
+        ] {
+            let mut out = [0u8; 8];
+            let n = cobs_encode(raw, &mut out).unwrap();
+            assert_eq!(&out[..n], cobs);
+        }
+        let mut tiny = [0u8; 3];
+        assert_eq!(
+            cobs_encode(&[1, 2, 3], &mut tiny),
+            Err(EncodeError::BufferTooSmall)
+        );
+    }
+
+    #[test]
+    fn oversized_payload_is_refused() {
+        let text = [b'x'; MAX_PAYLOAD];
+        let f = Frame {
+            seq: 0,
+            ticks: 0,
+            message: Message::Log {
+                level: 0,
+                text: &text,
+            },
+        };
+        assert_eq!(
+            f.encode(&mut [0u8; MAX_WIRE]),
+            Err(EncodeError::PayloadTooLong)
+        );
+        let ok = Frame {
+            message: Message::Log {
+                level: 0,
+                text: &text[..MAX_PAYLOAD - 1],
+            },
+            ..f
+        };
+        assert!(wire(&ok).len() <= MAX_WIRE);
+    }
+
+    #[test]
+    fn request_borrows_arguments() {
+        let f = Frame {
+            seq: 9,
+            ticks: 0,
+            message: Message::Request {
+                correlation: 7,
+                command: command::PING,
+                args: &[1, 2, 3],
+            },
+        };
+        let bytes = wire(&f);
+        let mut d = Deframer::new();
+        d.push(&bytes, |r| assert_eq!(r, Ok(f)));
+    }
+}

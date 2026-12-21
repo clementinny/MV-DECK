@@ -6,6 +6,9 @@ publish = false
 default-run = "replay"
 description = "Offline engineering tools for the MV-DECK ZERO handheld"
 
+[dependencies]
+mv-deck-protocol = { path = "../protocol" }
+
 [lib]
 name = "mv_deck"
 path = "lib.rs"
