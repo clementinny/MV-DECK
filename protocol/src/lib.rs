@@ -30,6 +30,84 @@ pub const MAX_WIRE: usize = MAX_ENCODED + 1;
 pub mod command {
     pub const PING: u8 = 0x01;
     pub const GET_HELLO: u8 = 0x02;
+    /// Arguments: subsystem u8, field u8, value i32. Changes one writable
+    /// STATE field. ACK OK means the device accepted it; the new value is
+    /// confirmed by the next STATE frame for that field.
+    pub const SET: u8 = 0x10;
+    /// Arguments: subsystem u8. The device sends one STATE frame for every
+    /// field it supports in that subsystem, then the ACK.
+    pub const GET_STATE: u8 = 0x11;
+}
+
+/// STATE subsystems. A device reports only the subsystems and fields it
+/// really has; the host offers a control only for a field the device marks
+/// writable, within the limits the device reports.
+pub mod subsystem {
+    /// A programmable DC power supply.
+    pub const DC_SUPPLY: u8 = 1;
+    /// A waveform generator such as the AD9833.
+    pub const GENERATOR: u8 = 2;
+}
+
+/// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
+/// status, 0x10 and up are limits the device reports about itself.
+pub mod field {
+    /// DC supply fields. Measured output voltage and current arrive as
+    /// SAMPLE channels [`super::channel::DC_VOLTAGE`] and
+    /// [`super::channel::DC_CURRENT`].
+    pub mod dc {
+        /// 0 off, 1 on.
+        pub const OUTPUT: u8 = 0x01;
+        /// Voltage setpoint, µV.
+        pub const VOLTAGE_SET: u8 = 0x02;
+        /// Current limit, µA.
+        pub const CURRENT_SET: u8 = 0x03;
+        /// 0 off, 1 constant voltage, 2 constant current.
+        pub const MODE: u8 = 0x04;
+        /// Bit set of [`super::protection`]. Writing 0 clears latched
+        /// protection, when the field is writable.
+        pub const PROTECTION: u8 = 0x05;
+        pub const VOLTAGE_MIN: u8 = 0x10;
+        pub const VOLTAGE_MAX: u8 = 0x11;
+        pub const VOLTAGE_STEP: u8 = 0x12;
+        pub const CURRENT_MIN: u8 = 0x13;
+        pub const CURRENT_MAX: u8 = 0x14;
+        pub const CURRENT_STEP: u8 = 0x15;
+    }
+    /// DC supply protection bits.
+    pub mod protection {
+        pub const OVER_VOLTAGE: i32 = 1 << 0;
+        pub const OVER_CURRENT: i32 = 1 << 1;
+        pub const OVER_TEMPERATURE: i32 = 1 << 2;
+        pub const INPUT_LOW: i32 = 1 << 3;
+        pub const FAULT: i32 = 1 << 4;
+    }
+    /// Waveform generator fields.
+    pub mod generator {
+        /// 0 off, 1 on.
+        pub const OUTPUT: u8 = 0x01;
+        /// Frequency in centihertz (0.01 Hz).
+        pub const FREQUENCY: u8 = 0x02;
+        /// One of [`super::waveform`].
+        pub const WAVEFORM: u8 = 0x03;
+        pub const FREQUENCY_MIN: u8 = 0x10;
+        pub const FREQUENCY_MAX: u8 = 0x11;
+        pub const FREQUENCY_STEP: u8 = 0x12;
+        /// Bit n set when waveform n is supported.
+        pub const WAVEFORMS: u8 = 0x13;
+    }
+    /// Waveform codes.
+    pub mod waveform {
+        pub const SINE: i32 = 0;
+        pub const TRIANGLE: i32 = 1;
+        pub const SQUARE: i32 = 2;
+    }
+}
+
+/// STATE flag bits.
+pub mod state_flag {
+    /// The host may change this field with SET.
+    pub const WRITABLE: u8 = 1 << 0;
 }
 
 /// HELLO capability bits.
@@ -42,6 +120,10 @@ pub mod capability {
     pub const SAMPLES: u32 = 1 << 2;
     /// Sends REPORT frames for radio links.
     pub const REPORTS: u32 = 1 << 3;
+    /// Has a DC supply subsystem (STATE subsystem 1).
+    pub const DC_SUPPLY: u32 = 1 << 4;
+    /// Has a waveform generator subsystem (STATE subsystem 2).
+    pub const GENERATOR: u32 = 1 << 5;
 }
 
 /// SAMPLE channel numbers used by MV-DECK ZERO controllers. Receivers
@@ -56,6 +138,14 @@ pub mod channel {
     /// Voltage across the current shunt, µV. The host turns it into load
     /// current only once the user has entered the shunt resistance.
     pub const SHUNT: u8 = 3;
+    /// Ambient temperature, m°C.
+    pub const TEMPERATURE: u8 = 4;
+    /// Relative humidity, m%RH.
+    pub const HUMIDITY: u8 = 5;
+    /// DC supply output voltage, µV.
+    pub const DC_VOLTAGE: u8 = 8;
+    /// DC supply output current, µA.
+    pub const DC_CURRENT: u8 = 9;
 }
 
 /// HEARTBEAT flag bits.
@@ -196,7 +286,7 @@ code_enum!(
 );
 code_enum!(
     /// Physical unit of a SAMPLE value. Values are integers in micro-units.
-    Unit { Microvolt = 1, Microamp = 2, Micrometre = 3, MilliCelsius = 4 }
+    Unit { Microvolt = 1, Microamp = 2, Micrometre = 3, MilliCelsius = 4, MilliPercentRh = 5 }
 );
 code_enum!(
     Quality { Valid = 0, OutOfRange = 1, SensorError = 2, NotReady = 3 }
@@ -256,6 +346,14 @@ pub enum Message<'a> {
         correlation: u16,
         status: u8,
     },
+    /// One field of a subsystem: a setting, a status or a limit the device
+    /// reports about itself. Sent when it changes and on GET_STATE.
+    State {
+        subsystem: u8,
+        field: u8,
+        flags: u8,
+        value: i32,
+    },
     /// `text` is UTF-8 as sent; receivers decode it lossily.
     Log {
         level: u8,
@@ -275,6 +373,7 @@ impl Message<'_> {
             Self::Heartbeat { .. } => 0x02,
             Self::Sample { .. } => 0x10,
             Self::Report { .. } => 0x11,
+            Self::State { .. } => 0x12,
             Self::Request { .. } => 0x20,
             Self::Ack { .. } => 0x21,
             Self::Log { .. } => 0x30,
@@ -380,6 +479,15 @@ impl<'a> Frame<'a> {
                 w.put(&correlation.to_le_bytes())?;
                 w.put(&[status])?;
             }
+            Message::State {
+                subsystem,
+                field,
+                flags,
+                value,
+            } => {
+                w.put(&[subsystem, field, flags, 0])?;
+                w.put(&value.to_le_bytes())?;
+            }
             Message::Log { level, text } => {
                 w.put(&[level])?;
                 w.put(text)?;
@@ -465,6 +573,15 @@ fn parse(kind: u8, p: &[u8]) -> Result<Message<'_>, FrameError> {
                 link: p[0],
                 received,
                 node_seq: (seq != 0xFFFF).then_some(seq),
+            }
+        }
+        0x12 => {
+            need(8)?;
+            Message::State {
+                subsystem: p[0],
+                field: p[1],
+                flags: p[2],
+                value: u32_at(4) as i32,
             }
         }
         0x20 => {
@@ -645,10 +762,26 @@ pub mod golden {
         0x00,
     ];
 
-    pub const ALL: [(Frame<'static>, &[u8]); 3] = [
+    pub const STATE: Frame<'static> = Frame {
+        seq: 3,
+        ticks: 1_500_000,
+        message: Message::State {
+            subsystem: subsystem::DC_SUPPLY,
+            field: field::dc::VOLTAGE_SET,
+            flags: state_flag::WRITABLE,
+            value: 5_000_000,
+        },
+    };
+    pub const STATE_WIRE: &[u8] = &[
+        0x04, 0x01, 0x12, 0x03, 0x04, 0x60, 0xe3, 0x16, 0x04, 0x01, 0x02, 0x01, 0x04, 0x40, 0x4b,
+        0x4c, 0x03, 0x19, 0xae, 0x00,
+    ];
+
+    pub const ALL: [(Frame<'static>, &[u8]); 4] = [
         (HELLO, HELLO_WIRE),
         (SAMPLE, SAMPLE_WIRE),
         (REPORT, REPORT_WIRE),
+        (STATE, STATE_WIRE),
     ];
 }
 

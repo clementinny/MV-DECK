@@ -31,7 +31,7 @@ impl Default for Settings {
             baud: BAUDS[0],
             correction: Correction::default(),
             captures_dir: None,
-            start_view: View::Dashboard,
+            start_view: View::Home,
         }
     }
 }
@@ -53,17 +53,6 @@ fn config_root() -> Option<PathBuf> {
         env("HOME").map(|h| h.join("Library").join("Application Support"))
     } else {
         env("XDG_CONFIG_HOME").or_else(|| env("HOME").map(|h| h.join(".config")))
-    }
-}
-
-fn view_key(v: View) -> &'static str {
-    match v {
-        View::Dashboard => "dashboard",
-        View::Replay => "replay",
-        View::Compare => "compare",
-        View::Live => "live",
-        View::Sources => "sources",
-        View::Settings => "settings",
     }
 }
 
@@ -108,11 +97,7 @@ impl Settings {
                     (!value.is_empty()).then(|| s.captures_dir = Some(PathBuf::from(value)));
                     true
                 }
-                "start_view" => View::ALL_WITH_SETTINGS
-                    .iter()
-                    .find(|v| view_key(**v) == value)
-                    .map(|v| s.start_view = *v)
-                    .is_some(),
+                "start_view" => View::from_key(value).map(|v| s.start_view = v).is_some(),
                 _ => {
                     notes.push(format!("line {}: unknown setting {key:?}", n + 1));
                     continue;
@@ -128,7 +113,7 @@ impl Settings {
     pub fn to_text(&self) -> String {
         let mut t = String::from("# MV-DECK ZERO settings. Edited by the Settings view.\n");
         let _ = writeln!(t, "baud = {}", self.baud);
-        let _ = writeln!(t, "start_view = {}", view_key(self.start_view));
+        let _ = writeln!(t, "start_view = {}", self.start_view.key());
         if let Some(g) = self.correction.supply_gain {
             let _ = writeln!(t, "supply_gain = {g}");
         }
@@ -207,7 +192,7 @@ mod tests {
         );
         assert_eq!(s.baud, 921_600);
         assert_eq!(s.correction, Correction::default());
-        assert_eq!(s.start_view, View::Dashboard);
+        assert_eq!(s.start_view, View::Home);
         assert_eq!(notes.len(), 6, "{notes:?}");
         assert!(notes[4].contains("unknown setting \"future\""));
     }

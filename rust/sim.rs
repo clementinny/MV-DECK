@@ -3,7 +3,10 @@
 //! Every value it produces is synthetic and marked with
 //! [`Calibration::Synthetic`]. It exists so the host software, the protocol
 //! and the user interface can be exercised before hardware is available.
-use crate::protocol::{Calibration, Device, Frame, Message, Quality, Unit};
+use crate::protocol::{
+    capability, channel, command, field, level, state_flag, status, subsystem, Calibration,
+    Deframer, Device, Frame, Message, Quality, Unit,
+};
 
 pub const SAMPLE_PERIOD_US: u64 = 100_000;
 pub const HEARTBEAT_PERIOD_US: u64 = 500_000;
@@ -16,6 +19,50 @@ pub const CH_CURRENT: u8 = 1;
 /// Reports are missed while the supply is below this, in mV.
 pub const BROWNOUT_MV: i64 = 2_950;
 
+/// Status and environment period.
+pub const STATE_PERIOD_US: u64 = 1_000_000;
+/// Distance period.
+pub const RANGE_PERIOD_US: u64 = 200_000;
+
+/// Limits the simulated DC supply reports about itself. They describe the
+/// simulator only and say nothing about the MV-DECK ZERO supply board,
+/// whose limits are not specified yet.
+pub mod sim_limits {
+    pub const DC_VOLTAGE_MIN_UV: i32 = 0;
+    pub const DC_VOLTAGE_MAX_UV: i32 = 15_000_000;
+    pub const DC_VOLTAGE_STEP_UV: i32 = 10_000;
+    pub const DC_CURRENT_MIN_UA: i32 = 0;
+    pub const DC_CURRENT_MAX_UA: i32 = 2_000_000;
+    pub const DC_CURRENT_STEP_UA: i32 = 1_000;
+    /// Frequencies in centihertz.
+    pub const GEN_FREQ_MIN: i32 = 100;
+    pub const GEN_FREQ_MAX: i32 = 100_000_000;
+    pub const GEN_FREQ_STEP: i32 = 10;
+    /// Sine, triangle and square.
+    pub const GEN_WAVEFORMS: i32 = 0b111;
+}
+
+/// The simulated DC supply: a regulator into a load that switches between
+/// 10 Ω and 4 Ω every 8 s, so both constant-voltage and constant-current
+/// operation appear.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Psu {
+    output: bool,
+    v_set: i32,
+    i_set: i32,
+    protection: i32,
+    mode: i32,
+    v_out: f64,
+    i_out: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Gen {
+    output: bool,
+    freq: i32,
+    waveform: i32,
+}
+
 /// Transport faults applied to the next frames the device emits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Faults {
@@ -24,6 +71,16 @@ pub struct Faults {
     /// Do not send the next N frames; their sequence numbers are used.
     pub drop: u32,
 }
+
+/// What the simulator says it can do.
+pub const CAPABILITIES: u32 = capability::STATUS
+    | capability::SAMPLES
+    | capability::REPORTS
+    | capability::DC_SUPPLY
+    | capability::GENERATOR;
+
+/// Internal marker for a protection trip queued with the requests.
+const TRIP: u8 = 0xFF;
 
 pub struct SimDevice {
     boot_id: u32,
@@ -37,7 +94,28 @@ pub struct SimDevice {
     pub faults: Faults,
     /// Frames emitted, including dropped ones.
     pub emitted: u64,
+    next_state_us: u64,
+    next_range_us: u64,
+    incoming: Deframer,
+    requests: Vec<(u16, u8, Vec<u8>)>,
+    psu: Psu,
+    gen: Gen,
 }
+
+const PSU_OFF: Psu = Psu {
+    output: false,
+    v_set: 0,
+    i_set: 100_000,
+    protection: 0,
+    mode: 0,
+    v_out: 0.0,
+    i_out: 0.0,
+};
+const GEN_OFF: Gen = Gen {
+    output: false,
+    freq: 100_000,
+    waveform: field::waveform::SINE,
+};
 
 impl SimDevice {
     pub fn new(seed: u64) -> Self {
@@ -51,6 +129,12 @@ impl SimDevice {
             rng: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
             faults: Faults::default(),
             emitted: 0,
+            next_state_us: STATE_PERIOD_US,
+            next_range_us: RANGE_PERIOD_US,
+            incoming: Deframer::default(),
+            requests: Vec::new(),
+            psu: PSU_OFF,
+            gen: GEN_OFF,
         };
         d.boot_id = d.random() as u32;
         d
@@ -85,6 +169,243 @@ impl SimDevice {
         self.next_sample_us = SAMPLE_PERIOD_US;
         self.next_heartbeat_us = HEARTBEAT_PERIOD_US;
         self.next_hello_us = 0;
+        self.next_state_us = STATE_PERIOD_US;
+        self.next_range_us = RANGE_PERIOD_US;
+        self.requests.clear();
+        self.psu = PSU_OFF;
+        self.gen = GEN_OFF;
+    }
+
+    /// Bytes from the host. REQUEST frames are answered on the next
+    /// [`advance`](Self::advance); everything else is ignored.
+    pub fn receive(&mut self, bytes: &[u8]) {
+        let requests = &mut self.requests;
+        self.incoming.push(bytes, |r| {
+            if let Ok(f) = r {
+                if let Message::Request {
+                    correlation,
+                    command,
+                    args,
+                } = f.message
+                {
+                    requests.push((correlation, command, args));
+                }
+            }
+        });
+    }
+
+    /// Latch an over-current trip and switch the simulated output off.
+    pub fn trip_protection(&mut self) {
+        self.psu.protection |= field::protection::OVER_CURRENT;
+        self.psu.output = false;
+        self.requests.push((u16::MAX, TRIP, Vec::new()));
+    }
+
+    fn dc_fields(&self) -> [(u8, i32, bool); 11] {
+        use field::dc;
+        use sim_limits::*;
+        let p = &self.psu;
+        [
+            (dc::OUTPUT, i32::from(p.output), true),
+            (dc::VOLTAGE_SET, p.v_set, true),
+            (dc::CURRENT_SET, p.i_set, true),
+            (dc::MODE, p.mode, false),
+            (dc::PROTECTION, p.protection, true),
+            (dc::VOLTAGE_MIN, DC_VOLTAGE_MIN_UV, false),
+            (dc::VOLTAGE_MAX, DC_VOLTAGE_MAX_UV, false),
+            (dc::VOLTAGE_STEP, DC_VOLTAGE_STEP_UV, false),
+            (dc::CURRENT_MIN, DC_CURRENT_MIN_UA, false),
+            (dc::CURRENT_MAX, DC_CURRENT_MAX_UA, false),
+            (dc::CURRENT_STEP, DC_CURRENT_STEP_UA, false),
+        ]
+    }
+
+    fn gen_fields(&self) -> [(u8, i32, bool); 7] {
+        use field::generator as g;
+        use sim_limits::*;
+        [
+            (g::OUTPUT, i32::from(self.gen.output), true),
+            (g::FREQUENCY, self.gen.freq, true),
+            (g::WAVEFORM, self.gen.waveform, true),
+            (g::FREQUENCY_MIN, GEN_FREQ_MIN, false),
+            (g::FREQUENCY_MAX, GEN_FREQ_MAX, false),
+            (g::FREQUENCY_STEP, GEN_FREQ_STEP, false),
+            (g::WAVEFORMS, GEN_WAVEFORMS, false),
+        ]
+    }
+
+    fn state(&mut self, sub: u8, f: u8, out: &mut Vec<u8>) {
+        let all: Vec<(u8, i32, bool)> = if sub == subsystem::DC_SUPPLY {
+            self.dc_fields().to_vec()
+        } else {
+            self.gen_fields().to_vec()
+        };
+        if let Some(&(field, value, w)) = all.iter().find(|x| x.0 == f) {
+            self.frame(
+                Message::State {
+                    subsystem: sub,
+                    field,
+                    flags: if w { state_flag::WRITABLE } else { 0 },
+                    value,
+                },
+                out,
+            );
+        }
+    }
+
+    /// Apply a SET. Returns the ACK status.
+    fn apply_set(&mut self, args: &[u8]) -> u8 {
+        use field::{dc, generator as g};
+        use sim_limits::*;
+        let [sub, f, a, b, c, d] = args else {
+            return status::INVALID;
+        };
+        let v = i32::from_le_bytes([*a, *b, *c, *d]);
+        let in_range =
+            |v: i32, lo: i32, hi: i32, step: i32| v >= lo && v <= hi && (v - lo) % step == 0;
+        match (*sub, *f) {
+            (subsystem::DC_SUPPLY, dc::OUTPUT) => match v {
+                0 => self.psu.output = false,
+                1 if self.psu.protection != 0 => return status::UNSAFE,
+                1 => self.psu.output = true,
+                _ => return status::INVALID,
+            },
+            (subsystem::DC_SUPPLY, dc::VOLTAGE_SET) => {
+                if !in_range(v, DC_VOLTAGE_MIN_UV, DC_VOLTAGE_MAX_UV, DC_VOLTAGE_STEP_UV) {
+                    return status::INVALID;
+                }
+                self.psu.v_set = v;
+            }
+            (subsystem::DC_SUPPLY, dc::CURRENT_SET) => {
+                if !in_range(v, DC_CURRENT_MIN_UA, DC_CURRENT_MAX_UA, DC_CURRENT_STEP_UA) {
+                    return status::INVALID;
+                }
+                self.psu.i_set = v;
+            }
+            (subsystem::DC_SUPPLY, dc::PROTECTION) => {
+                if v != 0 {
+                    return status::INVALID;
+                }
+                self.psu.protection = 0;
+            }
+            (subsystem::GENERATOR, g::OUTPUT) => match v {
+                0 | 1 => self.gen.output = v == 1,
+                _ => return status::INVALID,
+            },
+            (subsystem::GENERATOR, g::FREQUENCY) => {
+                if !in_range(v, GEN_FREQ_MIN, GEN_FREQ_MAX, GEN_FREQ_STEP) {
+                    return status::INVALID;
+                }
+                self.gen.freq = v;
+            }
+            (subsystem::GENERATOR, g::WAVEFORM) => {
+                if !(0..3).contains(&v) || GEN_WAVEFORMS & (1 << v) == 0 {
+                    return status::INVALID;
+                }
+                self.gen.waveform = v;
+            }
+            _ => return status::UNSUPPORTED,
+        }
+        status::OK
+    }
+
+    fn answer_requests(&mut self, out: &mut Vec<u8>) {
+        for (correlation, cmd, args) in std::mem::take(&mut self.requests) {
+            let st = match cmd {
+                TRIP => {
+                    self.frame(
+                        Message::Log {
+                            level: level::WARNING,
+                            text: "Simulated over-current trip: output off".into(),
+                        },
+                        out,
+                    );
+                    self.state(subsystem::DC_SUPPLY, field::dc::PROTECTION, out);
+                    self.state(subsystem::DC_SUPPLY, field::dc::OUTPUT, out);
+                    continue;
+                }
+                command::PING => status::OK,
+                command::GET_HELLO => {
+                    self.hello(out);
+                    status::OK
+                }
+                command::GET_STATE => match args.first() {
+                    Some(&sub) if sub == subsystem::DC_SUPPLY || sub == subsystem::GENERATOR => {
+                        let fields: Vec<u8> = if sub == subsystem::DC_SUPPLY {
+                            self.dc_fields().iter().map(|x| x.0).collect()
+                        } else {
+                            self.gen_fields().iter().map(|x| x.0).collect()
+                        };
+                        for f in fields {
+                            self.state(sub, f, out);
+                        }
+                        status::OK
+                    }
+                    Some(_) => status::UNSUPPORTED,
+                    None => status::INVALID,
+                },
+                command::SET => {
+                    let st = self.apply_set(&args);
+                    if st == status::OK {
+                        // Confirm the new value at once.
+                        self.state(args[0], args[1], out);
+                        if args[0] == subsystem::DC_SUPPLY {
+                            self.state(subsystem::DC_SUPPLY, field::dc::OUTPUT, out);
+                        }
+                    }
+                    st
+                }
+                _ => status::UNSUPPORTED,
+            };
+            self.frame(
+                Message::Ack {
+                    correlation,
+                    status: st,
+                },
+                out,
+            );
+        }
+    }
+
+    fn hello(&mut self, out: &mut Vec<u8>) {
+        let boot_id = self.boot_id;
+        self.frame(
+            Message::Hello {
+                device: Device::Simulator,
+                hw_rev: 3,
+                firmware: [0, 1, 0],
+                boot_id,
+                tick_hz: 1_000_000,
+                capabilities: CAPABILITIES,
+            },
+            out,
+        );
+    }
+
+    /// One regulator step of 100 ms.
+    fn step_psu(&mut self, t_us: u64) {
+        let load_ohm = if (t_us / 8_000_000).is_multiple_of(2) {
+            10.0
+        } else {
+            4.0
+        };
+        let p = &mut self.psu;
+        if p.output && p.protection == 0 {
+            let v_target = f64::from(p.v_set);
+            let i_limit = f64::from(p.i_set);
+            let (v, mode) = if v_target / load_ohm > i_limit {
+                (i_limit * load_ohm, 2)
+            } else {
+                (v_target, 1)
+            };
+            // Slew at most 2 V per step.
+            p.v_out += (v - p.v_out).clamp(-2e6, 2e6);
+            p.mode = mode;
+        } else {
+            p.v_out *= 0.3;
+            p.mode = 0;
+        }
+        p.i_out = p.v_out / load_ohm;
     }
 
     /// Noise-free supply (mV) and load current (mA) at device time `t_us`.
@@ -136,11 +457,16 @@ impl SimDevice {
 
     /// Run the device until `until_us` of device time, appending wire bytes.
     pub fn advance(&mut self, until_us: u64, out: &mut Vec<u8>) {
+        if self.next_hello_us > 0 {
+            self.answer_requests(out);
+        }
         loop {
             let next = self
                 .next_sample_us
                 .min(self.next_heartbeat_us)
-                .min(self.next_hello_us);
+                .min(self.next_hello_us)
+                .min(self.next_state_us)
+                .min(self.next_range_us);
             if next > until_us {
                 self.now_us = until_us;
                 return;
@@ -148,15 +474,45 @@ impl SimDevice {
             self.now_us = next;
             if next == self.next_hello_us {
                 self.next_hello_us += HELLO_PERIOD_US;
-                let boot_id = self.boot_id;
+                self.hello(out);
+            }
+            if next == self.next_state_us {
+                self.next_state_us += STATE_PERIOD_US;
+                use field::{dc, generator as g};
+                for f in [dc::OUTPUT, dc::MODE, dc::PROTECTION] {
+                    self.state(subsystem::DC_SUPPLY, f, out);
+                }
+                self.state(subsystem::GENERATOR, g::OUTPUT, out);
+                let t = next as f64 / 1e6;
+                let temp = 23_500.0 + 1_500.0 * (t / 120.0).sin() + self.noise(30) as f64;
+                let rh = 41_000.0 + 3_000.0 * (t / 300.0).sin() + self.noise(200) as f64;
+                for (ch, unit, v) in [
+                    (channel::TEMPERATURE, Unit::MilliCelsius, temp),
+                    (channel::HUMIDITY, Unit::MilliPercentRh, rh),
+                ] {
+                    self.frame(
+                        Message::Sample {
+                            channel: ch,
+                            unit,
+                            quality: Quality::Valid,
+                            calibration: Calibration::Synthetic,
+                            value: v as i32,
+                        },
+                        out,
+                    );
+                }
+            }
+            if next == self.next_range_us {
+                self.next_range_us += RANGE_PERIOD_US;
+                let t = next as f64 / 1e6;
+                let mm = 450.0 + 250.0 * (t / 6.0).sin() + self.noise(2) as f64;
                 self.frame(
-                    Message::Hello {
-                        device: Device::Simulator,
-                        hw_rev: 3,
-                        firmware: [0, 1, 0],
-                        boot_id,
-                        tick_hz: 1_000_000,
-                        capabilities: 0b11,
+                    Message::Sample {
+                        channel: channel::DISTANCE,
+                        unit: Unit::Micrometre,
+                        quality: Quality::Valid,
+                        calibration: Calibration::Synthetic,
+                        value: (mm * 1000.0) as i32,
                     },
                     out,
                 );
@@ -177,6 +533,33 @@ impl SimDevice {
                             quality: Quality::Valid,
                             calibration: Calibration::Synthetic,
                             value: value as i32,
+                        },
+                        out,
+                    );
+                }
+                self.step_psu(next);
+                let (v, i) = (self.psu.v_out, self.psu.i_out);
+                let (vn, inn) = (self.noise(800) as f64, self.noise(300) as f64);
+                let on = v > 20_000.0;
+                for (ch, unit, value) in [
+                    (
+                        channel::DC_VOLTAGE,
+                        Unit::Microvolt,
+                        if on { v + vn } else { v },
+                    ),
+                    (
+                        channel::DC_CURRENT,
+                        Unit::Microamp,
+                        if on { i + inn } else { i },
+                    ),
+                ] {
+                    self.frame(
+                        Message::Sample {
+                            channel: ch,
+                            unit,
+                            quality: Quality::Valid,
+                            calibration: Calibration::Synthetic,
+                            value: value.max(0.0) as i32,
                         },
                         out,
                     );

@@ -1,14 +1,16 @@
-//! Live sources. A worker thread produces timestamped byte chunks: either
-//! the synthetic controller in real time, or a real serial port. Both hand
-//! chunks to the UI over the same bounded queue, then through the same
-//! deframer, session and recorder. Every chunk is also written to a raw
-//! log on disk by a separate thread, with its own bounded queue.
+//! Live sources. One worker loop drives a [`Transport`]: the simulated
+//! controller ([`SimTransport`]) or a serial port ([`SerialTransport`]).
+//! Both hand timestamped chunks to the UI over the same bounded queue, then
+//! through the same deframer, session, recorder and [`Devices`]. Requests
+//! go back through the same transport. Every received chunk is also written
+//! to a raw log on disk by a separate thread, with its own bounded queue.
 use crate::model::LiveCommand as Command;
+use mv_deck::hal::{Devices, SetError, SimControl, SimTransport, Transport};
 use mv_deck::link::{LinkState, Session};
 use mv_deck::protocol::Deframer;
 use mv_deck::rawlog::{Limits, RawLog};
 use mv_deck::record::Recorder;
-use mv_deck::sim::{Faults, SimDevice};
+use mv_deck::sim::Faults;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender, TrySendError};
@@ -19,7 +21,6 @@ use std::time::{Duration, Instant};
 const QUEUE: usize = 64;
 /// Chunks the log writer can fall behind before the UI drops log data.
 const LOG_QUEUE: usize = 256;
-const TICK: Duration = Duration::from_millis(20);
 const SERIAL_TIMEOUT: Duration = Duration::from_millis(50);
 const REOPEN_AFTER: Duration = Duration::from_millis(1_000);
 pub const BAUDS: [u32; 2] = [115_200, 921_600];
@@ -72,9 +73,8 @@ pub fn list_ports() -> Vec<String> {
 }
 
 enum Control {
-    Reboot,
-    Faults(Faults),
-    Cable(bool),
+    Sim(SimControl),
+    Send(Vec<u8>),
 }
 
 struct Worker {
@@ -131,6 +131,10 @@ pub struct Live {
     pub log_drops: u64,
     /// User corrections for every new recorder.
     pub correction: mv_deck::record::Correction,
+    /// What the controller reported: identity, state, sensors, requests.
+    pub devices: Devices,
+    /// Requests the transport could not send.
+    pub write_errors: Arc<AtomicU64>,
 }
 
 impl Default for Live {
@@ -151,6 +155,8 @@ impl Default for Live {
             log: None,
             log_drops: 0,
             correction: mv_deck::record::Correction::default(),
+            devices: Devices::default(),
+            write_errors: Arc::new(AtomicU64::new(0)),
         }
     }
 }
@@ -175,6 +181,8 @@ impl Live {
         self.deframer = Deframer::default();
         self.session = Session::default();
         self.recorder = Recorder::with_correction(self.correction);
+        self.devices = Devices::default();
+        self.write_errors = Arc::new(AtomicU64::new(0));
         self.host_drops = Arc::new(AtomicU64::new(0));
         self.port = Arc::new(PortState::default());
         self.bytes = 0;
@@ -192,11 +200,19 @@ impl Live {
             wake: Box::new(wake),
         };
         let (name, port) = (self.source.clone(), Arc::clone(&self.port));
+        let write_errors = Arc::clone(&self.write_errors);
         std::thread::Builder::new()
             .name("live-source".into())
-            .spawn(move || match name {
-                SourceSpec::Simulator => run_simulator(ctx, ctl_rx),
-                SourceSpec::Serial { path, baud } => run_serial(ctx, &path, baud, &port),
+            .spawn(move || {
+                let transport: Box<dyn Transport> = match name {
+                    SourceSpec::Simulator => {
+                        Box::new(SimTransport::new(ctx.epoch.elapsed().as_nanos() as u64))
+                    }
+                    SourceSpec::Serial { path, baud } => {
+                        Box::new(SerialTransport::new(path, baud, port))
+                    }
+                };
+                run(ctx, transport, ctl_rx, &write_errors);
             })
             .expect("spawn live source thread");
         self.started_us = Some(self.now_us());
@@ -270,22 +286,49 @@ impl Live {
     pub fn command(&mut self, c: Command) {
         let Some(w) = &self.worker else { return };
         let msg = match c {
-            Command::Reboot => Control::Reboot,
-            Command::Corrupt => Control::Faults(Faults {
+            Command::Reboot => SimControl::Reboot,
+            Command::Corrupt => SimControl::Faults(Faults {
                 corrupt: 5,
                 drop: 0,
             }),
-            Command::Drop => Control::Faults(Faults {
+            Command::Drop => SimControl::Faults(Faults {
                 corrupt: 0,
                 drop: 20,
             }),
             Command::ToggleCable => {
                 self.cable = !self.cable;
-                Control::Cable(self.cable)
+                SimControl::Cable(self.cable)
             }
+            Command::TripProtection => SimControl::TripProtection,
             _ => return,
         };
-        let _ = w.ctl.send(msg);
+        if !self.source.is_hardware() {
+            let _ = w.ctl.send(Control::Sim(msg));
+        }
+    }
+
+    /// Check a SET against what the controller reported and queue it.
+    pub fn set(&mut self, sub: u8, field: u8, value: i32, what: &str) -> Result<u16, SetError> {
+        let now = self.now_us();
+        let r = self.devices.set(now, sub, field, value, what);
+        self.flush();
+        r
+    }
+
+    /// Hand queued requests to the transport.
+    fn flush(&mut self) {
+        let out = self.devices.take_outbox();
+        if out.is_empty() {
+            return;
+        }
+        match &self.worker {
+            Some(w) => {
+                let _ = w.ctl.send(Control::Send(out));
+            }
+            None => {
+                self.write_errors.fetch_add(1, Ordering::Relaxed);
+            }
+        }
     }
 
     /// Drain queued bytes through the deframer, session and recorder, and
@@ -295,9 +338,13 @@ impl Live {
         let chunks: Vec<_> = w.rx.try_iter().collect();
         for (host_us, bytes) in chunks {
             self.bytes += bytes.len() as u64;
-            let (session, recorder) = (&mut self.session, &mut self.recorder);
+            let (session, recorder, devices) =
+                (&mut self.session, &mut self.recorder, &mut self.devices);
             self.deframer.push(&bytes, |r| match r {
-                Ok(f) => session.frame(f, host_us, |e| recorder.ingest(&e)),
+                Ok(f) => session.frame(f, host_us, |e| {
+                    recorder.ingest(&e);
+                    devices.ingest(&e, host_us);
+                }),
                 Err(e) => session.error(e),
             });
             if let Some(log) = &self.log {
@@ -306,6 +353,9 @@ impl Live {
                 }
             }
         }
+        let now = self.now_us();
+        self.devices.tick(now);
+        self.flush();
     }
 
     pub fn host_drops(&self) -> u64 {
@@ -350,82 +400,132 @@ impl WorkerCtx {
     }
 }
 
-fn run_simulator(ctx: WorkerCtx, ctl_rx: Receiver<Control>) {
-    let seed = ctx.epoch.elapsed().as_nanos() as u64;
-    let mut dev = SimDevice::new(seed);
-    let boot = Instant::now();
-    let mut offset_us = 0u64;
-    let mut cable = true;
+/// The one worker loop, for every transport.
+fn run(
+    ctx: WorkerCtx,
+    mut t: Box<dyn Transport>,
+    ctl_rx: Receiver<Control>,
+    write_errors: &AtomicU64,
+) {
+    let mut buf = vec![0u8; 4096];
     while !ctx.stopped() {
-        std::thread::sleep(TICK);
         for c in ctl_rx.try_iter() {
             match c {
-                Control::Reboot => {
-                    dev.reboot();
-                    offset_us = boot.elapsed().as_micros() as u64;
+                Control::Sim(s) => {
+                    t.simulate(s);
                 }
-                Control::Faults(f) => {
-                    dev.faults.corrupt += f.corrupt;
-                    dev.faults.drop += f.drop;
-                }
-                Control::Cable(on) => cable = on,
-            }
-        }
-        let mut bytes = Vec::new();
-        dev.advance(boot.elapsed().as_micros() as u64 - offset_us, &mut bytes);
-        // An unplugged cable loses whatever the device sends.
-        if bytes.is_empty() || !cable {
-            continue;
-        }
-        if !ctx.send(bytes) {
-            break;
-        }
-    }
-}
-
-/// Read a serial port, reopening it after errors until stopped.
-fn run_serial(ctx: WorkerCtx, path: &str, baud: u32, port: &PortState) {
-    let mut first = true;
-    while !ctx.stopped() {
-        let opened = serialport::new(path, baud).timeout(SERIAL_TIMEOUT).open();
-        let mut dev = match opened {
-            Ok(d) => d,
-            Err(e) => {
-                port.set_error(Some(describe_open_error(path, &e)));
-                std::thread::sleep(REOPEN_AFTER);
-                continue;
-            }
-        };
-        if !first {
-            port.reconnects.fetch_add(1, Ordering::Relaxed);
-        }
-        first = false;
-        port.set_error(None);
-        port.open.store(true, Ordering::Relaxed);
-        let mut buf = [0u8; 1024];
-        loop {
-            if ctx.stopped() {
-                port.open.store(false, Ordering::Relaxed);
-                return;
-            }
-            match dev.read(&mut buf) {
-                Ok(0) => {}
-                Ok(n) => {
-                    if !ctx.send(buf[..n].to_vec()) {
-                        port.open.store(false, Ordering::Relaxed);
-                        return;
+                Control::Send(bytes) => {
+                    if t.write(&bytes).is_err() {
+                        write_errors.fetch_add(1, Ordering::Relaxed);
                     }
                 }
-                Err(e) if e.kind() == std::io::ErrorKind::TimedOut => {}
-                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                Err(e) => {
-                    port.set_error(Some(format!("{path} disconnected: {e}")));
+            }
+        }
+        match t.read(&mut buf) {
+            Ok(0) | Err(_) => {}
+            Ok(n) => {
+                if !ctx.send(buf[..n].to_vec()) {
                     break;
                 }
             }
         }
-        port.open.store(false, Ordering::Relaxed);
-        std::thread::sleep(REOPEN_AFTER);
+    }
+}
+
+/// A serial port as a [`Transport`]. It reopens the port after errors,
+/// reporting its state through [`PortState`].
+pub struct SerialTransport {
+    path: String,
+    baud: u32,
+    port: Arc<PortState>,
+    dev: Option<Box<dyn serialport::SerialPort>>,
+    opened_once: bool,
+    retry_at: Option<Instant>,
+}
+
+impl SerialTransport {
+    pub fn new(path: String, baud: u32, port: Arc<PortState>) -> Self {
+        Self {
+            path,
+            baud,
+            port,
+            dev: None,
+            opened_once: false,
+            retry_at: None,
+        }
+    }
+
+    fn close(&mut self, error: String) {
+        self.dev = None;
+        self.port.open.store(false, Ordering::Relaxed);
+        self.port.set_error(Some(error));
+        self.retry_at = Some(Instant::now() + REOPEN_AFTER);
+    }
+}
+
+impl Transport for SerialTransport {
+    fn origin(&self) -> mv_deck::hal::Origin {
+        mv_deck::hal::Origin::Hardware
+    }
+
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.dev.is_none() {
+            if self.retry_at.is_some_and(|t| Instant::now() < t) {
+                std::thread::sleep(SERIAL_TIMEOUT);
+                return Ok(0);
+            }
+            match serialport::new(&self.path, self.baud)
+                .timeout(SERIAL_TIMEOUT)
+                .open()
+            {
+                Ok(d) => {
+                    if self.opened_once {
+                        self.port.reconnects.fetch_add(1, Ordering::Relaxed);
+                    }
+                    self.opened_once = true;
+                    self.port.set_error(None);
+                    self.port.open.store(true, Ordering::Relaxed);
+                    self.dev = Some(d);
+                }
+                Err(e) => {
+                    let msg = describe_open_error(&self.path, &e);
+                    self.close(msg);
+                    return Ok(0);
+                }
+            }
+        }
+        let Some(dev) = self.dev.as_mut() else {
+            return Ok(0);
+        };
+        match dev.read(buf) {
+            Ok(n) => Ok(n),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::TimedOut | std::io::ErrorKind::Interrupted
+                ) =>
+            {
+                Ok(0)
+            }
+            Err(e) => {
+                let msg = format!("{} disconnected: {e}", self.path);
+                self.close(msg);
+                Ok(0)
+            }
+        }
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        let dev = self.dev.as_mut().ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::NotConnected, "port not open")
+        })?;
+        dev.write_all(bytes)
+    }
+}
+
+impl Drop for SerialTransport {
+    fn drop(&mut self) {
+        self.port.open.store(false, Ordering::Relaxed);
     }
 }
 

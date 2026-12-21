@@ -20,7 +20,9 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Home / End", "start / end"),
     ("↑ ↓", "speed"),
     ("O", "open CSV"),
-    ("1 … 6", "views and settings"),
+    ("1 … 6", "replay, compare, power, sources, settings"),
+    ("7 8 9 0", "DC supply, sensors, generator, spectrum"),
+    ("Esc or F13 (FN)", "home"),
     ("F11", "full screen"),
     ("Tab", "focus controls"),
     ("H", "this help"),
@@ -104,6 +106,12 @@ pub fn keyboard(input: &mut InputState, focused: bool, typing: bool) -> Vec<Acti
     key(Key::Num4, Action::Show(View::Live), &mut out);
     key(Key::Num5, Action::Show(View::Sources), &mut out);
     key(Key::Num6, Action::Show(View::Settings), &mut out);
+    key(Key::Num7, Action::Show(View::Supply), &mut out);
+    key(Key::Num8, Action::Show(View::Sensors), &mut out);
+    key(Key::Num9, Action::Show(View::Generator), &mut out);
+    key(Key::Num0, Action::Show(View::Spectrum), &mut out);
+    // The panel's FN key goes home from anywhere.
+    key(Key::F13, Action::Home, &mut out);
     if input.consume_key(Modifiers::COMMAND, Key::O) {
         out.push(Action::OpenBrowser);
     }

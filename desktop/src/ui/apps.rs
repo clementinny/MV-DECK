@@ -1,0 +1,330 @@
+//! State and commands shared by the device applications: DC supply,
+//! generator, spectrum and diagnostics. Values a person is editing live
+//! here as drafts until they are sent; what the controller reports lives in
+//! [`mv_deck::hal::Devices`] and is never overwritten by a draft.
+use super::Shell;
+use crate::model::DeviceCommand;
+use mv_deck::hal::{SpectrumSource, Sweep, SyntheticSpectrum, SYNTHETIC_PRESETS};
+use mv_deck::hostcheck::Finding;
+use mv_deck::protocol::{field, subsystem};
+use std::collections::VecDeque;
+use std::time::{Duration, Instant};
+
+/// Generator frequency steps in centihertz, with their labels.
+pub const FREQ_STEPS: [(i32, &str); 7] = [
+    (10, "0.1 Hz"),
+    (100, "1 Hz"),
+    (1_000, "10 Hz"),
+    (10_000, "100 Hz"),
+    (100_000, "1 kHz"),
+    (1_000_000, "10 kHz"),
+    (10_000_000, "100 kHz"),
+];
+/// How long the DC output stays armed after the first press.
+pub const ARM_FOR: Duration = Duration::from_secs(5);
+/// Spectrum update interval and waterfall depth.
+pub const SWEEP_EVERY: Duration = Duration::from_millis(100);
+pub const WATERFALL_ROWS: usize = 120;
+
+#[derive(Debug)]
+pub struct Drafts {
+    pub dc_voltage: Option<i32>,
+    pub dc_current: Option<i32>,
+    pub frequency: Option<i32>,
+    /// Index into [`FREQ_STEPS`].
+    pub frequency_step: usize,
+    pub armed_until: Option<Instant>,
+    /// The last problem the host found before sending anything.
+    pub message: Option<String>,
+}
+
+impl Default for Drafts {
+    fn default() -> Self {
+        Self {
+            dc_voltage: None,
+            dc_current: None,
+            frequency: None,
+            frequency_step: 4,
+            armed_until: None,
+            message: None,
+        }
+    }
+}
+
+impl Drafts {
+    pub fn armed(&self) -> bool {
+        self.armed_until.is_some_and(|t| Instant::now() < t)
+    }
+
+    fn slot(&mut self, sub: u8, f: u8) -> Option<&mut Option<i32>> {
+        match (sub, f) {
+            (subsystem::DC_SUPPLY, field::dc::VOLTAGE_SET) => Some(&mut self.dc_voltage),
+            (subsystem::DC_SUPPLY, field::dc::CURRENT_SET) => Some(&mut self.dc_current),
+            (subsystem::GENERATOR, field::generator::FREQUENCY) => Some(&mut self.frequency),
+            _ => None,
+        }
+    }
+
+    pub fn get(&self, sub: u8, f: u8) -> Option<i32> {
+        match (sub, f) {
+            (subsystem::DC_SUPPLY, field::dc::VOLTAGE_SET) => self.dc_voltage,
+            (subsystem::DC_SUPPLY, field::dc::CURRENT_SET) => self.dc_current,
+            (subsystem::GENERATOR, field::generator::FREQUENCY) => self.frequency,
+            _ => None,
+        }
+    }
+}
+
+/// The spectrum view's source and history.
+pub struct SpectrumState {
+    pub source: Box<dyn SpectrumSource>,
+    pub latest: Option<Sweep>,
+    pub peak: Option<Vec<f32>>,
+    pub hold: bool,
+    pub paused: bool,
+    pub rows: VecDeque<Vec<f32>>,
+    last: Option<Instant>,
+    pub texture: Option<egui::TextureHandle>,
+    pub dirty: bool,
+    pub sweeps: u64,
+}
+
+impl Default for SpectrumState {
+    fn default() -> Self {
+        Self {
+            source: Box::new(SyntheticSpectrum::new(7)),
+            latest: None,
+            peak: None,
+            hold: true,
+            paused: false,
+            rows: VecDeque::with_capacity(WATERFALL_ROWS),
+            last: None,
+            texture: None,
+            dirty: false,
+            sweeps: 0,
+        }
+    }
+}
+
+impl SpectrumState {
+    /// Produce sweeps while the view is visible. Returns true when a new
+    /// sweep arrived.
+    pub fn update(&mut self) -> bool {
+        if self.paused {
+            self.last = None;
+            return false;
+        }
+        let now = Instant::now();
+        let due = self
+            .last
+            .is_none_or(|t| now.duration_since(t) >= SWEEP_EVERY);
+        if !due {
+            return false;
+        }
+        let dt = self.last.map_or(SWEEP_EVERY, |t| {
+            now.duration_since(t).min(Duration::from_secs(1))
+        });
+        self.last = Some(now);
+        let sweep = self.source.sweep(dt.as_micros() as u64);
+        self.push(sweep);
+        true
+    }
+
+    pub fn push(&mut self, s: Sweep) {
+        if self.hold {
+            match &mut self.peak {
+                Some(p) if p.len() == s.db.len() => {
+                    for (a, b) in p.iter_mut().zip(&s.db) {
+                        *a = a.max(*b);
+                    }
+                }
+                _ => self.peak = Some(s.db.clone()),
+            }
+        }
+        if self.rows.len() == WATERFALL_ROWS {
+            self.rows.pop_back();
+        }
+        self.rows.push_front(s.db.clone());
+        self.latest = Some(s);
+        self.sweeps += 1;
+        self.dirty = true;
+    }
+
+    pub fn clear(&mut self) {
+        self.peak = None;
+        self.rows.clear();
+        self.latest = None;
+        self.dirty = true;
+    }
+}
+
+#[derive(Default)]
+pub struct DiagState {
+    pub findings: Vec<Finding>,
+    pub at: Option<Instant>,
+}
+
+impl DiagState {
+    pub fn run(&mut self) {
+        let host = mv_deck::hostcheck::Host::here("/".into());
+        self.findings = mv_deck::hostcheck::findings(&host);
+        self.at = Some(Instant::now());
+    }
+
+    /// Run on first view and again after a while.
+    pub fn refresh_if_old(&mut self) {
+        if self
+            .at
+            .is_none_or(|t| t.elapsed() > Duration::from_secs(15))
+        {
+            self.run();
+        }
+    }
+}
+
+/// Resident memory of this process in KiB, where the system reports it.
+pub fn resident_kib() -> Option<u64> {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()?
+        .lines()
+        .find_map(|l| l.strip_prefix("VmRSS:"))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+}
+
+impl Shell {
+    pub(super) fn device_command(&mut self, c: DeviceCommand) {
+        let d = &self.live.devices;
+        self.drafts.message = None;
+        match c {
+            DeviceCommand::Nudge(sub, f, n) => {
+                let reported = d.value(sub, f);
+                let (step, lo, hi) = match (sub, f) {
+                    (subsystem::DC_SUPPLY, field::dc::VOLTAGE_SET) => (
+                        d.value(sub, field::dc::VOLTAGE_STEP),
+                        d.value(sub, field::dc::VOLTAGE_MIN),
+                        d.value(sub, field::dc::VOLTAGE_MAX),
+                    ),
+                    (subsystem::DC_SUPPLY, field::dc::CURRENT_SET) => (
+                        d.value(sub, field::dc::CURRENT_STEP),
+                        d.value(sub, field::dc::CURRENT_MIN),
+                        d.value(sub, field::dc::CURRENT_MAX),
+                    ),
+                    // The generator moves by the step the person chose,
+                    // kept a multiple of the reported step.
+                    (subsystem::GENERATOR, field::generator::FREQUENCY) => (
+                        Some(FREQ_STEPS[self.drafts.frequency_step].0),
+                        d.value(sub, field::generator::FREQUENCY_MIN),
+                        d.value(sub, field::generator::FREQUENCY_MAX),
+                    ),
+                    _ => return,
+                };
+                let (Some(step), Some(lo), Some(hi)) = (step, lo, hi) else {
+                    self.drafts.message =
+                        Some("The controller has not reported its limits.".into());
+                    return;
+                };
+                let Some(slot) = self.drafts.slot(sub, f) else {
+                    return;
+                };
+                let base = slot.or(reported).unwrap_or(lo);
+                let v = (i64::from(base) + i64::from(n) * i64::from(step))
+                    .clamp(i64::from(lo), i64::from(hi)) as i32;
+                *slot = Some(v);
+            }
+            DeviceCommand::Apply(sub, f) => {
+                let Some(v) = self.drafts.get(sub, f).or(d.value(sub, f)) else {
+                    return;
+                };
+                let what = format!("set field {f:#04x} to {v}");
+                if let Err(e) = self.live.set(sub, f, v, &what) {
+                    self.drafts.message = Some(format!("Not sent: {e}."));
+                }
+            }
+            DeviceCommand::ArmOutput => self.drafts.armed_until = Some(Instant::now() + ARM_FOR),
+            DeviceCommand::CancelArm => self.drafts.armed_until = None,
+            DeviceCommand::Output(sub, on) => {
+                // Switching a DC output on needs the confirmation step.
+                if sub == subsystem::DC_SUPPLY && on && !self.drafts.armed() {
+                    self.drafts.message =
+                        Some("Confirm within 5 s to switch the output on.".into());
+                    return;
+                }
+                self.drafts.armed_until = None;
+                let f = if sub == subsystem::DC_SUPPLY {
+                    field::dc::OUTPUT
+                } else {
+                    field::generator::OUTPUT
+                };
+                let what = if on { "output on" } else { "output off" };
+                if let Err(e) = self.live.set(sub, f, i32::from(on), what) {
+                    self.drafts.message = Some(format!("Not sent: {e}."));
+                }
+            }
+            DeviceCommand::ClearProtection => {
+                if let Err(e) = self.live.set(
+                    subsystem::DC_SUPPLY,
+                    field::dc::PROTECTION,
+                    0,
+                    "clear protection",
+                ) {
+                    self.drafts.message = Some(format!("Not sent: {e}."));
+                }
+            }
+            DeviceCommand::Waveform(w) => {
+                if let Err(e) = self.live.set(
+                    subsystem::GENERATOR,
+                    field::generator::WAVEFORM,
+                    w,
+                    "waveform",
+                ) {
+                    self.drafts.message = Some(format!("Not sent: {e}."));
+                }
+            }
+            DeviceCommand::FrequencyStep(i) => {
+                self.drafts.frequency_step = i.min(FREQ_STEPS.len() - 1);
+            }
+            DeviceCommand::Tune(i) => {
+                if let Some(&f) = SYNTHETIC_PRESETS.get(i) {
+                    match self.spectrum.source.tune(f) {
+                        Ok(()) => self.spectrum.clear(),
+                        Err(e) => self.app.notify(e),
+                    }
+                }
+            }
+            DeviceCommand::PauseSpectrum => self.spectrum.paused = !self.spectrum.paused,
+            DeviceCommand::PeakHold => {
+                self.spectrum.hold = !self.spectrum.hold;
+                if !self.spectrum.hold {
+                    self.spectrum.peak = None;
+                }
+            }
+            DeviceCommand::ClearPeak => self.spectrum.peak = None,
+            DeviceCommand::RunChecks => self.diag.run(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn spectrum_history_is_bounded_and_peak_holds() {
+        let mut s = SpectrumState::default();
+        for _ in 0..(WATERFALL_ROWS + 30) {
+            let sweep = s.source.sweep(100_000);
+            s.push(sweep);
+        }
+        assert_eq!(s.rows.len(), WATERFALL_ROWS);
+        let latest = s.latest.as_ref().unwrap();
+        let peak = s.peak.as_ref().unwrap();
+        assert!(peak.iter().zip(&latest.db).all(|(p, l)| p >= l));
+        s.paused = true;
+        assert!(!s.update());
+    }
+
+    #[test]
+    fn steps_are_listed_smallest_first() {
+        assert!(FREQ_STEPS.windows(2).all(|w| w[0].0 < w[1].0));
+    }
+}

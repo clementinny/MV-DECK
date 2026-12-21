@@ -1,14 +1,23 @@
 # MV-DECK ZERO · Software status
 
-Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi, M6 compare, report export and session replay, M7 paging through long files, M8 settings and calibration, M9 bring-up kit. Nothing has run on the target hardware yet.
+Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi, M6 compare, report export and session replay, M7 paging through long files, M8 settings and calibration, M9 bring-up kit, M10 launcher, hardware abstraction layer and device applications (requested as "M2: launcher and apps"). Nothing has run on the target hardware yet.
 
 ## Working now
 
 | Feature | Where | Evidence |
 | --- | --- | --- |
-| Desktop replay app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 61 tests |
+| Desktop app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 74 tests |
+| **Launcher** as the home screen: ten application tiles, each with an honest status (SIMULATED, DEMO, NO CONTROLLER, SYNTHETIC…) and a live value only when one is streaming. Touch, five-way pad (arrows and OK), dial, Esc back, panel FN (F13) home from anywhere | `desktop/src/ui/home.rs`, `desktop/src/model.rs` | Model test for pad and dial; UI test opens apps by touch, pad, digits and FN |
+| **Hardware abstraction layer**: `Transport` trait with `SimTransport` and `SerialTransport` driven by one worker loop; `Devices` service with reported STATE, sensor series, logs, requests with outcome and 1 s timeout, host-side checks against reported limits; `SpectrumSource` trait | [`rust/hal.rs`](../rust/hal.rs), `desktop/src/live.rs`, [hal.md](hal.md) | 6 HAL tests drive the simulator through deframer, session and `Devices`; the earlier pseudo-terminal tests now run through `SerialTransport` |
+| **Protocol draft 0.6**: STATE message, SET and GET_STATE, DC supply and generator subsystems described by the device, channels 4, 5, 8, 9, error-handling rules | [protocol.md](protocol.md), [`protocol/`](../protocol/) | Golden STATE vector computed independently in Python; checked in the `no_std` crate and the host |
+| **Simulated controller** answering SET and GET_STATE: synthetic DC supply (constant voltage and constant current into a load that switches between 10 Ω and 4 Ω), generator, distance, temperature and humidity, and an over-current trip | [`rust/sim.rs`](../rust/sim.rs) | HAL and UI end-to-end tests |
+| **DC supply** application: measured voltage, current and power with their calibration label; output, regulation mode and protection as reported; setpoints in multiples of the reported step, only inside reported limits; output on only after arm and confirm; clear protection; 60 s trend | `desktop/src/ui/supply.rs` | UI test: 5 V and 1 A set, two-press switch-on, trip, clear, no refusals; a controller without a DC supply shows no controls |
+| **Generator** application (AD9833), separate from the DC supply: waveforms the controller lists, frequency with step selection and the dial, output switch, a calculated shape preview labelled as such | `desktop/src/ui/generator.rs` | UI test: square, 4 kHz via buttons and dial, output on |
+| **Sensors** application: every sample channel except those with their own app, with calibration, quality, age and a 60 s sparkline; unknown channels shown raw | `desktop/src/ui/sensors.rs` | UI test with synthetic distance, temperature, humidity |
+| **Spectrum** application: synthetic sweeps with peak hold, peak readout and waterfall, three presets, pause; marked SYNTHETIC on the badge, plot and footer | `desktop/src/ui/spectrum.rs`, `SyntheticSpectrum` | Spectrum tests: bounded values, carrier at its frequency, presets only; UI test retunes and pauses |
+| **Diagnostics** application: this computer (the `mv-deck-doctor` checks, now a library module), controller identity and capabilities, link counters, request outcomes, controller log, app memory and frame interval | `desktop/src/ui/diagnostics.rs`, [`rust/hostcheck.rs`](../rust/hostcheck.rs) | UI test runs the checks; doctor tests moved with the module |
 | Bundled synthetic demo, always labelled DEMO | `desktop/src/model.rs` | Opens on the first miss at 1400 ms |
-| Dashboard, Replay, Compare, Live, Sources and Settings views with honest capability status | `desktop/src/ui/` | Only Replay is marked available; power, distance and panel input are marked "not on hardware yet" |
+| Replay application (Dashboard, Replay and Compare tabs), Power monitor, Sources and Settings, with honest capability status | `desktop/src/ui/` | Only Replay is marked available; power, distance and panel input are marked "not on hardware yet" |
 | Play, pause, step, dial scrub, coarse dial, seek by chart or timeline, next/previous miss, speed 0.25×–10× | `desktop/src/model.rs` | Model and UI tests |
 | CSV loading on a worker thread with progress, cancellation and line-numbered errors | `desktop/src/loader.rs` | A failed load keeps the previous capture |
 | Bounded memory: latest 256 records plus constant-size whole-file statistics | `rust/capture.rs` | 1,000,000-row file adds a few MiB |
@@ -46,6 +55,7 @@ cargo run --release                       # demo
 cargo run --release -- capture.csv        # your file
 cargo run --release -- --fullscreen       # instrument view
 cargo run --release -- --simulate         # simulated live stream
+cargo run --release -- --simulate --view supply   # DC supply on the simulator
 ```
 
 Runtime needs an X11 or Wayland session, `libxkbcommon` (plus `libxkbcommon-x11` on X11) and an OpenGL ES 2.0 or OpenGL 3 driver.
@@ -60,7 +70,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `python3 -m unittest discover -s tests -v` | 10 passed, including the UF2 converter |
 | `cd rust && cargo fmt --check` | clean |
 | `cd rust && cargo clippy --locked --offline --all-targets -- -D warnings` | clean |
-| `cd rust && cargo test --locked --offline` | 73 passed (57 library, 4 doctor, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
+| `cd rust && cargo test --locked --offline` | 79 passed (67 library, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
 | `cd protocol && cargo test --locked` and `cargo build --target thumbv6m-none-eabi` | 5 passed; builds without std |
 | `cd firmware/panel-logic && cargo test --locked` | 8 passed |
 | `cd firmware/panel-rp2040 && cargo build --locked --release`, then `tools/uf2.py` | 24 KB, 95 UF2 blocks |
@@ -70,10 +80,11 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `target/release/fixture 1000000 \| target/release/replay - > report.svg` and grep | `256 of 1000000 samples shown` found |
 | `cd desktop && cargo fmt --check` | clean |
 | `cd desktop && cargo clippy --locked --all-targets -- -D warnings` | clean |
-| `cd desktop && cargo test --locked` | 61 passed, headless, including the pseudo-terminal tests |
-| `cd desktop && cargo build --release --locked` | built, 8.5 MB |
-| `cargo build --release --locked --target aarch64-unknown-linux-gnu` with `aarch64-linux-gnu-gcc` | built, 7.3 MB, needs only libc, libm, libgcc_s. Not run on the target. |
+| `cd desktop && cargo test --locked` | 74 passed, headless, including the pseudo-terminal tests; five runs in a row, two of them with four cores busy |
+| `cd desktop && cargo build --release --locked` | built, 9.1 MB |
+| `cargo build --release --locked --target aarch64-unknown-linux-gnu` with `aarch64-linux-gnu-gcc` | built, 7.8 MB, needs only libc, libm, libgcc_s. Not run on the target. |
 | `cargo check --release --locked --target x86_64-pc-windows-msvc` | type-checks. Vasi ran an M1 build on Windows and it opened correctly. |
+| `firmware/panel-rp2040` and `firmware/sensor-esp32`: clippy and release builds against protocol draft 0.6 | clean; both answer SET and GET_STATE with ACK unsupported |
 
 CLI peak memory on this host, five runs via `wait4`, against a baseline build of P03 commit `7339502` on the same host:
 
@@ -86,6 +97,8 @@ The README's 1,184/1,192 KiB figures came from a different host and toolchain. I
 
 Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117 MiB with a 1,000,000-row file, 114 MiB after 20 s of the simulated live stream. Mostly the software renderer. The Live view used about 37 % of one core with software rendering at roughly 20 redraws per second.
 
+With the launcher and device applications, 20 s of the simulated stream, Xvfb and llvmpipe: 117 MiB peak and 41 % of one core on the launcher, 118 MiB and 63 % in the power monitor, 126 MiB and 63 % in the DC supply. The CPU figures are `ps` averages since start-up, with software rendering. Rolling charts redraw at 20 Hz; other screens at 4 Hz while a source streams, and not at all when idle. The NanoPi's GPU will change these figures; they still need measuring there.
+
 ## Limitations
 
 - Paging works for files on disk only. Captures held in memory (demo, the live stream before it is saved) show their latest 256 records.
@@ -95,7 +108,12 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 - Live history keeps about five minutes per series in memory; the raw session log on disk keeps everything.
 - Corrections apply to new samples. Points already on screen keep the values they arrived with, and the raw log always keeps the controller's own values. A CSV saved from Live holds the corrected supply.
 - The supply correction is a gain from one point. An offset or a second point needs a bench comparison first (B8).
-- Protocol requests and acknowledgements are specified but the host does not send them yet. Clock drift is not corrected within an epoch.
+- The host sends requests only for SET and GET_STATE. It does not retry on its own. Clock drift is not corrected within an epoch.
+- Only one controller link is open at a time. The panel's input arrives as HID anyway (P-04), so this matters only for the CDC status link while the ESP32 is connected.
+- No hardware controller reports a DC supply or a generator yet. Both applications have been tested only against the simulator, whose limits are illustrative and labelled as the simulator's.
+- The spectrum is synthetic only. There is no RTL-SDR backend.
+- Outgoing requests are not written to the raw session log, which records what the controller sent.
+- The DC supply's encoder dial does nothing on purpose, so a bump cannot change a voltage; setpoints change only by buttons and Apply.
 - The dip rule is a fixed median minus 150 mV over the loaded window. It is not configurable in the UI yet.
 - Not run on the NanoPi R76S. The wiki says the GPU and official desktop images should support the app, but the display mode, touch device and DPI are unverified on the board.
 - Screenshots come from software rendering under Xvfb, not the target panel.
@@ -117,8 +135,12 @@ Codex was not available, so the software session reviewed the transport question
 | HW-04 | Which interface carries each panel action | Prevents a detent or click arriving twice | decided: all input over HID, CDC for status only, mapping in [protocol.md](protocol.md#scope) |
 | HW-05 | UART6 path, logic levels and console conflicts for U20 ↔ U10 | Transport for the ESP32 protocol | **answered on paper** from the [wiki](https://wiki.friendlyelec.com/wiki/index.php/NanoPi_R76S): `/dev/ttyS6` on the CON7 0.5 mm FPC, pin 4 TX and pin 6 RX, 3.3 V. The console is on a separate header. Needs an FPC breakout and a loopback test (P-01). |
 | HW-06 | Supply monitor for real captures: INA226 on CH1 or the DC board | Source of the `mv` column in live sessions | open · Vasi's decision |
-| P-01…P-04 | Baud rate and flow control, RP2040 resource budget, tick source, no input on CDC | Firmware design for M3 | proposed in [protocol.md](protocol.md#transport-decisions); bench checks listed there |
+| HW-07 | AD9833 generator: master clock frequency, the output stage (amplitude, offset, load), whether the MCP4725 sets amplitude or something else, and which controller drives it | Frequency limits and resolution, and whether amplitude and offset controls exist | open · the app offers no amplitude or offset until answered |
+| HW-08 | Programmable DC supply PCB: which controller runs it (ESP32, RP2040 or its own MCU) and over which link; voltage and current range and resolution; which protections exist (over-voltage, over-current, over-temperature, input low) and whether they latch and can be cleared; what happens to the output on link loss | The DC supply application shows only what the controller reports, so the answers go into that controller's firmware, not into the app | open · protocol fields defined in [protocol.md](protocol.md#subsystems-and-state-fields); nothing assumed |
+| HW-09 | TH06 temperature and humidity sensor: mux channel and address (it may share 0x40 with the INA226), placement relative to heat sources | Sensor channels 4 and 5 | open |
+| HW-10 | RTL-SDR: receiver model and tuner, antenna, and whether it fits the R76S's single USB-A port alongside the RP2040 | A real `SpectrumSource` and its tuning range | open · synthetic only |
+| P-01…P-05 | Baud rate and flow control, RP2040 resource budget, tick source, no input on CDC, FN as home | Firmware design and navigation | proposed in [protocol.md](protocol.md#transport-decisions); bench checks listed there |
 
 The product name is **MV-DECK ZERO** from 21 December 2026. Software shows it in the window title, top bar, `--version` and documentation. Technical identifiers stay `mv-deck` (binary, Cargo packages, app id) so scripts and CI keep working. The root README uses the new name too. Hardware documents and published PDFs are left for you.
 
-Nothing under `hardware/`, KiCad files, published PDFs or enclosure assets was touched. Desktop CI is a separate `desktop` job in `.github/workflows/design.yml`; the existing hardware and Rust jobs are unchanged.
+Nothing under `hardware/`, KiCad files, published PDFs or enclosure assets was touched, and no pin assignment changed. Desktop CI is a separate `desktop` job in `.github/workflows/design.yml`; the existing hardware and Rust jobs are unchanged.

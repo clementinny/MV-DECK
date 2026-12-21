@@ -33,6 +33,8 @@ pub struct Epoch {
     pub tick_hz: u32,
     pub firmware: [u8; 3],
     pub hw_rev: u8,
+    /// HELLO capability bits.
+    pub capabilities: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,7 +124,7 @@ impl Session {
             firmware,
             boot_id,
             tick_hz,
-            ..
+            capabilities,
         } = f.message
         {
             let same = self
@@ -136,6 +138,7 @@ impl Session {
                     tick_hz,
                     firmware,
                     hw_rev,
+                    capabilities,
                 };
                 self.active = Some(Active {
                     epoch,

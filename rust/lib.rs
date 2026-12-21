@@ -10,6 +10,8 @@
 
 pub mod analysis;
 pub mod capture;
+pub mod hal;
+pub mod hostcheck;
 pub mod link;
 pub mod pages;
 pub mod plot;

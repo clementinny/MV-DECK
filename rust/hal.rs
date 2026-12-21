@@ -1,0 +1,966 @@
+//! Hardware abstraction layer.
+//!
+//! Three layers, the same for simulated and real hardware:
+//!
+//! 1. A [`Transport`] moves bytes to and from one controller. The simulated
+//!    controller ([`SimTransport`]) and a serial port (in the desktop crate)
+//!    implement the same trait, so the same worker loop drives both.
+//! 2. The bytes go through the protocol deframer and the link
+//!    [`Session`](crate::link::Session), which produce [`Event`]s.
+//! 3. [`Devices`] turns events into what applications use: the controller's
+//!    identity, every STATE field it reports, sensor series, log lines, and
+//!    requests with their outcome. Applications never see raw frames.
+//!
+//! Nothing here assumes what a controller can do. A control exists only
+//! for a STATE field the controller marks writable, and a value is accepted
+//! only inside limits the controller reports. Where a controller reports
+//! nothing, the host offers nothing.
+//!
+//! Radio spectrum data does not come through a controller: an RTL-SDR plugs
+//! into the NanoPi. [`SpectrumSource`] is its interface; only the synthetic
+//! source [`SyntheticSpectrum`] exists so far.
+use crate::link::Event;
+use crate::protocol::{
+    capability, command, field, state_flag, status, subsystem, Calibration, Frame, Message,
+    Quality, Unit,
+};
+use crate::sim::{Faults, SimDevice};
+use std::collections::{BTreeMap, VecDeque};
+use std::io;
+use std::time::{Duration, Instant};
+
+/// Where data comes from. Every value shown to a person carries this.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    Simulated,
+    Hardware,
+}
+
+/// Fault injection, accepted only by simulated transports.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SimControl {
+    Reboot,
+    Faults(Faults),
+    /// Plug (true) or unplug (false) the simulated cable.
+    Cable(bool),
+    /// Trip the simulated DC supply's over-current protection.
+    TripProtection,
+}
+
+/// A byte link to one controller.
+pub trait Transport: Send {
+    fn origin(&self) -> Origin;
+    /// Bytes that have arrived. Waits at most a few tens of milliseconds;
+    /// `Ok(0)` means nothing arrived. Transports that reconnect by
+    /// themselves report `Ok(0)` while disconnected.
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize>;
+    /// Send bytes to the controller.
+    fn write(&mut self, bytes: &[u8]) -> io::Result<()>;
+    /// Fault injection. Real transports refuse it.
+    fn simulate(&mut self, _c: SimControl) -> bool {
+        false
+    }
+}
+
+/// The simulated controller as a transport, running in real time.
+pub struct SimTransport {
+    dev: SimDevice,
+    boot: Instant,
+    offset_us: u64,
+    cable: bool,
+    out: Vec<u8>,
+    tick: Duration,
+}
+
+impl SimTransport {
+    pub fn new(seed: u64) -> Self {
+        Self {
+            dev: SimDevice::new(seed),
+            boot: Instant::now(),
+            offset_us: 0,
+            cable: true,
+            out: Vec::new(),
+            tick: Duration::from_millis(20),
+        }
+    }
+}
+
+impl Transport for SimTransport {
+    fn origin(&self) -> Origin {
+        Origin::Simulated
+    }
+
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if self.out.is_empty() {
+            std::thread::sleep(self.tick);
+            let now = self.boot.elapsed().as_micros() as u64 - self.offset_us;
+            let mut bytes = Vec::new();
+            self.dev.advance(now, &mut bytes);
+            // An unplugged cable loses whatever the device sends.
+            if self.cable {
+                self.out = bytes;
+            }
+        }
+        let n = buf.len().min(self.out.len());
+        buf[..n].copy_from_slice(&self.out[..n]);
+        self.out.drain(..n);
+        Ok(n)
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
+        if !self.cable {
+            return Err(io::Error::new(
+                io::ErrorKind::NotConnected,
+                "simulated cable unplugged",
+            ));
+        }
+        self.dev.receive(bytes);
+        Ok(())
+    }
+
+    fn simulate(&mut self, c: SimControl) -> bool {
+        match c {
+            SimControl::Reboot => {
+                self.dev.reboot();
+                self.offset_us = self.boot.elapsed().as_micros() as u64;
+            }
+            SimControl::Faults(f) => {
+                self.dev.faults.corrupt += f.corrupt;
+                self.dev.faults.drop += f.drop;
+            }
+            SimControl::Cable(on) => self.cable = on,
+            SimControl::TripProtection => self.dev.trip_protection(),
+        }
+        true
+    }
+}
+
+/// A request without an answer after this long has timed out.
+pub const REQUEST_TIMEOUT_US: u64 = 1_000_000;
+/// Points kept per sensor series.
+pub const SENSOR_HISTORY: usize = 600;
+/// Log lines kept.
+pub const LOG_LINES: usize = 50;
+/// Request outcomes kept.
+pub const RESULTS: usize = 20;
+
+/// One STATE field as last reported.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Field {
+    pub value: i32,
+    pub writable: bool,
+    /// Host time of the report, µs.
+    pub at_us: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SensorPoint {
+    pub t_us: u64,
+    pub value: i32,
+    pub valid: bool,
+}
+
+/// Everything received on one SAMPLE channel and unit.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sensor {
+    pub channel: u8,
+    pub unit: Unit,
+    pub quality: Quality,
+    pub calibration: Calibration,
+    pub points: VecDeque<SensorPoint>,
+}
+
+impl Sensor {
+    pub fn last(&self) -> Option<&SensorPoint> {
+        self.points.back()
+    }
+
+    pub fn last_valid(&self) -> Option<&SensorPoint> {
+        self.points.iter().rev().find(|p| p.valid)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Ok,
+    /// The controller answered with this non-OK status.
+    Refused(u8),
+    /// No answer within [`REQUEST_TIMEOUT_US`].
+    Timeout,
+}
+
+impl Outcome {
+    pub fn describe(self) -> String {
+        match self {
+            Self::Ok => "accepted".into(),
+            Self::Refused(s) => format!("refused: {}", status_name(s)),
+            Self::Timeout => "no answer".into(),
+        }
+    }
+}
+
+pub fn status_name(s: u8) -> &'static str {
+    match s {
+        status::OK => "ok",
+        status::UNSUPPORTED => "not supported",
+        status::INVALID => "invalid value",
+        status::BUSY => "busy",
+        status::UNSAFE => "unsafe now",
+        _ => "unknown status",
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pending {
+    pub correlation: u16,
+    pub what: String,
+    /// The (subsystem, field) a SET targets.
+    pub target: Option<(u8, u8)>,
+    pub sent_us: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RequestResult {
+    pub correlation: u16,
+    pub what: String,
+    pub target: Option<(u8, u8)>,
+    pub outcome: Outcome,
+    pub at_us: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RequestStats {
+    pub sent: u64,
+    pub accepted: u64,
+    pub refused: u64,
+    pub timeouts: u64,
+    /// ACKs that matched no pending request.
+    pub unmatched: u64,
+}
+
+/// Why the host refused to send a SET.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SetError {
+    /// The controller does not report this field.
+    Unknown,
+    /// The controller reports the field as read-only.
+    ReadOnly,
+    /// The controller did not report the limits needed to check the value.
+    NoLimits,
+    /// Outside the reported limits, or not a multiple of the step.
+    OutOfRange {
+        min: i32,
+        max: i32,
+    },
+    NotAligned {
+        step: i32,
+    },
+    /// The value is not one the controller lists, such as a waveform.
+    NotOffered,
+}
+
+impl std::fmt::Display for SetError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unknown => write!(f, "the controller does not report this setting"),
+            Self::ReadOnly => write!(f, "the controller reports this setting as read-only"),
+            Self::NoLimits => write!(f, "the controller has not reported its limits"),
+            Self::OutOfRange { min, max } => write!(f, "outside the reported range {min} to {max}"),
+            Self::NotAligned { step } => write!(f, "not a multiple of the reported step {step}"),
+            Self::NotOffered => write!(f, "not offered by the controller"),
+        }
+    }
+}
+
+/// Fields that need a reported range before a SET, and where the range is.
+fn range_fields(sub: u8, f: u8) -> Option<(u8, u8, Option<u8>)> {
+    use field::{dc, generator as g};
+    match (sub, f) {
+        (subsystem::DC_SUPPLY, dc::VOLTAGE_SET) => {
+            Some((dc::VOLTAGE_MIN, dc::VOLTAGE_MAX, Some(dc::VOLTAGE_STEP)))
+        }
+        (subsystem::DC_SUPPLY, dc::CURRENT_SET) => {
+            Some((dc::CURRENT_MIN, dc::CURRENT_MAX, Some(dc::CURRENT_STEP)))
+        }
+        (subsystem::GENERATOR, g::FREQUENCY) => {
+            Some((g::FREQUENCY_MIN, g::FREQUENCY_MAX, Some(g::FREQUENCY_STEP)))
+        }
+        _ => None,
+    }
+}
+
+/// What the host knows about the connected controller.
+#[derive(Clone, Debug, Default)]
+pub struct Devices {
+    pub epoch: Option<crate::link::Epoch>,
+    pub heartbeat_flags: u8,
+    /// STATE fields by subsystem, then field.
+    pub state: BTreeMap<u8, BTreeMap<u8, Field>>,
+    /// SAMPLE series by (channel, unit code).
+    pub sensors: BTreeMap<(u8, u8), Sensor>,
+    pub logs: VecDeque<(u64, u8, String)>,
+    pub pending: Vec<Pending>,
+    pub results: VecDeque<RequestResult>,
+    pub requests: RequestStats,
+    next_correlation: u16,
+    host_seq: u16,
+    /// Encoded frames waiting for the transport.
+    outbox: Vec<u8>,
+}
+
+impl Devices {
+    pub fn capabilities(&self) -> u32 {
+        self.epoch.map_or(0, |e| e.capabilities)
+    }
+
+    pub fn has(&self, cap: u32) -> bool {
+        self.capabilities() & cap != 0
+    }
+
+    pub fn field(&self, sub: u8, f: u8) -> Option<Field> {
+        self.state.get(&sub)?.get(&f).copied()
+    }
+
+    pub fn value(&self, sub: u8, f: u8) -> Option<i32> {
+        self.field(sub, f).map(|x| x.value)
+    }
+
+    pub fn sensor(&self, channel: u8, unit: Unit) -> Option<&Sensor> {
+        self.sensors.get(&(channel, unit.to_u8()))
+    }
+
+    /// The pending SET for a field, if any.
+    pub fn pending_for(&self, sub: u8, f: u8) -> Option<&Pending> {
+        self.pending.iter().find(|p| p.target == Some((sub, f)))
+    }
+
+    /// The latest outcome for a field, if any.
+    pub fn result_for(&self, sub: u8, f: u8) -> Option<&RequestResult> {
+        self.results
+            .iter()
+            .rev()
+            .find(|r| r.target == Some((sub, f)))
+    }
+
+    /// Take the bytes the transport should send.
+    pub fn take_outbox(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.outbox)
+    }
+
+    /// Process one link event at host time `now_us`.
+    pub fn ingest(&mut self, e: &Event, now_us: u64) {
+        match e {
+            Event::Epoch(ep) => {
+                // A new boot: everything the old one reported is void.
+                self.epoch = Some(*ep);
+                self.state.clear();
+                self.heartbeat_flags = 0;
+                for (cap, sub) in [
+                    (capability::DC_SUPPLY, subsystem::DC_SUPPLY),
+                    (capability::GENERATOR, subsystem::GENERATOR),
+                ] {
+                    if ep.capabilities & cap != 0 {
+                        self.request(now_us, command::GET_STATE, &[sub], None, "read state");
+                    }
+                }
+            }
+            Event::ClockReset => {}
+            Event::Data(t) => match &t.message {
+                Message::Heartbeat { flags, .. } => self.heartbeat_flags = *flags,
+                Message::State {
+                    subsystem,
+                    field,
+                    flags,
+                    value,
+                } => {
+                    self.state.entry(*subsystem).or_default().insert(
+                        *field,
+                        Field {
+                            value: *value,
+                            writable: flags & state_flag::WRITABLE != 0,
+                            at_us: now_us,
+                        },
+                    );
+                }
+                Message::Sample {
+                    channel,
+                    unit,
+                    quality,
+                    calibration,
+                    value,
+                } => {
+                    let s = self
+                        .sensors
+                        .entry((*channel, unit.to_u8()))
+                        .or_insert_with(|| Sensor {
+                            channel: *channel,
+                            unit: *unit,
+                            quality: *quality,
+                            calibration: *calibration,
+                            points: VecDeque::with_capacity(SENSOR_HISTORY),
+                        });
+                    s.quality = *quality;
+                    s.calibration = *calibration;
+                    if s.points.len() == SENSOR_HISTORY {
+                        s.points.pop_front();
+                    }
+                    s.points.push_back(SensorPoint {
+                        t_us: t.aligned_us,
+                        value: *value,
+                        valid: *quality == Quality::Valid,
+                    });
+                }
+                Message::Log { level, text } => {
+                    if self.logs.len() == LOG_LINES {
+                        self.logs.pop_front();
+                    }
+                    self.logs.push_back((now_us, *level, text.clone()));
+                }
+                Message::Ack {
+                    correlation,
+                    status: st,
+                } => {
+                    let Some(i) = self
+                        .pending
+                        .iter()
+                        .position(|p| p.correlation == *correlation)
+                    else {
+                        self.requests.unmatched += 1;
+                        return;
+                    };
+                    let p = self.pending.remove(i);
+                    let outcome = if *st == status::OK {
+                        self.requests.accepted += 1;
+                        Outcome::Ok
+                    } else {
+                        self.requests.refused += 1;
+                        Outcome::Refused(*st)
+                    };
+                    self.finish(p, outcome, now_us);
+                }
+                _ => {}
+            },
+        }
+    }
+
+    /// Expire requests that got no answer.
+    pub fn tick(&mut self, now_us: u64) {
+        let (late, keep): (Vec<_>, Vec<_>) = std::mem::take(&mut self.pending)
+            .into_iter()
+            .partition(|p| now_us.saturating_sub(p.sent_us) > REQUEST_TIMEOUT_US);
+        self.pending = keep;
+        for p in late {
+            self.requests.timeouts += 1;
+            self.finish(p, Outcome::Timeout, now_us);
+        }
+    }
+
+    fn finish(&mut self, p: Pending, outcome: Outcome, now_us: u64) {
+        if self.results.len() == RESULTS {
+            self.results.pop_front();
+        }
+        self.results.push_back(RequestResult {
+            correlation: p.correlation,
+            what: p.what,
+            target: p.target,
+            outcome,
+            at_us: now_us,
+        });
+    }
+
+    /// Queue a REQUEST frame. Returns its correlation number.
+    pub fn request(
+        &mut self,
+        now_us: u64,
+        command: u8,
+        args: &[u8],
+        target: Option<(u8, u8)>,
+        what: &str,
+    ) -> u16 {
+        let correlation = self.next_correlation;
+        self.next_correlation = self.next_correlation.wrapping_add(1);
+        let f = Frame {
+            seq: self.host_seq,
+            ticks: now_us as u32,
+            message: Message::Request {
+                correlation,
+                command,
+                args: args.to_vec(),
+            },
+        };
+        self.host_seq = self.host_seq.wrapping_add(1);
+        self.outbox.extend(f.encode());
+        self.requests.sent += 1;
+        self.pending.push(Pending {
+            correlation,
+            what: what.to_owned(),
+            target,
+            sent_us: now_us,
+        });
+        correlation
+    }
+
+    /// Check a SET against what the controller reported, without sending.
+    pub fn check_set(&self, sub: u8, f: u8, value: i32) -> Result<(), SetError> {
+        let fld = self.field(sub, f).ok_or(SetError::Unknown)?;
+        if !fld.writable {
+            return Err(SetError::ReadOnly);
+        }
+        if let Some((lo, hi, step)) = range_fields(sub, f) {
+            let (Some(min), Some(max)) = (self.value(sub, lo), self.value(sub, hi)) else {
+                return Err(SetError::NoLimits);
+            };
+            if value < min || value > max {
+                return Err(SetError::OutOfRange { min, max });
+            }
+            if let Some(step) = step.and_then(|s| self.value(sub, s)).filter(|s| *s > 0) {
+                if (i64::from(value) - i64::from(min)) % i64::from(step) != 0 {
+                    return Err(SetError::NotAligned { step });
+                }
+            }
+        }
+        if (sub, f) == (subsystem::GENERATOR, field::generator::WAVEFORM) {
+            let offered = self
+                .value(sub, field::generator::WAVEFORMS)
+                .ok_or(SetError::NoLimits)?;
+            if !(0..31).contains(&value) || offered & (1 << value) == 0 {
+                return Err(SetError::NotOffered);
+            }
+        }
+        if matches!(
+            (sub, f),
+            (subsystem::DC_SUPPLY, field::dc::OUTPUT)
+                | (subsystem::GENERATOR, field::generator::OUTPUT)
+        ) && !(0..=1).contains(&value)
+        {
+            return Err(SetError::NotOffered);
+        }
+        Ok(())
+    }
+
+    /// Check and queue a SET. Returns the correlation number.
+    pub fn set(
+        &mut self,
+        now_us: u64,
+        sub: u8,
+        f: u8,
+        value: i32,
+        what: &str,
+    ) -> Result<u16, SetError> {
+        self.check_set(sub, f, value)?;
+        let mut args = vec![sub, f];
+        args.extend(value.to_le_bytes());
+        Ok(self.request(now_us, command::SET, &args, Some((sub, f)), what))
+    }
+}
+
+/// One spectrum sweep: power per bin across `span_hz` around `center_hz`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sweep {
+    pub center_hz: u64,
+    pub span_hz: u32,
+    /// dB relative to full scale, low frequency first.
+    pub db: Vec<f32>,
+}
+
+impl Sweep {
+    pub fn bin_hz(&self, i: usize) -> f64 {
+        let n = self.db.len().max(1) as f64;
+        self.center_hz as f64 - f64::from(self.span_hz) / 2.0
+            + (i as f64 + 0.5) * f64::from(self.span_hz) / n
+    }
+}
+
+/// A source of spectrum sweeps.
+pub trait SpectrumSource: Send {
+    fn origin(&self) -> Origin;
+    fn describe(&self) -> String;
+    /// Retune. Returns an error the user can read when the frequency is not
+    /// available.
+    fn tune(&mut self, center_hz: u64) -> Result<(), String>;
+    fn center_hz(&self) -> u64;
+    /// Produce the sweep `dt_us` after the previous one.
+    fn sweep(&mut self, dt_us: u64) -> Sweep;
+}
+
+/// Synthetic spectrum: a noise floor and a few made-up signals. Exists so
+/// the spectrum view can be built and tested before an RTL-SDR backend.
+/// It shows no real radio activity.
+pub struct SyntheticSpectrum {
+    center_hz: u64,
+    span_hz: u32,
+    bins: usize,
+    t_us: u64,
+    rng: u64,
+}
+
+/// Tunings the synthetic source offers, in Hz.
+pub const SYNTHETIC_PRESETS: [u64; 3] = [433_920_000, 868_300_000, 915_000_000];
+
+impl SyntheticSpectrum {
+    pub fn new(seed: u64) -> Self {
+        Self {
+            center_hz: SYNTHETIC_PRESETS[0],
+            span_hz: 2_048_000,
+            bins: 512,
+            t_us: 0,
+            rng: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
+        }
+    }
+
+    fn random(&mut self) -> f32 {
+        self.rng ^= self.rng >> 12;
+        self.rng ^= self.rng << 25;
+        self.rng ^= self.rng >> 27;
+        (self.rng.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 40) as f32 / (1u64 << 24) as f32
+    }
+}
+
+fn add_power(db: &mut [f32], bin: f32, width: f32, peak_db: f32) {
+    let lo = (bin - 4.0 * width).floor().max(0.0) as usize;
+    let hi = ((bin + 4.0 * width).ceil() as usize).min(db.len());
+    for (i, v) in db.iter_mut().enumerate().take(hi).skip(lo) {
+        let x = (i as f32 - bin) / width;
+        let p = peak_db - 6.0 * x * x;
+        // Sum in linear power.
+        let lin = 10f32.powf(*v / 10.0) + 10f32.powf(p / 10.0);
+        *v = 10.0 * lin.log10();
+    }
+}
+
+impl SpectrumSource for SyntheticSpectrum {
+    fn origin(&self) -> Origin {
+        Origin::Simulated
+    }
+
+    fn describe(&self) -> String {
+        "Synthetic spectrum (no receiver)".into()
+    }
+
+    fn tune(&mut self, center_hz: u64) -> Result<(), String> {
+        if SYNTHETIC_PRESETS.contains(&center_hz) {
+            self.center_hz = center_hz;
+            Ok(())
+        } else {
+            Err(format!(
+                "the synthetic source offers only {} MHz",
+                SYNTHETIC_PRESETS
+                    .iter()
+                    .map(|f| format!("{:.2}", *f as f64 / 1e6))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ))
+        }
+    }
+
+    fn center_hz(&self) -> u64 {
+        self.center_hz
+    }
+
+    fn sweep(&mut self, dt_us: u64) -> Sweep {
+        self.t_us += dt_us;
+        let n = self.bins;
+        let hz_per_bin = self.span_hz as f32 / n as f32;
+        let to_bin = |offset_hz: f32| n as f32 / 2.0 + offset_hz / hz_per_bin;
+        let mut db: Vec<f32> = (0..n)
+            .map(|i| {
+                // Noise floor with a gentle roll-off at the band edges.
+                let edge = ((i as f32 / n as f32) - 0.5).abs() * 2.0;
+                -96.0 - 6.0 * edge.powi(6) + 4.0 * self.random()
+            })
+            .collect();
+        let t = self.t_us as f32 / 1e6;
+        // A steady carrier.
+        add_power(&mut db, to_bin(-420_000.0), 1.2, -48.0);
+        // Two-tone FSK bursts, 40 % of the time.
+        if (t * 1.7).fract() < 0.4 {
+            let tone = if (t * 40.0).fract() < 0.5 {
+                -25_000.0
+            } else {
+                25_000.0
+            };
+            add_power(&mut db, to_bin(260_000.0 + tone), 1.5, -62.0);
+        }
+        // A chirp sweeping 125 kHz for 0.4 s every 2.5 s.
+        let phase = t % 2.5;
+        if phase < 0.4 {
+            let f = -180_000.0 - 62_500.0 + 125_000.0 * (phase / 0.4);
+            add_power(&mut db, to_bin(f), 6.0, -70.0);
+        }
+        Sweep {
+            center_hz: self.center_hz,
+            span_hz: self.span_hz,
+            db,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::link::Session;
+    use crate::protocol::Deframer;
+
+    /// Drive a simulated controller through the same path the desktop
+    /// app uses: transport bytes, deframer, session, devices.
+    struct Rig {
+        dev: SimDevice,
+        deframer: Deframer,
+        session: Session,
+        devices: Devices,
+        now: u64,
+    }
+
+    impl Rig {
+        fn new() -> Self {
+            Self {
+                dev: SimDevice::new(3),
+                deframer: Deframer::default(),
+                session: Session::default(),
+                devices: Devices::default(),
+                now: 0,
+            }
+        }
+
+        /// Advance both clocks and deliver everything both ways.
+        fn run(&mut self, us: u64) {
+            let end = self.now + us;
+            while self.now < end {
+                self.now += 20_000;
+                let out = self.devices.take_outbox();
+                if !out.is_empty() {
+                    self.dev.receive(&out);
+                }
+                let mut bytes = Vec::new();
+                self.dev.advance(self.now, &mut bytes);
+                let (s, d, now) = (&mut self.session, &mut self.devices, self.now);
+                self.deframer.push(&bytes, |r| match r {
+                    Ok(f) => s.frame(f, now, |e| d.ingest(&e, now)),
+                    Err(e) => s.error(e),
+                });
+                self.devices.tick(self.now);
+            }
+        }
+    }
+
+    use crate::protocol::field::dc;
+
+    #[test]
+    fn simulator_reports_its_supply_and_accepts_settings() {
+        let mut r = Rig::new();
+        r.run(600_000);
+        let d = &r.devices;
+        assert!(d.has(capability::DC_SUPPLY) && d.has(capability::GENERATOR));
+        for f in [
+            dc::OUTPUT,
+            dc::VOLTAGE_SET,
+            dc::CURRENT_SET,
+            dc::VOLTAGE_MIN,
+            dc::VOLTAGE_MAX,
+            dc::VOLTAGE_STEP,
+            dc::MODE,
+            dc::PROTECTION,
+        ] {
+            assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
+        }
+        assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
+        assert_eq!(d.requests.accepted, 2, "both GET_STATE answered");
+        // Set 5 V and 1 A, switch on, and watch the output follow.
+        r.devices
+            .set(
+                r.now,
+                subsystem::DC_SUPPLY,
+                dc::VOLTAGE_SET,
+                5_000_000,
+                "5 V",
+            )
+            .unwrap();
+        r.devices
+            .set(
+                r.now,
+                subsystem::DC_SUPPLY,
+                dc::CURRENT_SET,
+                1_000_000,
+                "1 A",
+            )
+            .unwrap();
+        r.devices
+            .set(r.now, subsystem::DC_SUPPLY, dc::OUTPUT, 1, "on")
+            .unwrap();
+        r.run(1_500_000);
+        let d = &r.devices;
+        assert_eq!(d.requests.refused + d.requests.timeouts, 0);
+        assert_eq!(d.value(subsystem::DC_SUPPLY, dc::OUTPUT), Some(1));
+        assert_eq!(
+            d.value(subsystem::DC_SUPPLY, dc::VOLTAGE_SET),
+            Some(5_000_000)
+        );
+        let v = d
+            .sensor(crate::protocol::channel::DC_VOLTAGE, Unit::Microvolt)
+            .unwrap();
+        assert_eq!(v.calibration, Calibration::Synthetic);
+        let last = v.last_valid().unwrap().value;
+        assert!(
+            (last - 5_000_000).abs() < 100_000
+                || d.value(subsystem::DC_SUPPLY, dc::MODE) == Some(2),
+            "{last}"
+        );
+    }
+
+    #[test]
+    fn host_refuses_what_the_controller_did_not_offer() {
+        let mut d = Devices::default();
+        // Nothing reported yet: nothing can be set.
+        assert_eq!(
+            d.check_set(subsystem::DC_SUPPLY, dc::VOLTAGE_SET, 1),
+            Err(SetError::Unknown)
+        );
+        let put = |d: &mut Devices, f: u8, v: i32, w: bool| {
+            d.state.entry(subsystem::DC_SUPPLY).or_default().insert(
+                f,
+                Field {
+                    value: v,
+                    writable: w,
+                    at_us: 0,
+                },
+            );
+        };
+        put(&mut d, dc::VOLTAGE_SET, 0, true);
+        assert_eq!(
+            d.check_set(subsystem::DC_SUPPLY, dc::VOLTAGE_SET, 1),
+            Err(SetError::NoLimits),
+            "a writable setpoint without limits is still refused"
+        );
+        put(&mut d, dc::VOLTAGE_MIN, 0, false);
+        put(&mut d, dc::VOLTAGE_MAX, 10_000_000, false);
+        put(&mut d, dc::VOLTAGE_STEP, 10_000, false);
+        assert_eq!(
+            d.check_set(subsystem::DC_SUPPLY, dc::VOLTAGE_SET, 5_000_000),
+            Ok(())
+        );
+        assert_eq!(
+            d.check_set(subsystem::DC_SUPPLY, dc::VOLTAGE_SET, 10_010_000),
+            Err(SetError::OutOfRange {
+                min: 0,
+                max: 10_000_000
+            })
+        );
+        assert_eq!(
+            d.check_set(subsystem::DC_SUPPLY, dc::VOLTAGE_SET, 5_000_001),
+            Err(SetError::NotAligned { step: 10_000 })
+        );
+        put(&mut d, dc::MODE, 1, false);
+        assert_eq!(
+            d.check_set(subsystem::DC_SUPPLY, dc::MODE, 2),
+            Err(SetError::ReadOnly)
+        );
+        put(&mut d, dc::OUTPUT, 0, true);
+        assert_eq!(
+            d.check_set(subsystem::DC_SUPPLY, dc::OUTPUT, 2),
+            Err(SetError::NotOffered)
+        );
+        assert!(d.take_outbox().is_empty(), "checks send nothing");
+    }
+
+    #[test]
+    fn device_refusals_and_silence_are_reported() {
+        let mut r = Rig::new();
+        r.run(600_000);
+        // Protection latched: switching on is refused as unsafe.
+        r.dev.trip_protection();
+        r.run(300_000);
+        assert_ne!(
+            r.devices.value(subsystem::DC_SUPPLY, dc::PROTECTION),
+            Some(0)
+        );
+        r.devices
+            .set(r.now, subsystem::DC_SUPPLY, dc::OUTPUT, 1, "on")
+            .unwrap();
+        r.run(200_000);
+        let res = r
+            .devices
+            .result_for(subsystem::DC_SUPPLY, dc::OUTPUT)
+            .unwrap();
+        assert_eq!(res.outcome, Outcome::Refused(status::UNSAFE));
+        // Clearing protection is a write of 0, then switching on works.
+        r.devices
+            .set(r.now, subsystem::DC_SUPPLY, dc::PROTECTION, 0, "clear")
+            .unwrap();
+        r.devices
+            .set(r.now, subsystem::DC_SUPPLY, dc::OUTPUT, 1, "on")
+            .unwrap();
+        r.run(300_000);
+        assert_eq!(
+            r.devices.value(subsystem::DC_SUPPLY, dc::PROTECTION),
+            Some(0)
+        );
+        assert_eq!(r.devices.value(subsystem::DC_SUPPLY, dc::OUTPUT), Some(1));
+        // A request into the void times out.
+        let mut lonely = Devices::default();
+        lonely.request(0, command::PING, &[], None, "ping");
+        lonely.tick(REQUEST_TIMEOUT_US + 1);
+        assert_eq!(lonely.results.back().unwrap().outcome, Outcome::Timeout);
+        assert_eq!(lonely.requests.timeouts, 1);
+        assert!(lonely.pending.is_empty());
+    }
+
+    #[test]
+    fn a_reboot_forgets_reported_state() {
+        let mut r = Rig::new();
+        r.run(600_000);
+        assert!(!r.devices.state.is_empty());
+        r.dev.reboot();
+        r.now = 0;
+        // The device clock restarts; the session sees a new boot id.
+        let mut bytes = Vec::new();
+        r.dev.advance(10, &mut bytes);
+        let (s, d) = (&mut r.session, &mut r.devices);
+        r.deframer.push(&bytes, |x| {
+            if let Ok(f) = x {
+                s.frame(f, 10_000_000, |e| d.ingest(&e, 10_000_000));
+            }
+        });
+        assert!(r.devices.state.is_empty());
+    }
+
+    #[test]
+    fn synthetic_spectrum_is_bounded_and_tunes_only_its_presets() {
+        let mut s = SyntheticSpectrum::new(1);
+        assert_eq!(s.origin(), Origin::Simulated);
+        let w = s.sweep(100_000);
+        assert_eq!(w.db.len(), 512);
+        assert!(w
+            .db
+            .iter()
+            .all(|v| v.is_finite() && (-110.0..0.0).contains(v)));
+        // The steady carrier stands out of the floor.
+        let peak = w.db.iter().copied().fold(f32::MIN, f32::max);
+        assert!(peak > -55.0, "{peak}");
+        let i = w.db.iter().position(|v| *v == peak).unwrap();
+        assert!((w.bin_hz(i) - (433_920_000.0 - 420_000.0)).abs() < 8_000.0);
+        assert!(s.tune(868_300_000).is_ok());
+        assert_eq!(s.sweep(100_000).center_hz, 868_300_000);
+        assert!(s.tune(100_000_000).is_err());
+        assert_eq!(s.center_hz(), 868_300_000);
+    }
+
+    #[test]
+    fn sim_transport_speaks_the_wire_format() {
+        let mut t = SimTransport::new(9);
+        t.tick = Duration::from_millis(1);
+        let mut buf = [0u8; 4096];
+        let mut d = Deframer::default();
+        let mut frames = 0;
+        let end = Instant::now() + Duration::from_millis(300);
+        while Instant::now() < end {
+            let n = t.read(&mut buf).unwrap();
+            d.push(&buf[..n], |r| {
+                assert!(r.is_ok());
+                frames += 1;
+            });
+        }
+        assert!(frames > 3, "{frames}");
+        assert!(t.simulate(SimControl::Cable(false)));
+        assert!(t.write(&[0]).is_err(), "unplugged cable refuses writes");
+    }
+}

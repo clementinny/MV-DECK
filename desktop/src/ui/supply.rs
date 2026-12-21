@@ -1,0 +1,583 @@
+//! DC power supply. Every control comes from what the controller reports:
+//! a setpoint is adjustable only if its field is writable and its limits
+//! and step are reported. Nothing about the supply board is assumed here.
+use super::apps::Drafts;
+use super::trend::{self, Series};
+use super::widgets::{self, button, chip, eyebrow, paragraph, Tone};
+use crate::live::Live;
+use crate::model::{Action, DeviceCommand as Dev, LiveCommand};
+use crate::theme::*;
+use egui::{pos2, vec2, Align2, Color32, Rect, Ui, UiBuilder};
+use mv_deck::hal::{Devices, Outcome};
+use mv_deck::protocol::field::{dc, protection};
+use mv_deck::protocol::{capability, channel, subsystem, Calibration, Unit};
+
+const SUB: u8 = subsystem::DC_SUPPLY;
+/// Readings older than this are shown as not current.
+const FRESH_US: u64 = 1_500_000;
+
+pub fn volts(uv: i32) -> String {
+    format!("{:.3} V", f64::from(uv) / 1e6)
+}
+
+pub fn amps(ua: i32) -> String {
+    format!("{:.3} A", f64::from(ua) / 1e6)
+}
+
+/// A step size as a short label: 10 mV, 0.1 V, 1 A.
+fn delta(micro: i64, unit: &str) -> String {
+    let v = micro as f64 / 1e6;
+    if v >= 1.0 {
+        format!("{v} {unit}")
+    } else if v >= 0.1 {
+        format!("{v:.1} {unit}")
+    } else {
+        format!("{} m{unit}", micro as f64 / 1e3)
+    }
+}
+
+pub fn cal_name(c: Calibration) -> (&'static str, Color32) {
+    super::live_view::cal_label(c)
+}
+
+pub fn protection_names(bits: i32) -> Vec<&'static str> {
+    [
+        (protection::OVER_VOLTAGE, "OVER-VOLTAGE"),
+        (protection::OVER_CURRENT, "OVER-CURRENT"),
+        (protection::OVER_TEMPERATURE, "OVER-TEMPERATURE"),
+        (protection::INPUT_LOW, "INPUT LOW"),
+        (protection::FAULT, "FAULT"),
+    ]
+    .iter()
+    .filter(|(b, _)| bits & b != 0)
+    .map(|(_, n)| *n)
+    .collect()
+}
+
+/// The status line under a setting: sending, accepted, refused, no answer.
+pub fn request_status(d: &Devices, sub: u8, f: u8) -> Option<(String, Color32)> {
+    if d.pending_for(sub, f).is_some() {
+        return Some(("Sending…".into(), AMBER));
+    }
+    let r = d.result_for(sub, f)?;
+    let color = if r.outcome == Outcome::Ok {
+        MINT
+    } else {
+        ORANGE
+    };
+    Some((format!("Last request {}", r.outcome.describe()), color))
+}
+
+pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action> {
+    let d = &live.devices;
+    if !live.running() {
+        return widgets::missing(
+            ui,
+            area,
+            "No DC supply connected",
+            "Start a source to use the DC supply. The supply board's interface, limits and protection features are not specified yet, so no hardware controller reports a DC supply today. The simulator has one, with illustrative limits, so this application can be tried.",
+        );
+    }
+    if d.epoch.is_some() && !d.has(capability::DC_SUPPLY) {
+        return widgets::missing(
+            ui,
+            area,
+            "This controller has no DC supply",
+            "The connected controller does not report a DC supply subsystem in its HELLO. Controls appear only for subsystems a controller reports.",
+        );
+    }
+    if !d.state.contains_key(&SUB) {
+        let a = widgets::card(ui, area);
+        paragraph(
+            ui,
+            a.left_top(),
+            a.width(),
+            "Waiting for the controller to report its DC supply…",
+            15.0,
+            MUTED,
+        );
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let hardware = live.source.is_hardware();
+    let now = live.now_us();
+    let left = Rect::from_min_max(area.min, pos2(area.left() + 590.0, area.bottom()));
+    let right = Rect::from_min_max(pos2(left.right() + 10.0, area.top()), area.max);
+
+    // Measured output.
+    let r1 = Rect::from_min_size(left.min, vec2(left.width(), 196.0));
+    let a = widgets::card(ui, r1);
+    eyebrow(ui, a.left_top(), "MEASURED OUTPUT", MUTED);
+    let v = d.sensor(channel::DC_VOLTAGE, Unit::Microvolt);
+    let i = d.sensor(channel::DC_CURRENT, Unit::Microamp);
+    let fresh = v
+        .and_then(|s| s.last())
+        .is_some_and(|q| now.saturating_sub(q.t_us) < FRESH_US);
+    let dim = if fresh { 1.0 } else { 0.45 };
+    if let Some(cal) = v.map(|s| s.calibration) {
+        let (t, c) = cal_name(cal);
+        chip(
+            ui,
+            a.right_top() + vec2(0.0, -4.0),
+            Align2::RIGHT_TOP,
+            t,
+            c,
+            false,
+        );
+    }
+    let vv = v.and_then(|s| s.last_valid()).map(|q| q.value);
+    let ii = i.and_then(|s| s.last_valid()).map(|q| q.value);
+    let p = ui.painter();
+    let big = p.text(
+        a.left_top() + vec2(0.0, 22.0),
+        Align2::LEFT_TOP,
+        vv.map_or_else(|| "—".into(), |x| format!("{:.3}", f64::from(x) / 1e6)),
+        strong(50.0),
+        MINT.gamma_multiply(dim),
+    );
+    p.text(
+        big.right_bottom() + vec2(6.0, -10.0),
+        Align2::LEFT_BOTTOM,
+        "V",
+        strong(22.0),
+        MINT.gamma_multiply(dim),
+    );
+    let line = match (vv, ii) {
+        (Some(v), Some(i)) => format!(
+            "{}   ·   {:.3} W",
+            amps(i),
+            f64::from(v) / 1e6 * f64::from(i) / 1e6
+        ),
+        (_, Some(i)) => amps(i),
+        _ => "no current reading".into(),
+    };
+    p.text(
+        a.left_top() + vec2(0.0, 88.0),
+        Align2::LEFT_TOP,
+        line,
+        strong(22.0),
+        CYAN.gamma_multiply(dim),
+    );
+    // Output, mode and protection, as the controller reports them.
+    let mut x = a.left();
+    let y = a.top() + 128.0;
+    let output = d.value(SUB, dc::OUTPUT);
+    let (otext, ocol, filled) = match output {
+        Some(1) => ("OUTPUT ON", MINT, true),
+        Some(_) => ("OUTPUT OFF", MUTED, false),
+        None => ("OUTPUT ?", FAINT, false),
+    };
+    x = chip(ui, pos2(x, y), Align2::LEFT_TOP, otext, ocol, filled).right() + 8.0;
+    let mode = match d.value(SUB, dc::MODE) {
+        Some(1) => Some("CONSTANT VOLTAGE"),
+        Some(2) => Some("CONSTANT CURRENT"),
+        Some(0) => Some("REGULATOR OFF"),
+        Some(_) => Some("MODE ?"),
+        None => None,
+    };
+    if let Some(m) = mode {
+        x = chip(ui, pos2(x, y), Align2::LEFT_TOP, m, CYAN, false).right() + 8.0;
+    }
+    match d.value(SUB, dc::PROTECTION) {
+        Some(0) => {
+            chip(
+                ui,
+                pos2(x, y),
+                Align2::LEFT_TOP,
+                "NO PROTECTION ACTIVE",
+                FAINT,
+                false,
+            );
+        }
+        Some(bits) => {
+            for n in protection_names(bits) {
+                x = chip(ui, pos2(x, y), Align2::LEFT_TOP, n, ORANGE, true).right() + 6.0;
+            }
+        }
+        None => {
+            chip(
+                ui,
+                pos2(x, y),
+                Align2::LEFT_TOP,
+                "PROTECTION NOT REPORTED",
+                FAINT,
+                false,
+            );
+        }
+    }
+    if !fresh {
+        ui.painter().text(
+            a.left_bottom(),
+            Align2::LEFT_BOTTOM,
+            "No reading for 1.5 s: values are not current.",
+            body(12.5),
+            AMBER,
+        );
+    }
+
+    // Trend.
+    let r2 = Rect::from_min_max(pos2(left.left(), r1.bottom() + 10.0), left.max);
+    let b = widgets::card(ui, r2);
+    eyebrow(ui, b.left_top(), "OUTPUT · LAST 60 s", MUTED);
+    let empty = Vec::new();
+    let vp: Vec<_> = v.map_or_else(|| empty.clone(), |s| s.points.iter().copied().collect());
+    let ip: Vec<_> = i.map_or_else(|| empty.clone(), |s| s.points.iter().copied().collect());
+    trend::draw(
+        ui,
+        Rect::from_min_max(b.min + vec2(0.0, 22.0), b.max),
+        &[
+            Series {
+                points: &vp,
+                color: MINT,
+                scale: 1e6,
+                unit: "V",
+                right: false,
+                top: d
+                    .value(SUB, dc::VOLTAGE_SET)
+                    .map_or(0.0, |v| f64::from(v) / 1e6),
+            },
+            Series {
+                points: &ip,
+                color: CYAN,
+                scale: 1e6,
+                unit: "A",
+                right: true,
+                top: d
+                    .value(SUB, dc::CURRENT_SET)
+                    .map_or(0.0, |v| f64::from(v) / 1e6),
+            },
+        ],
+        now,
+        60_000_000,
+    );
+
+    // Setpoints.
+    let r3 = Rect::from_min_size(right.min, vec2(right.width(), 292.0));
+    let c = widgets::card(ui, r3);
+    eyebrow(ui, c.left_top(), "SETPOINTS", MUTED);
+    let mut y = c.top() + 24.0;
+    for (f, name, step_f, unit, fmt) in [
+        (
+            dc::VOLTAGE_SET,
+            "Voltage",
+            dc::VOLTAGE_STEP,
+            "V",
+            volts as fn(i32) -> String,
+        ),
+        (
+            dc::CURRENT_SET,
+            "Current limit",
+            dc::CURRENT_STEP,
+            "A",
+            amps,
+        ),
+    ] {
+        out.extend(setpoint(ui, c, y, d, drafts, f, name, step_f, unit, fmt));
+        y += 128.0;
+    }
+
+    // Output switch.
+    let r4 = Rect::from_min_max(pos2(right.left(), r3.bottom() + 10.0), right.max);
+    let e = widgets::card(ui, r4);
+    eyebrow(ui, e.left_top(), "OUTPUT SWITCH", MUTED);
+    let mut y = e.top() + 22.0;
+    let row = |y: f32| Rect::from_min_size(pos2(e.left(), y), vec2(e.width(), TOUCH));
+    let latched = d.value(SUB, dc::PROTECTION).is_some_and(|b| b != 0);
+    match d.check_set(SUB, dc::OUTPUT, 1) {
+        Err(err) => {
+            paragraph(
+                ui,
+                pos2(e.left(), y),
+                e.width(),
+                &format!("Output switch not offered: {err}."),
+                13.0,
+                MUTED,
+            );
+        }
+        Ok(()) if output == Some(1) => {
+            let mut u = ui.new_child(UiBuilder::new().max_rect(row(y)));
+            if button(
+                &mut u,
+                "Switch output off",
+                Tone::Normal,
+                vec2(e.width(), TOUCH),
+            )
+            .clicked()
+            {
+                out.push(Action::Device(Dev::Output(SUB, false)));
+            }
+        }
+        Ok(()) if drafts.armed() => {
+            let vs = d
+                .value(SUB, dc::VOLTAGE_SET)
+                .map_or_else(|| "?".into(), volts);
+            let is = d
+                .value(SUB, dc::CURRENT_SET)
+                .map_or_else(|| "?".into(), amps);
+            ui.painter().text(
+                pos2(e.left(), y),
+                Align2::LEFT_TOP,
+                format!("Switch on at {vs}, limit {is}?"),
+                strong(14.0),
+                AMBER,
+            );
+            y += 24.0;
+            let mut u = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(row(y))
+                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
+            );
+            u.spacing_mut().item_spacing.x = 8.0;
+            if button(
+                &mut u,
+                "Confirm: switch on",
+                Tone::Primary,
+                vec2(220.0, TOUCH),
+            )
+            .clicked()
+            {
+                out.push(Action::Device(Dev::Output(SUB, true)));
+            }
+            if button(&mut u, "Cancel", Tone::Normal, vec2(100.0, TOUCH)).clicked() {
+                out.push(Action::Device(Dev::CancelArm));
+            }
+        }
+        Ok(()) => {
+            let mut u = ui.new_child(UiBuilder::new().max_rect(row(y)));
+            let enabled = !latched;
+            if u.add_enabled_ui(enabled, |u| {
+                button(
+                    u,
+                    "Switch output on…",
+                    Tone::Primary,
+                    vec2(e.width(), TOUCH),
+                )
+            })
+            .inner
+            .on_hover_text("Asks for confirmation first")
+            .clicked()
+            {
+                out.push(Action::Device(Dev::ArmOutput));
+            }
+        }
+    }
+    y += TOUCH + 10.0;
+    if latched && d.check_set(SUB, dc::PROTECTION, 0).is_ok() {
+        let mut u = ui.new_child(UiBuilder::new().max_rect(row(y)));
+        if button(
+            &mut u,
+            "Clear protection",
+            Tone::Normal,
+            vec2(e.width(), TOUCH),
+        )
+        .clicked()
+        {
+            out.push(Action::Device(Dev::ClearProtection));
+        }
+        y += TOUCH + 10.0;
+    } else if !hardware {
+        let mut u = ui.new_child(UiBuilder::new().max_rect(row(y)));
+        if button(
+            &mut u,
+            "Trip over-current (simulated)",
+            Tone::Quiet,
+            vec2(e.width(), TOUCH),
+        )
+        .clicked()
+        {
+            out.push(Action::Live(LiveCommand::TripProtection));
+        }
+        y += TOUCH + 10.0;
+    }
+    if let Some((t, col)) = request_status(d, SUB, dc::OUTPUT) {
+        ui.painter()
+            .text(pos2(e.left(), y), Align2::LEFT_TOP, t, body(12.5), col);
+    }
+    let note = if let Some(m) = &drafts.message {
+        (m.clone(), ORANGE)
+    } else if hardware {
+        (
+            "Limits and features as reported by the controller.".into(),
+            FAINT,
+        )
+    } else {
+        (
+            "Simulated supply. Its limits are the simulator's, not the supply board's, which are not specified yet.".into(),
+            FAINT,
+        )
+    };
+    paragraph(
+        ui,
+        pos2(e.left(), e.bottom() - 32.0),
+        e.width(),
+        &note.0,
+        12.0,
+        note.1,
+    );
+    out
+}
+
+/// One adjustable setpoint: steppers in multiples of the reported step,
+/// the controller's value, and the outcome of the last request.
+#[allow(clippy::too_many_arguments)]
+fn setpoint(
+    ui: &mut Ui,
+    c: Rect,
+    y: f32,
+    d: &Devices,
+    drafts: &Drafts,
+    f: u8,
+    name: &str,
+    step_f: u8,
+    unit: &str,
+    fmt: fn(i32) -> String,
+) -> Vec<Action> {
+    let mut out = Vec::new();
+    let reported = d.value(SUB, f);
+    ui.painter().text(
+        pos2(c.left(), y),
+        Align2::LEFT_TOP,
+        name,
+        strong(14.5),
+        TEXT,
+    );
+    ui.painter().text(
+        pos2(c.right(), y + 2.0),
+        Align2::RIGHT_TOP,
+        format!(
+            "Controller: {}",
+            reported.map_or_else(|| "not reported".into(), fmt)
+        ),
+        body(12.5),
+        MUTED,
+    );
+    let probe = reported.unwrap_or(0);
+    let usable = match d.check_set(SUB, f, probe) {
+        Ok(()) => Ok(()),
+        // A reported value outside a later limit is still adjustable.
+        Err(
+            mv_deck::hal::SetError::OutOfRange { .. } | mv_deck::hal::SetError::NotAligned { .. },
+        ) => Ok(()),
+        Err(e) => Err(e),
+    };
+    let step = d.value(SUB, step_f).filter(|s| *s > 0);
+    let y2 = y + 24.0;
+    match (usable, step) {
+        (Err(e), _) => {
+            paragraph(
+                ui,
+                pos2(c.left(), y2),
+                c.width(),
+                &format!("Not adjustable: {e}."),
+                13.0,
+                MUTED,
+            );
+            return out;
+        }
+        (Ok(()), None) => {
+            paragraph(
+                ui,
+                pos2(c.left(), y2),
+                c.width(),
+                "Not adjustable: the controller has not reported a step.",
+                13.0,
+                MUTED,
+            );
+            return out;
+        }
+        _ => {}
+    }
+    let step = i64::from(step.unwrap_or(1));
+    let draft = drafts.get(SUB, f).or(reported);
+    // Fixed slots, so long labels can never push a button off screen.
+    let (bw, gap) = (64.0, 4.0);
+    let vw = c.width() - 4.0 * bw - 4.0 * gap;
+    let slot = |k: f32, w: f32| {
+        Rect::from_min_size(
+            pos2(
+                c.left() + k * (bw + gap) + if k > 2.0 { vw - bw } else { 0.0 },
+                y2,
+            ),
+            vec2(w, TOUCH),
+        )
+    };
+    let (fine, coarse) = (10, 100);
+    let buttons = [
+        (0.0, format!("−{}", delta(step * coarse, unit)), -coarse),
+        (1.0, format!("−{}", delta(step * fine, unit)), -fine),
+        (3.0, format!("+{}", delta(step * fine, unit)), fine),
+        (4.0, format!("+{}", delta(step * coarse, unit)), coarse),
+    ];
+    for (k, label, n) in buttons {
+        let r = slot(k, bw);
+        let mut u = ui.new_child(UiBuilder::new().max_rect(r));
+        if widgets::button_text(&mut u, &label, 13.0, Tone::Normal, r.size())
+            .on_hover_text(format!("{name} {label}"))
+            .clicked()
+        {
+            out.push(Action::Device(Dev::Nudge(SUB, f, n as i32)));
+        }
+    }
+    let r = slot(2.0, vw);
+    ui.painter().rect(
+        r,
+        RADIUS,
+        BG,
+        egui::Stroke::new(1.0, BORDER),
+        egui::StrokeKind::Inside,
+    );
+    let changed = draft != reported;
+    let shown = draft.map_or_else(|| "—".into(), fmt);
+    ui.painter().text(
+        r.center(),
+        Align2::CENTER_CENTER,
+        &shown,
+        strong(16.0),
+        if changed { AMBER } else { TEXT },
+    );
+    widgets::announce(ui, r, &format!("draft-{f}"), &format!("{name} {shown}"));
+    let y3 = y2 + TOUCH + 8.0;
+    let status = request_status(d, SUB, f);
+    let (t, col) = status.unwrap_or_else(|| {
+        if changed {
+            ("Not applied yet".into(), AMBER)
+        } else {
+            (String::new(), MUTED)
+        }
+    });
+    ui.painter().text(
+        pos2(c.left(), y3 + 12.0),
+        Align2::LEFT_TOP,
+        t,
+        body(12.5),
+        col,
+    );
+    let br = Rect::from_min_size(pos2(c.right() - 110.0, y3), vec2(110.0, 40.0));
+    let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
+    if bu
+        .add_enabled_ui(changed, |u| button(u, "Apply", Tone::Primary, br.size()))
+        .inner
+        .on_hover_text(format!("Send the {} setpoint", name.to_lowercase()))
+        .clicked()
+    {
+        out.push(Action::Device(Dev::Apply(SUB, f)));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn labels_follow_the_reported_step() {
+        assert_eq!(delta(100_000, "V"), "0.1 V");
+        assert_eq!(delta(1_000_000, "V"), "1 V");
+        assert_eq!(delta(10_000, "A"), "10 mA");
+        assert_eq!(volts(5_000_000), "5.000 V");
+        assert_eq!(
+            protection_names(protection::OVER_CURRENT | protection::FAULT),
+            ["OVER-CURRENT", "FAULT"]
+        );
+    }
+}
