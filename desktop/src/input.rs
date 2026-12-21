@@ -15,12 +15,12 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Space", "play / pause"),
     ("← →", "step one report"),
     ("[ ] or wheel", "dial: scrub"),
-    ("C", "dial: coarse / fine"),
+    ("C or F14", "dial: coarse / fine"),
     ("N / P", "next / previous miss"),
     ("Home / End", "start / end"),
     ("↑ ↓", "speed"),
     ("O", "open CSV"),
-    ("1 2 3", "views"),
+    ("1 2 3 4", "views"),
     ("F11", "full screen"),
     ("Tab", "focus controls"),
     ("H", "this help"),
@@ -83,6 +83,8 @@ pub fn keyboard(input: &mut InputState, focused: bool) -> Vec<Action> {
     key(Key::Comma, Action::Scrub(-1), &mut out);
     key(Key::Period, Action::Scrub(1), &mut out);
     key(Key::C, Action::ToggleCoarse, &mut out);
+    // The panel controller sends the EC11 push switch as F14 (protocol P-04).
+    key(Key::F14, Action::ToggleCoarse, &mut out);
     key(Key::N, Action::NextMiss, &mut out);
     key(Key::P, Action::PrevMiss, &mut out);
     key(Key::Home, Action::SeekStart, &mut out);
@@ -92,7 +94,8 @@ pub fn keyboard(input: &mut InputState, focused: bool) -> Vec<Action> {
     key(Key::H, Action::ToggleHelp, &mut out);
     key(Key::Num1, Action::Show(View::Dashboard), &mut out);
     key(Key::Num2, Action::Show(View::Replay), &mut out);
-    key(Key::Num3, Action::Show(View::Sources), &mut out);
+    key(Key::Num3, Action::Show(View::Live), &mut out);
+    key(Key::Num4, Action::Show(View::Sources), &mut out);
     if input.consume_key(Modifiers::COMMAND, Key::O) {
         out.push(Action::OpenBrowser);
     }

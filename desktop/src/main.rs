@@ -6,6 +6,7 @@
 
 mod browser;
 mod input;
+mod live;
 mod loader;
 mod model;
 mod theme;
@@ -18,18 +19,20 @@ pub const PRODUCT: &str = "MV-DECK ZERO";
 use std::process::ExitCode;
 
 const USAGE: &str =
-    "usage: mv-deck [--fullscreen] [--size WIDTHxHEIGHT] [--view NAME] [capture.csv]
+    "usage: mv-deck [--fullscreen] [--size WIDTHxHEIGHT] [--view NAME] [--simulate] [capture.csv]
 
 Opens the bundled synthetic demo, or the given capture.
   --fullscreen   start full screen (Esc on the dashboard or F11 leaves it)
   --size WxH     window size in logical pixels, default 1024x600
-  --view NAME    first view: dashboard, replay or sources";
+  --view NAME    first view: dashboard, replay, live or sources
+  --simulate     start the simulated controller stream and open Live";
 
 struct Args {
     path: Option<PathBuf>,
     fullscreen: bool,
     size: [f32; 2],
     view: model::View,
+    simulate: bool,
 }
 
 fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, String> {
@@ -38,11 +41,16 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
         fullscreen: false,
         size: [1024.0, 600.0],
         view: model::View::Dashboard,
+        simulate: false,
     };
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
         match a.to_str() {
             Some("--fullscreen") => out.fullscreen = true,
+            Some("--simulate") => {
+                out.simulate = true;
+                out.view = model::View::Live;
+            }
             Some("--size") => {
                 let v = it.next().ok_or("--size needs WIDTHxHEIGHT")?;
                 let v = v.to_string_lossy();
@@ -59,7 +67,7 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
                 out.view = model::View::ALL
                     .into_iter()
                     .find(|x| x.title().eq_ignore_ascii_case(&v.to_string_lossy()))
-                    .ok_or("--view must be dashboard, replay or sources")?;
+                    .ok_or("--view must be dashboard, replay, live or sources")?;
             }
             Some("-h" | "--help") => return Err(USAGE.into()),
             Some("--version") => return Err(format!("{PRODUCT} {}", env!("CARGO_PKG_VERSION"))),
@@ -96,13 +104,16 @@ fn main() -> ExitCode {
         viewport,
         ..Default::default()
     };
-    let (path, fullscreen, view) = (args.path, args.fullscreen, args.view);
+    let (path, fullscreen, view, simulate) = (args.path, args.fullscreen, args.view, args.simulate);
     let result = eframe::run_native(
         PRODUCT,
         options,
         Box::new(move |cc| {
             let mut shell = ui::Shell::new(&cc.egui_ctx, path, fullscreen);
             shell.app.apply(model::Action::Show(view));
+            if simulate {
+                shell.start_simulation(&cc.egui_ctx);
+            }
             Ok(Box::new(shell))
         }),
     );
@@ -140,5 +151,8 @@ mod arg_tests {
         assert!(p(&["a.csv", "b.csv"]).is_err());
         assert_eq!(p(&["--view", "Replay"]).unwrap().view, model::View::Replay);
         assert!(p(&["--view", "nope"]).is_err());
+        let a = p(&["--simulate"]).unwrap();
+        assert!(a.simulate);
+        assert_eq!(a.view, model::View::Live);
     }
 }

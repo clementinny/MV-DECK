@@ -17,6 +17,8 @@ pub const MINT: Color32 = Color32::from_rgb(0x5f, 0xe3, 0xc0);
 pub const ORANGE: Color32 = Color32::from_rgb(0xff, 0x7d, 0x45);
 /// Dip threshold and attention accents.
 pub const AMBER: Color32 = Color32::from_rgb(0xff, 0xb8, 0x4d);
+/// Load current trace.
+pub const CYAN: Color32 = Color32::from_rgb(0x6c, 0xc8, 0xff);
 /// Petroleum teal from the enclosure grips.
 pub const TEAL: Color32 = Color32::from_rgb(0x1f, 0x6f, 0x78);
 
