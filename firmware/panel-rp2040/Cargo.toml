@@ -1,0 +1,32 @@
+[package]
+name = "mv-deck-panel"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "MV-DECK ZERO panel controller firmware for the RP2040-Zero: USB HID input and CDC status"
+
+[[bin]]
+name = "mv-deck-panel"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+mv-deck-protocol = { path = "../../protocol" }
+mv-deck-panel-logic = { path = "../panel-logic" }
+embassy-executor = { version = "0.10", features = ["platform-cortex-m", "executor-thread"] }
+embassy-rp = { version = "0.10", features = ["rp2040", "time-driver", "critical-section-impl"] }
+embassy-time = "0.5"
+embassy-usb = "0.6"
+embassy-futures = "0.1"
+cortex-m-rt = "0.7"
+panic-halt = "1"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = 2
+
+[profile.dev]
+opt-level = 1

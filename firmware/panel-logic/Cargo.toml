@@ -1,0 +1,9 @@
+[package]
+name = "mv-deck-panel-logic"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Hardware-independent input logic for the MV-DECK ZERO panel controller"
+
+[lib]
+path = "src/lib.rs"

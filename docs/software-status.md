@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Software status
 
-Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol draft and simulator.
+Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware skeletons building for both controllers (not yet run on hardware).
 
 ## Working now
 
@@ -17,6 +17,10 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 | Link session: epochs per boot, sequence-gap loss, tick wrap versus clock reset, time alignment with spread, stale detection | `rust/link.rs` | Unit tests |
 | Synthetic controller over the real wire format with corruption, drops, reboot | `rust/sim.rs` | Every injected corruption is rejected (200 seeds) |
 | Live view: rolling supply and load, energy over valid samples only, link counters, fault buttons, Save and replay | `desktop/src/live.rs`, `desktop/src/ui/live_view.rs` | End-to-end UI test |
+| Shared `no_std` wire crate used by firmware and Linux | [`protocol/`](../protocol/) | Golden vectors checked in the crate and in the host tests; builds for thumbv6m |
+| RP2040 panel firmware: HID keyboard and mouse, CDC status, expander-loss release, watchdog | [`firmware/panel-rp2040`](../firmware/panel-rp2040/), [`firmware/panel-logic`](../firmware/panel-logic/) | Builds to a 24 KB UF2; 8 logic tests. **Not run on hardware.** |
+| ESP32 sensor firmware: UART link, HELLO/HEARTBEAT, INA226 bus voltage, VL53L0X identity | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | Builds; `espflash save-image` accepts it. **Not run on hardware.** |
+| Bench link monitor and simulated byte stream | `rust/linkmon.rs`, `rust/simstream.rs` | `simstream 13 \| linkmon -` decodes with zero errors in CI |
 
 ## Launch
 
@@ -37,16 +41,20 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | Command | Result |
 | --- | --- |
 | `python3 tools/check_design.py` | `P03 OK \| 51 assigned pins \| 27 harness positions` |
-| `python3 -m unittest discover -s tests -v` | 8 passed |
+| `python3 -m unittest discover -s tests -v` | 10 passed, including the UF2 converter |
 | `cd rust && cargo fmt --check` | clean |
 | `cd rust && cargo clippy --locked --offline --all-targets -- -D warnings` | clean |
-| `cd rust && cargo test --locked --offline` | 50 passed (39 library, 2 fixture, 6 replay, 3 runtime) |
+| `cd rust && cargo test --locked --offline` | 52 passed (40 library, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
+| `cd protocol && cargo test --locked` and `cargo build --target thumbv6m-none-eabi` | 5 passed; builds without std |
+| `cd firmware/panel-logic && cargo test --locked` | 8 passed |
+| `cd firmware/panel-rp2040 && cargo build --locked --release`, then `tools/uf2.py` | 24 KB, 95 UF2 blocks |
+| `cd firmware/sensor-esp32 && cargo build --locked --release` (esp toolchain 1.100.0.0) | builds; `espflash save-image --chip esp32` writes a 96.5 KB image |
 | `cd rust && cargo build --release --locked --offline` | built |
 | `target/release/replay \| diff -u replay.svg -` | identical |
 | `target/release/fixture 1000000 \| target/release/replay - > report.svg` and grep | `256 of 1000000 samples shown` found |
 | `cd desktop && cargo fmt --check` | clean |
 | `cd desktop && cargo clippy --locked --all-targets -- -D warnings` | clean |
-| `cd desktop && cargo test --locked` | 40 passed, headless, stable across 6 consecutive runs |
+| `cd desktop && cargo test --locked` | 41 passed, headless |
 | `cd desktop && cargo build --release --locked` | built, 8.5 MB |
 | `cargo build --release --locked --target aarch64-unknown-linux-gnu` with `aarch64-linux-gnu-gcc` | built, 7.3 MB, needs only libc, libm, libgcc_s. Not run on the target. |
 | `cargo check --release --locked --target x86_64-pc-windows-msvc` | type-checks. Vasi ran an M1 build on Windows and it opened correctly. |
@@ -65,7 +73,8 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 ## Limitations
 
 - Only the latest 256 records of a file are viewable. Whole-file statistics are shown separately and labelled. Paging through earlier windows with a seekable index is still to do.
-- The only live source is the simulator. No serial or USB reader exists yet; the simulator thread stands in for one and uses the same bounded queue.
+- The desktop app's only live source is the simulator. `linkmon` reads real serial links on the bench, but the app does not yet.
+- Both firmware images are untested on hardware. Constants that need the bench are named in [firmware.md](firmware.md): the MCP23017 address, encoder edges per detent and joystick direction.
 - Live history is kept in memory for about five minutes per series and is not written to disk continuously. Rotated on-disk logs and raw-stream capture belong to M4.
 - Protocol requests and acknowledgements are specified but the host does not send them yet. Clock drift is not corrected within an epoch.
 - The dip rule is a fixed median minus 150 mV over the loaded window. It is not configurable in the UI yet.
@@ -75,7 +84,7 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 
 ## Next step
 
-M3: firmware skeletons that speak wire version 1. RP2040: HID input plus a CDC status link. ESP32: HELLO, HEARTBEAT and one SAMPLE channel over UART. Both build for the real targets with the board variants and toolchains recorded. Then a host serial reader replaces the simulator thread behind the same queue.
+Bench bring-up with the checklist in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback). In software: a serial source in the desktop app behind the same bounded queue as the simulator, VL53L0X ranging on the ESP32, and rotated on-disk logs (M4).
 
 ## For Codex
 

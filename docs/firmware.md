@@ -1,0 +1,112 @@
+# MV-DECK ZERO · Controller firmware
+
+**Status: M3 skeletons. Both images build for the real targets in CI. Neither has run on hardware yet.** Nothing here claims a physical result until the bench checklist below records one.
+
+Both controllers are written in Rust and link the same [wire-format crate](../protocol/) as the Linux tools, so the bytes on the wire come from one implementation. The format and the transport decisions are in [protocol.md](protocol.md).
+
+| Controller | Folder | Toolchain | Image |
+| --- | --- | --- | --- |
+| U14 RP2040-Zero, panel | [`firmware/panel-rp2040`](../firmware/panel-rp2040/) | stable Rust, `thumbv6m-none-eabi`, [Embassy](https://embassy.dev) | 24 KB, UF2 |
+| U20 ESP32-WROOM-32U, radio and sensors | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | esp-rs Xtensa Rust 1.100.0.0, Espressif GCC 16.2.0 linker, [esp-hal](https://github.com/esp-rs/esp-hal) 1.3 | about 37 KB of code; `espflash save-image` produces a 96.5 KB application image |
+
+The panel's input logic (debounce, quadrature, joystick curve, HID reports) is a separate dependency-free crate, [`firmware/panel-logic`](../firmware/panel-logic/), so it is unit-tested on a workstation.
+
+## Panel controller (RP2040)
+
+**What it does:**
+- Enumerates as one composite USB device: HID keyboard, HID mouse and CDC. The mapping is in [protocol.md](protocol.md#scope).
+- Polls the MCP23017 on GP2/GP3 every 5 ms and accepts a change after two agreeing samples.
+- Decodes the EC11 on GP12/GP13 by interrupt. Four edges make one detent until the bench count says otherwise.
+- Reads the joystick on GP26/GP27, calibrating its centre at boot (do not touch the stick while it starts), with a dead zone and a quadratic speed curve. The push on GP28 is the left mouse button.
+- On CDC it sends HELLO (device 1, capabilities HID input and status), a HEARTBEAT every 500 ms and an ACK to PING and GET_HELLO.
+
+**Safety behaviour:**
+- If the MCP23017 stops answering, every key and button is released immediately. A LOG frame says why, and HEARTBEAT carries the DEGRADED flag until the expander answers again.
+- A watchdog restarts the controller if the input loop stalls for one second. USB then disappears, and Linux releases anything still held.
+- HID writes time out after 20 ms, so a host that is not reading cannot freeze the panel.
+
+**USB identity:** VID 0x1209, PID 0x0001, the pid.codes test pair. It must be replaced before any unit leaves the bench.
+
+Build and flash:
+
+```sh
+rustup target add thumbv6m-none-eabi
+cd firmware/panel-rp2040
+cargo build --release
+python3 ../../tools/uf2.py target/thumbv6m-none-eabi/release/mv-deck-panel mv-deck-panel.uf2
+```
+
+Hold **BOOT** on the RP2040-Zero while plugging it in. It appears as a drive named `RPI-RP2`. Copy `mv-deck-panel.uf2` onto it; the board restarts by itself.
+
+## Radio and sensor controller (ESP32)
+
+**What it does:**
+- Talks to the NanoPi on UART2: RX on IO16, TX on IO17, 115 200 baud 8N1, no flow control.
+- Sends HELLO (device 2, capabilities status and samples) at boot and every 5 s, and a HEARTBEAT every 500 ms. It answers PING and GET_HELLO with an ACK.
+- On the TCA9548A (IO21/IO22, 100 kHz), it selects exactly one channel per transaction and deselects afterwards.
+- Identifies the INA226 on channel 1 by its manufacturer ID (0x5449) and die ID (0x2260). It then sends the bus voltage as SAMPLE channel 0 every 100 ms, marked **uncalibrated**. Shunt current is not reported until the shunt value and calibration are known.
+- Identifies the VL53L0X on channel 7 by reading its model ID register (0xEE) and sends a LOG line with the result. This replaces the address-only check in `PresenceCheck`. Ranging is the next step.
+
+**Left untouched:** the SPI radios, the AD9833, CAN, and the RF switch lines IO26 and IO4 stay in their reset state. This build cannot transmit, generate a waveform or change a DAC.
+
+**On a fault:** if the mux stops answering, HEARTBEAT carries DEGRADED and a LOG says so. A panic restarts the chip, and the host sees a new boot id.
+
+Build. These steps install the Xtensa toolchain without `espup`, which needs the GitHub API:
+
+```sh
+v=1.100.0.0
+base=https://github.com/esp-rs/rust-build/releases/download/v$v
+curl -sSfL $base/rust-$v-x86_64-unknown-linux-gnu.tar.xz | tar -xJ
+curl -sSfL $base/rust-src-$v.tar.xz | tar -xJ
+for d in rust-nightly-x86_64-unknown-linux-gnu rust-src-nightly; do
+  bash $d/install.sh --destdir=$HOME/.rustup/toolchains/esp --prefix="" --without=rust-docs-json-preview,rust-docs
+done
+curl -sSfL https://github.com/espressif/crosstool-NG/releases/download/esp-16.2.0_20261109/xtensa-esp-elf-16.2.0_20261109-x86_64-linux-gnu.tar.xz | tar -xJ -C $HOME/.espressif
+export PATH=$HOME/.espressif/xtensa-esp-elf/bin:$PATH
+cd firmware/sensor-esp32
+cargo build --release
+```
+
+On Windows, `espup install --targets esp32` does the same; it may need a `GITHUB_TOKEN` if the API rate limit is hit.
+
+Flash through the development board's own USB serial port:
+
+```sh
+cargo install espflash --locked
+espflash flash --monitor --chip esp32 target/xtensa-esp32-none-elf/release/mv-deck-sensor
+```
+
+## Watching a link on the bench
+
+[`linkmon`](../rust/linkmon.rs) decodes any link and prints one line per frame, followed by a summary of the link counters. Typical lines:
+
+```
+--- new epoch: Radio and sensor controller (ESP32) boot 4be1a07c
+     0.512 s  seq     3  LOG 1 INA226 identified on channel 1
+     0.600 s  seq     6  SAMPLE ch0 5.0213 V Valid Uncalibrated
+```
+
+```sh
+cd rust
+cargo build --release
+stty -F /dev/ttyS6 115200 raw -echo      # ESP32 on the R76S UART6
+target/release/linkmon /dev/ttyS6
+target/release/linkmon /dev/ttyACM0      # panel CDC; no stty needed
+target/release/simstream 15 | target/release/linkmon -   # no hardware
+```
+
+## Bench checklist
+
+Record the board revision, firmware commit and date with each result. None of these has been done yet.
+
+| # | Check | Pass when |
+| --- | --- | --- |
+| B1 | RP2040 enumerates on Linux | `lsusb` shows 1209:0001. Keyboard, mouse and `/dev/ttyACM*` appear. `linkmon` shows HELLO, then a HEARTBEAT every 0.5 s. |
+| B2 | Every panel key | Each of the 11 contacts produces exactly one press and one release in `evtest`, 50 presses each, with no duplicates. |
+| B3 | Expander unplugged while a key is held | The key is released within 10 ms. `linkmon` shows the LOG and DEGRADED. After reconnection, keys work without a reset. |
+| B4 | EC11 detents | 100 detents each way give 100 wheel notches each way. If not, set `EDGES_PER_DETENT` to 2. |
+| B5 | Joystick | No drift at rest; full deflection moves the pointer at full speed in all four directions. Flip `INVERT_Y` if needed. |
+| B6 | R76S UART6 loopback | CON7 pins 4 and 6 joined: bytes written to `/dev/ttyS6` read back unchanged. |
+| B7 | ESP32 link | `linkmon /dev/ttyS6` shows HELLO, a HEARTBEAT every 0.5 s, and zero CRC and framing errors over 10 minutes. Then repeat at 921 600 baud. |
+| B8 | Sensor identity | LOG lines report the INA226 and the VL53L0X as identified. The SAMPLE voltage agrees with a multimeter within the INA226 bus accuracy. |
+| B9 | Reboot | Resetting either controller produces a new epoch in `linkmon` and no stuck keys. |

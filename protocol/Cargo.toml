@@ -1,0 +1,9 @@
+[package]
+name = "mv-deck-protocol"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "MV-DECK ZERO controller wire format: no_std, no allocation, shared by firmware and Linux"
+
+[lib]
+path = "src/lib.rs"
