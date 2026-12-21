@@ -10,14 +10,18 @@ pub const CONTROLLERS: &[(&str, &str, &str)] = &[
     (
         "Panel controller",
         "RP2040 · USB HID + CDC",
-        "Not connected · firmware M3",
+        "Not connected · firmware built, untested",
     ),
     (
         "Radio and sensor controller",
         "ESP32 · UART",
-        "Not connected · firmware M3",
+        "Not connected · firmware built, untested",
     ),
-    ("Live capture", "Linux acquisition", "Planned · M4"),
+    (
+        "Live capture",
+        "Serial or simulated source",
+        "Available · open Live",
+    ),
 ];
 
 pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {

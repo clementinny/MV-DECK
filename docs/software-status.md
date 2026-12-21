@@ -1,12 +1,12 @@
 # MV-DECK ZERO · Software status
 
-Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi, M6 compare, report export and session replay. Nothing has run on the target hardware yet.
+Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 21 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi, M6 compare, report export and session replay, M7 paging through long files, M8 settings and calibration. Nothing has run on the target hardware yet.
 
 ## Working now
 
 | Feature | Where | Evidence |
 | --- | --- | --- |
-| Desktop replay app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 40 tests |
+| Desktop replay app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 61 tests |
 | Bundled synthetic demo, always labelled DEMO | `desktop/src/model.rs` | Opens on the first miss at 1400 ms |
 | Dashboard, Replay, Live and Sources views with honest capability status | `desktop/src/ui/` | Only Replay is marked available; power is marked simulated |
 | Play, pause, step, dial scrub, coarse dial, seek by chart or timeline, next/previous miss, speed 0.25×–10× | `desktop/src/model.rs` | Model and UI tests |
@@ -20,7 +20,7 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 | Live view: rolling supply and load, energy over valid samples only, link counters, fault buttons, Save and replay | `desktop/src/live.rs`, `desktop/src/ui/live_view.rs` | End-to-end UI test |
 | Shared `no_std` wire crate used by firmware and Linux | [`protocol/`](../protocol/) | Golden vectors checked in the crate and in the host tests; builds for thumbv6m |
 | RP2040 panel firmware: HID keyboard and mouse, CDC status, expander-loss release, watchdog | [`firmware/panel-rp2040`](../firmware/panel-rp2040/), [`firmware/panel-logic`](../firmware/panel-logic/) | Builds to a 24 KB UF2; 8 logic tests. **Not run on hardware.** |
-| ESP32 sensor firmware: UART link, HELLO/HEARTBEAT, INA226 bus voltage, VL53L0X identity | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | Builds; `espflash save-image` accepts it. **Not run on hardware.** |
+| ESP32 sensor firmware: UART link, HELLO/HEARTBEAT, INA226 bus and shunt voltage, VL53L0X identity | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | Builds; `espflash save-image` accepts it. **Not run on hardware.** |
 | Serial source in the desktop app: port list, baud toggle, `--serial`, reconnect, honest NO PORT state | `desktop/src/live.rs` | End-to-end test through a real pseudo-terminal (`tools/ptyfeed.py`) |
 | Raw session log on disk with rotation and drop counters | `rust/rawlog.rs` | Round trip, rotation limits and corrupt-index tests |
 | VL53L0X ranging on the ESP32 (SAMPLE channel 2, µm, device validity) | [`firmware/vl53l0x`](../firmware/vl53l0x/) | 4 tests against a register-level sensor model. **Not run on hardware.** |
@@ -30,6 +30,9 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 | Shareable SVG report from the app, same renderer as the CLI, no file names | `rust/plot.rs` (now in the library) | CLI SVG still byte-identical; UI test checks the file |
 | Open a raw session log (`link-NNNN.bin`) in Replay | `rust/rawlog.rs`, `desktop/src/loader.rs` | Session-to-capture test; UI test opens a logged session as RECORDED |
 | Bench link monitor and simulated byte stream | `rust/linkmon.rs`, `rust/simstream.rs` | `simstream 13 \| linkmon -` decodes with zero errors in CI |
+| Settings view (gear button or key 6), saved at once to `settings.conf` in the user's config folder: serial speed, captures folder, start view, full-screen autostart at login | `desktop/src/settings.rs`, `desktop/src/ui/settings.rs` | Round-trip and bad-line tests; UI test saves, restarts and reads back; text fields do not trigger shortcuts |
+| Calibration: one-point supply correction against a multimeter (limited to ±10 %), shunt resistance turning channel 3 shunt voltage into current; synthetic values are never corrected | `rust/record.rs`, [protocol.md](protocol.md) channel 3 | Recorder tests; end-to-end test through a pseudo-terminal with an uncalibrated controller |
+| Calibration label beside every live value: UNCAL, FACTORY, USER or SYNTHETIC | `desktop/src/ui/live_view.rs` | Checked in the pseudo-terminal test |
 
 ## Launch
 
@@ -53,7 +56,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `python3 -m unittest discover -s tests -v` | 10 passed, including the UF2 converter |
 | `cd rust && cargo fmt --check` | clean |
 | `cd rust && cargo clippy --locked --offline --all-targets -- -D warnings` | clean |
-| `cd rust && cargo test --locked --offline` | 52 passed (40 library, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
+| `cd rust && cargo test --locked --offline` | 68 passed (56 library, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
 | `cd protocol && cargo test --locked` and `cargo build --target thumbv6m-none-eabi` | 5 passed; builds without std |
 | `cd firmware/panel-logic && cargo test --locked` | 8 passed |
 | `cd firmware/panel-rp2040 && cargo build --locked --release`, then `tools/uf2.py` | 24 KB, 95 UF2 blocks |
@@ -63,7 +66,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `target/release/fixture 1000000 \| target/release/replay - > report.svg` and grep | `256 of 1000000 samples shown` found |
 | `cd desktop && cargo fmt --check` | clean |
 | `cd desktop && cargo clippy --locked --all-targets -- -D warnings` | clean |
-| `cd desktop && cargo test --locked` | 41 passed, headless |
+| `cd desktop && cargo test --locked` | 61 passed, headless, including the pseudo-terminal tests |
 | `cd desktop && cargo build --release --locked` | built, 8.5 MB |
 | `cargo build --release --locked --target aarch64-unknown-linux-gnu` with `aarch64-linux-gnu-gcc` | built, 7.3 MB, needs only libc, libm, libgcc_s. Not run on the target. |
 | `cargo check --release --locked --target x86_64-pc-windows-msvc` | type-checks. Vasi ran an M1 build on Windows and it opened correctly. |
@@ -85,7 +88,9 @@ Desktop peak memory, one run each, Xvfb and llvmpipe: 113 MiB with the demo, 117
 - A page is re-read from the file when shown. If the file changes after it was opened, the page is refused with a message; reopen the file.
 - The serial path is tested through a pseudo-terminal, not a real board. The Live view shows distance only when there is no load current, in the lower plot.
 - Both firmware images are untested on hardware. Constants that need the bench are named in [firmware.md](firmware.md): the MCP23017 address, encoder edges per detent and joystick direction.
-- Live history is kept in memory for about five minutes per series and is not written to disk continuously. Rotated on-disk logs and raw-stream capture belong to M4.
+- Live history keeps about five minutes per series in memory; the raw session log on disk keeps everything.
+- Corrections apply to new samples. Points already on screen keep the values they arrived with, and the raw log always keeps the controller's own values. A CSV saved from Live holds the corrected supply.
+- The supply correction is a gain from one point. An offset or a second point needs a bench comparison first (B8).
 - Protocol requests and acknowledgements are specified but the host does not send them yet. Clock drift is not corrected within an epoch.
 - The dip rule is a fixed median minus 150 mV over the loaded window. It is not configurable in the UI yet.
 - Not run on the NanoPi R76S. The wiki says the GPU and official desktop images should support the app, but the display mode, touch device and DPI are unverified on the board.

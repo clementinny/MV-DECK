@@ -4,6 +4,7 @@ pub mod compare;
 pub mod dashboard;
 pub mod live_view;
 pub mod replay;
+pub mod settings;
 pub mod sources;
 pub mod widgets;
 
@@ -31,7 +32,8 @@ pub struct Shell {
     pub live: Live,
     /// Serial ports found at the last refresh.
     pub ports: Vec<String>,
-    pub baud: u32,
+    /// Settings, their file and the Settings view's drafts.
+    pub prefs: settings::SettingsState,
 }
 
 impl Shell {
@@ -56,7 +58,7 @@ impl Shell {
             notice_since: None,
             live: Live::default(),
             ports: crate::live::list_ports(),
-            baud: crate::live::BAUDS[0],
+            prefs: settings::SettingsState::default(),
         };
         if let Some(path) = initial {
             shell.load(path);
@@ -91,6 +93,7 @@ impl Shell {
                 let g = self.app.begin_page_load(at);
                 self.loader.run(g, move || current.read_page(k));
             }
+            Effect::Settings(c) => self.settings_command(c),
             Effect::None => {}
         }
         if a == Action::LoadDemo {
@@ -98,6 +101,140 @@ impl Shell {
             self.loader.cancel(self.app.generation());
         }
         self.sync_browser();
+    }
+
+    /// Read settings from `path` (if any) and keep saving there. Without a
+    /// call, settings live for this run only, which is what tests use.
+    pub fn use_settings_file(&mut self, path: Option<PathBuf>, autostart: Option<PathBuf>) {
+        if let Some(p) = &path {
+            let (s, notes) = crate::settings::Settings::load(p);
+            self.prefs.settings = s;
+            self.prefs.notes = notes;
+        }
+        self.prefs.path = path;
+        self.prefs.autostart = autostart;
+        self.apply_settings();
+    }
+
+    /// Folder for session logs, saved captures and reports.
+    pub fn captures_root(&self) -> PathBuf {
+        self.prefs
+            .settings
+            .captures_dir
+            .clone()
+            .unwrap_or_else(crate::live::captures_dir)
+    }
+
+    /// Push settings into the live session. A new captures folder applies
+    /// from the next session; corrections apply to new samples at once.
+    fn apply_settings(&mut self) {
+        let c = self.prefs.settings.correction;
+        self.live.correction = c;
+        self.live.recorder.correction = c;
+        if self.live.log_root.is_some() {
+            self.live.log_root = Some(self.captures_root().join("sessions"));
+        }
+    }
+
+    fn save_settings(&mut self) {
+        self.prefs.error = None;
+        if let Some(p) = &self.prefs.path {
+            if let Err(e) = self.prefs.settings.save(p) {
+                self.prefs.error = Some(format!("Could not save settings: {e}"));
+            }
+        }
+        self.apply_settings();
+    }
+
+    pub fn settings_command(&mut self, c: crate::model::SettingsCommand) {
+        use crate::model::SettingsCommand as C;
+        use mv_deck::record::Correction;
+        let st = &mut self.prefs;
+        let fail = |st: &mut settings::SettingsState, e: String| st.error = Some(e);
+        match c {
+            C::StepReference(mv) => {
+                let base = st
+                    .reference_mv
+                    .or(self.live.recorder.supply_raw.map(|uv| uv / 1000));
+                if let Some(v) = base {
+                    st.reference_mv = Some((v + mv).clamp(0, settings::REFERENCE_MAX_MV));
+                }
+                return;
+            }
+            C::ApplyGain => {
+                let (Some(raw), Some(reference)) = (
+                    self.live.recorder.supply_raw,
+                    st.reference_mv
+                        .or(self.live.recorder.supply_raw.map(|uv| uv / 1000)),
+                ) else {
+                    return fail(st, "No live supply reading to correct.".into());
+                };
+                match Correction::gain_for(raw, reference.saturating_mul(1000)) {
+                    Ok(g) => {
+                        st.settings.correction.supply_gain = Some(g);
+                        st.reference_mv = None;
+                        self.app.notify(format!("Supply correction ×{g:.4} saved"));
+                    }
+                    Err(e) => return fail(st, e),
+                }
+            }
+            C::ResetGain => {
+                st.settings.correction.supply_gain = None;
+                st.reference_mv = None;
+            }
+            C::ShuntPreset(r) => st.settings.correction.shunt_milliohm = Some(f64::from(r)),
+            C::ShuntFromText => {
+                let text = st.shunt_text.trim().replace(',', ".");
+                match text
+                    .parse::<f64>()
+                    .map_err(|_| format!("{:?} is not a number of mΩ.", st.shunt_text.trim()))
+                    .and_then(Correction::check_shunt)
+                {
+                    Ok(r) => {
+                        st.settings.correction.shunt_milliohm = Some(r);
+                        st.shunt_text.clear();
+                    }
+                    Err(e) => return fail(st, e),
+                }
+            }
+            C::ClearShunt => st.settings.correction.shunt_milliohm = None,
+            C::SetBaud(b) => st.settings.baud = b,
+            C::SetStartView(v) => st.settings.start_view = v,
+            C::CapturesFromText => {
+                let text = st.dir_text.trim();
+                if text.is_empty() {
+                    return fail(st, "Type a folder path first.".into());
+                }
+                let dir = PathBuf::from(text);
+                if !dir.is_absolute() {
+                    return fail(st, "Use a full path, starting from the root folder.".into());
+                }
+                if let Err(e) = std::fs::create_dir_all(&dir) {
+                    return fail(st, format!("Cannot use {}: {e}", dir.display()));
+                }
+                st.settings.captures_dir = Some(dir);
+                st.dir_text.clear();
+            }
+            C::DefaultCaptures => st.settings.captures_dir = None,
+            C::Autostart(on) => {
+                let Some(path) = st.autostart.clone() else {
+                    return;
+                };
+                let done = if on {
+                    path.parent()
+                        .map_or(Ok(()), std::fs::create_dir_all)
+                        .and_then(|()| std::fs::write(&path, crate::settings::AUTOSTART_ENTRY))
+                } else {
+                    std::fs::remove_file(&path)
+                };
+                if let Err(e) = done {
+                    return fail(st, format!("Could not change {}: {e}", path.display()));
+                }
+                st.error = None;
+                return;
+            }
+        }
+        self.save_settings();
     }
 
     pub fn start_simulation(&mut self, ctx: &egui::Context) {
@@ -124,7 +261,7 @@ impl Shell {
                 if let Some(path) = self.ports.get(usize::from(i)).cloned() {
                     self.live.source = crate::live::SourceSpec::Serial {
                         path,
-                        baud: self.baud,
+                        baud: self.prefs.settings.baud,
                     };
                     start(&mut self.live);
                     self.app.apply(Action::Show(View::Live));
@@ -137,7 +274,9 @@ impl Shell {
             }
             LiveCommand::CycleBaud => {
                 let b = crate::live::BAUDS;
-                self.baud = b[(b.iter().position(|&x| x == self.baud).unwrap_or(0) + 1) % b.len()];
+                let now = self.prefs.settings.baud;
+                let next = b[(b.iter().position(|&x| x == now).unwrap_or(0) + 1) % b.len()];
+                self.settings_command(crate::model::SettingsCommand::SetBaud(next));
             }
             other => self.live.command(other),
         }
@@ -167,7 +306,7 @@ impl Shell {
             self.app.notify(format!("Could not draw the report: {e}"));
             return;
         }
-        let dir = crate::live::captures_dir().join("reports");
+        let dir = self.captures_root().join("reports");
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
@@ -193,7 +332,7 @@ impl Shell {
         let dir = self
             .live
             .log_status()
-            .map_or_else(crate::live::captures_dir, |(d, _, _)| d);
+            .map_or_else(|| self.captures_root(), |(d, _, _)| d);
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
@@ -271,7 +410,8 @@ impl Shell {
         } else if self.browser.is_some() {
             self.browser_keys(&ctx)
         } else {
-            ctx.input_mut(|i| input::keyboard(i, self.had_focus))
+            let typing = ctx.egui_wants_keyboard_input();
+            ctx.input_mut(|i| input::keyboard(i, self.had_focus, typing))
         };
 
         let dt = ctx.input(|i| i.stable_dt).min(0.1) as f64;
@@ -300,7 +440,14 @@ impl Shell {
             View::Replay => replay::show(ui, content, &self.app, &mut self.detents),
             View::Live => live_view::show(ui, content, &self.live),
             View::Compare => compare::show(ui, content, &self.app),
-            View::Sources => sources::show(ui, content, &self.app, &self.ports, self.baud),
+            View::Sources => sources::show(
+                ui,
+                content,
+                &self.app,
+                &self.ports,
+                self.prefs.settings.baud,
+            ),
+            View::Settings => settings::show(ui, content, &mut self.prefs, &self.live),
         });
         self.notice(ui, full);
         if self.browser.is_some() {
@@ -357,6 +504,29 @@ impl Shell {
                 actions.push(Action::Show(*v));
             }
         }
+        let on = self.app.view == View::Settings;
+        let r = widgets::icon_button(
+            &mut tu,
+            widgets::Icon::Gear,
+            None,
+            "Settings",
+            if on { Tone::Normal } else { Tone::Quiet },
+            vec2(TOUCH, TOUCH),
+        )
+        .on_hover_text("Settings (key 6)");
+        if on {
+            let y = r.rect.bottom() - 3.0;
+            tu.painter().line_segment(
+                [
+                    pos2(r.rect.left() + 12.0, y),
+                    pos2(r.rect.right() - 12.0, y),
+                ],
+                egui::Stroke::new(2.5, MINT),
+            );
+        }
+        if r.clicked() {
+            actions.push(Action::Show(View::Settings));
+        }
 
         let right = Rect::from_min_max(
             pos2(bar.right() - 470.0, bar.top() + 5.0),
@@ -387,18 +557,12 @@ impl Shell {
         {
             actions.push(Action::ToggleFullscreen);
         }
-        // Full screen keeps room for the source badge; H still opens help.
-        if !self.app.fullscreen
-            && button(&mut ru, "Keys", Tone::Quiet, vec2(70.0, TOUCH))
-                .on_hover_text("Controls and shortcuts (H)")
-                .clicked()
-        {
-            actions.push(Action::ToggleHelp);
-        }
+        // Controls and shortcuts open with H or from Settings, which keeps
+        // room for the source badge.
         let c = &self.app.capture;
         let anchor = pos2(ru.min_rect().left() - 10.0, bar.center().y);
         let tabs_end = tu.min_rect().right() + 10.0;
-        let (prefix, name, filled) = if self.app.view == View::Live {
+        let (prefix, name, filled, short) = if self.app.view == View::Live {
             let open = self
                 .live
                 .port
@@ -412,23 +576,32 @@ impl Shell {
                 Some(mv_deck::link::LinkState::Live) => "LIVE",
             };
             match &self.live.source {
-                crate::live::SourceSpec::Simulator => {
-                    (format!("SIMULATED STREAM · {state}"), String::new(), true)
-                }
+                crate::live::SourceSpec::Simulator => (
+                    format!("SIMULATED STREAM · {state}"),
+                    String::new(),
+                    true,
+                    format!("SIMULATED · {state}"),
+                ),
                 crate::live::SourceSpec::Serial { path, .. } => {
                     let short = path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned();
-                    (format!("HARDWARE · {state} · "), short, false)
+                    (
+                        format!("HARDWARE · {state} · "),
+                        short,
+                        false,
+                        format!("HARDWARE · {state}"),
+                    )
                 }
             }
         } else {
-            match &c.source {
+            let (prefix, name, filled) = match &c.source {
                 SourceKind::Demo => ("DEMO DATA".to_owned(), String::new(), true),
                 SourceKind::Simulated(_) => ("SIMULATED · ".to_owned(), c.source.label(), true),
                 SourceKind::Imported(_) => ("IMPORTED · ".to_owned(), c.source.label(), false),
                 SourceKind::Recorded(_) => ("RECORDED · ".to_owned(), c.source.label(), false),
-            }
+            };
+            let short = prefix.trim_end_matches(" · ").to_owned();
+            (prefix, name, filled, short)
         };
-        // Shorten the file name until the badge fits beside the tabs.
         // Shorten the file name until the badge fits beside the tabs; at
         // worst show only the kind of source, which must always be visible.
         let fits = |l: &str| {
@@ -441,17 +614,18 @@ impl Shell {
             anchor.x - w >= tabs_end
         };
         let full = format!("{prefix}{name}");
-        let label = if name.is_empty() || fits(&full) {
-            full
+        let label = if fits(&full) {
+            full.clone()
         } else {
             (2..name.chars().count())
                 .rev()
                 .map(|keep| format!("{prefix}{}", truncate(&name, keep)))
                 .find(|l| fits(l))
-                .unwrap_or_else(|| prefix.trim_end_matches(" · ").to_owned())
+                .unwrap_or(short)
         };
         let r = chip(ui, anchor, Align2::RIGHT_CENTER, &label, AMBER, filled);
-        widgets::announce(ui, r, "source-badge", &label);
+        // Screen readers get the whole badge even when the chip is shortened.
+        widgets::announce(ui, r, "source-badge", &full);
         actions
     }
 
@@ -764,7 +938,7 @@ fn truncate(s: &str, n: usize) -> String {
     }
 }
 
-fn truncate_left(s: &str, n: usize) -> String {
+pub(crate) fn truncate_left(s: &str, n: usize) -> String {
     let count = s.chars().count();
     if count <= n {
         s.to_owned()

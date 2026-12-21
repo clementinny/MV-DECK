@@ -42,6 +42,7 @@ pub enum Icon {
     Pause,
     Forward,
     NextMiss,
+    Gear,
 }
 
 fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
@@ -79,6 +80,14 @@ fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
         Icon::NextMiss => {
             p.add(tri(c.x - 2.0, 1.0, 14.0));
             p.rect_filled(bar(c.x + 7.0, 14.0), 1, color);
+        }
+        Icon::Gear => {
+            for k in 0..8 {
+                let a = k as f32 * std::f32::consts::FRAC_PI_4;
+                let d = vec2(a.cos(), a.sin());
+                p.line_segment([c + d * 6.0, c + d * 10.0], Stroke::new(3.2, color));
+            }
+            p.circle_stroke(c, 6.5, Stroke::new(3.0, color));
         }
     }
 }

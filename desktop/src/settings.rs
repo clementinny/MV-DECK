@@ -1,0 +1,234 @@
+//! Settings kept between runs, in a small `key = value` text file.
+//!
+//! The file lives in the user's configuration folder:
+//! `$XDG_CONFIG_HOME/mv-deck/settings.conf` (or `~/.config/...`) on Linux,
+//! `%APPDATA%\mv-deck\settings.conf` on Windows. Unknown keys and bad values
+//! are skipped with a note, so a newer or hand-edited file never stops the
+//! application from starting.
+use mv_deck::record::Correction;
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+
+use crate::live::BAUDS;
+use crate::model::View;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    /// Baud rate for the next serial connection.
+    pub baud: u32,
+    /// Corrections applied to live samples.
+    pub correction: Correction,
+    /// Folder for raw session logs and saved captures. `None` uses the
+    /// default under the user's data folder.
+    pub captures_dir: Option<PathBuf>,
+    /// View shown at start when no option names one.
+    pub start_view: View,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            baud: BAUDS[0],
+            correction: Correction::default(),
+            captures_dir: None,
+            start_view: View::Dashboard,
+        }
+    }
+}
+
+/// The settings file in the user's configuration folder, if one can be named.
+pub fn default_path() -> Option<PathBuf> {
+    config_root().map(|d| d.join("mv-deck").join("settings.conf"))
+}
+
+fn config_root() -> Option<PathBuf> {
+    let env = |k: &str| {
+        std::env::var_os(k)
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+    };
+    if cfg!(windows) {
+        env("APPDATA")
+    } else if cfg!(target_os = "macos") {
+        env("HOME").map(|h| h.join("Library").join("Application Support"))
+    } else {
+        env("XDG_CONFIG_HOME").or_else(|| env("HOME").map(|h| h.join(".config")))
+    }
+}
+
+fn view_key(v: View) -> &'static str {
+    match v {
+        View::Dashboard => "dashboard",
+        View::Replay => "replay",
+        View::Compare => "compare",
+        View::Live => "live",
+        View::Sources => "sources",
+        View::Settings => "settings",
+    }
+}
+
+impl Settings {
+    /// Parse settings text. Returns the settings and one note per line that
+    /// was skipped.
+    pub fn parse(text: &str) -> (Self, Vec<String>) {
+        let mut s = Self::default();
+        let mut notes = Vec::new();
+        for (n, raw) in text.lines().enumerate() {
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                notes.push(format!("line {}: expected key = value", n + 1));
+                continue;
+            };
+            let (key, value) = (key.trim(), value.trim());
+            let ok = match key {
+                "baud" => value
+                    .parse()
+                    .ok()
+                    .filter(|b| BAUDS.contains(b))
+                    .map(|b| s.baud = b)
+                    .is_some(),
+                "supply_gain" => value
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|g| {
+                        (mv_deck::record::GAIN_RANGE.0..=mv_deck::record::GAIN_RANGE.1).contains(g)
+                    })
+                    .map(|g| s.correction.supply_gain = Some(g))
+                    .is_some(),
+                "shunt_milliohm" => value
+                    .parse::<f64>()
+                    .ok()
+                    .and_then(|r| Correction::check_shunt(r).ok())
+                    .map(|r| s.correction.shunt_milliohm = Some(r))
+                    .is_some(),
+                "captures_dir" => {
+                    (!value.is_empty()).then(|| s.captures_dir = Some(PathBuf::from(value)));
+                    true
+                }
+                "start_view" => View::ALL_WITH_SETTINGS
+                    .iter()
+                    .find(|v| view_key(**v) == value)
+                    .map(|v| s.start_view = *v)
+                    .is_some(),
+                _ => {
+                    notes.push(format!("line {}: unknown setting {key:?}", n + 1));
+                    continue;
+                }
+            };
+            if !ok {
+                notes.push(format!("line {}: bad value for {key}", n + 1));
+            }
+        }
+        (s, notes)
+    }
+
+    pub fn to_text(&self) -> String {
+        let mut t = String::from("# MV-DECK ZERO settings. Edited by the Settings view.\n");
+        let _ = writeln!(t, "baud = {}", self.baud);
+        let _ = writeln!(t, "start_view = {}", view_key(self.start_view));
+        if let Some(g) = self.correction.supply_gain {
+            let _ = writeln!(t, "supply_gain = {g}");
+        }
+        if let Some(r) = self.correction.shunt_milliohm {
+            let _ = writeln!(t, "shunt_milliohm = {r}");
+        }
+        if let Some(d) = &self.captures_dir {
+            let _ = writeln!(t, "captures_dir = {}", d.display());
+        }
+        t
+    }
+
+    /// Read settings from `path`. A missing file gives the defaults with no
+    /// notes.
+    pub fn load(path: &Path) -> (Self, Vec<String>) {
+        match std::fs::read_to_string(path) {
+            Ok(text) => Self::parse(&text),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Self::default(), Vec::new()),
+            Err(e) => (
+                Self::default(),
+                vec![format!("could not read settings: {e}")],
+            ),
+        }
+    }
+
+    /// Write atomically: a temporary file next to `path`, then a rename.
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("conf.tmp");
+        std::fs::write(&tmp, self.to_text())?;
+        std::fs::rename(&tmp, path)
+    }
+}
+
+/// Linux autostart entry for this user: full screen at login.
+pub fn autostart_path() -> Option<PathBuf> {
+    if cfg!(target_os = "linux") {
+        config_root().map(|d| d.join("autostart").join("mv-deck.desktop"))
+    } else {
+        None
+    }
+}
+
+pub const AUTOSTART_ENTRY: &str = include_str!("../packaging/mv-deck-autostart.desktop");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trips_every_field() {
+        let s = Settings {
+            baud: 921_600,
+            correction: Correction {
+                supply_gain: Some(1.0125),
+                shunt_milliohm: Some(20.0),
+            },
+            captures_dir: Some(PathBuf::from("/media/card/captures")),
+            start_view: View::Live,
+        };
+        let (back, notes) = Settings::parse(&s.to_text());
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(back, s);
+        assert_eq!(
+            Settings::parse(&Settings::default().to_text()).0,
+            Settings::default()
+        );
+    }
+
+    #[test]
+    fn bad_lines_are_skipped_with_notes() {
+        let (s, notes) = Settings::parse(
+            "baud = 9600\nsupply_gain = 1.5\nshunt_milliohm = -3\nstart_view = nowhere\nfuture = 1\nnonsense\n\n# fine\nbaud=921600\n",
+        );
+        assert_eq!(s.baud, 921_600);
+        assert_eq!(s.correction, Correction::default());
+        assert_eq!(s.start_view, View::Dashboard);
+        assert_eq!(notes.len(), 6, "{notes:?}");
+        assert!(notes[4].contains("unknown setting \"future\""));
+    }
+
+    #[test]
+    fn save_is_atomic_and_load_tolerates_a_missing_file() {
+        let dir = std::env::temp_dir().join(format!("mv-deck-settings-{}", std::process::id()));
+        let path = dir.join("nested").join("settings.conf");
+        assert_eq!(Settings::load(&path), (Settings::default(), Vec::new()));
+        let s = Settings {
+            baud: 921_600,
+            ..Settings::default()
+        };
+        s.save(&path).unwrap();
+        assert!(!path.with_extension("conf.tmp").exists());
+        assert_eq!(Settings::load(&path).0, s);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn autostart_entry_starts_full_screen() {
+        assert!(AUTOSTART_ENTRY.contains("Exec=mv-deck --fullscreen"));
+    }
+}
