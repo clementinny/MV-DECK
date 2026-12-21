@@ -30,6 +30,7 @@ Opens the bundled synthetic demo, or the given capture.
                  (default: the start view chosen in Settings, normally home)
   --simulate     start the simulated controller stream and open Live
   --compare FILE open Compare with this capture as B
+  --play DIR     play a recorded session folder back in every application
   --serial PORT  stream from a controller, e.g. /dev/ttyACM0, /dev/ttyS6@921600 or COM5;
                  give it again to open more links at once";
 
@@ -42,6 +43,7 @@ struct Args {
     /// Serial sources: the first is the main link, the rest are added.
     serial: Vec<live::SourceSpec>,
     compare: Option<PathBuf>,
+    play: Option<PathBuf>,
 }
 
 fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, String> {
@@ -53,6 +55,7 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
         simulate: false,
         serial: Vec::new(),
         compare: None,
+        play: None,
     };
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
@@ -66,6 +69,12 @@ fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Args, Str
                 let v = it.next().ok_or("--serial needs a port")?;
                 out.serial
                     .push(live::SourceSpec::parse_serial(&v.to_string_lossy())?);
+                out.view = Some(model::View::Live);
+            }
+            Some("--play") => {
+                out.play = Some(PathBuf::from(
+                    it.next().ok_or("--play needs a session folder")?,
+                ));
                 out.view = Some(model::View::Live);
             }
             Some("--simulate") => {
@@ -125,13 +134,14 @@ fn main() -> ExitCode {
         viewport,
         ..Default::default()
     };
-    let (path, fullscreen, view, simulate, serial, compare) = (
+    let (path, fullscreen, view, simulate, serial, compare, play) = (
         args.path,
         args.fullscreen,
         args.view,
         args.simulate,
         args.serial,
         args.compare,
+        args.play,
     );
     let result = eframe::run_native(
         PRODUCT,
@@ -146,7 +156,10 @@ fn main() -> ExitCode {
                 shell.load(file);
             }
             let mut serial = serial.into_iter();
-            if let Some(source) = serial.next() {
+            if let Some(dir) = play {
+                shell.play_session(dir);
+                shell.app.apply(model::Action::Show(view));
+            } else if let Some(source) = serial.next() {
                 shell.start_source(&cc.egui_ctx, source);
                 for more in serial {
                     shell.add_source(&cc.egui_ctx, more);

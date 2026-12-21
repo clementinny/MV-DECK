@@ -438,6 +438,8 @@ pub enum Action {
     Live(LiveCommand),
     /// Pick a second capture for Compare.
     OpenCompare,
+    /// Pick a recorded session to play back in every application.
+    OpenSession,
     /// Exchange the main and the compared capture.
     SwapCompare,
     /// Write a shareable SVG of the main capture.
@@ -611,6 +613,8 @@ pub enum LoadTarget {
     Main,
     /// The second capture in Compare.
     Compare,
+    /// A session log to play back through every application.
+    Session,
 }
 
 pub struct App {
@@ -830,6 +834,10 @@ impl App {
             }
             Action::OpenCompare => {
                 self.browser_target = LoadTarget::Compare;
+                self.browser_open = true;
+            }
+            Action::OpenSession => {
+                self.browser_target = LoadTarget::Session;
                 self.browser_open = true;
             }
             Action::SwapCompare => {

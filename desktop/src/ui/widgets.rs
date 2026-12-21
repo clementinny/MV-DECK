@@ -370,6 +370,37 @@ pub fn missing(ui: &mut Ui, rect: Rect, title: &str, text: &str) -> Vec<crate::m
     out
 }
 
+/// A read-only list of what a recorded controller reported, in place of
+/// controls: a recording takes no commands.
+pub fn recorded_panel(ui: &mut Ui, rect: Rect, title: &str, items: &[(&str, String)]) {
+    let a = card(ui, rect);
+    eyebrow(ui, a.left_top(), title, MUTED);
+    chip(
+        ui,
+        a.right_top() + vec2(0.0, -4.0),
+        Align2::RIGHT_TOP,
+        "RECORDED",
+        AMBER,
+        true,
+    );
+    let mut y = a.top() + 30.0;
+    for (k, v) in items {
+        ui.painter()
+            .text(pos2(a.left(), y), Align2::LEFT_TOP, *k, body(13.5), MUTED);
+        ui.painter()
+            .text(pos2(a.right(), y), Align2::RIGHT_TOP, v, strong(13.5), TEXT);
+        y += 24.0;
+    }
+    paragraph(
+        ui,
+        pos2(a.left(), a.bottom() - 52.0),
+        a.width(),
+        "Recorded session: the values as the controller reported them at the time. Nothing can be sent to a recording.",
+        13.0,
+        AMBER,
+    );
+}
+
 /// Format millivolts as volts with three decimals.
 pub fn volts(mv: u16) -> String {
     format!("{}.{:03} V", mv / 1000, mv % 1000)

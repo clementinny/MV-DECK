@@ -108,7 +108,7 @@ pub fn show(
     eyebrow(ui, a.left_top(), "CAPTURE SOURCES", MUTED);
     let active_demo = app.capture.source == SourceKind::Demo;
     type Row<'a> = (&'a str, &'a str, bool, Option<(&'a str, Action)>);
-    let rows: [Row; 3] = [
+    let rows: [Row; 4] = [
         (
             "Bundled demo",
             "Synthetic, 31 records. Always labelled DEMO.",
@@ -126,6 +126,12 @@ pub fn show(
             "Synthetic controller over the real wire format.",
             true,
             Some(("Start", Action::Live(LiveCommand::UseSimulator))),
+        ),
+        (
+            "Recorded session",
+            "A saved session played back in every app. Read-only.",
+            true,
+            Some(("Play…", Action::OpenSession)),
         ),
     ];
     let mut y = a.top() + 26.0;
@@ -177,7 +183,7 @@ pub fn show(
                 false,
             );
         }
-        y += 58.0;
+        y += 52.0;
     }
 
     // Serial ports: a real controller on USB CDC or the R76S UART.

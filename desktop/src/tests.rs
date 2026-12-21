@@ -1162,3 +1162,92 @@ fn two_links_at_once_and_apps_use_the_link_that_has_the_subsystem() {
     let _ = feeder.kill();
     let _ = feeder.wait();
 }
+
+/// A simulated session is logged in both directions, then played back in
+/// the DC supply application as RECORDED, read-only.
+#[test]
+fn sessions_log_what_was_sent_and_play_back_read_only() {
+    use mv_deck::protocol::field::dc;
+    use mv_deck::protocol::subsystem::DC_SUPPLY;
+    use mv_deck::protocol::{command, Deframer, Message};
+    let root = std::env::temp_dir().join(format!("mv-deck-play-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    h.get_by_label("Start simulator").click();
+    h.run_steps(1);
+    // The session folder goes under our temporary root.
+    h.state_mut().live.stop();
+    h.state_mut().live.log_root = Some(root.clone());
+    let ctx = h.ctx.clone();
+    h.state_mut()
+        .start_source(&ctx, crate::live::SourceSpec::Simulator);
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    wait_for(&mut h, 3_000, |s| s.live.devices.requests.accepted >= 2);
+    h.run_steps(2);
+    for _ in 0..3 {
+        h.get_by_label("+1 V").click();
+        h.run_steps(1);
+    }
+    h.run_steps(1);
+    h.get_all_by_label("Apply")
+        .find(|n| !n.accesskit_node().is_disabled())
+        .unwrap()
+        .click();
+    h.run_steps(2);
+    wait_for(&mut h, 2_000, |s| {
+        s.live.devices.value(DC_SUPPLY, dc::VOLTAGE_SET) == Some(3_000_000)
+    });
+    // A little more data after the change, then stop.
+    let until = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    while std::time::Instant::now() < until {
+        h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let dir = h.state().live.log_status().unwrap().0;
+    h.state_mut().live.stop();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    // What the host sent is on disk and decodes to the SET.
+    let sent = mv_deck::rawlog::read_named(&dir, mv_deck::rawlog::TX).unwrap();
+    let mut d = Deframer::default();
+    let mut sets = Vec::new();
+    for (_, bytes) in &sent {
+        d.push(bytes, |r| {
+            if let Ok(f) = r {
+                if let Message::Request {
+                    command: c, args, ..
+                } = f.message
+                {
+                    if c == command::SET {
+                        sets.push(args);
+                    }
+                }
+            }
+        });
+    }
+    let mut want = vec![DC_SUPPLY, dc::VOLTAGE_SET];
+    want.extend(3_000_000i32.to_le_bytes());
+    assert!(sets.contains(&want), "{sets:?}");
+    // Played back: the same application, labelled, with no controls.
+    h.state_mut().play_session(dir.clone());
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    wait_for(&mut h, 4_000, |s| {
+        s.live.devices.value(DC_SUPPLY, dc::VOLTAGE_SET) == Some(3_000_000)
+    });
+    h.run_steps(2);
+    h.get_by_label_contains("RECORDED");
+    assert!(h.query_by_label("Apply").is_none());
+    assert!(h.query_by_label("Switch output on…").is_none());
+    assert!(
+        h.state().live.log_status().is_none(),
+        "playback writes no log"
+    );
+    assert_eq!(
+        h.state().live.devices.requests.sent,
+        0,
+        "a recording is never asked"
+    );
+    h.state_mut().live.stop();
+    let _ = std::fs::remove_dir_all(&root);
+}

@@ -251,6 +251,58 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         60_000_000,
     );
 
+    if live.source.is_recording() {
+        let opt = |f: u8, fmt: fn(i32) -> String| {
+            d.value(SUB, f).map_or_else(|| "not reported".into(), fmt)
+        };
+        let raw = |f: u8| {
+            d.value(SUB, f)
+                .map_or_else(|| "not reported".into(), |v| v.to_string())
+        };
+        widgets::recorded_panel(
+            ui,
+            right,
+            "SETTINGS AS RECORDED",
+            &[
+                ("Voltage setpoint", opt(dc::VOLTAGE_SET, volts)),
+                ("Current limit", opt(dc::CURRENT_SET, amps)),
+                ("Output", raw(dc::OUTPUT)),
+                ("Mode", raw(dc::MODE)),
+                (
+                    "Protection",
+                    d.value(SUB, dc::PROTECTION).map_or_else(
+                        || "not reported".into(),
+                        |b| {
+                            let n = protection_names(b);
+                            if n.is_empty() {
+                                "none".into()
+                            } else {
+                                n.join(", ")
+                            }
+                        },
+                    ),
+                ),
+                (
+                    "Voltage range",
+                    format!(
+                        "{} to {}",
+                        opt(dc::VOLTAGE_MIN, volts),
+                        opt(dc::VOLTAGE_MAX, volts)
+                    ),
+                ),
+                (
+                    "Current range",
+                    format!(
+                        "{} to {}",
+                        opt(dc::CURRENT_MIN, amps),
+                        opt(dc::CURRENT_MAX, amps)
+                    ),
+                ),
+            ],
+        );
+        return out;
+    }
+
     // Setpoints.
     let r3 = Rect::from_min_size(right.min, vec2(right.width(), 292.0));
     let c = widgets::card(ui, r3);

@@ -6,6 +6,10 @@
 //! `host_us,offset,length`, the host monotonic receive time and where the
 //! chunk sits in the `.bin` file. Segments rotate at a fixed size and the
 //! oldest are deleted beyond a fixed count, so disk use is bounded.
+//!
+//! What the host sent goes beside it as `tx-NNNN.bin` and `tx-NNNN.idx`,
+//! in the same format, so a session keeps both directions. The received
+//! log alone is what Replay and recorded playback read.
 use crate::link::{LinkStats, Session};
 use crate::protocol::Deframer;
 use crate::record::Recorder;
@@ -29,15 +33,25 @@ impl Default for Limits {
     }
 }
 
+/// Received bytes.
+pub const RX: &str = "link";
+/// Bytes the host sent.
+pub const TX: &str = "tx";
+
 pub fn segment_paths(dir: &Path, n: u32) -> (PathBuf, PathBuf) {
+    named_paths(dir, RX, n)
+}
+
+pub fn named_paths(dir: &Path, prefix: &str, n: u32) -> (PathBuf, PathBuf) {
     (
-        dir.join(format!("link-{n:04}.bin")),
-        dir.join(format!("link-{n:04}.idx")),
+        dir.join(format!("{prefix}-{n:04}.bin")),
+        dir.join(format!("{prefix}-{n:04}.idx")),
     )
 }
 
 pub struct RawLog {
     dir: PathBuf,
+    prefix: &'static str,
     limits: Limits,
     segment: u32,
     bin: BufWriter<File>,
@@ -56,9 +70,21 @@ impl RawLog {
         let dir = dir.into();
         fs::create_dir_all(&dir)?;
         fs::write(dir.join("session.txt"), about)?;
-        let (bin, idx) = Self::open(&dir, 0)?;
+        Self::create_named(dir, RX, limits)
+    }
+
+    /// Another log in an existing session folder, such as [`TX`].
+    pub fn create_named(
+        dir: impl Into<PathBuf>,
+        prefix: &'static str,
+        limits: Limits,
+    ) -> io::Result<Self> {
+        let dir = dir.into();
+        fs::create_dir_all(&dir)?;
+        let (bin, idx) = Self::open(&dir, prefix, 0)?;
         Ok(Self {
             dir,
+            prefix,
             limits: Limits {
                 segment_bytes: limits.segment_bytes.max(1),
                 max_segments: limits.max_segments.max(1),
@@ -72,8 +98,8 @@ impl RawLog {
         })
     }
 
-    fn open(dir: &Path, n: u32) -> io::Result<(BufWriter<File>, BufWriter<File>)> {
-        let (b, i) = segment_paths(dir, n);
+    fn open(dir: &Path, prefix: &str, n: u32) -> io::Result<(BufWriter<File>, BufWriter<File>)> {
+        let (b, i) = named_paths(dir, prefix, n);
         Ok((
             BufWriter::new(File::create(b)?),
             BufWriter::new(File::create(i)?),
@@ -106,13 +132,13 @@ impl RawLog {
     fn rotate(&mut self) -> io::Result<()> {
         self.flush()?;
         self.segment += 1;
-        let (bin, idx) = Self::open(&self.dir, self.segment)?;
+        let (bin, idx) = Self::open(&self.dir, self.prefix, self.segment)?;
         self.bin = bin;
         self.idx = idx;
         self.in_segment = 0;
         if self.segment >= self.limits.max_segments {
             let old = self.segment - self.limits.max_segments;
-            let (b, i) = segment_paths(&self.dir, old);
+            let (b, i) = named_paths(&self.dir, self.prefix, old);
             if b.exists() {
                 fs::remove_file(b)?;
                 let _ = fs::remove_file(i);
@@ -137,11 +163,17 @@ impl Drop for RawLog {
 /// Read every chunk still on disk, oldest first. Lines that do not parse,
 /// or point past the end of a segment, are reported as errors.
 pub fn read_session(dir: &Path) -> io::Result<Vec<(u64, Vec<u8>)>> {
+    read_named(dir, RX)
+}
+
+/// Read every chunk of one log in a session folder, oldest first.
+pub fn read_named(dir: &Path, prefix: &str) -> io::Result<Vec<(u64, Vec<u8>)>> {
+    let lead = format!("{prefix}-");
     let mut segments: Vec<u32> = fs::read_dir(dir)?
         .flatten()
         .filter_map(|e| {
             let name = e.file_name().into_string().ok()?;
-            name.strip_prefix("link-")?
+            name.strip_prefix(lead.as_str())?
                 .strip_suffix(".idx")?
                 .parse()
                 .ok()
@@ -150,7 +182,7 @@ pub fn read_session(dir: &Path) -> io::Result<Vec<(u64, Vec<u8>)>> {
     segments.sort_unstable();
     let mut out = Vec::new();
     for n in segments {
-        let (b, i) = segment_paths(dir, n);
+        let (b, i) = named_paths(dir, prefix, n);
         let mut data = Vec::new();
         File::open(&b)?.read_to_end(&mut data)?;
         for (k, line) in BufReader::new(File::open(&i)?).lines().enumerate() {

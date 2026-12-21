@@ -65,6 +65,47 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     let left = Rect::from_min_max(area.min, pos2(area.left() + 560.0, area.bottom()));
     let right = Rect::from_min_max(pos2(left.right() + 10.0, area.top()), area.max);
 
+    if live.source.is_recording() {
+        let raw = |f: u8| {
+            d.value(SUB, f)
+                .map_or_else(|| "not reported".into(), |v| v.to_string())
+        };
+        widgets::recorded_panel(
+            ui,
+            left,
+            "SETTINGS AS RECORDED",
+            &[
+                ("Output", raw(g::OUTPUT)),
+                (
+                    "Frequency",
+                    d.value(SUB, g::FREQUENCY)
+                        .map_or_else(|| "not reported".into(), freq),
+                ),
+                (
+                    "Waveform",
+                    d.value(SUB, g::WAVEFORM).map_or_else(
+                        || "not reported".into(),
+                        |w| {
+                            WAVES
+                                .iter()
+                                .find(|x| x.0 == w)
+                                .map_or_else(|| w.to_string(), |x| x.1.to_owned())
+                        },
+                    ),
+                ),
+            ],
+        );
+        preview(
+            ui,
+            right,
+            live,
+            d.value(SUB, g::WAVEFORM),
+            d.value(SUB, g::OUTPUT) == Some(1),
+            d.value(SUB, g::FREQUENCY),
+        );
+        return out;
+    }
+
     // Settings.
     let a = widgets::card(ui, left);
     eyebrow(ui, a.left_top(), "SETTINGS", MUTED);
@@ -297,7 +338,19 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         );
     }
 
-    // Preview.
+    preview(ui, right, live, current, on, reported);
+    out
+}
+
+/// The calculated shape of the reported settings. Not a measurement.
+fn preview(
+    ui: &mut Ui,
+    right: Rect,
+    live: &Live,
+    current: Option<i32>,
+    on: bool,
+    reported: Option<i32>,
+) {
     let b = widgets::card(ui, right);
     eyebrow(ui, b.left_top(), "SHAPE · CALCULATED, NOT MEASURED", MUTED);
     let plot = Rect::from_min_max(b.min + vec2(0.0, 30.0), pos2(b.right(), b.top() + 250.0));
@@ -363,7 +416,6 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         12.0,
         FAINT,
     );
-    out
 }
 
 #[cfg(test)]

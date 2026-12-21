@@ -43,6 +43,8 @@ pub struct Shell {
     pub live: Live,
     /// Serial ports found at the last refresh.
     pub ports: Vec<String>,
+    /// Wakes the frame loop from worker threads.
+    wake_ctx: egui::Context,
     /// Settings, their file and the Settings view's drafts.
     pub prefs: settings::SettingsState,
     /// Links opened beside the main one, for example the panel's CDC
@@ -77,6 +79,7 @@ impl Shell {
             notice_since: None,
             live: Live::default(),
             ports: crate::live::list_ports(),
+            wake_ctx: ctx.clone(),
             prefs: settings::SettingsState::default(),
             extra: Vec::new(),
             drafts: apps::Drafts::default(),
@@ -91,6 +94,21 @@ impl Shell {
     }
 
     pub fn load(&mut self, path: PathBuf) {
+        if self.app.browser_target == crate::model::LoadTarget::Session {
+            self.app.browser_target = crate::model::LoadTarget::Main;
+            self.app.browser_open = false;
+            self.browser = None;
+            match path.parent() {
+                Some(dir) if crate::model::is_session_log(&path) => {
+                    let dir = dir.to_path_buf();
+                    self.play_session(dir);
+                }
+                _ => self
+                    .app
+                    .notify("Choose a link-NNNN.bin file inside a session folder"),
+            }
+            return;
+        }
         let kind = crate::model::kind_for(&path);
         self.load_as(path, kind);
     }
@@ -341,6 +359,15 @@ impl Shell {
             }
             other => self.live.command(other),
         }
+    }
+
+    /// Play a session folder back as the main link, in every application.
+    pub fn play_session(&mut self, dir: PathBuf) {
+        self.live.stop();
+        self.live.source = crate::live::SourceSpec::Recording(dir);
+        let wake = self.wake_ctx.clone();
+        self.live.start(move || wake.request_repaint());
+        self.app.apply(Action::Show(View::Live));
     }
 
     /// Every link, the main one first.
@@ -804,7 +831,7 @@ impl Shell {
         };
         let running = self.live.running();
         let sim = !self.live.source.is_hardware();
-        let origin = if sim { "SIMULATED" } else { "HARDWARE" };
+        let origin = self.live.source.origin_tag();
         let d = &self.live.devices;
         let fresh = |ch: u8, unit: Unit| {
             d.sensor(ch, unit)
@@ -859,7 +886,7 @@ impl Shell {
                     let link = self.link_for(cap);
                     let d = &link.devices;
                     let sim = !link.source.is_hardware();
-                    let origin = if sim { "SIMULATED" } else { "HARDWARE" };
+                    let origin = link.source.origin_tag();
                     if !self.links().any(Live::running) {
                         return st("NO CONTROLLER", FAINT, None);
                     }
@@ -953,6 +980,18 @@ impl Shell {
                     short,
                     false,
                     format!("HARDWARE · {state}"),
+                )
+            }
+            crate::live::SourceSpec::Recording(dir) => {
+                let name = dir
+                    .file_name()
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                let state = if state == "STALE" { "ENDED" } else { state };
+                (
+                    format!("RECORDED · {state} · "),
+                    name,
+                    true,
+                    format!("RECORDED · {state}"),
                 )
             }
         }
@@ -1118,7 +1157,12 @@ impl Shell {
             let dlg = Rect::from_center_size(full.center(), size);
             let inner = widgets::card(ui, dlg);
             let Some(b) = self.browser.as_mut() else { return };
-            widgets::eyebrow(ui, inner.left_top(), "OPEN CAPTURE", MUTED);
+            let heading = match self.app.browser_target {
+                crate::model::LoadTarget::Main => "OPEN CAPTURE",
+                crate::model::LoadTarget::Compare => "OPEN CAPTURE B FOR COMPARE",
+                crate::model::LoadTarget::Session => "PLAY A SESSION · CHOOSE ITS link-0000.bin",
+            };
+            widgets::eyebrow(ui, inner.left_top(), heading, MUTED);
             ui.painter().text(
                 inner.left_top() + vec2(0.0, 20.0),
                 Align2::LEFT_TOP,
