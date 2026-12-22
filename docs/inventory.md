@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 40 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 43 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 43 | Agreed, not built. |
+| PLANNED | 41 | Agreed, not built. |
 | OPTIONAL | 7 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -92,9 +92,10 @@ The one list of what the project does and will do. [Architecture, milestones and
 | IO-RS232 | RS232 port | PLANNED | M15 | HW-22 |  |  | TX and RX only, no flow control |
 | IO-RS485 | RS485 port with direction control | PLANNED | M15 | HW-22 |  |  |  |
 | IO-CAN | CAN bus, listen-only first | PLANNED | M15 | HW-22 |  |  |  |
-| IO-TERM | Serial terminal with logging and replay | PLANNED | M15 |  |  |  | Also for USB serial adapters |
-| IO-DECODE | Decoders: Modbus RTU and NMEA, each checked against recorded traffic | PLANNED | M15 |  |  |  |  |
-| IO-AUTOBAUD | Baud rate and CAN bit rate found by listening | PLANNED | M15 |  |  |  | Idea |
+| IO-TERM | Serial terminal: text and hexadecimal, sending, CSV record | IMPLEMENTED | M15 |  |  | [terminal.rs](../rust/terminal.rs), [terminal.rs](../desktop/src/terminal.rs), [terminal.rs](../desktop/src/ui/terminal.rs) | For ports of the computer itself, such as USB serial adapters; tested through a pseudo-terminal |
+| IO-DECODE | Decoders: Modbus RTU and NMEA | IMPLEMENTED | M15 |  |  | [modbus.rs](../rust/modbus.rs), [nmea.rs](../rust/nmea.rs) | Checked against published example frames and sentences, not yet against a real device |
+| IO-AUTOBAUD | Baud rate found by listening | IMPLEMENTED | M15 |  |  | [terminal.rs](../desktop/src/terminal.rs), [terminal.rs](../rust/terminal.rs) | Ten common speeds; tried only on the simulated line |
+| IO-CANRATE | CAN bit rate found by listening | PLANNED | M15 | HW-22 |  |  | Idea |
 
 ## Sensors
 

@@ -8,8 +8,8 @@ The plan for the whole device, with open hardware decisions, is in [architecture
 
 | Feature | Where | Evidence |
 | --- | --- | --- |
-| Desktop app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 110 tests |
-| **Launcher** as the home screen: eleven application entries, each with an honest status (SIMULATED, DEMO, NO CONTROLLER, SYNTHETIC…) and a live value only when one is streaming. Touch, five-way pad (arrows and OK), dial, Esc back, panel FN (F13) home from anywhere | `desktop/src/ui/home.rs`, `desktop/src/model.rs` | Model test for pad and dial; UI test opens apps by touch, pad, digits and FN |
+| Desktop app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 114 tests |
+| **Launcher** as the home screen: twelve application entries, each with an honest status (SIMULATED, DEMO, NO CONTROLLER, SYNTHETIC…) and a live value only when one is streaming. Touch, five-way pad (arrows and OK), dial, Esc back, panel FN (F13) home from anywhere | `desktop/src/ui/home.rs`, `desktop/src/model.rs` | Model test for pad and dial; UI test opens apps by touch, pad, digits and FN |
 | **Hardware abstraction layer**: `Transport` trait with `SimTransport` and `SerialTransport` driven by one worker loop; `Devices` service with reported STATE, sensor series, logs, requests with outcome and 1 s timeout, host-side checks against reported limits; `SpectrumSource` trait | [`rust/hal.rs`](../rust/hal.rs), `desktop/src/live.rs`, [hal.md](hal.md) | 6 HAL tests drive the simulator through deframer, session and `Devices`; the earlier pseudo-terminal tests now run through `SerialTransport` |
 | **Protocol draft 0.8**: STATE message, SET and GET_STATE, DC supply and generator subsystems described by the device, channels 4, 5, 8, 9, error-handling rules | [protocol.md](protocol.md), [`protocol/`](../protocol/) | Golden STATE vector computed independently in Python; checked in the `no_std` crate and the host |
 | **Simulated controller** answering SET and GET_STATE: synthetic DC supply (constant voltage and constant current into a load that switches between 10 Ω and 4 Ω), generator, distance, temperature and humidity, and an over-current trip | [`rust/sim.rs`](../rust/sim.rs) | HAL and UI end-to-end tests |
@@ -31,6 +31,7 @@ The plan for the whole device, with open hardware decisions, is in [architecture
 | **Bluetooth** (M22): adapter, power, search and device list through BlueZ; `mv-deck-doctor` recognises the RTL8822CS, a missing driver, missing BlueZ and a blocked radio | `desktop/src/bluetooth.rs`, `desktop/src/ui/bluetooth.rs`, [`rust/hostcheck.rs`](../rust/hostcheck.rs) | Tests on busctl's own output; tried by hand with `busctl` and `bluetoothctl` against a stand-in BlueZ on a private bus. **No real adapter yet.** |
 | **Safety cut-off and multimeter ranges**: PROTECTION bit 6 latches and cannot be cleared while its cause lasts; each multimeter function reports its range | `protocol/`, [`rust/sim.rs`](../rust/sim.rs), `firmware/drivers/src/outputs.rs` | Driver, simulator and UI tests. **Simulator only.** |
 | **RMS calculation** for the multimeter's AC range: 200 ms by the clock, bias removed | `firmware/drivers/src/ads1115.rs` | Within 1 % at 50 and 60 Hz with the converter's rate 10 % off either way. Host test only |
+| **Serial terminal** (M15): text, hexadecimal, NMEA and Modbus RTU from a serial port of this computer; speed search; sending only on request; CSV record. The launcher list now scrolls, so entries keep their touch size | [`terminal.rs`](../rust/terminal.rs), [`nmea.rs`](../rust/nmea.rs), [`modbus.rs`](../rust/modbus.rs), [`desktop/src/terminal.rs`](../desktop/src/terminal.rs) | Published example sentences and CRCs, random bytes, a pseudo-terminal in both directions, UI test on the simulated line. **No real adapter or device yet**; the speed search was tried only on the simulated line |
 | **Device Manager** (M14): the ESP32 firmware checks 16 I²C modules at boot and on request, one every 50 ms, by reading only; the app shows found, missing, another chip or not fitted, beside the controllers and this computer's devices | [`modules.rs`](../firmware/drivers/src/modules.rs), [`modules.rs`](../desktop/src/ui/modules.rs), [`addresses.csv`](addresses.csv) | Driver tests on a register-level fake, a test that keeps the list equal to the address map, UI test on the simulator. **No real module checked yet.** |
 | **Pad in every application** (M14): the first press enters the controls, arrows move, Enter presses, one Escape leaves | [`desktop/src/ui/mod.rs`](../desktop/src/ui/mod.rs) | UI test that reaches and presses a control without touch |
 | **Output compared with its setting**: the `dc-supply` firmware switches off and latches over-voltage after two high readings | `firmware/drivers/src/outputs.rs` | Host test only |
@@ -92,7 +93,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `python3 -m unittest discover -s tests -v` | 19 passed, including the UF2 converter, the feature inventory and the I²C address map |
 | `cd rust && cargo fmt --check` | clean |
 | `cd rust && cargo clippy --locked --offline --all-targets -- -D warnings` | clean |
-| `cd rust && cargo test --locked --offline` | 95 passed (83 library, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
+| `cd rust && cargo test --locked --offline` | 105 passed (93 library, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
 | `cd sdr && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked` | clean; 2 passed, one against the installed librtlsdr 2.0.1 |
 | `cd protocol && cargo test --locked` and `cargo build --target thumbv6m-none-eabi` | 6 passed; builds without std |
 | `cd firmware/panel-logic && cargo test --locked` | 8 passed |
@@ -105,7 +106,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `target/release/fixture 1000000 \| target/release/replay - > report.svg` and grep | `256 of 1000000 samples shown` found |
 | `cd desktop && cargo fmt --check` | clean |
 | `cd desktop && cargo clippy --locked --all-targets -- -D warnings` | clean |
-| `cd desktop && cargo test --locked` | 110 passed, headless, including the pseudo-terminal, two-link, recorded-playback, Romanian and bench checklist tests |
+| `cd desktop && cargo test --locked` | 114 passed, headless, including the pseudo-terminal, two-link, recorded-playback, Romanian and bench checklist tests |
 | `cd desktop && cargo build --release --locked` | built, 9.1 MB |
 | `cargo build --release --locked --target aarch64-unknown-linux-gnu` with `aarch64-linux-gnu-gcc` | built, 7.9 MB, still needs only libc, libm, libgcc_s: librtlsdr is opened at run time. Not run on the target. |
 | `cargo check --release --locked --target x86_64-pc-windows-msvc` | type-checks. Vasi ran an M1 build on Windows and it opened correctly. |

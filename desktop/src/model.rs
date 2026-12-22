@@ -333,6 +333,8 @@ pub enum View {
     Modules,
     /// Guided bench checklist, B1 to B14.
     Bench,
+    /// Serial terminal with NMEA and Modbus decoders.
+    Terminal,
     Sources,
     Settings,
 }
@@ -340,7 +342,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 17] = [
+    pub const EVERY: [Self; 18] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -356,6 +358,7 @@ impl View {
         Self::Bluetooth,
         Self::Modules,
         Self::Bench,
+        Self::Terminal,
         Self::Sources,
         Self::Settings,
     ];
@@ -377,6 +380,7 @@ impl View {
             Self::Bluetooth => "Bluetooth",
             Self::Modules => tr("Modules"),
             Self::Bench => tr("Bench tests"),
+            Self::Terminal => tr("Terminal"),
             Self::Sources => tr("Sources"),
             Self::Settings => tr("Settings"),
         }
@@ -400,6 +404,7 @@ impl View {
             Self::Bluetooth => "bluetooth",
             Self::Modules => "modules",
             Self::Bench => "bench",
+            Self::Terminal => "terminal",
             Self::Sources => "sources",
             Self::Settings => "settings",
         }
@@ -419,7 +424,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 11] = [
+pub const TILES: [View; 12] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -429,6 +434,7 @@ pub const TILES: [View; 11] = [
     View::Rf,
     View::Spectrum,
     View::Sensors,
+    View::Terminal,
     View::Diagnostics,
     View::Sources,
 ];
@@ -489,6 +495,25 @@ pub enum Action {
     Meter(MeterCommand),
     Rf(RfCommand),
     Bluetooth(BluetoothCommand),
+    Terminal(TerminalCommand),
+}
+
+/// Requests from the serial terminal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TerminalCommand {
+    /// Next or previous port; the simulated line is the first.
+    Port(i32),
+    Speed(i32),
+    /// Look for the speed by listening, or end the search.
+    Find,
+    Parity(u8),
+    Format(mv_deck::terminal::Format),
+    /// Open or close the port.
+    Toggle,
+    Clear,
+    Ending,
+    Send,
+    Export,
 }
 
 /// Requests to this computer's Bluetooth service.
@@ -579,6 +604,7 @@ pub enum Effect {
     Meter(MeterCommand),
     Rf(RfCommand),
     Bluetooth(BluetoothCommand),
+    Terminal(TerminalCommand),
 }
 
 /// Requests from the DC supply, generator, spectrum and diagnostics views.
@@ -851,6 +877,7 @@ impl App {
             Action::Meter(c) => return Effect::Meter(c),
             Action::Rf(c) => return Effect::Rf(c),
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
+            Action::Terminal(c) => return Effect::Terminal(c),
             // The pad and the dial move through the checklist.
             Action::Faster | Action::StepBack if self.view == View::Bench => {
                 return Effect::Bench(BenchCommand::Move(-1));

@@ -21,6 +21,7 @@ pub mod sources;
 pub mod spectrum;
 mod stage;
 pub mod supply;
+pub mod terminal;
 pub mod trend;
 pub mod widgets;
 
@@ -67,6 +68,7 @@ pub struct Shell {
     pub meter: meter::MeterState,
     pub rf: crate::rfbench::RfState,
     pub bluetooth: crate::bluetooth::Bluetooth,
+    pub terminal: crate::terminal::TerminalState,
     frame_ms: f32,
     /// The view on screen and when it appeared, for the entrance animation.
     shown: (View, f64),
@@ -119,6 +121,7 @@ impl Shell {
             meter: meter::MeterState::default(),
             rf: crate::rfbench::RfState::default(),
             bluetooth: crate::bluetooth::Bluetooth::default(),
+            terminal: crate::terminal::TerminalState::default(),
             frame_ms: 0.0,
             shown: (View::Home, 0.0),
             picked: (0, 0.0),
@@ -178,6 +181,7 @@ impl Shell {
             Effect::Bench(c) => self.bench_command(c),
             Effect::Meter(c) => self.meter_command(c),
             Effect::Rf(c) => self.rf_command(c),
+            Effect::Terminal(c) => self.terminal_command(c),
             Effect::Bluetooth(c) => match c {
                 crate::model::BluetoothCommand::Power(on) => self.bluetooth.power(on),
                 crate::model::BluetoothCommand::Search => self.bluetooth.search(),
@@ -625,6 +629,17 @@ impl Shell {
         };
         self.meter.update(link);
         self.rf_frame(&ctx);
+        if let Some(note) = self.terminal.poll() {
+            self.app.notify(note);
+        }
+        if self.terminal.running() || self.terminal.searching().is_some() {
+            let ms = if self.app.view == View::Terminal {
+                50
+            } else {
+                250
+            };
+            ctx.request_repaint_after(std::time::Duration::from_millis(ms));
+        }
         if self.app.view == View::Bluetooth {
             self.bluetooth.poll();
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
@@ -727,6 +742,7 @@ impl Shell {
                 self.link_for(mv_deck::protocol::capability::DC_SUPPLY),
                 &self.drafts,
             ),
+            View::Terminal => terminal::show(ui, content, &mut self.terminal),
             View::Bluetooth => bluetooth::show(ui, content, &self.bluetooth),
             View::Modules => {
                 let links: Vec<&Live> = self.links().collect();
@@ -1019,7 +1035,10 @@ impl Shell {
     /// and the shortest form. `None` where no data is shown.
     fn badge(&self) -> Option<(String, String, bool, String)> {
         let v = self.app.view;
-        if matches!(v, View::Home | View::Sources | View::Settings) {
+        if matches!(
+            v,
+            View::Home | View::Sources | View::Settings | View::Terminal
+        ) {
             return None;
         }
         if v == View::Spectrum {
@@ -1252,6 +1271,15 @@ impl Shell {
                             if warn > 0 { AMBER } else { MINT },
                             None,
                         )
+                    }
+                }
+                View::Terminal => {
+                    if self.terminal.running() && self.terminal.port.is_none() {
+                        st("SIMULATED", AMBER, None)
+                    } else if self.terminal.running() {
+                        st(&crate::tf!("{} BAUD", self.terminal.baud()), MINT, None)
+                    } else {
+                        st("CLOSED", FAINT, None)
                     }
                 }
                 View::Sources => {

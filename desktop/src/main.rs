@@ -19,6 +19,7 @@ mod model;
 mod rfbench;
 mod sdr;
 mod settings;
+mod terminal;
 mod theme;
 mod ui;
 

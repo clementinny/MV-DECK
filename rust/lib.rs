@@ -15,6 +15,8 @@ pub mod hal;
 pub mod hostcheck;
 pub mod link;
 pub mod meter;
+pub mod modbus;
+pub mod nmea;
 pub mod pages;
 pub mod plot;
 pub mod protocol;
@@ -22,6 +24,7 @@ pub mod rawlog;
 pub mod record;
 pub mod rf;
 pub mod sim;
+pub mod terminal;
 
 pub use capture::{
     ParseError, Reader, Sample, Summary, Window, CAPACITY, DEMO_CSV, HEADER, LINE_LIMIT,

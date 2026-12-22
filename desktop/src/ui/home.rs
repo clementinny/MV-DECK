@@ -72,6 +72,7 @@ pub fn subtitle(v: View) -> &'static str {
         View::Bluetooth => tr("Bluetooth on this computer"),
         View::Modules => tr("Every module, found or missing"),
         View::Bench => tr("Guided board checks, B1 to B14"),
+        View::Terminal => tr("Serial ports, with NMEA and Modbus"),
         View::Sources => tr("Data sources and capabilities"),
         View::Settings => tr("Calibration and preferences"),
         _ => "",
@@ -99,6 +100,7 @@ fn shortcut(v: View) -> &'static str {
         View::Rf => "R",
         View::Spectrum => "0",
         View::Diagnostics => "D",
+        View::Terminal => "T",
         View::Sources => "5",
         View::Settings => "6",
         _ => "",
@@ -108,6 +110,9 @@ fn shortcut(v: View) -> &'static str {
 /// Width of the list column, and how far its top leans right of its foot.
 const LIST_W: f32 = 372.0;
 const LEAN: f32 = 44.0;
+/// Entries on screen at once. More would be too low for a finger, so the
+/// list moves instead.
+const ROWS: usize = 11;
 
 pub fn show(
     ui: &mut Ui,
@@ -146,13 +151,19 @@ pub fn show(
         full.min + vec2(0.0, 8.0),
         pos2(full.left() + LIST_W, full.bottom() - 8.0),
     );
-    let h = list.height() / TILES.len() as f32;
-    let at = if motion.is_some() {
-        ui.ctx()
-            .animate_value_with_time(egui::Id::unique("launcher-slab"), app.tile as f32, 0.11)
-    } else {
-        app.tile as f32
-    };
+    let h = list.height() / ROWS as f32;
+    let scroll = scroll(ui, list, h, app.tile, motion.is_some());
+    // Rows below the top of the list, where the selection is drawn.
+    let at = -scroll
+        + if motion.is_some() {
+            ui.ctx().animate_value_with_time(
+                egui::Id::unique("launcher-slab"),
+                app.tile as f32,
+                0.11,
+            )
+        } else {
+            app.tile as f32
+        };
     // The selected entry projects the stage: a beam from its opening into the
     // fog, with dust drifting through it.
     let y = list.top() + (at + 0.5) * h;
@@ -195,16 +206,22 @@ pub fn show(
     };
     // While it moves it leaves one fading trail.
     if motion.is_some() {
-        let ghost =
-            ui.ctx()
-                .animate_value_with_time(egui::Id::unique("slab-trail"), app.tile as f32, 0.26);
+        let ghost = -scroll
+            + ui.ctx().animate_value_with_time(
+                egui::Id::unique("slab-trail"),
+                app.tile as f32,
+                0.26,
+            );
         if (ghost - at).abs() > 0.02 {
             opening(ghost, 0.5);
         }
     }
     opening(at, 1.0);
     for (i, v) in TILES.iter().enumerate() {
-        let top = list.top() + i as f32 * h;
+        let top = list.top() + (i as f32 - scroll) * h;
+        if top < list.top() - h * 0.5 || top + h > list.bottom() + h * 0.5 {
+            continue;
+        }
         let cy = top + h / 2.0;
         let right = edge(cy);
         // Entries arrive from the left, one after another.
@@ -215,11 +232,11 @@ pub fn show(
         let resp = ui.interact(
             rect,
             ui.scope_id().with(("launcher-tile", i)),
-            Sense::click(),
+            Sense::click_and_drag(),
         );
         let label = tile_title(*v);
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
-        let under = (at - i as f32).abs() < 0.5;
+        let under = (at + scroll - i as f32).abs() < 0.5;
         if resp.is_pointer_button_down_on() || (resp.hovered() && !under) {
             p.rect_filled(
                 Rect::from_min_max(rect.min, pos2(right - 8.0, rect.bottom())),
@@ -263,12 +280,57 @@ pub fn show(
             );
         }
         widgets::focus_ring(ui, &resp);
+        if resp.dragged() {
+            ui.data_mut(|d| d.insert_temp(drag_id(), resp.drag_delta().y / h));
+        }
         if resp.clicked() {
             out.push(Action::SelectTile(i));
             out.push(Action::Show(*v));
         }
     }
     out
+}
+
+fn drag_id() -> egui::Id {
+    egui::Id::unique("launcher-drag")
+}
+
+/// First entry shown, in rows. It follows the selection, a finger dragging
+/// the list and the wheel.
+fn scroll(ui: &Ui, list: Rect, h: f32, tile: usize, motion: bool) -> f32 {
+    let id = egui::Id::unique("launcher-scroll");
+    let most = TILES.len().saturating_sub(ROWS) as f32;
+    let (mut to, seen): (f32, usize) = ui.data(|d| d.get_temp(id)).unwrap_or((0.0, usize::MAX));
+    if seen != tile {
+        to = to.clamp((tile + 1).saturating_sub(ROWS) as f32, tile as f32);
+    }
+    let dragged: f32 = ui.data_mut(|d| d.remove_temp(drag_id())).unwrap_or(0.0);
+    let wheel = if ui.rect_contains_pointer(list) {
+        ui.input(|i| i.smooth_scroll_delta().y) / h
+    } else {
+        0.0
+    };
+    to = (to - dragged - wheel).clamp(0.0, most);
+    ui.data_mut(|d| d.insert_temp(id, (to, tile)));
+    let p = ui.painter();
+    // Marks at the edge where more entries wait.
+    for (more, y) in [
+        (to > 0.5, list.top() - 4.0),
+        (to < most - 0.5, list.bottom() + 4.0),
+    ] {
+        if more {
+            p.line_segment(
+                [pos2(list.left() + 20.0, y), pos2(list.left() + 80.0, y)],
+                egui::Stroke::new(2.0, MUTED),
+            );
+        }
+    }
+    if motion && dragged == 0.0 && wheel == 0.0 {
+        ui.ctx()
+            .animate_value_with_time(egui::Id::unique("launcher-roll"), to, 0.11)
+    } else {
+        to
+    }
 }
 
 fn paint_stage(

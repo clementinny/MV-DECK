@@ -129,7 +129,8 @@ Revision P03 shows none of the new parts. Also open: battery monitoring and the 
 | Fixed gain on the RTL-SDR, needed to compare two sweeps | written; never run with a receiver |
 | Device Manager: every module found, missing or a different chip, checked at start-up (M14) | done; no real module checked yet |
 | Output compared with its setting, tested off the board | done |
-| Serial terminal, Modbus and NMEA decoders (M15) | can start |
+| Serial terminal with NMEA and Modbus decoders, for the computer's own ports (M15) | done; no real adapter tried yet |
+| The deck's RS232, RS485 and CAN through the controllers (M15) | can start in the firmware |
 | Field timeline, triggers and File Manager (M16) | can start |
 | Multimeter driver; RF generator and watchdog pulse in the ESP32 firmware | waits for the circuits and contact numbers |
 
@@ -139,7 +140,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
-| **M15** | **Wired interfaces**: serial terminal, RS232, RS485, CAN listening, Modbus and NMEA decoders | none for the software; HW-22 for the bench |
+| **M15** | **Wired interfaces**: the terminal and its decoders are done; RS232, RS485 and CAN listening through the controllers follow | none for the software; HW-22 for the bench |
 | **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, triggers, fault history, File Manager, jobs | none |
 | **M17** | **Multimeter**: message format, simulator and application are done; the driver follows the board | HW-14 circuits, HW-16 for the driver |
 | **M18** | **DC supply, revision A2**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-12 schematic, HW-13 |

@@ -788,9 +788,21 @@ fn launcher_opens_every_application_by_touch_and_pad() {
         "Sensors",
         "Generator",
         "Spectrum",
+        "Terminal",
         "Diagnostics",
         "Sources",
     ] {
+        // The list holds more entries than the screen; it follows the pad.
+        let n = crate::model::TILES
+            .iter()
+            .position(|v| {
+                v.title() == label
+                    || (label, *v) == ("Replay", View::Dashboard)
+                    || (label, *v) == ("Power monitor", View::Live)
+            })
+            .unwrap();
+        h.state_mut().app.apply(Action::SelectTile(n));
+        h.run_steps(4);
         let r = h
             .get_all_by_label(label)
             .map(|n| n.rect())
@@ -799,6 +811,8 @@ fn launcher_opens_every_application_by_touch_and_pad() {
         assert!(SCREEN.contains_rect(r), "{label} tile off screen");
         assert!(r.height() >= 46.0, "{label} entry too low for touch");
     }
+    h.state_mut().app.apply(Action::SelectTile(0));
+    h.run_steps(4);
     // Settings has the gear instead of an entry.
     assert!(on_screen(&h, "Settings").height() >= 46.0);
     // The five-way pad: right twice, OK opens the power monitor.
@@ -1777,4 +1791,39 @@ fn the_pad_reaches_and_presses_a_control_without_touch() {
     h.key_press(Key::Enter);
     h.run_steps(3);
     assert_eq!(h.state().app.view, View::Bluetooth);
+}
+
+/// The terminal on its simulated line: found speed, decoded frames, and
+/// nothing on it presented as coming from a port.
+#[test]
+fn terminal_finds_the_speed_and_decodes_the_simulated_line() {
+    let mut h = home_harness();
+    h.key_press(Key::T);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Terminal);
+    on_screen(&h, "Open port");
+    h.get_by_label("Modbus").click();
+    h.run_steps(2);
+    h.get_by_label("Slower").click();
+    h.run_steps(2);
+    assert_eq!(h.state().terminal.baud(), 4_800);
+    h.get_by_label("Find the speed").click();
+    h.run_steps(2);
+    wait_for(&mut h, 6_000, |s| s.terminal.term.good >= 2);
+    assert_eq!(h.state().terminal.baud(), 9_600);
+    assert!(!h.state().terminal.is_hardware());
+    h.get_by_label("NMEA").click();
+    h.run_steps(2);
+    wait_for(&mut h, 6_000, |s| s.terminal.term.fix.valid);
+    // Typed keys stay in the field: no shortcut leaves the application.
+    h.state_mut().terminal.input = "go".into();
+    h.get_by_label("Send").click();
+    h.run_steps(2);
+    let s = h.state();
+    assert_eq!(s.app.view, View::Terminal);
+    assert!(s.terminal.term.csv().contains("sent,67 6F 0D 0A"));
+    on_screen(&h, "Close");
+    h.get_by_label("Close").click();
+    h.run_steps(2);
+    assert!(!h.state().terminal.running());
 }
