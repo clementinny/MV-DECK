@@ -15,4 +15,5 @@ channel 4,0x60,MCP4725 (0x60 to 0x67 by variant),U36,drawn
 channel 5,0x5A,DRV2605L haptics,U37,drawn
 channel 6,0x24,PN532 NFC,U38,drawn
 channel 7,0x29,VL53L0X distance,U39,drawn
+channel 7,0x5A,MLX90614 infrared thermometer,J139,decided
 panel,0x20,MCP23017 keys,U25,drawn

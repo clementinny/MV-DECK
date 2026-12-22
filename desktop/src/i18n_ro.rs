@@ -46,6 +46,7 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("DRV2605L haptics", "DRV2605L vibrații"),
     ("PN532 NFC", "PN532 NFC"),
     ("VL53L0X distance", "VL53L0X distanță"),
+    ("MLX90614 infrared thermometer", "MLX90614 termometru infraroșu"),
     // Navigation and applications.
     ("Home", "Acasă"),
     ("APPLICATIONS", "APLICAȚII"),

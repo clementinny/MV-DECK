@@ -30,6 +30,8 @@ fn check_for(id: u8) -> Check {
         10 => Check::Register(0x0F),
         11 => Check::Id8(0x75, 0xFF, 0x70),
         6 | 12 => Check::Register(0x01),
+        // The measured temperature: the part has no fixed identity.
+        17 => Check::Register(0x07),
         // Bits 7 to 5 name the part: 7 is the DRV2605L.
         14 => Check::Id8(0x00, 0xE0, 0xE0),
         16 => Check::Id8(0xC0, 0xFF, 0xEE),
@@ -173,6 +175,7 @@ mod tests {
             vec![0xE0],       // DRV2605L
             vec![0x00],       // PN532
             vec![0xEE],       // VL53L0X
+            vec![0x00],       // MLX90614
         ]);
         let r = run(&mut bus);
         assert_eq!(r[0], (status::ANSWERS, None));
@@ -183,6 +186,7 @@ mod tests {
         assert_eq!(r[10], (status::OTHER, Some(0x71)));
         assert_eq!(r[13], (status::FOUND, Some(0xE0)));
         assert_eq!(r[15], (status::FOUND, Some(0xEE)));
+        assert_eq!(r[16], (status::ANSWERS, None));
         // Each channel is released again, and no register is written.
         assert_eq!(bus.writes.last(), Some(&(0x70, vec![0])));
         assert!(bus

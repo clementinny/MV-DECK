@@ -9,7 +9,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
 | IMPLEMENTED | 43 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 41 | Agreed, not built. |
+| PLANNED | 42 | Agreed, not built. |
 | OPTIONAL | 7 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -31,7 +31,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | PSU-METER | Measured output voltage, current and power with graphs | IMPLEMENTED | M18 |  | B14 | [ina226.rs](../firmware/drivers/src/ina226.rs), [main.rs](../firmware/sensor-esp32/src/main.rs), [supply.rs](../desktop/src/ui/supply.rs) | Read only when an INA226 identifies itself at 0x41 on channel 1 |
 | PSU-OFF | Output off at boot, on only after two confirmations | IMPLEMENTED | M13 |  | B13 | [outputs.rs](../firmware/drivers/src/outputs.rs) |  |
 | PSU-LINK | Output off after 1 s without the host, latched | IMPLEMENTED | M13 |  |  | [outputs.rs](../firmware/drivers/src/outputs.rs) | Firmware only: does not cover a hung ESP32 |
-| PSU-CUTOFF | Independent hardware watchdog and physical disconnect | SIMULATED | M18 | HW-12, HW-13 |  | [sim.rs](../rust/sim.rs), [outputs.rs](../firmware/drivers/src/outputs.rs), [supply.rs](../desktop/src/ui/supply.rs) | Latch rule and display done; the circuit is not drawn |
+| PSU-CUTOFF | Independent hardware watchdog and physical disconnect | SIMULATED | M18 | HW-12, HW-13 |  | [sim.rs](../rust/sim.rs), [cutoff.rs](../firmware/drivers/src/cutoff.rs), [outputs.rs](../firmware/drivers/src/outputs.rs), [supply.rs](../desktop/src/ui/supply.rs) | Drawn in MVZ-PSU A3 and firmware written; neither has run |
 | PSU-FAULT | Converter faults detected, latched and shown | IMPLEMENTED | M13 |  | B13 | [outputs.rs](../firmware/drivers/src/outputs.rs) | Also compares the measured output with the setting |
 | PSU-FAULTLOG | Fault history kept on disk with the readings around each fault | PLANNED | M16 |  |  |  |  |
 | PSU-SWEEP | Voltage sweep with an I–V curve of the load | PLANNED | M18 | HW-11 |  |  | Idea: needs only the supply and its meter |
@@ -57,7 +57,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | GEN-WAVE | Sine, triangle and square with frequency and phase | IMPLEMENTED | M13 | HW-07 | B12 | [ad9833.rs](../firmware/drivers/src/ad9833.rs), [generator.rs](../desktop/src/ui/generator.rs) | Clock of the module assumed 25 MHz |
 | GEN-LEVEL | Amplitude and offset control | OPTIONAL | later | HW-17 |  |  | Only if the final output stage allows it |
 | DMM-PWR | Power from voltage and current | PLANNED | M17 | HW-14, HW-16 |  |  |  |
-| DMM-ISO | Galvanic isolation with an ISO1640 and an isolated supply | PLANNED | M17 | HW-15 |  |  | Decided; insulation still to be designed and tested |
+| DMM-ISO | Galvanic isolation with an ISO1640 and an isolated supply | PLANNED | M17 | HW-15 |  |  | Drawn in MVZ-DMM A2; not built or tested |
 
 ## RF bench
 
@@ -105,6 +105,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SEN-TOF | Distance with the VL53L0X | IMPLEMENTED | M4 |  | B10 | [lib.rs](../firmware/vl53l0x/src/lib.rs) |  |
 | SEN-CLIMATE | Temperature and humidity with the TH06 | IMPLEMENTED | M13 | HW-09 | B11 | [th06.rs](../firmware/drivers/src/th06.rs) |  |
 | SEN-MUX | TCA9548A with one channel per transaction | IMPLEMENTED | M13 |  | B8 | [tca9548a.rs](../firmware/drivers/src/tca9548a.rs) |  |
+| SEN-IRTEMP | Surface temperature without contact with the MLX90614 | PLANNED | M19 |  |  |  | Shares channel 7 with the distance sensor |
 | SEN-IMU | Acceleration and rotation with the MPU6500 | PLANNED | M19 |  |  |  |  |
 | SEN-RTC | Time from the DS3231 when there is no network | PLANNED | M19 |  |  |  |  |
 | SEN-GPS | Position and speed from the MAX-M10S | PLANNED | M19 |  |  |  | Only the GPS transmit line is drawn |
@@ -115,7 +116,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PWR-BATTERY | Battery voltage, current, charge and temperature | PLANNED | M23 | HW-18 |  |  | 2S2P pack chosen; no gauge decided |
+| PWR-BATTERY | Battery voltage, current, charge and temperature | PLANNED | M23 | HW-18 |  |  | Drawn in MVZ-PWR A2: INA226 and temperature sensor; the pack is not tested |
 | PWR-CHARGE | USB-C charging and BMS state | PLANNED | M23 | HW-18 |  |  |  |
 | PWR-RUNTIME | Remaining time from measured consumption | PLANNED | M23 | HW-18 |  | [power.py](../tools/power.py) | Only a calculator with assumed values exists |
 | PWR-SAVE | Unused modules and radios switched off | PLANNED | M23 | HW-18 |  |  |  |
