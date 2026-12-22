@@ -3,6 +3,7 @@ import csv
 import unittest
 from pathlib import Path
 
+from tools import pwr_design
 from tools.dmm_design import SHUNT, capacitor, divider, diode_current, ohms, shunt_rail, source_fault, voltage_limits
 from tools.hw_budget import DOC, fill, read, render, totals
 from tools.psu_design import inductor_peak, loop, over_voltage, undervoltage, watchdog
@@ -103,3 +104,23 @@ class MeterTests(unittest.TestCase):
             self.assertLess(milliamps, 20)
             self.assertLess(watts, 0.25)  # 1206 rating
         self.assertTrue(3.3 * 1.02 < shunt_rail() < 3.6)
+
+
+class PowerTests(unittest.TestCase):
+    def test_battery_stays_near_one_c(self):
+        low, nominal, high = pwr_design.load_limit()
+        self.assertLessEqual(nominal, 3.6)
+        self.assertLess(high / pwr_design.CELL_AH, 1.1)
+        self.assertGreater(low * 6.4 * .9, 11.6)  # the typical load of the budget still fits
+
+    def test_switch_opens_before_the_converters_lose_regulation(self):
+        on, off, over = pwr_design.window()
+        self.assertGreater(off, pwr_design.dropout())
+        self.assertTrue(off < on < 7.4)
+        self.assertGreater(over, 8.4 * 1.05)
+
+    def test_five_volts_within_usb_limits(self):
+        self.assertTrue(4.9 < pwr_design.output_voltage() < 5.25)
+
+    def test_usb_covers_the_typical_load_and_charging(self):
+        self.assertGreater(pwr_design.usb_limit() * 15 * .9, 11.6 + 8.4 * pwr_design.CHARGE)

@@ -29,6 +29,8 @@ jobs:
       - run: tools/kicad/pcb.sh psu hardware/psu mvz-psu
       - run: tools/kicad/check.sh dmm hardware/dmm mvz-dmm
       - run: tools/kicad/pcb.sh dmm hardware/dmm mvz-dmm
+      - run: tools/kicad/check.sh pwr hardware/pwr mvz-pwr
+      - run: tools/kicad/pcb.sh pwr hardware/pwr mvz-pwr
       - run: python3 tools/kicad/boards.py
 
   rust:

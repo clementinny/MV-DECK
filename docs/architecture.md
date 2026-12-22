@@ -113,7 +113,7 @@ The INA226 reads its bus voltage in 1.25 mV steps and only above ground. Negativ
 
 ### Remaining differences from the drawings
 
-Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main board with them, [MVZ-PSU A2](hardware/psu.md) the supply and [MVZ-DMM A1](hardware/dmm.md) the multimeter. MVZ-PWR follows, each as its own stage; until then those functions stay in the simulator.
+Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main board with them, [MVZ-PSU A2](hardware/psu.md) the supply and [MVZ-DMM A1](hardware/dmm.md) the multimeter. [MVZ-PWR A1](hardware/pwr.md) draws the battery, the charger and the 5 V rails. All of them wait for review, and their functions stay in the simulator.
 
 ## What can be done before the parts arrive
 
