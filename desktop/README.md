@@ -18,11 +18,11 @@ Graphite and bone, close to monochrome, with light condensed type. The rules, so
 
 - **The interface has no colour.** Selection and the main action are told apart by light: bone on graphite.
 - **Colour carries meaning only**: verdigris for supply and received, steel blue for load current, ochre for synthetic data and attention, cinnabar for misses and alarms. An active alarm is the only solid block of colour. Shape and text always say the same thing as the colour.
-- **Atmosphere stays on the launcher**: fog behind the stage and a light rain. The selected entry opens into the stage, so the same fog runs behind both.
+- **The selected entry is the projector.** It opens into the stage and throws a beam of light through the fog, with dust drifting in it. The beam moves with the selection. This atmosphere stays on the launcher; applications are plain.
 - **Decoration is data.** The text along the launcher's seam is the link's boot id and counters, the bars under a trace are the trace, and the character on each entry is its key. With no source the stage says NO SIGNAL and why.
 - **Motion never touches a measurement.** Names decode and surfaces slide; values appear exactly as reported. The header tears for 0.3 s only when the link counts a new error.
 
-The launcher keeps the rain moving at 30 frames per second. **Settings → Animations → None** stops the rain and every transition to save CPU. Everything is flat painter geometry, with no shaders or images. The vocabulary is in [`plate.rs`](src/ui/plate.rs) and the palette in [`theme.rs`](src/theme.rs).
+The launcher keeps the dust moving at 24 frames per second. **Settings → Animations → None** stops it and every transition to save CPU; the beam stays, without dust. Everything is flat painter geometry, with no shaders or images. The vocabulary is in [`plate.rs`](src/ui/plate.rs) and the palette in [`theme.rs`](src/theme.rs).
 
 ![The launcher on Spectrum](screenshots/home-spectrum-1024x600.png)
 

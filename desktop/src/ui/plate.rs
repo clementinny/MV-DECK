@@ -73,27 +73,86 @@ pub fn ease(x: f32) -> f32 {
     1.0 - (1.0 - x.clamp(0.0, 1.0)).powi(3)
 }
 
-/// Rain on the launcher: short streaks that fall along the slant between
-/// `edge` and the right side of `r`. `t` is seconds.
-pub fn rain(p: &Painter, r: Rect, edge: &dyn Fn(f32) -> f32, t: f64, color: Color32) {
-    for k in 0..54u32 {
-        // Fixed scatter per streak, so nothing flickers between frames.
-        let h = |m: u32| f64::from(k.wrapping_mul(m) % 997) / 997.0;
-        let len = 26.0 + 70.0 * h(389);
-        let travel = f64::from(r.height()) + len;
-        let y = (t * (420.0 + 380.0 * h(613)) + travel * h(271)) % travel - len;
-        let (y0, y1) = (
-            (r.top() + y as f32).max(r.top()),
-            (r.top() + (y + len) as f32).min(r.bottom()),
-        );
-        if y1 <= y0 {
-            continue;
+/// A cone of light from a short vertical slit to a taller one further right,
+/// as from a projector in fog. `at(t)` gives its centre and half height.
+#[derive(Clone, Copy)]
+pub struct Beam {
+    /// The slit: x, centre y and half height.
+    pub from: (f32, f32, f32),
+    /// The far end, in the same terms.
+    pub to: (f32, f32, f32),
+}
+
+impl Beam {
+    fn at(&self, t: f32) -> (f32, f32, f32) {
+        let l = |a: f32, b: f32| a + (b - a) * t;
+        (
+            l(self.from.0, self.to.0),
+            l(self.from.1, self.to.1),
+            l(self.from.2, self.to.2),
+        )
+    }
+
+    /// Brightness from 0 to 1 at a point: full on the axis near the slit,
+    /// nothing at the rim or the far end.
+    pub fn light(&self, q: Pos2) -> f32 {
+        let t = (q.x - self.from.0) / (self.to.0 - self.from.0);
+        if !(0.0..=1.0).contains(&t) {
+            return 0.0;
         }
-        let off = h(827) as f32 * (r.right() - edge(r.bottom()));
-        p.line_segment(
-            [pos2(edge(y0) + off, y0), pos2(edge(y1) + off, y1)],
-            Stroke::new(if k % 5 == 0 { 2.0 } else { 1.0 }, color),
-        );
+        let (_, y, half) = self.at(t);
+        let off = ((q.y - y).abs() / half).min(1.0);
+        (1.0 - off) * (1.0 - t).powf(0.8)
+    }
+
+    /// Paint it over a ground whose colour is `ground(y)`, mixing in `color`
+    /// by up to `strength`. Opaque, because faint transparency rounds into
+    /// visible bands.
+    pub fn paint(
+        &self,
+        p: &Painter,
+        ground: impl Fn(f32) -> Color32,
+        color: Color32,
+        strength: f32,
+    ) {
+        const ALONG: u32 = 28;
+        const ACROSS: u32 = 20;
+        let mut m = egui::epaint::Mesh::default();
+        for i in 0..=ALONG {
+            let (x, y, half) = self.at(i as f32 / ALONG as f32);
+            for k in 0..=ACROSS {
+                let q = pos2(x, y + half * (k as f32 / ACROSS as f32 * 2.0 - 1.0));
+                m.colored_vertex(q, mix(ground(q.y), color, strength * self.light(q)));
+            }
+        }
+        for i in 0..ALONG {
+            for k in 0..ACROSS {
+                let a = i * (ACROSS + 1) + k;
+                let b = a + ACROSS + 1;
+                m.add_triangle(a, a + 1, b);
+                m.add_triangle(a + 1, b + 1, b);
+            }
+        }
+        p.add(Shape::mesh(m));
+    }
+
+    /// Dust drifting through `r`, seen only where the beam lights it.
+    /// `t` is seconds.
+    pub fn dust(&self, p: &Painter, r: Rect, t: f64, color: Color32) {
+        for k in 0..240u32 {
+            // Fixed scatter and pace per mote.
+            let h = |m: u32| f64::from((k + 1).wrapping_mul(m) % 997) / 997.0;
+            let wrap = |v: f64, span: f32| v.rem_euclid(f64::from(span)) as f32;
+            let x = h(389) * f64::from(r.width()) + t * (5.0 + 9.0 * h(613));
+            let y = h(827) * f64::from(r.height()) - t * (2.0 + 5.0 * h(271))
+                + 7.0 * (t * (0.25 + 0.4 * h(151)) + 6.3 * h(733)).sin();
+            let q = pos2(r.left() + wrap(x, r.width()), r.top() + wrap(y, r.height()));
+            let light = self.light(q);
+            if light > 0.03 {
+                let size = 0.7 + 1.1 * h(457) as f32;
+                p.circle_filled(q, size, color.gamma_multiply((light * 1.6).min(1.0)));
+            }
+        }
     }
 }
 
@@ -212,6 +271,20 @@ mod tests {
         assert_eq!(mix(BG, TEXT, 0.0), BG);
         assert_eq!(mix(BG, TEXT, 1.0), TEXT);
         assert_eq!(mix(BG, TEXT, 7.0), TEXT);
+    }
+
+    #[test]
+    fn the_beam_is_brightest_at_its_slit_and_dark_outside() {
+        let b = Beam {
+            from: (100.0, 50.0, 10.0),
+            to: (300.0, 150.0, 90.0),
+        };
+        assert_eq!(b.light(pos2(100.0, 50.0)), 1.0);
+        assert!(b.light(pos2(200.0, 100.0)) < 1.0);
+        assert!(b.light(pos2(200.0, 100.0)) > b.light(pos2(200.0, 130.0)));
+        for dark in [pos2(99.0, 50.0), pos2(301.0, 150.0), pos2(200.0, 160.0)] {
+            assert_eq!(b.light(dark), 0.0);
+        }
     }
 
     #[test]
