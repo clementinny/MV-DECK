@@ -1,0 +1,156 @@
+(kicad_sch
+	(version 20250114)
+	(generator "mvdeck_tools")
+	(generator_version "9.0")
+	(uuid "05e6d8f2-a90e-5d11-b146-590ccfef564d")
+	(paper "A4")
+	(title_block
+		(title "MVZ-PSU · Index")
+		(date "2026-12-22")
+		(rev "A2")
+		(company "MV-DECK ZERO")
+		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
+		(comment 2 "1-12 V and 1 A are design targets. Not isolated: the output shares the deck's ground")
+	)
+	(lib_symbols)
+	(text "MVZ-PSU\nRevision A2, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\n1-12 V and 1 A are design targets. Not isolated: the output shares the deck's ground"
+		(exclude_from_sim no)
+		(at 20 20 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left top)
+		)
+		(uuid "386a31c7-5c40-50c4-aa3f-f576cc4bcd4e")
+	)
+	(sheet
+		(at 20.32 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "39cecb44-a508-5e78-8fdc-fa76c5945074")
+		(property "Sheetname" "Input and converter"
+			(at 20.32 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "converter.kicad_sch"
+			(at 20.32 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-psu"
+				(path "/05e6d8f2-a90e-5d11-b146-590ccfef564d"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 109.22 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "2e5053d4-ac38-5814-acf0-d54e3ec1ac26")
+		(property "Sheetname" "Disconnect, reverse current and measurement"
+			(at 109.22 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "cutoff.kicad_sch"
+			(at 109.22 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-psu"
+				(path "/05e6d8f2-a90e-5d11-b146-590ccfef564d"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 198.12 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "8caa34d5-59a3-578b-b182-aa8976523a3e")
+		(property "Sheetname" "Watchdog, over-voltage and latch"
+			(at 198.12 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "logic.kicad_sch"
+			(at 198.12 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-psu"
+				(path "/05e6d8f2-a90e-5d11-b146-590ccfef564d"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)
