@@ -1,4 +1,4 @@
-"""MVZ-DMM, revision A1: isolated low-voltage multimeter."""
+"""MVZ-DMM, revision A2: isolated low-voltage multimeter."""
 from pathlib import Path
 
 from parts import SAMSUNG, Kit, library, write_library
@@ -14,7 +14,7 @@ C0603 = "Capacitor_SMD:C_0603_1608Metric"
 
 
 def build():
-    p = Project("mvz-dmm", "MVZ-DMM", "A1", "2026-12-22", {"+5V", "+3V3", "GNDA", "VISO", "AVDD"}, [LIB], NOTES)
+    p = Project("mvz-dmm", "MVZ-DMM", "A2", "2026-12-22", {"+5V", "+3V3", "GNDA", "VISO", "AVDD"}, [LIB], NOTES)
     isolation(p), inputs(p), measure(p)
     return p
 
@@ -25,9 +25,9 @@ def isolation(p):
     s.box(15, 15, 385, 125, "ISOLATION BARRIER",
           "Everything right of U1 and U2 floats with the COM terminal. Isolation is for measuring, not for safety at mains voltage")
     k.xh("J1", "MVZ-MAIN", (45, 65), ["GND", "+5V", "+3V3", "SDA", "SCL", "GND"], note="Same wire order as J151 on the main board")
-    s.part("mvdeck:UCC12050", "U1", "UCC12050DVER", (190, 55), {
+    s.part("mvdeck:UCC12040", "U1", "UCC12040DVER", (190, 55), {
         "VINP": "+5V", "EN": "+5V", "SYNC": "GND", "SYNC_OK": NC, "GNDP": "GND", "VISO": "VISO", "SEL": "VISO",
-        "GNDS": "GNDA", "NC/GNDP": "GND", "NC/GNDS": "GNDA"}, mpn="UCC12050DVER", maker=TI, note="SEL to VISO gives 5.0 V, up to 0.5 W")
+        "GNDS": "GNDA", "NC/GNDP": "GND", "NC/GNDS": "GNDA"}, mpn="UCC12040DVER", maker=TI, note="SEL to VISO gives 5.0 V, up to 0.5 W")
     k.c("C1", "10u", 95, 50, "+5V"), k.c("C2", "100n", 120, 50, "+5V")
     k.c("C3", "10u", 270, 50, "VISO", "GNDA"), k.c("C4", "100n", 295, 50, "VISO", "GNDA")
     s.part("mvdeck:ISO1640DW", "U2", "ISO1640DWR", (190, 105), {
@@ -64,21 +64,19 @@ def inputs(p):
     s.part("Connector_Generic:Conn_01x03", "J2", "V  COM  mA", (45, 60), {"1": "T_V", "2": "GNDA", "3": "T_MA"},
            fp="Connector_JST:JST_VH_B3P-VH_1x03_P3.96mm_Vertical", mpn="B3P-VH(LF)(SN)", maker="JST",
            note="To three 4 mm sockets on the enclosure")
-    s.part("Device:D_TVS", "D1", "SMBJ33CA", (100, 60), {"1": "T_V", "2": "GNDA"}, 90, fp="Diode_SMD:D_SMB", mpn="SMBJ33CA",
-           maker="Littelfuse", note="Static discharge and short spikes only")
     for i, (y, a, b) in enumerate(((40, "T_V", "DIV1"), (57, "DIV1", "DIV2"), (74, "DIV2", "DIV"))):
         s.part("Device:R", f"R{10 + i}", "3M01 1%", (150, y), {"1": a, "2": b}, 90, fp=R1206, mpn="RC1206FR-073M01L", maker="Yageo")
     s.part("Device:R", "R13", "1M 0.1%", (205, 57), {"1": "DIV", "2": "VBIAS"}, 90, fp=R0603, mpn="RT0603BRD071ML", maker="Yageo")
     s.part("Device:C", "C20", "100p 50V C0G", (240, 60), {"1": "DIV", "2": "GNDA"}, fp=C0603, mpn="CL10C101JB8NNNC",
            maker=SAMSUNG, note="With the divider: 1.8 kHz. Passes 50 and 60 Hz with less than 0.1 % loss")
-    s.part("Device:Fuse", "F1", "630mA fast", (280, 45), {"1": "T_MA", "2": "SHP"}, 90, fp="Fuse:Fuse_Littelfuse-NANO2-451_453",
-           mpn="0451.630MRL", maker="Littelfuse")
+    s.part("Device:Fuse", "F1", "3A fast", (280, 45), {"1": "T_MA", "2": "SHP"}, 90, fp="Fuse:Fuse_Littelfuse-NANO2-451_453",
+           mpn="0451003.MRL", maker="Littelfuse", note="Backup only. The replaceable 630 mA fuse sits in the cable of the mA socket")
     s.part("Device:R", "R14", "100m 1W 1%", (320, 45), {"1": "SHP", "2": "GNDA"}, 90, fp="Resistor_SMD:R_2512_6332Metric",
            mpn="WSL2512R1000FEA", maker="Vishay", note="Kelvin connection to R15 and R16")
     for ref, x, a, c in (("D2", 300, "SHP", "GNDA"), ("D3", 330, "GNDA", "SHP")):
         s.part("Device:D", ref, "S3B", (x, 80), {"A": a, "K": c}, 90, fp="Diode_SMD:D_SMB", mpn="S3BB-13-F",
                maker="Diodes Incorporated", note="Carries the fault current until F1 opens")
-    k.r("R15", "100R", 370, 60, "SHP", "INP"), k.r("R16", "100R", 370, 77, "GNDA", "INN")
+    k.r("R15", "10R", 370, 60, "SHP", "INP"), k.r("R16", "10R", 370, 77, "GNDA", "INN")
 
     s.box(15, 123, 385, 152, "RESISTANCE, DIODE, CONTINUITY AND CAPACITANCE",
           "K1 connects this circuit only when needed, and is open without power. One contact drives, the other senses at the terminal")
@@ -139,9 +137,10 @@ def measure(p):
         "SDA": "SDA_I", "SCL": "SCL_I", "ALERT/RDY": "ADC_RDY"}, mpn="ADS1115IDGSR", maker=TI, note="ADDR to VDD gives 0x49")
     k.c("C39", "100n", 110, 230, "AVDD", "GNDA"), k.r("R36", "10k", 70, 245, "AVDD", "ADC_RDY")
     s.part("Sensor_Energy:INA226", "U11", "INA226AIDGSR", (180, 190), {
-        "Vbus": "VISO", "Vin+": "INP", "Vin-": "INN", "VS": "AVDD", "GND": "GNDA", "A1": "AVDD", "A0": "GNDA", "SDA": "SDA_I",
-        "SCL": "SCL_I", "~{Alert}": "INA_ALERT"}, mpn="INA226AIDGSR", maker=TI, note="A1 to VS gives 0x44. Its bus input watches the isolated 5 V")
+        "Vbus": "VISO", "Vin+": "INP", "Vin-": "INN", "VS": "AVDD", "GND": "VNEG", "A1": "AVDD", "A0": "VNEG", "SDA": "SDA_I",
+        "SCL": "SCL_I", "~{Alert}": "INA_ALERT"}, mpn="INA226AIDGSR", maker=TI, note="A1 to VS gives 0x44. Ground at -0.23 V keeps both inputs positive at -500 mA. Bus input: isolated 5 V")
     k.c("C40", "100n", 140, 230, "INP", "INN"), k.c("C41", "100n", 165, 230, "AVDD", "GNDA"), k.r("R37", "10k", 180, 250, "AVDD", "INA_ALERT")
+    k.c("C43", "100n", 205, 230, "AVDD", "VNEG")
 
     s.box(248, 140, 152, 135, "CONTROL, TCA9535 AT 0x22", "All pins are inputs after power-up: K1 open, switch off")
     nets = {f"P0{i}": n for i, n in enumerate(("MA0", "MA1", "MA2", "MEN", "K_EN", "ADC_RDY", "INA_ALERT", "SP7"))}

@@ -1,4 +1,4 @@
-"""Design calculations for MVZ-PSU A2, from the formulas in the TPS55289, TPS3431 and TPS3700 data sheets."""
+"""Design calculations for MVZ-PSU A3, from the formulas in the TPS55289, TPS3851 and TPS3700 data sheets."""
 import cmath
 import math
 
@@ -41,7 +41,7 @@ def watchdog(nf=5.6):
 
 def over_voltage():
     """Lowest, nominal and highest trip in volts: 396 to 404 mV, and 0.1 % resistors."""
-    top, bottom = 301.0, 10.0
+    top, bottom = 309.0, 10.0
     return (.396 * (1 + top * .999 / (bottom * 1.001)), .4 * (1 + top / bottom),
             .404 * (1 + top * 1.001 / (bottom * .999)))
 

@@ -62,7 +62,7 @@ class SupplyTests(unittest.TestCase):
 
     def test_over_voltage_is_above_the_converter_and_below_its_parts(self):
         low, _, high = over_voltage()
-        self.assertGreater(low, 12 * 1.015)
+        self.assertGreater(low, 12 * 1.015 + .4)
         self.assertLess(high, 13.3)  # where the output's surge protection starts to conduct
 
     def test_input_window_suits_two_cells(self):
@@ -140,10 +140,9 @@ class RadioTests(unittest.TestCase):
 
 
 class PowerTests(unittest.TestCase):
-    def test_battery_stays_near_one_c(self):
-        low, nominal, high = pwr_design.load_limit()
-        self.assertLessEqual(nominal, 3.6)
-        self.assertLess(high / pwr_design.CELL_AH, 1.1)
+    def test_untested_battery_stays_below_one_c(self):
+        low, _, high = pwr_design.load_limit()
+        self.assertLess(high / pwr_design.CELL_AH, .75)
         self.assertGreater(low * 6.4 * .9, 11.6)  # the typical load of the budget still fits
 
     def test_switch_opens_before_the_converters_lose_regulation(self):

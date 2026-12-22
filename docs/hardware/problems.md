@@ -1,0 +1,66 @@
+# Problems found in the review
+
+Every schematic was read again against the makers' data sheets, on 22 December 2026. ERC and DRC had passed before, and did not show any of these. **Nothing has been built or measured**, so "fixed" means fixed in the drawing.
+
+- **Critical:** could leave an output on, or start a fire, without a warning.
+- **Important:** could damage a part or give wrong readings.
+- **Minor:** costs time, money or accuracy.
+
+## Critical
+
+| ID | Board | Problem | State |
+| --- | --- | --- | --- |
+| C1 | PSU | **The latch was not certain to start tripped.** It relied on output `WDO` of the TPS3431 being low at power-up. The data sheet says so in one place and the opposite in another. With `WDO` high, the latch starts in an undefined state | Fixed in A3. A TPS3851 drives the latch with `RESET`, which is low from 0.8 V until 200 ms after 3.3 V is good. `WDO` is joined to it |
+| C2 | DMM | **Mains on the V terminal would have met a surge clamp with no fuse before it.** D1 conducts above 37 V and is connected straight across V and COM. A wrong use at 230 V could burn the board | Fixed in A2. D1 is gone. In voltage mode only 10 MΩ connects V and COM. In resistance mode 2.2 kΩ does, good for 30 V. The meter is still not allowed on the mains |
+| C3 | Battery | **The pack is more than three years old and unidentified.** Its capacity in a data sheet would not prove that it can give 3.5 A today | Open. The limit is 2.4 A until the [battery test](power.md) has passed. Stop using a pack that is swollen, dented or uneven |
+
+## Important
+
+| ID | Board | Problem | State |
+| --- | --- | --- | --- |
+| I1 | PSU | A reversed or too high outside source went through D2 without a fuse | Fixed. D2 sits behind F2, and a replaceable 1.6 A fuse is on the back wall |
+| I2 | PSU | Between the setting and 12.4 V, only firmware reacted to an output that was too high | Fixed. The alert of the output meter trips the latch directly |
+| I3 | PSU | The meter's voltage input was exposed to a reversed source | Fixed. R28 limits the current to about 5 mA at −12 V |
+| I4 | DMM | At −500 mA the INA226 inputs went below its ground. The data sheet gives no accuracy there | Fixed. Its ground is now the −0.23 V rail |
+| I5 | DMM | 100 Ω in front of the INA226. The data sheet asks for 10 Ω or less | Fixed |
+| I6 | DMM | Blown input fuse meant soldering | Fixed. A replaceable 630 mA fuse is on the back wall, the soldered one is a backup |
+| I7 | PWR | 3.5 A limit from an untested battery | Fixed. 2.4 A, and 3.5 A by changing R24 after the test |
+| I8 | PWR | A battery connected the wrong way round while USB power is present is stopped only by the fuse F1 | Open. Use a connector that fits one way, and check the polarity with a meter before the first connection |
+| I9 | PWR | After U5 opens at 6.2 V, the battery recovers and the deck may start again and again. The gap between off and on is 0.44 V | Open. Linux has to shut down at about 6.6 V, and the latch then stays off |
+| I10 | MAIN | Lines of expander U26 keep their state when only the program of the ESP32 restarts, including the RF generator and the amplifier | Firmware must release the expander first at every start. The driver has this function. The DC supply is covered by its watchdog |
+| I11 | MAIN | MLX90614 and DRV2605L both answer at 0x5A | Fixed on paper. The MLX90614 goes on channel 7 with the VL53L0X, through a Y cable at J139 |
+| I12 | MAIN | Channel 1 of the I²C multiplexer runs over cables to two boards. With 10 kΩ, about 120 pF is enough to miss the 1 µs rise time | Fixed. R61 and R71 are 4.7 kΩ, good for about 250 pF |
+| I13 | RF | The SDR has no published input limit. Its guard is outside the receiver, so plugging a cable in the wrong place bypasses it | Open. Label the sockets. Keep the 20 dB attenuator screwed to the receiver whenever the generator is on the bench |
+| I14 | PSU, PWR, DMM, RF | Five parts were out of stock: TPS3431, TPS16630 in QFN, UCC12050, HMC849 and the pin headers | Fixed, except HMC849: MVZ-RF is not ordered for the first prototype |
+
+## Minor
+
+| ID | Board | Problem | State |
+| --- | --- | --- | --- |
+| M1 | PSU | The over-voltage trip was 0.11 V above the highest setting | Fixed. Now 0.43 V |
+| M2 | PSU | The software can raise the converter's current limit to 1.27 A. The hardware does not stop exactly at 1 A | Accepted. The firmware refuses more than 1 A |
+| M3 | PSU | The LM5050-1 data sheet gives no gate voltage for a supply pin below the input pin | Bench test |
+| M4 | DMM | AC reads 0.55 % low at 50 Hz and 0.79 % low at 60 Hz, because the converter averages | Correction in firmware, not written yet |
+| M5 | DMM | 1 MΩ range: 5 nA of leakage is up to 0.3 %, and the relay contact carries only 1.6 µA | Bench test. The range may have to end at 100 kΩ |
+| M6 | DMM | The continuity tone passes through I²C, the ESP32 and the RP2040 | Measure the delay. Below 100 ms is the aim |
+| M7 | PWR, PSU | Coilcraft inductors cost 7 to 22 dollars each | Replaced by Sunlord parts of 0.11 to 0.21 dollars |
+| M8 | PWR | The DRC warns about one narrow sliver in a copper area on the top, and gives no position | Open. Look for it in the copper drawing |
+| M9 | All | The makers' sheets of the Sunlord inductors could not be opened from here. The values come from the shop's data | Read them before ordering |
+
+## Checked and left as it was
+
+| Point | Result |
+| --- | --- |
+| Lines of the ESP32 and of expander U26 at rest | Every enable, chip select, reset and latch line has a resistor to its safe level |
+| Expander U26 and the ESP32 | Share one reset line, so the reset button also returns the outputs to inputs |
+| Pins that affect booting | IO5 and IO15 pulled up, IO2 and IO12 not used |
+| BQ25798 defaults for two cells | 8.4 V and 1 A without firmware |
+| DC supply and multimeter | Two separate systems. The supply shares the deck's ground, the multimeter floats |
+| Sockets | Three for the multimeter: V, COM and mA. Two for the DC supply |
+| UCC12040 | Same pins as the UCC12050 and 5.0 V with the same strap. Rated for less isolation, 3 kV |
+
+## Before a board is ordered
+
+1. An independent person checks this list, the symbols and the footprints.
+2. The owner's [open questions](review.md) are answered.
+3. The battery test has passed, or the first tests use a bench supply only.

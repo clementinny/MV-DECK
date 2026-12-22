@@ -1,5 +1,5 @@
-"""Design calculations for MVZ-PWR A1."""
-R_ILIM = 5.1                                 # kohm at the electronic fuse
+"""Design calculations for MVZ-PWR A2."""
+R_ILIM = 7.5                                 # kohm at the electronic fuse. 5.1 only after the battery has been tested
 R_UV, R_OV = (45.3, 10.0), (73.2, 10.0)      # kohm, dividers from SYS
 R_FB = (75.0, 10.0)                          # kohm, 5 V converters
 R_HIZ = (127.0, 100.0)                       # kohm, input limit of the charger

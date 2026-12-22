@@ -7,13 +7,13 @@
 	(title_block
 		(title "MVZ-PWR · Index")
 		(date "2026-12-22")
-		(rev "A1")
+		(rev "A2")
 		(company "MV-DECK ZERO")
 		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
 		(comment 2 "The battery's cell, protection board and connector are not identified yet")
 	)
 	(lib_symbols)
-	(text "MVZ-PWR\nRevision A1, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\nThe battery's cell, protection board and connector are not identified yet"
+	(text "MVZ-PWR\nRevision A2, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\nThe battery's cell, protection board and connector are not identified yet"
 		(exclude_from_sim no)
 		(at 20 20 0)
 		(effects

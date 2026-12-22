@@ -7,13 +7,13 @@ KiCad 9 projects for MV-DECK ZERO. They start from the P03 drawings and the deci
 | Stage | Board | Content | State |
 | --- | --- | --- | --- |
 | 1 | [MVZ-MAIN, P04](p04.md) | Controllers, buses, expanders, module connectors, RS232, RS485 and CAN. [Power and heat budget](power.md) | schematic and board drawn, no ERC or DRC errors, for review |
-| 2 | [MVZ-PSU, A2](psu.md) | 1 to 12 V supply with watchdog, latch and disconnect | schematic and board drawn, ERC and DRC clean, for review |
-| 3 | [MVZ-DMM, A1](dmm.md) | Isolated low-voltage multimeter | schematic and board drawn, ERC and DRC clean, for review |
-| 4 | [MVZ-PWR, A1](pwr.md) | Battery, charging over USB-C, 5 V rails | schematic and board drawn, no ERC or DRC errors, for review |
+| 2 | [MVZ-PSU, A3](psu.md) | 1 to 12 V supply with watchdog, latch and disconnect | schematic and board drawn, ERC and DRC clean, for review |
+| 3 | [MVZ-DMM, A2](dmm.md) | Isolated low-voltage multimeter | schematic and board drawn, ERC and DRC clean, for review |
+| 4 | [MVZ-PWR, A2](pwr.md) | Battery, charging over USB-C, 5 V rails | schematic and board drawn, no ERC or DRC errors, for review |
 | 5 | [MVZ-RF, A1](rf.md) | Bypass for the RF amplifier, attenuation, SDR guard, shielding | schematic and board drawn, ERC and DRC clean, for review |
 | 6 | [Case and cables](mechanics.md) | Internal layout, wall connectors, cables, parts of all boards | proposal, most sizes are estimates |
 
-Start an independent review with [review.md](review.md).
+Start an independent review with [review.md](review.md). The problems found so far are in [problems.md](problems.md).
 
 ## Working with the files
 

@@ -7,7 +7,7 @@
 	(title_block
 		(title "MVZ-DMM · Isolation and supplies")
 		(date "2026-12-22")
-		(rev "A1")
+		(rev "A2")
 		(company "MV-DECK ZERO")
 		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
 		(comment 2 "LOW VOLTAGE ONLY: +-12 V DC, 6 V AC, 500 mA. Never connect to the mains")
@@ -1602,7 +1602,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "mvdeck:UCC12050"
+		(symbol "mvdeck:UCC12040"
 			(pin_names
 				(offset 1.016)
 			)
@@ -1617,7 +1617,7 @@
 					)
 				)
 			)
-			(property "Value" "UCC12050"
+			(property "Value" "UCC12040"
 				(at 0 12.63 0)
 				(effects
 					(font
@@ -1634,7 +1634,7 @@
 					(hide yes)
 				)
 			)
-			(property "Datasheet" "https://www.ti.com/lit/ds/symlink/ucc12050.pdf"
+			(property "Datasheet" "https://www.ti.com/lit/ds/symlink/ucc12040.pdf"
 				(at 0 0 0)
 				(effects
 					(font
@@ -1652,7 +1652,7 @@
 					(hide yes)
 				)
 			)
-			(symbol "UCC12050_0_1"
+			(symbol "UCC12040_0_1"
 				(rectangle
 					(start -13.97 11.43)
 					(end 13.97 -11.43)
@@ -1665,7 +1665,7 @@
 					)
 				)
 			)
-			(symbol "UCC12050_1_1"
+			(symbol "UCC12040_1_1"
 				(pin power_in line
 					(at -16.51 8.89 0)
 					(length 2.54)
@@ -3648,7 +3648,7 @@
 		)
 	)
 	(symbol
-		(lib_id "mvdeck:UCC12050")
+		(lib_id "mvdeck:UCC12040")
 		(at 190.5 54.61 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -3665,7 +3665,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "UCC12050DVER"
+		(property "Value" "UCC12040DVER"
 			(at 174.99 41.32 0)
 			(effects
 				(font
@@ -3683,7 +3683,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/ucc12050.pdf"
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/ucc12040.pdf"
 			(at 190.5 54.61 0)
 			(effects
 				(font
@@ -3701,7 +3701,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "UCC12050DVER"
+		(property "MPN" "UCC12040DVER"
 			(at 190.5 54.61 0)
 			(effects
 				(font

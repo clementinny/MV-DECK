@@ -1,4 +1,4 @@
-# MVZ-DMM, revision A1
+# MVZ-DMM, revision A2
 
 [Schematic](../../hardware/dmm/mvz-dmm.pdf) · [board](../../hardware/dmm/mvz-dmm-board.pdf) · [parts list](../../hardware/dmm/bom.csv) · KiCad project in `hardware/dmm` · calculations in `tools/dmm_design.py`
 
@@ -12,7 +12,7 @@ An isolated multimeter for low voltage, on a 100 × 50 mm board with 82 parts to
 | --- | --- | --- |
 | DC voltage | ±12 V | 10 MΩ divider to a 1.5 V bias. AIN0 minus AIN3 |
 | AC voltage | 6 V RMS sine, 50 and 60 Hz | The same input at 860 samples per second. Firmware calculates the RMS value |
-| Direct current | ±500 mA | 100 mΩ shunt and INA226, behind a 630 mA fuse, on its own terminal |
+| Direct current | ±500 mA | 100 mΩ shunt and INA226 on its own terminal, behind a replaceable 630 mA fuse on the back wall |
 | Resistance | to 1 MΩ | 3.0 V through 499 Ω, 10 kΩ, 100 kΩ or 1 MΩ. Compares AIN1 with AIN2 |
 | Continuity | 30 Ω threshold | Resistance with 499 Ω, about 1.1 mA. The buzzer is on the main board |
 | Diode | 1.0 mA at 0.3 V, 0.85 mA at 0.7 V | The same source. The current falls as the diode's voltage rises: 0.44 mA at 1.8 V |
@@ -27,13 +27,13 @@ An isolated multimeter for low voltage, on a 100 × 50 mm board with 82 parts to
 | --- | --- |
 | 12 V on the V terminal in resistance mode | R18 and R19 limit the current to 3.6 mA, or 5.1 mA with reversed polarity |
 | 30 V on the V terminal in resistance mode | 11.8 mA, 0.15 W in each resistor. D5 and D6 clamp it, and U4 takes it from the supply above 3.47 V |
-| Static discharge | D1 at the terminal |
-| Overload on the mA terminal | F1. D2 and D3 carry the current until it opens |
+| Static discharge | 9 MΩ in three 1206 resistors, and the open contacts of K1. With K1 closed, 2.2 kΩ and the clamps D5 and D6 |
+| Overload on the mA terminal | The 630 mA fuse, with F1 (3 A) as backup. D2 and D3 carry the current until one opens |
 | Loss of the main board's supply | K1 opens |
 
 ## The barrier
 
-U1 (UCC12050, power) and U2 (ISO1640 in the wide package, I²C) are the only parts that cross it. A 7.2 mm strip has no copper on any layer. The file `mvz-dmm.kicad_dru` makes the DRC require 7 mm between the two sides.
+U1 (UCC12040, power) and U2 (ISO1640 in the wide package, I²C) are the only parts that cross it. A 7.2 mm strip has no copper on any layer. The file `mvz-dmm.kicad_dru` makes the DRC require 7 mm between the two sides.
 
 Side 1 of the ISO1640 faces the measuring circuit. It pulls low only to 0.71 V at most. The parts there accept a low level up to 0.3 × 3.3 V = 0.99 V.
 
@@ -82,9 +82,9 @@ ERC missed one mistake that a comparison with the data sheet found: the TLV431 h
 1. **Accuracy is not stated.** The four range resistors are 0.1 %, the divider's top resistors 1 %. The meter needs calibration against a known instrument.
 2. **K1 at very small currents.** [Omron's sheet](https://omronfs.omron.com/en_US/ecb/products/pdf/en-g6k.pdf) gives 10 µA at 10 mV as the reference for its failure rate. In the 1 MΩ range the current is 1.6 µA. Check that range for unstable readings, or accept a lower limit.
 3. **K1's pins** were compared with Omron's drawing and match: coil + on 1 and − on 8, common 3 and 6, closing contacts 4 and 5.
-4. **Leakage** of D1, D5 and D6 at temperature disturbs the 1 MΩ range and the 10 MΩ divider. It was not calculated, because the makers' sheets were not available.
-5. **INA226 with negative current**: IN+ goes up to 50 mV below ground. The recommended common mode starts at 0 V for full accuracy, and the absolute limit is −0.3 V.
-6. **F1** was not compared with the surge limits of D2 and D3. Its resistance adds to the voltage that the meter drops.
+4. **Leakage** of D5 and D6 disturbs the 1 MΩ range. Nexperia gives at most 5 nA at 25 °C, which is up to 0.3 % of the 1.6 µA there.
+5. **INA226 with negative current.** Its ground now sits at −0.23 V, so both inputs stay about 0.18 V above it at −500 mA. The low level it accepts on I²C is then about 0.83 V, only 0.12 V above the highest low level of the ISO1640. Check the bus with an oscilloscope.
+6. **Voltage drop.** The 630 mA fuse adds roughly 0.2 Ω to the 0.1 Ω shunt. Measure the total.
 7. **Noise** from U1 and U5 on the readings is not estimated. Measure it with shorted leads.
-8. Codes of parts not made by TI were not checked against their makers' documents.
+8. **AC reading.** The converter averages over each sample. That lowers the result by about 0.55 % at 50 Hz and 0.79 % at 60 Hz. The firmware has to correct it.
 9. No safety standard has been assessed.

@@ -928,7 +928,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(symbol "TPS3431"
+	(symbol "TPS3851"
 		(pin_names
 			(offset 1.016)
 		)
@@ -943,7 +943,7 @@
 				)
 			)
 		)
-		(property "Value" "TPS3431"
+		(property "Value" "TPS3851"
 			(at 0 8.82 0)
 			(effects
 				(font
@@ -960,7 +960,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/tps3431.pdf"
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/tps3851.pdf"
 			(at 0 0 0)
 			(effects
 				(font
@@ -969,7 +969,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Watchdog timer, window set by a capacitor"
+		(property "Description" "Supply supervisor and watchdog, time set by a capacitor"
 			(at 0 0 0)
 			(effects
 				(font
@@ -978,7 +978,7 @@
 				(hide yes)
 			)
 		)
-		(symbol "TPS3431_0_1"
+		(symbol "TPS3851_0_1"
 			(rectangle
 				(start -12.7 7.62)
 				(end 12.7 -7.62)
@@ -991,7 +991,7 @@
 				)
 			)
 		)
-		(symbol "TPS3431_1_1"
+		(symbol "TPS3851_1_1"
 			(pin power_in line
 				(at -15.24 5.08 0)
 				(length 2.54)
@@ -1013,7 +1013,7 @@
 			(pin input line
 				(at -15.24 2.54 0)
 				(length 2.54)
-				(name "EN"
+				(name "~{MR}"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -1103,7 +1103,7 @@
 			(pin open_collector line
 				(at 15.24 2.54 180)
 				(length 2.54)
-				(name "ENOUT"
+				(name "~{RESET}"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -1919,7 +1919,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(property "Reference" "U"
-			(at 0 24.79 0)
+			(at 0 18.44 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -1927,14 +1927,14 @@
 			)
 		)
 		(property "Value" "TPS16630"
-			(at 0 22.79 0)
+			(at 0 16.44 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "Package_DFN_QFN:Texas_RGE0024H_VQFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm_ThermalVias"
+		(property "Footprint" "Package_SO:HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm_Mask2.96x2.96mm_ThermalVias"
 			(at 0 0 0)
 			(effects
 				(font
@@ -1963,8 +1963,8 @@
 		)
 		(symbol "TPS16630_0_1"
 			(rectangle
-				(start -13.97 21.59)
-				(end 13.97 -21.59)
+				(start -13.97 15.24)
+				(end 13.97 -15.24)
 				(stroke
 					(width 0.254)
 					(type default)
@@ -1976,7 +1976,7 @@
 		)
 		(symbol "TPS16630_1_1"
 			(pin power_in line
-				(at -16.51 19.05 0)
+				(at -16.51 12.7 0)
 				(length 2.54)
 				(name "IN"
 					(effects
@@ -1994,7 +1994,7 @@
 				)
 			)
 			(pin passive line
-				(at -16.51 16.51 0)
+				(at -16.51 10.16 0)
 				(length 2.54)
 				(name "IN"
 					(effects
@@ -2011,17 +2011,17 @@
 					)
 				)
 			)
-			(pin power_in line
-				(at -16.51 13.97 0)
+			(pin passive line
+				(at -16.51 7.62 0)
 				(length 2.54)
-				(name "P_IN"
+				(name "IN"
 					(effects
 						(font
 							(size 1.27 1.27)
 						)
 					)
 				)
-				(number "5"
+				(number "3"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2029,10 +2029,10 @@
 					)
 				)
 			)
-			(pin input line
-				(at -16.51 11.43 0)
+			(pin power_in line
+				(at -16.51 5.08 0)
 				(length 2.54)
-				(name "UVLO"
+				(name "P_IN"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2048,9 +2048,9 @@
 				)
 			)
 			(pin input line
-				(at -16.51 8.89 0)
+				(at -16.51 2.54 0)
 				(length 2.54)
-				(name "OVP"
+				(name "UVLO"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2066,63 +2066,9 @@
 				)
 			)
 			(pin input line
-				(at -16.51 6.35 0)
+				(at -16.51 0 0)
 				(length 2.54)
-				(name "~{SHDN}"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "12"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin input line
-				(at -16.51 3.81 0)
-				(length 2.54)
-				(name "MODE"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "11"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin passive line
-				(at -16.51 1.27 0)
-				(length 2.54)
-				(name "dVdT"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "9"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin power_in line
-				(at -16.51 -1.27 0)
-				(length 2.54)
-				(name "GND"
+				(name "OVP"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2137,8 +2083,80 @@
 					)
 				)
 			)
+			(pin input line
+				(at -16.51 -2.54 0)
+				(length 2.54)
+				(name "~{SHDN}"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "13"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin input line
+				(at -16.51 -5.08 0)
+				(length 2.54)
+				(name "MODE"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "12"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
 			(pin passive line
-				(at -16.51 -3.81 0)
+				(at -16.51 -7.62 0)
+				(length 2.54)
+				(name "dVdT"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "10"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin power_in line
+				(at -16.51 -10.16 0)
+				(length 2.54)
+				(name "GND"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "9"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at -16.51 -12.7 0)
 				(length 2.54)
 				(name "PAD"
 					(effects
@@ -2147,7 +2165,7 @@
 						)
 					)
 				)
-				(number "25"
+				(number "21"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2156,25 +2174,7 @@
 				)
 			)
 			(pin power_out line
-				(at 16.51 19.05 180)
-				(length 2.54)
-				(name "OUT"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "17"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin passive line
-				(at 16.51 16.51 180)
+				(at 16.51 12.7 180)
 				(length 2.54)
 				(name "OUT"
 					(effects
@@ -2191,17 +2191,35 @@
 					)
 				)
 			)
-			(pin open_collector line
-				(at 16.51 11.43 180)
+			(pin passive line
+				(at 16.51 10.16 180)
 				(length 2.54)
-				(name "~{FLT}"
+				(name "OUT"
 					(effects
 						(font
 							(size 1.27 1.27)
 						)
 					)
 				)
-				(number "14"
+				(number "19"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 16.51 7.62 180)
+				(length 2.54)
+				(name "OUT"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "20"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2210,7 +2228,25 @@
 				)
 			)
 			(pin open_collector line
-				(at 16.51 8.89 180)
+				(at 16.51 2.54 180)
+				(length 2.54)
+				(name "~{FLT}"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "15"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin open_collector line
+				(at 16.51 0 180)
 				(length 2.54)
 				(name "PGOOD"
 					(effects
@@ -2228,7 +2264,7 @@
 				)
 			)
 			(pin output line
-				(at 16.51 6.35 180)
+				(at 16.51 -2.54 180)
 				(length 2.54)
 				(name "IMON"
 					(effects
@@ -2237,7 +2273,7 @@
 						)
 					)
 				)
-				(number "13"
+				(number "14"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2246,7 +2282,7 @@
 				)
 			)
 			(pin passive line
-				(at 16.51 3.81 180)
+				(at 16.51 -5.08 180)
 				(length 2.54)
 				(name "ILIM"
 					(effects
@@ -2255,7 +2291,7 @@
 						)
 					)
 				)
-				(number "10"
+				(number "11"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2264,25 +2300,7 @@
 				)
 			)
 			(pin no_connect line
-				(at 16.51 1.27 180)
-				(length 2.54)
-				(name "NC"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "3"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin no_connect line
-				(at 16.51 -1.27 180)
+				(at 16.51 -7.62 180)
 				(length 2.54)
 				(name "NC"
 					(effects
@@ -2300,7 +2318,7 @@
 				)
 			)
 			(pin no_connect line
-				(at 16.51 -3.81 180)
+				(at 16.51 -10.16 180)
 				(length 2.54)
 				(name "NC"
 					(effects
@@ -2309,7 +2327,7 @@
 						)
 					)
 				)
-				(number "15"
+				(number "5"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2318,7 +2336,7 @@
 				)
 			)
 			(pin no_connect line
-				(at 16.51 -6.35 180)
+				(at 16.51 -12.7 180)
 				(length 2.54)
 				(name "NC"
 					(effects
@@ -2327,97 +2345,7 @@
 						)
 					)
 				)
-				(number "19"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin no_connect line
-				(at 16.51 -8.89 180)
-				(length 2.54)
-				(name "NC"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "20"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin no_connect line
-				(at 16.51 -11.43 180)
-				(length 2.54)
-				(name "NC"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "21"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin no_connect line
-				(at 16.51 -13.97 180)
-				(length 2.54)
-				(name "NC"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "22"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin no_connect line
-				(at 16.51 -16.51 180)
-				(length 2.54)
-				(name "NC"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "23"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-			)
-			(pin no_connect line
-				(at 16.51 -19.05 180)
-				(length 2.54)
-				(name "NC"
-					(effects
-						(font
-							(size 1.27 1.27)
-						)
-					)
-				)
-				(number "24"
+				(number "17"
 					(effects
 						(font
 							(size 1.27 1.27)
@@ -2971,7 +2899,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(symbol "UCC12050"
+	(symbol "UCC12040"
 		(pin_names
 			(offset 1.016)
 		)
@@ -2986,7 +2914,7 @@
 				)
 			)
 		)
-		(property "Value" "UCC12050"
+		(property "Value" "UCC12040"
 			(at 0 12.63 0)
 			(effects
 				(font
@@ -3003,7 +2931,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/ucc12050.pdf"
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/ucc12040.pdf"
 			(at 0 0 0)
 			(effects
 				(font
@@ -3021,7 +2949,7 @@
 				(hide yes)
 			)
 		)
-		(symbol "UCC12050_0_1"
+		(symbol "UCC12040_0_1"
 			(rectangle
 				(start -13.97 11.43)
 				(end 13.97 -11.43)
@@ -3034,7 +2962,7 @@
 				)
 			)
 		)
-		(symbol "UCC12050_1_1"
+		(symbol "UCC12040_1_1"
 			(pin power_in line
 				(at -16.51 8.89 0)
 				(length 2.54)

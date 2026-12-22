@@ -2,14 +2,14 @@
 
 For Codex, or anybody else who checks the hardware. **No board may be ordered before this review and its corrections.** Nothing has been built or measured.
 
-Review the pull requests in order, because each one builds on the previous: #24, #25, #26, #27, #28 and the one with this file.
+Review the pull requests in order, because each one builds on the previous: #24 to #29, then the corrections that follow them. [problems.md](problems.md) lists what the first review found and what was changed.
 
 | Board | Size | ERC | DRC with the schematic |
 | --- | --- | --- | --- |
 | [MVZ-MAIN P04](p04.md) | 170 × 110 mm | 0 errors, 1 warning | 0 errors, 0 warnings |
-| [MVZ-PSU A2](psu.md) | 92 × 50 mm | 0 errors, 0 warnings | 0 errors, 0 warnings |
-| [MVZ-DMM A1](dmm.md) | 100 × 50 mm | 0 errors, 0 warnings | 0 errors, 0 warnings |
-| [MVZ-PWR A1](pwr.md) | 108 × 58 mm | 0 errors, 1 warning | 0 errors, 1 warning |
+| [MVZ-PSU A3](psu.md) | 92 × 50 mm | 0 errors, 0 warnings | 0 errors, 0 warnings |
+| [MVZ-DMM A2](dmm.md) | 100 × 50 mm | 0 errors, 0 warnings | 0 errors, 0 warnings |
+| [MVZ-PWR A2](pwr.md) | 108 × 58 mm | 0 errors, 1 warning | 0 errors, 1 warning |
 | [MVZ-RF A1](rf.md) | 80 × 58 mm | 0 errors, 0 warnings | 0 errors, 0 warnings |
 
 The warnings are explained in each document. These checks compare the drawing with itself. They cannot find a wrong idea, a wrong pin number in a symbol, or a wrong footprint.
