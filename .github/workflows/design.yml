@@ -11,6 +11,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tools/check_design.py
+      - run: python3 tools/inventory.py --check
       - run: python3 -m unittest discover -s tests -v
 
   rust:

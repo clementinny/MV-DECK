@@ -11,6 +11,7 @@ mod browser;
 pub mod i18n;
 mod i18n_ro;
 mod input;
+mod inventory;
 mod live;
 mod loader;
 mod model;
