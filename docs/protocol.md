@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.8, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.9, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -74,7 +74,7 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 
 **Calibration:** 0 uncalibrated, 1 factory, 2 user, 3 synthetic. The user interface shows this state next to every measurement.
 
-**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem. The panel sends 0x3; the radio and sensor controller sends 0x6; the simulator sends 0x3E.
+**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem, bit 6 an RF generator, bit 7 a multimeter, bit 8 checks its I²C modules. The panel sends 0x3; the radio and sensor controller sends 0x106 without build features; the simulator sends 0x1FE.
 
 **HEARTBEAT flags:** bit 0 DEGRADED, meaning a peripheral the controller needs is not responding. A LOG frame names it when the condition starts.
 
@@ -128,6 +128,8 @@ So no electrical limit and no control feature is assumed on the host. The number
 | 4 multimeter | 0x01 FUNCTION | 0 off, 1 DC voltage, 2 AC voltage RMS, 3 DC current, 4 resistance, 5 continuity, 6 diode, 7 capacitance, 8 power | |
 | | 0x10, 0x11 | RANGE_MIN, RANGE_MAX of the selected function, sent before FUNCTION when it changes; both 0 when off or not stated | of the reading |
 | | 0x13 FUNCTIONS | bit n set when function n is offered | |
+| 5 modules | 1 to 16 | One I²C module, numbered as in `protocol::module`. Bits 0 to 7: 0 not checked, 1 found with the expected identity, 2 answers but has no identity to compare, 3 missing, 4 another chip, 5 bus error. Bits 8 to 23: the identity, when bit 24 is set | packed |
+| | 0xFF CHECK | 1 while a check runs, else 0. Writing 1 starts one; the controller also checks at boot | |
 
 Measured DC supply output arrives as SAMPLE channels 8 and 9, and the multimeter's reading as channel 10, not as STATE, so they carry quality and calibration like every other measurement. Channel 10 uses the unit of the selected function: µV, µA, mΩ (unit 6), pF (7) or µW (8). Quality 1, out of range, means an open circuit or an overload. Capability bits 6 and 7 announce the two subsystems.
 
@@ -221,3 +223,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.6, wire 1 | 21 Dec 2026 | STATE message (0x12), SET and GET_STATE commands, DC supply and generator subsystems described by the device, capability bits 4 and 5, channels 4, 5, 8 and 9, unit 5, the error-handling table, FN as home (P-05). Additive: older receivers count STATE as an unknown type and ignore it. |
 | draft 0.7, wire 1 | 21 Dec 2026 | Generator fields PHASE, AMPLITUDE and OFFSET (HW-07), PROTECTION bit 5 link lost, and the DC output link watchdog P-06 (HW-08). Additive. |
 | draft 0.8, wire 1 | 22 Dec 2026 | RF generator (subsystem 3, capability bit 6, watchdog P-07) and multimeter (subsystem 4, bit 7, channel 10, units 6 to 8), and PROTECTION bit 6, safety cut-off. Additive. |
+| draft 0.9, wire 1 | 22 Dec 2026 | Modules (subsystem 5, capability bit 8). Additive. |

@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 37 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 40 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 46 | Agreed, not built. |
+| PLANNED | 43 | Agreed, not built. |
 | OPTIONAL | 7 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -32,7 +32,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | PSU-OFF | Output off at boot, on only after two confirmations | IMPLEMENTED | M13 |  | B13 | [outputs.rs](../firmware/drivers/src/outputs.rs) |  |
 | PSU-LINK | Output off after 1 s without the host, latched | IMPLEMENTED | M13 |  |  | [outputs.rs](../firmware/drivers/src/outputs.rs) | Firmware only: does not cover a hung ESP32 |
 | PSU-CUTOFF | Independent hardware watchdog and physical disconnect | SIMULATED | M18 | HW-12, HW-13 |  | [sim.rs](../rust/sim.rs), [outputs.rs](../firmware/drivers/src/outputs.rs), [supply.rs](../desktop/src/ui/supply.rs) | Latch rule and display done; the circuit is not drawn |
-| PSU-FAULT | Converter faults detected, latched and shown | IMPLEMENTED | M13 |  | B13 | [outputs.rs](../firmware/drivers/src/outputs.rs) |  |
+| PSU-FAULT | Converter faults detected, latched and shown | IMPLEMENTED | M13 |  | B13 | [outputs.rs](../firmware/drivers/src/outputs.rs) | Also compares the measured output with the setting |
 | PSU-FAULTLOG | Fault history kept on disk with the readings around each fault | PLANNED | M16 |  |  |  |  |
 | PSU-SWEEP | Voltage sweep with an I–V curve of the load | PLANNED | M18 | HW-11 |  |  | Idea: needs only the supply and its meter |
 
@@ -45,7 +45,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | DMM-ACV | AC voltage, 6 V RMS, 50 and 60 Hz sine | PLANNED | M17 | HW-14 |  | [ads1115.rs](../firmware/drivers/src/ads1115.rs) | RMS calculation tested off the board |
 | DMM-DCI | DC current | PLANNED | M17 | HW-14, HW-16 |  |  | R100 shunt: less than 0.82 A |
 | DMM-RES | Resistance | PLANNED | M17 | HW-14 |  |  |  |
-| DMM-CONT | Continuity with sound | PLANNED | M17 | HW-14 |  |  | The app shows contact; no buzzer is drawn |
+| DMM-CONT | Continuity with sound | PLANNED | M17 | HW-14 |  |  | The app shows contact; the tone will use the panel amplifier (M19) |
 | DMM-DIODE | Diode test | PLANNED | M17 | HW-14 |  |  |  |
 | DMM-CAP | Capacitance | PLANNED | M17 | HW-14 |  |  |  |
 | DMM-STAT | Minimum, maximum, average, hold and CSV export | IMPLEMENTED | M17 |  |  | [meter.rs](../rust/meter.rs), [meter.rs](../desktop/src/ui/meter.rs) | Works on whatever readings arrive |
@@ -68,17 +68,17 @@ The one list of what the project does and will do. [Architecture, milestones and
 | RFB-SWEEP | Stepped sweep between generator and receiver | SIMULATED | M24 | HW-30, HW-31 |  | [rf.rs](../rust/rf.rs), [rfbench.rs](../desktop/src/rfbench.rs) | Real path written for the RTL-SDR; never run |
 | RFB-PART | Component tester: loss, bandwidth and response against a cable | SIMULATED | M24 | HW-30, HW-31 |  | [rf.rs](../rust/rf.rs), [rf.rs](../desktop/src/ui/rf.rs) | Scalar and relative; not a network analyser |
 | RFB-AMP | 20 dB amplifier with bypass | OPTIONAL | M24 | HW-31 |  |  | The app already counts its gain |
-| RFB-RL | Return loss and antenna matching | OPTIONAL | later | HW-32 |  |  | Needs a directional bridge |
+| RFB-RL | Return loss and antenna matching | OPTIONAL | later |  |  |  | Needs a directional bridge |
 
 ## Radio
 
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | RF-SDR | Spectrum and waterfall from an RTL-SDR receiver | IMPLEMENTED | M11 | HW-10 |  | [lib.rs](../sdr/src/lib.rs), [sdr.rs](../desktop/src/sdr.rs) | Never run with a receiver; receive only |
-| RF-LORA | LoRa: activity, RSSI, SNR and link tests | PLANNED | M20 | HW-21 |  |  |  |
-| RF-CC1101 | CC1101: sub-GHz reception, RSSI and link tests | PLANNED | M20 | HW-21 |  |  |  |
-| RF-NRF24 | nRF24L01+: link between own devices | PLANNED | M20 | HW-21 |  |  | Interrupt line not drawn; polling |
-| RF-TXGUARD | Transmitters off by default, with region limits and a visible transmit light | PLANNED | M20 | HW-21 |  |  | Idea: comes before any transmit code |
+| RF-LORA | LoRa: activity, RSSI, SNR and link tests | PLANNED | M20 |  |  |  |  |
+| RF-CC1101 | CC1101: sub-GHz reception, RSSI and link tests | PLANNED | M20 |  |  |  |  |
+| RF-NRF24 | nRF24L01+: link between own devices | PLANNED | M20 |  |  |  | Interrupt line not drawn; polling |
+| RF-TXGUARD | Transmitters off by default, with region limits and a visible transmit light | PLANNED | M20 |  |  |  | Idea: comes before any transmit code |
 | RF-WIFI | Wi-Fi networks, channels and signal strength | PLANNED | M22 |  |  |  | Linux side |
 | RF-BT | Bluetooth adapter, search and device list | IMPLEMENTED | M22 |  |  | [bluetooth.rs](../desktop/src/bluetooth.rs), [bluetooth.rs](../desktop/src/ui/bluetooth.rs) | Through BlueZ; no real adapter tried |
 | RF-NFC | NFC tags with the PN532 | PLANNED | M21 |  |  |  | Interrupt and reset not drawn; polling |
@@ -106,7 +106,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SEN-MUX | TCA9548A with one channel per transaction | IMPLEMENTED | M13 |  | B8 | [tca9548a.rs](../firmware/drivers/src/tca9548a.rs) |  |
 | SEN-IMU | Acceleration and rotation with the MPU6500 | PLANNED | M19 |  |  |  |  |
 | SEN-RTC | Time from the DS3231 when there is no network | PLANNED | M19 |  |  |  |  |
-| SEN-GPS | Position and speed from the MAX-M10S | PLANNED | M19 | HW-26 |  |  | Only the GPS transmit line is drawn |
+| SEN-GPS | Position and speed from the MAX-M10S | PLANNED | M19 |  |  |  | Only the GPS transmit line is drawn |
 | SEN-AUDIO | Speaker and microphone | PLANNED | M19 |  |  |  |  |
 | SEN-HAPTIC | Haptic feedback with the DRV2605L | OPTIONAL | M19 | HW-27 |  |  |  |
 
@@ -127,7 +127,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | HMI-KEYS | Five-way pad, FN, ESC and click keys | IMPLEMENTED | M3 |  | B1, B2, B3 | [main.rs](../firmware/panel-rp2040/src/main.rs) |  |
 | HMI-DIAL | EC11 dial | IMPLEMENTED | M3 | HW-03 | B4 | [lib.rs](../firmware/panel-logic/src/lib.rs) |  |
 | HMI-STICK | Joystick as a pointer that reaches every control | IMPLEMENTED | M3 |  | B5 | [lib.rs](../firmware/panel-logic/src/lib.rs) |  |
-| HMI-FOCUS | Pad moves between the controls inside every application | PLANNED | M14 |  |  |  | Today the pad works in the launcher, Replay and Bench tests; elsewhere the joystick is needed |
+| HMI-FOCUS | Pad moves between the controls inside every application | IMPLEMENTED | M14 |  |  | [mod.rs](../desktop/src/ui/mod.rs) | In Replay, Compare and Bench tests the pad steps; Tab enters the controls |
 | HMI-TOUCHPAD | Touchpad on J6 | OPTIONAL | later |  |  |  | Shares GP28 with the joystick; only one can be fitted |
 
 ## Software
@@ -147,15 +147,15 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SW-DIAG | Diagnostics of links, requests and this computer | IMPLEMENTED | M10 |  |  | [diagnostics.rs](../desktop/src/ui/diagnostics.rs) |  |
 | SW-RECONNECT | Lost ports reopened, stale values dimmed | IMPLEMENTED | M4 |  |  | [live.rs](../desktop/src/live.rs) |  |
 | SW-CI | Automated tests, ARM64, Windows and firmware builds | IMPLEMENTED | M9 |  |  | [design.yml](../.github/workflows/design.yml) |  |
-| SW-DEVMAN | Device Manager: every module found, missing or failing, with its identity | PLANNED | M14 |  |  |  |  |
-| SW-SELFTEST | Automatic module check at start-up | PLANNED | M14 |  |  |  |  |
+| SW-DEVMAN | Device Manager: every module found, missing or failing, with its identity | IMPLEMENTED | M14 |  |  | [modules.rs](../firmware/drivers/src/modules.rs), [modules.rs](../desktop/src/ui/modules.rs) | No real module checked yet |
+| SW-SELFTEST | Automatic module check at start-up | IMPLEMENTED | M14 |  |  | [modules.rs](../firmware/drivers/src/modules.rs) | Reads only |
 | SW-ADDRESSES | I²C address map checked for clashes in CI | IMPLEMENTED | M14 |  |  | [addresses.csv](../docs/addresses.csv), [inventory.py](../tools/inventory.py) |  |
 | SW-INVENTORY | This inventory, checked in CI and read by the app | IMPLEMENTED | M14 |  |  | [inventory.csv](../docs/inventory.csv), [inventory.py](../tools/inventory.py) |  |
 | SW-TIMELINE | One timeline for power, radio, serial messages and position | PLANNED | M16 |  |  |  | The question the project started from |
 | SW-TRIGGER | Triggers: save the seconds around an event | PLANNED | M16 |  |  |  | Idea |
 | SW-FILES | File Manager: open, rename, copy and delete captures, with free space shown | PLANNED | M16 |  |  |  | A hub port is free for a memory stick without the camera |
 | SW-JOBS | Jobs: captures, notes and settings of one repair kept together | PLANNED | M16 |  |  |  | Idea |
-| SW-MAP | Signal strength along a walked route | PLANNED | M20 | HW-26 |  |  | Idea: works offline |
+| SW-MAP | Signal strength along a walked route | PLANNED | M20 |  |  |  | Idea: works offline |
 | SW-CALBOOK | Calibration history with date and reference instrument | PLANNED | M17 |  |  |  | Idea |
 | SW-REFLASH | Controllers updated from the deck itself | PLANNED | later | HW-25 |  |  | Idea |
 

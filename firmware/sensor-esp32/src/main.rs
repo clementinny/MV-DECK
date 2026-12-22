@@ -38,10 +38,10 @@ use esp_hal::time::{Instant, Rate};
 use esp_hal::uart::{Config as UartConfig, Uart};
 use esp_hal::Blocking;
 use mv_deck_drivers::ina226::{self, Ina226};
-use mv_deck_drivers::{outputs, tca9548a::Mux, th06};
+use mv_deck_drivers::{modules::Survey, outputs, tca9548a::Mux, th06};
 use mv_deck_protocol::{
-    capability, channel, command, heartbeat, level, state_flag, status, subsystem, Calibration,
-    Deframer, Device, Frame, Message, Quality, Unit, MAX_WIRE,
+    capability, channel, command, heartbeat, level, module, state_flag, status, subsystem,
+    Calibration, Deframer, Device, Frame, Message, Quality, Unit, MAX_WIRE,
 };
 use mv_deck_vl53l0x::{Error as TofError, Vl53l0x};
 
@@ -82,6 +82,8 @@ const SAMPLE_US: u64 = 100_000;
 const HEARTBEAT_US: u64 = 500_000;
 const HELLO_US: u64 = 5_000_000;
 const REPROBE_US: u64 = 5_000_000;
+/// Between two module checks; the whole list takes under a second.
+const MODULE_US: u64 = 50_000;
 
 type Bus = I2c<'static, Blocking>;
 /// A request copied out of the receive buffer: correlation, command,
@@ -288,6 +290,7 @@ fn main() -> ! {
         tick_hz: 1_000_000,
         capabilities: capability::STATUS
             | capability::SAMPLES
+            | capability::MODULES
             | if cfg!(feature = "generator") {
                 capability::GENERATOR
             } else {
@@ -371,6 +374,8 @@ fn main() -> ! {
     let mut tof_reported: Option<&'static str> = None;
     let mut next_range = RANGE_US;
     let mut next_probe = 0u64;
+    let mut survey = Survey::default();
+    let mut next_module = 0u64;
     let mut next_sample = SAMPLE_US;
     let mut next_heartbeat = HEARTBEAT_US;
     let mut next_hello = HELLO_US;
@@ -446,6 +451,18 @@ fn main() -> ! {
             }
         }
 
+        // One module at a time, and not while the TH06 converts: it does not
+        // answer then.
+        if survey.running() && now >= next_module && !th06_started {
+            next_module = now + MODULE_US;
+            if let Some((id, value)) = survey.step(&mut bus, &tca) {
+                send_fields(&mut link, subsystem::MODULES, &[(id, value, false)]);
+            }
+            if !survey.running() {
+                send_fields(&mut link, subsystem::MODULES, &[(module::CHECK, 0, true)]);
+            }
+        }
+
         // Host requests.
         if link.uart.read_ready() {
             if let Ok(n) = link.uart.read(&mut rx) {
@@ -486,6 +503,10 @@ fn main() -> ! {
                                 changed = Some(subsystem::GENERATOR);
                                 status::OK
                             }
+                            Some(&subsystem::MODULES) => {
+                                changed = Some(subsystem::MODULES);
+                                status::OK
+                            }
                             _ => status::UNSUPPORTED,
                         },
                         command::SET => match parse_set(args).filter(|_| len == 6) {
@@ -510,6 +531,12 @@ fn main() -> ! {
                                 changed = Some(subsystem::GENERATOR);
                                 st
                             }
+                            Some((subsystem::MODULES, module::CHECK, 1)) => {
+                                survey.restart();
+                                changed = Some(subsystem::MODULES);
+                                status::OK
+                            }
+                            Some((subsystem::MODULES, module::CHECK, _)) => status::INVALID,
                             Some(_) => status::UNSUPPORTED,
                             None => status::INVALID,
                         },
@@ -521,6 +548,17 @@ fn main() -> ! {
                         }
                         Some(subsystem::GENERATOR) => {
                             send_fields(&mut link, subsystem::GENERATOR, &gen.fields())
+                        }
+                        Some(subsystem::MODULES) => {
+                            for (id, value) in survey.fields() {
+                                send_fields(&mut link, subsystem::MODULES, &[(id, value, false)]);
+                            }
+                            let running = i32::from(survey.running());
+                            send_fields(
+                                &mut link,
+                                subsystem::MODULES,
+                                &[(module::CHECK, running, true)],
+                            );
                         }
                         _ => {}
                     }
@@ -561,6 +599,11 @@ fn main() -> ! {
             if r.is_none() {
                 output_meter_ok = false;
                 link.log(level::WARNING, "DC output meter stopped answering");
+            }
+            if r.is_some_and(|r| supply.measured(r.bus_uv, now)) {
+                link.log(level::ERROR, "DC output off: above its setting");
+                apply_supply(&mut bus, &converter, &mut supply, &mut link);
+                send_fields(&mut link, subsystem::DC_SUPPLY, &supply.fields());
             }
             let amps = r.and_then(|r| r.current_ua(ina226::SUPPLY_OUTPUT_SHUNT_MILLIOHM));
             for (ch, unit, value) in [

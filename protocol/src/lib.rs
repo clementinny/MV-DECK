@@ -51,6 +51,10 @@ pub mod subsystem {
     pub const RF_GENERATOR: u8 = 3;
     /// Isolated multimeter.
     pub const MULTIMETER: u8 = 4;
+    /// The modules on the controller's I²C bus. Fields are the ids in
+    /// [`super::module`], values are packed by [`super::module::pack`], and
+    /// writing 1 to [`super::module::CHECK`] checks them all again.
+    pub const MODULES: u8 = 5;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -190,6 +194,95 @@ pub mod capability {
     pub const RF_GENERATOR: u32 = 1 << 6;
     /// Has a multimeter subsystem (STATE subsystem 4).
     pub const MULTIMETER: u32 = 1 << 7;
+    /// Checks its I²C modules (STATE subsystem 5).
+    pub const MODULES: u32 = 1 << 8;
+}
+
+/// The I²C modules a controller can check. The same list serves the
+/// firmware and the host, and a test keeps it equal to `docs/addresses.csv`.
+pub mod module {
+    /// Field that starts a new check: 1 while one runs, else 0.
+    pub const CHECK: u8 = 0xFF;
+
+    /// Result of checking one module.
+    pub mod status {
+        pub const NOT_CHECKED: u8 = 0;
+        /// Its identity register holds the expected value.
+        pub const FOUND: u8 = 1;
+        /// Something answers, but the part has no identity to compare.
+        pub const ANSWERS: u8 = 2;
+        /// Nothing acknowledges the address.
+        pub const MISSING: u8 = 3;
+        /// Another chip answers at this address.
+        pub const OTHER: u8 = 4;
+        /// The transfer failed in another way, such as a bus held low.
+        pub const BUS_ERROR: u8 = 5;
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Place {
+        Main,
+        /// Behind the multimeter's isolator.
+        Isolated,
+        /// Behind this channel of the TCA9548A.
+        Channel(u8),
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct Module {
+        /// STATE field number, never reused.
+        pub id: u8,
+        pub name: &'static str,
+        pub place: Place,
+        pub address: u8,
+        /// In the drawings of revision P03. The others are decided for a
+        /// later revision, so their absence is no fault.
+        pub drawn: bool,
+    }
+
+    const fn m(id: u8, name: &'static str, place: Place, address: u8, drawn: bool) -> Module {
+        Module {
+            id,
+            name,
+            place,
+            address,
+            drawn,
+        }
+    }
+
+    pub const MUX: u8 = 1;
+
+    use Place::{Channel, Isolated, Main};
+    pub const ALL: [Module; 16] = [
+        m(MUX, "TCA9548A multiplexer", Main, 0x70, true),
+        m(2, "TPS55289 DC supply converter", Main, 0x75, false),
+        m(3, "MCP23017 control lines", Main, 0x21, false),
+        m(4, "Multimeter control lines", Isolated, 0x22, false),
+        m(5, "INA226 multimeter", Isolated, 0x44, false),
+        m(6, "ADS1115 multimeter", Isolated, 0x49, false),
+        m(7, "TH06 temperature and humidity", Channel(0), 0x40, true),
+        m(8, "INA226 deck supply", Channel(1), 0x40, true),
+        m(9, "INA226 DC supply output", Channel(1), 0x41, false),
+        m(10, "DS3231 clock", Channel(2), 0x68, true),
+        m(11, "MPU6500 motion", Channel(3), 0x68, true),
+        m(12, "ADS1115 analogue inputs", Channel(4), 0x48, true),
+        m(13, "MCP4725 analogue output", Channel(4), 0x60, true),
+        m(14, "DRV2605L haptics", Channel(5), 0x5A, true),
+        m(15, "PN532 NFC", Channel(6), 0x24, true),
+        m(16, "VL53L0X distance", Channel(7), 0x29, true),
+    ];
+
+    /// Status in the low byte, then a 16-bit identity when one was read.
+    pub fn pack(status: u8, identity: Option<u16>) -> i32 {
+        i32::from(status) | identity.map_or(0, |v| i32::from(v) << 8 | 1 << 24)
+    }
+
+    pub fn unpack(value: i32) -> (u8, Option<u16>) {
+        (
+            value as u8,
+            (value >> 24 & 1 == 1).then_some((value >> 8) as u16),
+        )
+    }
 }
 
 /// SAMPLE channel numbers used by MV-DECK ZERO controllers. Receivers
@@ -948,5 +1041,45 @@ mod tests {
         let bytes = wire(&f);
         let mut d = Deframer::new();
         d.push(&bytes, |r| assert_eq!(r, Ok(f)));
+    }
+
+    #[test]
+    fn module_list_matches_the_address_map() {
+        use module::{Place, ALL};
+        let csv = include_str!("../../docs/addresses.csv");
+        // The panel's own expander hangs on the RP2040, not on this bus.
+        let rows: std::vec::Vec<(&str, u8, &str, bool)> = csv
+            .lines()
+            .skip(1)
+            .filter(|l| !l.starts_with("panel,"))
+            .map(|l| {
+                let f: std::vec::Vec<&str> = l.split(',').collect();
+                let a = u8::from_str_radix(f[1].trim_start_matches("0x"), 16).unwrap();
+                (f[0], a, f[2], f[4] == "drawn")
+            })
+            .collect();
+        assert_eq!(rows.len(), ALL.len());
+        for (k, m) in ALL.iter().enumerate() {
+            assert_eq!(usize::from(m.id), k + 1, "ids are positions, never reused");
+            let place = match m.place {
+                Place::Main => "main".into(),
+                Place::Isolated => "isolated".into(),
+                Place::Channel(c) => std::format!("channel {c}"),
+            };
+            let row = rows
+                .iter()
+                .find(|r| r.0 == place && r.1 == m.address)
+                .unwrap_or_else(|| panic!("{} is not in the map", m.name));
+            assert_eq!(row.3, m.drawn, "{}", m.name);
+            let part = m.name.split(' ').next().unwrap();
+            assert!(
+                part == "Multimeter" || row.2.starts_with(part),
+                "{}",
+                m.name
+            );
+        }
+        for v in [None, Some(0), Some(0x2260), Some(0xFFFF)] {
+            assert_eq!(module::unpack(module::pack(4, v)), (4, v));
+        }
     }
 }

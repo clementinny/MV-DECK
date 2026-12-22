@@ -21,7 +21,7 @@
 //! source [`SyntheticSpectrum`] exists so far.
 use crate::link::Event;
 use crate::protocol::{
-    capability, command, field, state_flag, status, subsystem, Calibration, Frame, Message,
+    capability, command, field, module, state_flag, status, subsystem, Calibration, Frame, Message,
     Quality, Unit,
 };
 use crate::sim::{Faults, SimDevice};
@@ -49,6 +49,8 @@ pub enum SimControl {
     TripProtection,
     /// Trip the simulated independent cut-off.
     TripCutoff,
+    /// Unplug the simulated distance sensor, or plug it back in.
+    ToggleModule,
 }
 
 /// A byte link to one controller.
@@ -135,6 +137,7 @@ impl Transport for SimTransport {
             SimControl::Cable(on) => self.cable = on,
             SimControl::TripProtection => self.dev.trip_protection(),
             SimControl::TripCutoff => self.dev.trip_cutoff(),
+            SimControl::ToggleModule => self.dev.toggle_module(),
         }
         true
     }
@@ -440,6 +443,16 @@ impl Devices {
         self.capabilities() & cap != 0
     }
 
+    /// Modules of the current drawings that a check did not find as expected,
+    /// with their status. Parts decided for a later revision do not count.
+    pub fn module_faults(&self) -> impl Iterator<Item = (&'static module::Module, u8)> + '_ {
+        module::ALL.iter().filter(|m| m.drawn).filter_map(|m| {
+            let (st, _) = module::unpack(self.value(subsystem::MODULES, m.id)?);
+            use module::status::*;
+            matches!(st, MISSING | OTHER | BUS_ERROR).then_some((m, st))
+        })
+    }
+
     pub fn field(&self, sub: u8, f: u8) -> Option<Field> {
         self.state.get(&sub)?.get(&f).copied()
     }
@@ -486,6 +499,7 @@ impl Devices {
                     (capability::GENERATOR, subsystem::GENERATOR),
                     (capability::RF_GENERATOR, subsystem::RF_GENERATOR),
                     (capability::MULTIMETER, subsystem::MULTIMETER),
+                    (capability::MODULES, subsystem::MODULES),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.request(now_us, command::GET_STATE, &[sub], None, "read state");
@@ -938,7 +952,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 4, "every GET_STATE answered");
+        assert_eq!(d.requests.accepted, 5, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(

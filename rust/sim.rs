@@ -4,7 +4,7 @@
 //! [`Calibration::Synthetic`]. It exists so the host software, the protocol
 //! and the user interface can be exercised before hardware is available.
 use crate::protocol::{
-    capability, channel, command, field, level, state_flag, status, subsystem, Calibration,
+    capability, channel, command, field, level, module, state_flag, status, subsystem, Calibration,
     Deframer, Device, Frame, Message, Quality, Unit,
 };
 
@@ -115,10 +115,15 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::DC_SUPPLY
     | capability::GENERATOR
     | capability::RF_GENERATOR
-    | capability::MULTIMETER;
+    | capability::MULTIMETER
+    | capability::MODULES;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
+/// Module id of the distance sensor, the one that can be unplugged.
+const UNPLUGGABLE: u8 = 16;
+/// Between two module checks, as in the firmware.
+const MODULE_US: u64 = 50_000;
 
 pub struct SimDevice {
     boot_id: u32,
@@ -141,6 +146,11 @@ pub struct SimDevice {
     rf: Rf,
     /// Until then the cut-off's cause persists.
     unsafe_until_us: u64,
+    unplugged: bool,
+    /// Module being checked next, while a check runs.
+    checking: Option<usize>,
+    next_module_us: u64,
+    seen: [i32; module::ALL.len()],
     /// Selected multimeter function.
     meter: i32,
     /// Device time of the last valid frame from the host.
@@ -193,6 +203,10 @@ impl SimDevice {
             gen: GEN_OFF,
             rf: RF_OFF,
             unsafe_until_us: 0,
+            unplugged: false,
+            checking: Some(0),
+            next_module_us: MODULE_US,
+            seen: [0; module::ALL.len()],
             meter: field::meter_function::OFF,
             last_host_us: 0,
         };
@@ -231,6 +245,9 @@ impl SimDevice {
         self.next_hello_us = 0;
         self.next_state_us = STATE_PERIOD_US;
         self.next_range_us = RANGE_PERIOD_US;
+        self.checking = Some(0);
+        self.next_module_us = MODULE_US;
+        self.seen = [0; module::ALL.len()];
         self.requests.clear();
         self.psu = PSU_OFF;
         self.gen = GEN_OFF;
@@ -275,6 +292,32 @@ impl SimDevice {
         self.psu.output = false;
         self.unsafe_until_us = self.now_us + 3_000_000;
         self.requests.push((u16::MAX, TRIP, Vec::new()));
+    }
+
+    /// Unplug the distance sensor, or plug it back in. The next check of the
+    /// modules notices.
+    pub fn toggle_module(&mut self) {
+        self.unplugged = !self.unplugged;
+    }
+
+    /// What a check of module `k` finds: the parts drawn in revision P03
+    /// answer, the ones decided for later are not fitted.
+    fn check_module(&self, k: usize) -> i32 {
+        use module::status::*;
+        let m = &module::ALL[k];
+        let identity = match m.id {
+            7 => Some(0x06),
+            8 => Some(0x2260),
+            11 => Some(0x70),
+            14 => Some(0xE0),
+            UNPLUGGABLE => Some(0xEE),
+            _ => None,
+        };
+        if !m.drawn || (m.id == UNPLUGGABLE && self.unplugged) {
+            return module::pack(MISSING, None);
+        }
+        let identified = identity.is_some() && m.id != 7;
+        module::pack(if identified { FOUND } else { ANSWERS }, identity)
     }
 
     fn dc_fields(&self) -> [(u8, i32, bool); 11] {
@@ -354,6 +397,12 @@ impl SimDevice {
                     (meter::FUNCTIONS, sim_limits::METER_FUNCTIONS, false),
                 ]
             }
+            subsystem::MODULES => module::ALL
+                .iter()
+                .zip(self.seen)
+                .map(|(m, v)| (m.id, v, false))
+                .chain([(module::CHECK, i32::from(self.checking.is_some()), true)])
+                .collect(),
             _ => Vec::new(),
         }
     }
@@ -482,6 +531,13 @@ impl SimDevice {
                     return status::INVALID;
                 }
                 self.meter = v;
+            }
+            (subsystem::MODULES, module::CHECK) => {
+                if v != 1 {
+                    return status::INVALID;
+                }
+                self.checking = Some(0);
+                self.next_module_us = self.now_us + MODULE_US;
             }
             _ => return status::UNSUPPORTED,
         }
@@ -652,7 +708,8 @@ impl SimDevice {
                 .min(self.next_heartbeat_us)
                 .min(self.next_hello_us)
                 .min(self.next_state_us)
-                .min(self.next_range_us);
+                .min(self.next_range_us)
+                .min(self.next_module_us);
             if next > until_us {
                 self.now_us = until_us;
                 return;
@@ -715,6 +772,18 @@ impl SimDevice {
                         },
                         out,
                     );
+                }
+            }
+            if next == self.next_module_us {
+                self.next_module_us = u64::MAX;
+                if let Some(k) = self.checking {
+                    self.seen[k] = self.check_module(k);
+                    self.state(subsystem::MODULES, module::ALL[k].id, out);
+                    self.checking = (k + 1 < module::ALL.len()).then_some(k + 1);
+                    match self.checking {
+                        Some(_) => self.next_module_us = next + MODULE_US,
+                        None => self.state(subsystem::MODULES, module::CHECK, out),
+                    }
                 }
             }
             if next == self.next_range_us {

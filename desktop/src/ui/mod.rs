@@ -11,6 +11,7 @@ pub mod generator;
 pub mod home;
 pub mod live_view;
 pub mod meter;
+pub mod modules;
 pub mod plate;
 pub mod replay;
 pub mod rf;
@@ -75,6 +76,15 @@ pub struct Shell {
     faults: (u64, f64),
     /// Show the start-up plate; holds its first frame's time once drawn.
     pub boot: Option<Option<f64>>,
+}
+
+/// Applications where the pad moves between controls. In the others it steps
+/// through a recording, a checklist or the launcher.
+fn pad_moves_focus(v: View) -> bool {
+    !matches!(
+        v,
+        View::Home | View::Dashboard | View::Replay | View::Compare | View::Bench
+    )
 }
 
 impl Shell {
@@ -555,6 +565,7 @@ impl Shell {
         }
         self.sync_browser();
 
+        let mut enter_controls = false;
         let mut actions = if self.app.help_open {
             ctx.input_mut(|i| {
                 let mut a = Vec::new();
@@ -569,7 +580,23 @@ impl Shell {
             self.browser_keys(&ctx)
         } else {
             let typing = ctx.egui_wants_keyboard_input();
-            ctx.input_mut(|i| input::keyboard(i, self.had_focus, typing))
+            let pad = pad_moves_focus(self.app.view);
+            // The first press of the pad enters the controls. Enter is taken
+            // here, so the press that enters never also presses a control.
+            if pad && !self.had_focus && !typing {
+                enter_controls = ctx.input_mut(|i| {
+                    [
+                        Key::ArrowUp,
+                        Key::ArrowDown,
+                        Key::ArrowLeft,
+                        Key::ArrowRight,
+                        Key::Enter,
+                    ]
+                    .into_iter()
+                    .any(|k| i.consume_key(Modifiers::NONE, k))
+                });
+            }
+            ctx.input_mut(|i| input::keyboard(i, self.had_focus, pad, typing))
         };
 
         let dt = ctx.input(|i| i.stable_dt).min(0.1) as f64;
@@ -612,7 +639,7 @@ impl Shell {
                     ctx.request_repaint_after(apps::SWEEP_EVERY);
                 }
             }
-            View::Diagnostics => {
+            View::Diagnostics | View::Modules => {
                 self.diag.refresh_if_old();
                 ctx.request_repaint_after(std::time::Duration::from_millis(500));
             }
@@ -679,6 +706,10 @@ impl Shell {
         if let Some(h) = self.banner(ui, content, &mut actions) {
             content.min.y += h + 8.0;
         }
+        if enter_controls {
+            // The next control drawn, the first of the application, takes it.
+            ctx.memory_mut(|m| m.move_focus(egui::FocusDirection::Next));
+        }
         actions.extend(match self.app.view {
             View::Home => {
                 let status = self.tile_status();
@@ -697,6 +728,10 @@ impl Shell {
                 &self.drafts,
             ),
             View::Bluetooth => bluetooth::show(ui, content, &self.bluetooth),
+            View::Modules => {
+                let links: Vec<&Live> = self.links().collect();
+                modules::show(ui, content, &self.diag, &links)
+            }
             View::Meter => meter::show(
                 ui,
                 content,
@@ -1190,6 +1225,19 @@ impl Shell {
                     }
                 }
                 View::Diagnostics => {
+                    let lost: usize = self
+                        .links()
+                        .filter(|l| l.running())
+                        .map(|l| l.devices.module_faults().count())
+                        .sum();
+                    if lost > 0 {
+                        let text = if lost == 1 {
+                            tr("1 MODULE MISSING").to_owned()
+                        } else {
+                            crate::tf!("{} MODULES MISSING", lost)
+                        };
+                        return st(&text, ORANGE, None);
+                    }
                     if self.diag.at.is_none() {
                         return st("THIS COMPUTER", MUTED, None);
                     }

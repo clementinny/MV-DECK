@@ -68,6 +68,7 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 | Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source until an RTL-SDR backend exists. |
 | Diagnostics | This computer (the same checks as `mv-deck-doctor`), the controller link with request outcomes and log, and this application's memory and frame interval. |
 | Multimeter | Key M. Large reading with minimum, average, maximum and hold, a 60 s trend and CSV export, for the functions the controller offers: DC and AC voltage, DC current, resistance, continuity, diode, capacitance and power. Only the simulator has a multimeter today. Low-voltage circuits only, never the mains. |
+| Modules | Opens from Diagnostics. Every controller and I²C module, with its address and whether it answers: found, missing, another chip, or not fitted because it belongs to a later revision. The launcher shows how many are missing. |
 | Bluetooth | Opens from Diagnostics. Shows the adapter and the devices BlueZ knows, with signal strength, switches the adapter on and off, and searches for 20 s. Addresses are never stored. Tried only with a stand-in BlueZ. |
 | RF bench | Key R. **Generator**: 35 to 4400 MHz as the controller reports it, four nominal levels. **Sweep**: steps the generator and records the receiver, on the receiver's own scale. **Component tester**: measures a cable, then the part in its place, and shows the difference: loss, −3 dB width and response, with CSV export. The output needs the statement "joined by cable, no antenna" and enough attenuation to keep the receiver at or below −20 dBm nominal; a 20 dB amplifier is counted. It is off at the start, needs two presses, stops after 1 s without the host, and goes off when the bench is left. |
 | Bench tests | The bench checklist B1–B14 from `docs/firmware.md`: what to do, when it passes, and Pass, Fail, Skip or Clear for each. The person decides every verdict. Evidence is shown only from links on a real serial port (controller, firmware, boot id, time open, frames, CRC and framing errors, lost frames, epochs) and is kept with the verdict; simulated and recorded links are left out and counted. Verdicts survive a restart in `bench.conf`; **Save report** writes a Markdown report with the `mv-deck-doctor` checks to `bench/` in the captures folder. Up, down and the dial move through the list. |
@@ -97,6 +98,8 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 ![RF bench: a simulated band-pass filter compared with its reference cable](screenshots/rf-part-1024x600.png)
 
 ![Multimeter with simulated readings](screenshots/meter-1024x600.png)
+
+![Modules, with one simulated sensor pulled out](screenshots/modules-1024x600.png)
 
 ![Bench tests with the simulator running: no evidence, because a simulated link never counts](screenshots/bench-1024x600.png)
 
@@ -174,7 +177,7 @@ The hardware abstraction layer behind these applications, and how a real backend
 | F13 (panel FN) | Home: the launcher, from anywhere |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
 | H | Help. Also **Keys and controls** in Settings. |
-| Tab | Focus controls. Arrows then move focus and Enter presses, like the five-way pad. |
+| Arrows, or Tab | Move between controls; Enter presses, like the five-way pad. The first press enters the controls. In the launcher, Replay, Compare and Bench tests the arrows step instead, and Tab enters the controls. |
 | Esc | Back: closes help or the picker, pauses, returns to the launcher, leaves full screen |
 
 Touch: tap or drag the chart or timeline to seek. All controls are at least 46 px tall. Every input maps to one `Action` in [`model.rs`](src/model.rs), so the panel controller can drive the same actions later. Touchpad scrolling is accumulated into whole detents so one notch fires once.

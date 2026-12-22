@@ -25,7 +25,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("B D M R", "bench tests, diagnostics, multimeter, RF"),
     ("Esc or F13 (FN)", "home"),
     ("F11", "full screen"),
-    ("Tab", "focus controls"),
+    ("Tab or ← ↑ → ↓", "move between controls"),
     ("H", "this help"),
     ("Esc", "back"),
 ];
@@ -66,9 +66,11 @@ impl Detents {
 /// Consume instrument keys for this frame. `focused` is whether a widget held
 /// keyboard focus at the end of the previous frame.
 ///
+/// `pad` is whether the pad moves between controls in this application.
+///
 /// `typing` is whether a text field has keyboard focus: then no key is an
 /// instrument shortcut, so typing "o" or "5" stays in the field.
-pub fn keyboard(input: &mut InputState, focused: bool, typing: bool) -> Vec<Action> {
+pub fn keyboard(input: &mut InputState, focused: bool, pad: bool, typing: bool) -> Vec<Action> {
     let mut out = Vec::new();
     if typing {
         return out;
@@ -85,6 +87,9 @@ pub fn keyboard(input: &mut InputState, focused: bool, typing: bool) -> Vec<Acti
         key(Key::ArrowRight, Action::StepForward, &mut out);
         key(Key::ArrowUp, Action::Faster, &mut out);
         key(Key::ArrowDown, Action::Slower, &mut out);
+    }
+    // One press leaves an application even from a focused control.
+    if !focused || pad {
         key(Key::Escape, Action::Back, &mut out);
     }
     key(Key::OpenBracket, Action::Scrub(-1), &mut out);
