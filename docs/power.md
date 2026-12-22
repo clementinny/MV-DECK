@@ -1,5 +1,7 @@
 # Power planning · sensitivity to load
 
+For the loads of the whole device, battery current and heat, see the [power and heat budget](hardware/power.md).
+
 How much runtime could an extra 4 W cost? This first calculation uses a stated pack energy of 26.64 Wh, an **assumed** usable fraction of 85% and an **assumed** aggregate conversion efficiency of 90%. The loads are illustrative. No device consumption or battery capacity has been measured.
 
 ```sh

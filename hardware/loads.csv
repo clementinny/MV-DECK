@@ -1,0 +1,17 @@
+load,rail,typical_a,max_a,basis,source
+NanoPi R76S without its USB port,5V,0.8,2.5,limit,Schematic: 5 V at 4 A input less the 1.5 A USB port. Typical is an estimate
+7 inch screen,5V,0.6,1.5,limit,Switch U52 limits it to 1.5 A. Typical is an estimate
+USB hub with SDR and RP2040 and touch,5V,0.5,1.5,limit,Switch U51 limits it to 1.5 A. Typical is an estimate
+Speaker amplifier,5V,0.05,0.7,estimate,About 3.2 W into 4 ohm
+ADF4351 board,5V,0,0.2,estimate,Board not measured
+RF amplifier,5V,0,0.5,limit,Switch U53 limits it to 0.5 A
+Isolated multimeter,5V,0,0.25,estimate,Budget given to the MVZ-DMM design
+125 kHz tag reader,5V,0.03,0.05,estimate,Module not measured
+Infrared LED,5V,0,0.09,calculated,(5 - 1.35) V / 41 ohm while sending
+ESP32,3V3,0.1,0.5,estimate,Allowance for Wi-Fi peaks. This firmware does not use Wi-Fi
+LoRa transmitter,3V3,0.01,0.12,estimate,One radio sends at a time
+CC1101 and nRF24L01+ listening,3V3,0.03,0.05,estimate,Modules not measured
+PN532 tag reader,3V3,0,0.15,estimate,Module not measured
+Sensors and GPS,3V3,0.05,0.1,estimate,Modules not measured
+CAN transceiver and logic,3V3,0.02,0.07,estimate,Sending into 60 ohm
+DC supply output 12 V at 1 A,BATT,0,12,target,Watts and not amperes. The design target of MVZ-PSU

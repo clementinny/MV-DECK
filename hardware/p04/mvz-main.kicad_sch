@@ -1,0 +1,320 @@
+(kicad_sch
+	(version 20250114)
+	(generator "mvdeck_tools")
+	(generator_version "9.0")
+	(uuid "af5c2c09-faf3-53f4-bd49-f0f3c391eca1")
+	(paper "A4")
+	(title_block
+		(title "MVZ-MAIN · Index")
+		(date "2026-12-22")
+		(rev "P04")
+		(company "MV-DECK ZERO")
+		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
+		(comment 2 "Module connectors use our own wire order. Match each cable to the marking on the module")
+	)
+	(lib_symbols)
+	(text "MVZ-MAIN\nRevision P04, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\nModule connectors use our own wire order. Match each cable to the marking on the module"
+		(exclude_from_sim no)
+		(at 20 20 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left top)
+		)
+		(uuid "c4b9afc5-ccaa-595f-8f33-97b77321a9a1")
+	)
+	(sheet
+		(at 20.32 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "8ef1c827-5ba5-5d95-842d-88c6588bf6a7")
+		(property "Sheetname" "5 V input and 3.3 V rail"
+			(at 20.32 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "supply.kicad_sch"
+			(at 20.32 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-main"
+				(path "/af5c2c09-faf3-53f4-bd49-f0f3c391eca1"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 109.22 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "9a5aa263-69ff-5c97-ab4b-961787891f50")
+		(property "Sheetname" "ESP32 and its links"
+			(at 109.22 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "esp32.kicad_sch"
+			(at 109.22 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-main"
+				(path "/af5c2c09-faf3-53f4-bd49-f0f3c391eca1"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 198.12 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "dd1fafd9-fba6-5bf5-9d01-3be158565e11")
+		(property "Sheetname" "I2C multiplexer and control lines"
+			(at 198.12 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "i2c.kicad_sch"
+			(at 198.12 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-main"
+				(path "/af5c2c09-faf3-53f4-bd49-f0f3c391eca1"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 20.32 99.06)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "194b3f1e-0606-51a3-89c4-6960a7059285")
+		(property "Sheetname" "Radios, generators and board connectors"
+			(at 20.32 98.26 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "radios.kicad_sch"
+			(at 20.32 120.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-main"
+				(path "/af5c2c09-faf3-53f4-bd49-f0f3c391eca1"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 109.22 99.06)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "47f333e9-64cb-5a31-a259-a10ad688c710")
+		(property "Sheetname" "Front panel, audio, GPS and tags"
+			(at 109.22 98.26 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "panel.kicad_sch"
+			(at 109.22 120.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-main"
+				(path "/af5c2c09-faf3-53f4-bd49-f0f3c391eca1"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 198.12 99.06)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "bd9ac0d8-31b1-5fc4-b803-faa5f0ff202b")
+		(property "Sheetname" "RS232, RS485 and CAN"
+			(at 198.12 98.26 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "field.kicad_sch"
+			(at 198.12 120.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-main"
+				(path "/af5c2c09-faf3-53f4-bd49-f0f3c391eca1"
+					(page "7")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 20.32 137.16)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "8b7635af-ec20-5f12-853d-e766484efc8f")
+		(property "Sheetname" "Power for the USB hub and the screen"
+			(at 20.32 136.36 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "usb.kicad_sch"
+			(at 20.32 158.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-main"
+				(path "/af5c2c09-faf3-53f4-bd49-f0f3c391eca1"
+					(page "8")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

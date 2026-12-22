@@ -12,7 +12,19 @@ jobs:
           persist-credentials: false
       - run: python3 tools/check_design.py
       - run: python3 tools/inventory.py --check
+      - run: python3 tools/hw_budget.py --check
       - run: python3 -m unittest discover -s tests -v
+
+  schematics:
+    runs-on: ubuntu-latest
+    container:
+      image: kicad/kicad:9.0
+      options: --user root
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: tools/kicad/check.sh p04 hardware/p04 mvz-main
 
   rust:
     runs-on: ubuntu-latest
