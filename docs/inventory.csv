@@ -45,9 +45,10 @@ RF-IR,Radio,Infrared receive and transmit for own equipment,PLANNED,M21,,,,
 IO-RS232,Wired interfaces,RS232 port,PLANNED,M15,HW-22,,,"TX and RX only, no flow control"
 IO-RS485,Wired interfaces,RS485 port with direction control,PLANNED,M15,HW-22,,,
 IO-CAN,Wired interfaces,"CAN bus, listen-only first",PLANNED,M15,HW-22,,,
-IO-TERM,Wired interfaces,Serial terminal with logging and replay,PLANNED,M15,,,,Also for USB serial adapters
-IO-DECODE,Wired interfaces,"Decoders: Modbus RTU and NMEA, each checked against recorded traffic",PLANNED,M15,,,,
-IO-AUTOBAUD,Wired interfaces,Baud rate and CAN bit rate found by listening,PLANNED,M15,,,,Idea
+IO-TERM,Wired interfaces,"Serial terminal: text and hexadecimal, sending, CSV record",IMPLEMENTED,M15,,,rust/terminal.rs desktop/src/terminal.rs desktop/src/ui/terminal.rs,"For ports of the computer itself, such as USB serial adapters; tested through a pseudo-terminal"
+IO-DECODE,Wired interfaces,Decoders: Modbus RTU and NMEA,IMPLEMENTED,M15,,,rust/modbus.rs rust/nmea.rs,"Checked against published example frames and sentences, not yet against a real device"
+IO-AUTOBAUD,Wired interfaces,Baud rate found by listening,IMPLEMENTED,M15,,,desktop/src/terminal.rs rust/terminal.rs,Ten common speeds; tried only on the simulated line
+IO-CANRATE,Wired interfaces,CAN bit rate found by listening,PLANNED,M15,HW-22,,,Idea
 SEN-SUPPLY,Sensors,Supply voltage and current with the INA226 on channel 1,IMPLEMENTED,M4,HW-06 HW-16,B8,firmware/sensor-esp32/src/main.rs,
 SEN-TOF,Sensors,Distance with the VL53L0X,IMPLEMENTED,M4,,B10,firmware/vl53l0x/src/lib.rs,
 SEN-CLIMATE,Sensors,Temperature and humidity with the TH06,IMPLEMENTED,M13,HW-09,B11,firmware/drivers/src/th06.rs,

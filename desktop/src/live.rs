@@ -507,6 +507,7 @@ fn run(
 pub struct SerialTransport {
     path: String,
     baud: u32,
+    pub parity: serialport::Parity,
     port: Arc<PortState>,
     dev: Option<Box<dyn serialport::SerialPort>>,
     opened_once: bool,
@@ -518,6 +519,7 @@ impl SerialTransport {
         Self {
             path,
             baud,
+            parity: serialport::Parity::None,
             port,
             dev: None,
             opened_once: false,
@@ -546,6 +548,7 @@ impl Transport for SerialTransport {
             }
             match serialport::new(&self.path, self.baud)
                 .timeout(SERIAL_TIMEOUT)
+                .parity(self.parity)
                 .open()
             {
                 Ok(d) => {

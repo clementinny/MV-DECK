@@ -366,6 +366,26 @@ impl Shell {
                     ),
                 }
             }
+            View::Terminal => {
+                let t = &self.terminal.term;
+                if t.lines.is_empty() {
+                    return empty(tr(
+                        "Text, hexadecimal, NMEA and Modbus from a serial port of this computer.",
+                    ));
+                }
+                let from = t.lines.len().saturating_sub(5);
+                let rows = t
+                    .lines
+                    .range(from..)
+                    .map(|l| (String::new(), l.text.chars().take(52).collect()))
+                    .collect();
+                Stage {
+                    seam: String::new(),
+                    value: Some((t.received.to_string(), tr("bytes").into())),
+                    color: TEXT,
+                    art: Art::Rows(rows),
+                }
+            }
             View::Sources => {
                 let mut rows: Vec<(String, String)> = self
                     .links()

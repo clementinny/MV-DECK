@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Desktop application
 
-The handheld's software: a native Rust program for its 1024 × 600 touch display, with no browser or Electron underneath. It also runs as an ordinary Linux window and needs no hardware. It opens on a **launcher** with eleven applications: Replay (with its Compare tab), Bench tests, Power monitor, DC supply, Multimeter, Generator, RF bench, Spectrum, Sensors, Diagnostics and Sources. Settings opens from the gear.
+The handheld's software: a native Rust program for its 1024 × 600 touch display, with no browser or Electron underneath. It also runs as an ordinary Linux window and needs no hardware. It opens on a **launcher** with twelve applications: Replay (with its Compare tab), Bench tests, Power monitor, DC supply, Multimeter, Generator, RF bench, Spectrum, Sensors, Terminal, Diagnostics and Sources. The list shows eleven at a time and follows the pad, a finger or the wheel. Settings opens from the gear.
 
 ![The launcher at 1024 × 600 with the simulated controller streaming](screenshots/home-1024x600.png)
 
@@ -68,6 +68,7 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 | Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source until an RTL-SDR backend exists. |
 | Diagnostics | This computer (the same checks as `mv-deck-doctor`), the controller link with request outcomes and log, and this application's memory and frame interval. |
 | Multimeter | Key M. Large reading with minimum, average, maximum and hold, a 60 s trend and CSV export, for the functions the controller offers: DC and AC voltage, DC current, resistance, continuity, diode, capacitance and power. Only the simulator has a multimeter today. Low-voltage circuits only, never the mains. |
+| Terminal | Key T. One serial port of this computer, such as a USB serial adapter, or a simulated line. **Text**, **Hex**, **NMEA** (position, satellites and speed; only sentences with a correct checksum) and **Modbus** RTU (requests and answers; only frames with a correct CRC). Changing the format shows the same bytes again. **Find the speed** listens at ten common speeds, up to 12 s, and keeps the one that gives readable data; the device must be sending. Nothing is sent unless you press Send or Enter: text with a chosen ending, or bytes in hexadecimal, with the CRC added in Modbus. The last 256 KiB are kept and **Export CSV** saves them with their times; with a GPS receiver that file contains your position. Opening a port restarts some boards, because it raises DTR. The deck's own RS232, RS485 and CAN connectors are wired to the controllers and do not appear here yet. |
 | Modules | Opens from Diagnostics. Every controller and I²C module, with its address and whether it answers: found, missing, another chip, or not fitted because it belongs to a later revision. The launcher shows how many are missing. |
 | Bluetooth | Opens from Diagnostics. Shows the adapter and the devices BlueZ knows, with signal strength, switches the adapter on and off, and searches for 20 s. Addresses are never stored. Tried only with a stand-in BlueZ. |
 | RF bench | Key R. **Generator**: 35 to 4400 MHz as the controller reports it, four nominal levels. **Sweep**: steps the generator and records the receiver, on the receiver's own scale. **Component tester**: measures a cable, then the part in its place, and shows the difference: loss, −3 dB width and response, with CSV export. The output needs the statement "joined by cable, no antenna" and enough attenuation to keep the receiver at or below −20 dBm nominal; a 20 dB amplifier is counted. It is off at the start, needs two presses, stops after 1 s without the host, and goes off when the bench is left. |
@@ -100,6 +101,8 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 ![Multimeter with simulated readings](screenshots/meter-1024x600.png)
 
 ![Modules, with one simulated sensor pulled out](screenshots/modules-1024x600.png)
+
+![Terminal: Modbus frames on the simulated line](screenshots/terminal-1024x600.png)
 
 ![Bench tests with the simulator running: no evidence, because a simulated link never counts](screenshots/bench-1024x600.png)
 
@@ -173,7 +176,7 @@ The hardware abstraction layer behind these applications, and how a real backend
 | O | Open CSV |
 | 1 2 3 4 5 6 | Dashboard, Replay, Compare, Power monitor, Sources, Settings |
 | 7 8 9 0 | DC supply, Sensors, Generator, Spectrum |
-| B D M R | Bench tests, Diagnostics, Multimeter, RF bench |
+| B D M R T | Bench tests, Diagnostics, Multimeter, RF bench, Terminal |
 | F13 (panel FN) | Home: the launcher, from anywhere |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
 | H | Help. Also **Keys and controls** in Settings. |

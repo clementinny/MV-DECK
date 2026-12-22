@@ -291,6 +291,31 @@ impl Shell {
         });
     }
 
+    pub(super) fn terminal_command(&mut self, c: crate::model::TerminalCommand) {
+        use crate::model::TerminalCommand as T;
+        if matches!(c, T::Port(_)) {
+            self.ports = crate::live::list_ports();
+        }
+        let opens = matches!(c, T::Toggle) && !self.terminal.running() || matches!(c, T::Find);
+        if let Some(path) = self.terminal.port.clone().filter(|_| opens) {
+            let taken = self.links().any(|l| {
+                l.running()
+                    && matches!(&l.source, crate::live::SourceSpec::Serial { path: p, .. } if *p == path)
+            });
+            if taken {
+                self.app
+                    .notify(crate::tf!("{} already carries a controller link", path));
+                return;
+            }
+        }
+        if c == T::Export {
+            let csv = self.terminal.term.csv();
+            self.save_csv("terminal", self.terminal.is_hardware(), &csv);
+        } else if let Some(note) = self.terminal.command(c, &self.ports) {
+            self.app.notify(note);
+        }
+    }
+
     pub(super) fn meter_command(&mut self, c: crate::model::MeterCommand) {
         use crate::model::MeterCommand as M;
         let link = match self.link_index(subsystem::MULTIMETER) {

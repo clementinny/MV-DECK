@@ -120,6 +120,7 @@ pub fn keyboard(input: &mut InputState, focused: bool, pad: bool, typing: bool) 
     key(Key::D, Action::Show(View::Diagnostics), &mut out);
     key(Key::M, Action::Show(View::Meter), &mut out);
     key(Key::R, Action::Show(View::Rf), &mut out);
+    key(Key::T, Action::Show(View::Terminal), &mut out);
     // The panel's FN key goes home from anywhere.
     key(Key::F13, Action::Home, &mut out);
     if input.consume_key(Modifiers::COMMAND, Key::O) {

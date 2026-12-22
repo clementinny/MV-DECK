@@ -81,9 +81,15 @@ pub const CAPABILITIES: &[Capability] = &[
         true,
     ),
     cap(
-        "Serial terminal, RS232, RS485 and CAN",
+        "Serial terminal, NMEA and Modbus",
+        "USB serial adapter",
+        &["IO-TERM", "IO-DECODE", "IO-AUTOBAUD"],
+        true,
+    ),
+    cap(
+        "RS232, RS485 and CAN",
         "RP2040, SN65HVD230",
-        &["IO-TERM", "IO-RS232", "IO-RS485", "IO-CAN"],
+        &["IO-RS232", "IO-RS485", "IO-CAN"],
         true,
     ),
     cap(
