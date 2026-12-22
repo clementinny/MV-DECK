@@ -1,0 +1,156 @@
+(kicad_sch
+	(version 20250114)
+	(generator "mvdeck_tools")
+	(generator_version "9.0")
+	(uuid "15bd7720-61e3-5620-a03c-4366eb8e4867")
+	(paper "A4")
+	(title_block
+		(title "MVZ-DMM · Index")
+		(date "2026-12-22")
+		(rev "A1")
+		(company "MV-DECK ZERO")
+		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
+		(comment 2 "LOW VOLTAGE ONLY: +-12 V DC, 6 V AC, 500 mA. Never connect to the mains")
+	)
+	(lib_symbols)
+	(text "MVZ-DMM\nRevision A1, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\nLOW VOLTAGE ONLY: +-12 V DC, 6 V AC, 500 mA. Never connect to the mains"
+		(exclude_from_sim no)
+		(at 20 20 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left top)
+		)
+		(uuid "85813d92-5fdd-5841-84c2-ff06c1a0f0cc")
+	)
+	(sheet
+		(at 20.32 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "3de62b59-eb22-5f57-9f65-cd403e6fd16c")
+		(property "Sheetname" "Isolation and supplies"
+			(at 20.32 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "isolation.kicad_sch"
+			(at 20.32 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-dmm"
+				(path "/15bd7720-61e3-5620-a03c-4366eb8e4867"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 109.22 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "02e8a60f-c0ee-5e00-9e25-4f2b861f0957")
+		(property "Sheetname" "Terminals, protection and range switching"
+			(at 109.22 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "inputs.kicad_sch"
+			(at 109.22 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-dmm"
+				(path "/15bd7720-61e3-5620-a03c-4366eb8e4867"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 198.12 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "766ff029-1f83-54b0-a038-97b1a1ff647d")
+		(property "Sheetname" "Amplifiers, converters and control"
+			(at 198.12 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "measure.kicad_sch"
+			(at 198.12 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-dmm"
+				(path "/15bd7720-61e3-5620-a03c-4366eb8e4867"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

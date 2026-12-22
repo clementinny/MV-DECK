@@ -12,6 +12,7 @@ from pathlib import Path
 
 from sexp import Q, dump, find, find_all, parse
 
+GROUNDS = ("GND", "GNDA")
 SYMBOLS = Path(os.environ.get("KICAD_SYMBOLS", "/usr/share/kicad/symbols"))
 SPACE = uuid.UUID("6f3f1c52-52a1-4e0b-9a39-6d3d6b0b5a01")
 G = 1.27
@@ -187,7 +188,7 @@ class Sheet:
             if stub:
                 self.wire((x, y), end)
             self.segment(net, (x, y), end, f"{ref} pin {num}")
-            if net == "GND" or (net in p.power and out in (90, 270)):
+            if net in GROUNDS or (net in p.power and out in (90, 270)):
                 self.power(net, end, out)
             else:
                 self.labels.append((net, end, out))
@@ -230,9 +231,9 @@ class Sheet:
 
     def power(self, net, at, out, flag=False):
         p = self.p
-        lib_id = "power:PWR_FLAG" if flag else ("power:GND" if net == "GND" else "power:+3V3")
+        lib_id = "power:PWR_FLAG" if flag else (f"power:{net}" if net in GROUNDS else "power:+3V3")
         # GND points down and rails point up in the library; turn them to follow the pin.
-        rot = {"GND": {270: 0, 0: 90, 90: 180, 180: 270}}.get(net, {90: 0, 180: 90, 270: 180, 0: 270})[out]
+        rot = ({270: 0, 0: 90, 90: 180, 180: 270} if net in GROUNDS else {90: 0, 180: 90, 270: 180, 0: 270})[out]
         p.power_count += 1
         ref = f"#{'FLG' if flag else 'PWR'}{p.power_count:03d}"
         ux, uy = {0: (1, 0), 90: (0, -1), 180: (-1, 0), 270: (0, 1)}[out]
@@ -263,7 +264,7 @@ class Sheet:
         self.power(net, (x, y), 90, flag=True)
         self.wire((x, y), (x, y + 2.54))
         self.segment(net, (x, y), (x, y + 2.54), f"flag on {net}")
-        if net == "GND" or net in self.p.power:
+        if net in GROUNDS or net in self.p.power:
             self.power(net, (x, round(y + 2.54, 4)), 270)
         else:
             self.labels.append((net, (x, round(y + 2.54, 4)), 270))

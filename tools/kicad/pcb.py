@@ -144,6 +144,17 @@ class Board:
             z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS), z.SetZoneName(name or f"{net}_{layer}")
             self.b.Add(z)
 
+    def keepout(self, points):
+        """An area without any copper, on all layers. The router respects it too."""
+        z = pcbnew.ZONE(self.b)
+        z.SetIsRuleArea(True), z.SetLayerSet(pcbnew.LSET.AllCuMask(4))
+        z.SetDoNotAllowTracks(True), z.SetDoNotAllowVias(True), z.SetDoNotAllowCopperPour(True)
+        z.SetDoNotAllowPads(False), z.SetDoNotAllowFootprints(False)
+        z.Outline().NewOutline()
+        for p in points:
+            z.Outline().Append(xy(*p))
+        self.b.Add(z)
+
     def plane(self, net, layers, inset=.4):
         w, h, i = *self.size, inset
         self.zone(net, layers, [(i, i), (w - i, i), (w - i, h - i), (i, h - i)], solid=False)
@@ -154,7 +165,7 @@ class Board:
         The router does not do this. Pads inside a copper area of their own net on the top layer are skipped, and
         larger pads get two or three vias.
         """
-        areas = [(z.GetNetname(), z.GetLayer(), z) for z in self.b.Zones()]
+        areas = [(z.GetNetname(), z.GetLayer(), z) for z in self.b.Zones() if not z.GetIsRuleArea()]
         solid = []  # (net, x1, y1, x2, y2, through) in mm
         for f in self.b.GetFootprints():
             for p in f.Pads():

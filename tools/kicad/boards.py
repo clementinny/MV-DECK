@@ -1,9 +1,10 @@
 """Check that the cables between the boards join the same signals on both ends."""
+import dmm
 import p04
 import psu
 
 # (board, connector) pairs joined by a straight cable.
-CABLES = [((p04, "J150"), (psu, "J3"))]
+CABLES = [((p04, "J150"), (psu, "J3")), ((p04, "J151"), (dmm, "J1"))]
 
 
 def order(project, ref):
