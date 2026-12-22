@@ -85,7 +85,7 @@ The project library holds four symbols that KiCad lacks, drawn from TI's pin tab
 - The latch does not switch off the converter itself. It stays visible on I²C, so the firmware can still read its state after a trip.
 - With each new voltage setting, the firmware writes the INA226's bus over-voltage limit first. Alert register 0x07, mask register 0x06, not latched.
 - R28 makes the output meter read 0.27 % low. The calibration removes it.
-- The present firmware does not send watchdog pulses. **With this board, the output stays off until it does.** That is intended.
+- The `dc-supply` firmware pulses the watchdog every 100 ms while the converter answers and does what was asked. It refuses the output without a working meter and cut-off. The default firmware has none of this, so the output stays off.
 
 ## Still unknown, or needing attention in the review
 

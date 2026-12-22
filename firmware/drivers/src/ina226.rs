@@ -2,14 +2,22 @@
 //! deck; each has its own address and shunt (see `docs/addresses.csv`).
 //!
 //! It runs with the part's power-up configuration, continuous shunt and bus
-//! conversion, and never writes to it. Values are uncalibrated: the shunt is
-//! the module's marking, not a measured resistance.
+//! conversion. The only registers written are the alert's, and only on the DC
+//! supply's output meter. Values are uncalibrated: the shunt is the module's
+//! marking, not a measured resistance.
 use embedded_hal::i2c::I2c;
 
 const REG_SHUNT: u8 = 0x01;
 const REG_BUS: u8 = 0x02;
+const REG_MASK: u8 = 0x06;
+const REG_LIMIT: u8 = 0x07;
 const REG_MANUFACTURER: u8 = 0xFE;
 const REG_DIE: u8 = 0xFF;
+
+/// Mask register: alert while the bus voltage is above the limit, active low
+/// and not latched. On MVZ-PSU the pin trips the cut-off latch by itself.
+const BUS_OVER_LIMIT: u16 = 1 << 13;
+const BUS_STEP_UV: i32 = 1_250;
 
 /// The deck's own supply, R010, behind TCA9548A channel 1.
 pub const DECK_ADDRESS: u8 = 0x40;
@@ -53,13 +61,26 @@ impl Ina226 {
             && self.read_u16(bus, REG_DIE)? == 0x2260)
     }
 
+    /// Pull the alert pin low while the bus voltage is above `uv`. True when
+    /// both registers read back as written; the alert function is compared
+    /// without the status bits below it.
+    pub fn alert_above<B: I2c>(&self, bus: &mut B, uv: i32) -> Result<bool, B::Error> {
+        let limit = (uv / BUS_STEP_UV).clamp(0, 0x7FFF) as u16;
+        for (reg, v) in [(REG_LIMIT, limit), (REG_MASK, BUS_OVER_LIMIT)] {
+            let [a, b] = v.to_be_bytes();
+            bus.write(self.address, &[reg, a, b])?;
+        }
+        Ok(self.read_u16(bus, REG_LIMIT)? == limit
+            && self.read_u16(bus, REG_MASK)? & 0xFC00 == BUS_OVER_LIMIT)
+    }
+
     /// The bus register steps by 1.25 mV; the shunt register is signed and
     /// steps by 2.5 µV.
     pub fn read<B: I2c>(&self, bus: &mut B) -> Result<Reading, B::Error> {
         let bus_raw = self.read_u16(bus, REG_BUS)?;
         let shunt_raw = self.read_u16(bus, REG_SHUNT)? as i16;
         Ok(Reading {
-            bus_uv: i32::from(bus_raw) * 1_250,
+            bus_uv: i32::from(bus_raw) * BUS_STEP_UV,
             shunt_uv: i32::from(shunt_raw) * 5 / 2,
         })
     }
@@ -70,6 +91,28 @@ mod tests {
     use super::*;
     use crate::tca9548a::fake::Bus;
     use std::vec;
+
+    #[test]
+    fn alert_limit_is_written_and_read_back() {
+        let ina = Ina226 {
+            address: SUPPLY_OUTPUT_ADDRESS,
+        };
+        let mut bus = Bus::default();
+        // 5.5 V is 4400 steps, 0x1130. The flag for a present alert is set.
+        bus.reads.extend([vec![0x11, 0x30], vec![0x20, 0x10]]);
+        assert_eq!(ina.alert_above(&mut bus, 5_500_000), Ok(true));
+        assert_eq!(
+            bus.writes[..2],
+            [
+                (0x41, vec![0x07, 0x11, 0x30]),
+                (0x41, vec![0x06, 0x20, 0x00])
+            ]
+        );
+        bus.reads.extend([vec![0x7F, 0xFF], vec![0x20, 0x00]]);
+        assert_eq!(ina.alert_above(&mut bus, 5_500_000), Ok(false));
+        bus.absent.push(0x41);
+        assert!(ina.alert_above(&mut bus, 5_500_000).is_err());
+    }
 
     #[test]
     fn identity_and_scaling() {

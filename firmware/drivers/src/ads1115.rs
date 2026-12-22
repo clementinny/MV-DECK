@@ -153,6 +153,16 @@ impl Rms {
     }
 }
 
+/// Undo what the converter's averaging takes from a sine: it integrates for a
+/// whole sample, 1/860 s, so the reading is sin(x)/x of the true value with
+/// x = π f / 860. That is 0.55 % at 50 Hz and 0.80 % at 60 Hz. The converter's
+/// own clock may be 10 % off, which leaves up to about 0.2 %.
+pub fn undo_averaging(rms_uv: u32, hz: u32) -> u32 {
+    // sin(x)/x is 1 - x²/6 here, to better than 0.01 %. π²/6 = 1.644 934.
+    let loss_ppm = 1_644_934 * u64::from(hz * hz) / (860 * 860);
+    (u64::from(rms_uv) * 1_000_000 / (1_000_000 - loss_ppm.min(500_000))) as u32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,6 +199,17 @@ mod tests {
             let v = 1_650_000.0 + amplitude * (core::f64::consts::TAU * hz * t + phase).sin();
             r.push((t * 1e6) as u64, v as i32, false)
         })?
+    }
+
+    #[test]
+    fn averaging_is_undone_at_mains_frequencies() {
+        for hz in [50u32, 60] {
+            let x = core::f64::consts::PI * f64::from(hz) / 860.0;
+            let read = 6_000_000.0 * x.sin() / x;
+            let e = f64::from(undo_averaging(read as u32, hz)) / 6_000_000.0 - 1.0;
+            assert!(e.abs() < 1e-4, "{hz} Hz: {e}");
+        }
+        assert_eq!(undo_averaging(0, 50), 0);
     }
 
     #[test]

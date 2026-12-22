@@ -68,20 +68,20 @@ Bus terminals: RS232 with TX joined to RX, then CAN and RS485 with a second devi
 
 ## 5. MVZ-PSU
 
-Bench supply 7.4 V at J1, limit 0.3 A. MVZ-MAIN on J3, with a test program that can pulse the watchdog. The normal firmware does not do this yet, so with it the output has to stay off.
+Bench supply 7.4 V at J1, limit 0.3 A. MVZ-MAIN on J3 with the firmware built with `dc-output-unlocked`, only for this test. Afterwards the default firmware goes back on.
 
 | Test | Where | Pass |
 | --- | --- | --- |
 | Power on in every order: battery first, then 3.3 V, and the reverse, ten times | J2.1 | Never above 0.1 V |
-| Latch reset pulse without watchdog pulses | J3.9 | Stays high |
-| Watchdog pulses every 100 ms, then a latch reset | J3.9 | Goes low |
-| Stop the pulses | J3.9, J2.1 | Trips after 400 to 580 ms, output below 0.5 V within 0.1 s without a load capacitor |
+| Default firmware, which sends no watchdog pulses | J3.9 | Stays high |
+| Test firmware: clear protection in the app | J3.9 | Goes low. J3.7 pulses every 100 ms |
+| Hold the ESP32 in reset, J120.3 to ground | J3.9, J2.1 | Trips after 400 to 580 ms, output below 0.5 V within 0.1 s without a load capacitor |
 | Setting 1.0, 5.0, 12.0 V, no load | J2 | Within 2 % |
 | Load 0.1, 0.5, 1.0 A at each | J2 | Falls less than 2 %, ripple below 50 mV |
 | Gate of Q1 against its source, at 12 V out | U2.5 to U2.4 | At least 5 V |
 | Load step 0.1 to 1 A and back, 12 V | J2, oscilloscope | Below 12.5 V, no trip |
 | Over-voltage: with the output off and Q2 open, feed 12.0 to 13.0 V through 100 Ω into C15, limit 0.05 A | J3.10 | Trips between 12.55 and 12.95 V |
-| Alert: set the limit register below the output | J3.9 | Trips within 3 ms |
+| Alert: output off, set 1 V, then feed 2 V through 100 Ω into J2, limit 0.02 A | J3.10 | Goes high within 3 ms |
 | Short at the output, 5 V then 12 V, through the 1.6 A fuse | J2 | No damage. Write down which fuse opens, if any |
 | Outside source 9 V, limit 0.2 A, while off, then while set to 5 V | Bench supply | Below 5 mA goes in |
 | Unplug J3 at 5 V and 0.1 A | J2.1 | Off within 0.1 s |

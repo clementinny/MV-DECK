@@ -29,7 +29,7 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 | I9 | PWR | After U5 opens at 6.2 V, the battery recovers and the deck may start again and again. The gap between off and on is 0.44 V | Open. Linux has to shut down at about 6.6 V, and the latch then stays off |
 | I15 | PWR | If the pack disappears while USB power charges it, the charger's output may swing up and down, by its data sheet | Open. Bench test. Do not run the deck without a pack |
 | I16 | PWR | With the 2.4 A limit, 12 W from the DC supply does not fit beside normal use, and the NanoPi at full load fits only above 7.5 V | Open. [Numbers](power.md). The software must limit both |
-| I10 | MAIN | Lines of expander U26 keep their state when only the program of the ESP32 restarts, including the RF generator and the amplifier | Firmware must release the expander first at every start. The driver has this function. The DC supply is covered by its watchdog |
+| I10 | MAIN | Lines of expander U26 keep their state when only the program of the ESP32 restarts, including the RF generator and the amplifier | Fixed in firmware: every build returns the expander to rest at its start. Not run on hardware. The DC supply is also covered by its watchdog |
 | I11 | MAIN | MLX90614 and DRV2605L both answer at 0x5A | Fixed on paper. The MLX90614 goes on channel 7 with the VL53L0X, through a Y cable at J139 |
 | I12 | MAIN | Channel 1 of the I²C multiplexer runs over cables to two boards. With 10 kΩ, about 120 pF is enough to miss the 1 µs rise time | Fixed. R61 and R71 are 4.7 kΩ, good for about 250 pF |
 | I13 | RF | The SDR has no published input limit. Its guard is outside the receiver, so plugging a cable in the wrong place bypasses it | Open. Label the sockets. Keep the 20 dB attenuator screwed to the receiver whenever the generator is on the bench |
@@ -42,7 +42,7 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 | M1 | PSU | The over-voltage trip was 0.11 V above the highest setting | Fixed. Now 0.43 V |
 | M2 | PSU | The software can raise the converter's current limit to 1.27 A. The hardware does not stop exactly at 1 A | Accepted. The firmware refuses more than 1 A |
 | M3 | PSU | The LM5050-1 data sheet gives no gate voltage for a supply pin below the input pin | Bench test |
-| M4 | DMM | AC reads 0.55 % low at 50 Hz and 0.79 % low at 60 Hz, because the converter averages | Correction in firmware, not written yet |
+| M4 | DMM | AC reads 0.55 % low at 50 Hz and 0.80 % low at 60 Hz, because the converter averages | The correction is written and tested off the board. The meter's firmware will use it |
 | M5 | DMM | 1 MΩ range: 5 nA of leakage is up to 0.3 %, and the relay contact carries only 1.6 µA | Bench test. The range may have to end at 100 kΩ |
 | M6 | DMM | The continuity tone passes through I²C, the ESP32 and the RP2040 | Measure the delay. Below 100 ms is the aim |
 | M7 | PWR, PSU | Coilcraft inductors cost 7 to 22 dollars each | Replaced by Sunlord parts of 0.11 to 0.21 dollars |

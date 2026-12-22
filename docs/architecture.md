@@ -61,7 +61,7 @@ The software side settled these from data sheets and published working examples.
 
 ### Proposed contacts of the expander at 0x21
 
-Drawn in [revision P04](hardware/p04.md), which adds the remaining contacts. The firmware uses none of them yet. Contacts GPA7 and GPB7 are left out as inputs, because the current MCP23017 data sheet allows them only as outputs.
+Drawn in [revision P04](hardware/p04.md), which adds the remaining contacts. The `dc-supply` firmware uses GPA0 to GPA3, untested on hardware, and nothing uses the others yet. Contacts GPA7 and GPB7 are left out as inputs, because the current MCP23017 data sheet allows them only as outputs.
 
 | Contact | Direction | Line | At rest |
 | --- | --- | --- | --- |
@@ -124,7 +124,7 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | Drivers for ADF4351, INA226 at any address, MCP23017, TCA9535 and ADS1115, tested off the board | done |
 | Reading the DC supply's output meter when one is found at 0x41 on channel 1 | done |
 | Multimeter ranges reported by the controller; RMS calculation for 50 and 60 Hz, tested off the board | done |
-| Safety cut-off: message, latch rule, simulator and display | done; the firmware reads it once the lines exist |
+| Safety cut-off: message, latch rule, simulator and display | done; the firmware reads it through the expander at 0x21, not run on hardware |
 | Bluetooth through BlueZ, and checks for the RTL8822CS and its driver | done; tried only with a stand-in BlueZ |
 | Fixed gain on the RTL-SDR, needed to compare two sweeps | written; never run with a receiver |
 | Device Manager: every module found, missing or a different chip, checked at start-up (M14) | done; no real module checked yet |
@@ -143,7 +143,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M15** | **Wired interfaces**: the terminal and its decoders are done; RS232, RS485 and CAN listening through the controllers follow | none for the software; HW-22 for the bench |
 | **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, triggers, fault history, File Manager, jobs | none |
 | **M17** | **Multimeter**: message format, simulator and application are done; the driver follows the board | HW-14 circuits, HW-16 for the driver |
-| **M18** | **DC supply, revision A2**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-12 schematic, HW-13 |
+| **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-12 schematic, HW-13 |
 | **M19** | **Field sensors**: motion, clock, GPS, audio with the continuity tone, haptics | HW-27 for haptics |
 | **M20** | **Radio**: transmit guard, then LoRa, CC1101 and nRF24 reception and link tests, signal map | none |
 | **M21** | **Tags and infrared**: NFC, 125 kHz, infrared | none |

@@ -81,12 +81,12 @@ espflash flash --monitor --chip esp32 target/xtensa-esp32-none-elf/release/mv-de
 
 | Feature | What it adds | Default |
 | --- | --- | --- |
-| *(none)* | Status, INA226, VL53L0X and TH06 samples, and the check of every I²C module (subsystem 5): one module every 50 ms at boot and on request, by reading only. No output can change. | yes |
+| *(none)* | Status, INA226, VL53L0X and TH06 samples, and the check of every I²C module (subsystem 5): one module every 50 ms at boot and on request, by reading only. At its start it returns the control-line expander at 0x21 to rest, because that part keeps its outputs when only the program restarts. No output can be switched on. | yes |
 | `generator` | AD9833 on SPI: frequency, phase and waveform (subsystem 2). Amplitude and offset are fixed by the module and reported as nominal values. MCLK assumed 25 MHz until the module is read (HW-07). | no |
-| `dc-supply` | TPS55289 at 0x75 on the main I²C bus: setpoints, status and protection (subsystem 1), and the output's own INA226 when one identifies itself at 0x41 on mux channel 1. The output stays off; OUTPUT = 1 is refused as unsafe. While it is on, two readings in a row above the setting by 5 % or 0.3 V, whichever is more, switch it off and latch over-voltage; it has 2 s to settle after a change. | no |
-| `dc-output-unlocked` | Lets OUTPUT = 1 through, with the 1 s link watchdog (P-06). Only after the board has passed its design checks and B13; revision A1 has no independent shutdown if the ESP32 hangs. | no |
+| `dc-supply` | TPS55289 at 0x75 on the main I²C bus: setpoints, status and protection (subsystem 1), and the output's own INA226 when one identifies itself at 0x41 on mux channel 1. The output stays off; OUTPUT = 1 is refused as unsafe. While it is on, two readings in a row above the setting by 5 % or 0.3 V, whichever is more, switch it off and latch over-voltage; it has 2 s to settle after a change. The meter's alert limit follows the setting (10 % or 0.5 V above) and trips the cut-off latch by itself. The watchdog of the cut-off gets a pulse every 100 ms through the expander, as long as the converter answers and does what was asked. | no |
+| `dc-output-unlocked` | Lets OUTPUT = 1 through, with the 1 s link watchdog (P-06). OUTPUT = 1 also needs a working output meter and cut-off (MVZ-PSU A3); losing either while on switches off and latches a fault. Only after the board has passed its [tests](hardware/bring-up.md) and B13. | no |
 
-Example: `cargo build --release --features generator,dc-supply`. Drivers without a build feature, because their wiring is not decided: ADF4351 (HW-30), MCP23017 and TCA9535 (HW-13) and ADS1115 (HW-14). The driver code and the output rules are in [`firmware/drivers`](../firmware/drivers/), tested on the host with `cargo test`.
+Example: `cargo build --release --features generator,dc-supply`. Drivers without a build feature, because their boards are not built: ADF4351 (HW-30), TCA9535 and ADS1115 (HW-14). The driver code and the output rules are in [`firmware/drivers`](../firmware/drivers/), tested on the host with `cargo test`.
 
 ## Watching a link on the bench
 

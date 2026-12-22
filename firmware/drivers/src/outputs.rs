@@ -13,6 +13,9 @@
 //!   that stays too high is switched off and latched as over-voltage;
 //! - the independent cut-off (HW-12) latches on its own; its state is only
 //!   reported here, and clearing is refused while its cause persists;
+//! - the output is refused unless its guard works: the output's meter, whose
+//!   alert follows the setting, and the cut-off's control lines. Losing
+//!   either while on switches off and latches `FAULT`;
 //! - if switching off cannot be confirmed by reading the converter back,
 //!   `FAULT` is latched and reported.
 use mv_deck_protocol::field::{dc, generator as g, protection, waveform};
@@ -30,6 +33,41 @@ pub const SETTLE_US: u64 = 2_000_000;
 /// more. A proposal, to be tightened once the converter has been measured.
 pub fn voltage_ceiling_uv(set_uv: i32) -> i32 {
     set_uv + (set_uv / 20).max(300_000)
+}
+
+/// Limit for the output meter's alert, which trips the cut-off without the
+/// ESP32: 10 % or 0.5 V above the setting. It lies above the firmware's own
+/// ceiling, so that the firmware acts first.
+pub fn alert_limit_uv(set_uv: i32) -> i32 {
+    set_uv + (set_uv / 10).max(500_000)
+}
+
+/// Decides when the alert limit has to be written. A higher limit goes in
+/// before the converter is raised. A lower one waits until the output had
+/// time to fall, or the cut-off would trip on every step down.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AlertLimit {
+    written: Option<i32>,
+}
+
+impl AlertLimit {
+    pub fn due(&self, supply: &DcSupply, now_us: u64) -> Option<i32> {
+        let want = alert_limit_uv(supply.voltage_uv);
+        match self.written {
+            Some(w) if w == want => None,
+            Some(w) if w > want && supply.output && now_us < supply.settled_at_us => None,
+            _ => Some(want),
+        }
+    }
+
+    pub fn written(&mut self, uv: i32) {
+        self.written = Some(uv);
+    }
+
+    /// The meter was lost or refused the value: write again when it is back.
+    pub fn unknown(&mut self) {
+        self.written = None;
+    }
 }
 
 /// Design targets of MVZ-PSU-A1, not yet measured (HW-08).
@@ -68,6 +106,8 @@ pub struct DcSupply {
     pub constant_current: bool,
     /// Set at build time; without it OUTPUT = 1 is refused as unsafe.
     pub unlocked: bool,
+    /// The output meter's alert and the cut-off's control lines both work.
+    guarded: bool,
     /// The independent cut-off still sees its cause.
     unsafe_now: bool,
     last_host_us: u64,
@@ -85,6 +125,7 @@ impl DcSupply {
             protection: 0,
             constant_current: false,
             unlocked,
+            guarded: false,
             unsafe_now: false,
             last_host_us: 0,
             settled_at_us: 0,
@@ -112,7 +153,9 @@ impl DcSupply {
         match field {
             dc::OUTPUT => match value {
                 0 => self.output = false,
-                1 if !self.unlocked || self.protection != 0 => return status::UNSAFE,
+                1 if !self.unlocked || !self.guarded || self.protection != 0 => {
+                    return status::UNSAFE
+                }
                 1 => {
                     self.output = true;
                     self.last_host_us = now_us;
@@ -179,6 +222,18 @@ impl DcSupply {
         self.high = 0;
         self.output = false;
         self.protection |= protection::OVER_VOLTAGE;
+        true
+    }
+
+    /// Say whether the guard works. True when losing it just switched the
+    /// output off.
+    pub fn guard(&mut self, works: bool) -> bool {
+        self.guarded = works;
+        if works || !self.output {
+            return false;
+        }
+        self.output = false;
+        self.protection |= protection::FAULT;
         true
     }
 
@@ -297,6 +352,53 @@ impl Generator {
 mod tests {
     use super::*;
 
+    fn unlocked() -> DcSupply {
+        let mut s = DcSupply::new(true);
+        s.guard(true);
+        s
+    }
+
+    #[test]
+    fn output_needs_a_working_guard() {
+        let mut s = DcSupply::new(true);
+        assert_eq!(s.set(dc::OUTPUT, 1, 0), status::UNSAFE);
+        assert!(!s.guard(true), "nothing to switch off");
+        assert_eq!(s.set(dc::OUTPUT, 1, 0), status::OK);
+        assert!(!s.guard(true));
+        assert!(s.guard(false));
+        assert!(!s.output);
+        assert_eq!(s.protection, protection::FAULT);
+        assert!(!s.guard(false), "reported once");
+        // The guard alone does not unlock anything.
+        let mut s = DcSupply::new(false);
+        s.guard(true);
+        assert_eq!(s.set(dc::OUTPUT, 1, 0), status::UNSAFE);
+    }
+
+    #[test]
+    fn alert_limit_rises_first_and_falls_last() {
+        let mut s = unlocked();
+        let mut a = AlertLimit::default();
+        assert_eq!(a.due(&s, 0), Some(1_500_000));
+        a.written(1_500_000);
+        assert_eq!(a.due(&s, 0), None);
+        s.set(dc::OUTPUT, 1, 0);
+        s.set(dc::VOLTAGE_SET, 12_000_000, 0);
+        assert_eq!(a.due(&s, 0), Some(13_200_000), "at once when higher");
+        a.written(13_200_000);
+        s.set(dc::VOLTAGE_SET, 5_000_000, 10);
+        assert_eq!(a.due(&s, 10), None, "the output is still falling");
+        assert_eq!(a.due(&s, 10 + SETTLE_US), Some(5_500_000));
+        s.set(dc::OUTPUT, 0, 20);
+        assert_eq!(a.due(&s, 20), Some(5_500_000), "off: no need to wait");
+        a.written(5_500_000);
+        a.unknown();
+        assert_eq!(a.due(&s, 20), Some(5_500_000));
+        for v in [1_000_000, 3_300_000, 12_000_000] {
+            assert!(alert_limit_uv(v) > voltage_ceiling_uv(v));
+        }
+    }
+
     #[test]
     fn locked_build_refuses_the_output() {
         let mut s = DcSupply::new(false);
@@ -311,7 +413,7 @@ mod tests {
 
     #[test]
     fn link_loss_switches_off_and_latches() {
-        let mut s = DcSupply::new(true);
+        let mut s = unlocked();
         assert_eq!(s.set(dc::OUTPUT, 1, 10_000_000), status::OK);
         for t in (10_250_000..=11_000_000).step_by(250_000) {
             s.host_seen(t);
@@ -332,14 +434,14 @@ mod tests {
 
     #[test]
     fn converter_faults_latch() {
-        let mut s = DcSupply::new(true);
+        let mut s = unlocked();
         s.set(dc::OUTPUT, 1, 0);
         s.converter_status(false, false, true);
         assert_eq!(s.mode(), 2);
         s.converter_status(true, false, false);
         assert!(!s.output);
         assert_eq!(s.protection, protection::FAULT);
-        let mut s = DcSupply::new(true);
+        let mut s = unlocked();
         s.off_unconfirmed();
         assert_eq!(s.protection, protection::FAULT);
         assert_eq!(s.fields()[0], (dc::OUTPUT, 0, true));
@@ -347,7 +449,7 @@ mod tests {
 
     #[test]
     fn cutoff_latches_and_clears_only_when_safe() {
-        let mut s = DcSupply::new(true);
+        let mut s = unlocked();
         assert_eq!(s.set(dc::OUTPUT, 1, 0), status::OK);
         s.cutoff_status(true, true);
         assert!(!s.output);
@@ -365,7 +467,7 @@ mod tests {
 
     #[test]
     fn output_above_its_setting_switches_off() {
-        let mut s = DcSupply::new(true);
+        let mut s = unlocked();
         s.set(dc::VOLTAGE_SET, 3_300_000, 0);
         s.set(dc::OUTPUT, 1, 0);
         assert!(!s.measured(12_000_000, SETTLE_US - 1), "still settling");

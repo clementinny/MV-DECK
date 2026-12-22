@@ -253,7 +253,7 @@ pub mod module {
     pub const MUX: u8 = 1;
 
     use Place::{Channel, Isolated, Main};
-    pub const ALL: [Module; 16] = [
+    pub const ALL: [Module; 17] = [
         m(MUX, "TCA9548A multiplexer", Main, 0x70, true),
         m(2, "TPS55289 DC supply converter", Main, 0x75, false),
         m(3, "MCP23017 control lines", Main, 0x21, false),
@@ -270,6 +270,7 @@ pub mod module {
         m(14, "DRV2605L haptics", Channel(5), 0x5A, true),
         m(15, "PN532 NFC", Channel(6), 0x24, true),
         m(16, "VL53L0X distance", Channel(7), 0x29, true),
+        m(17, "MLX90614 infrared thermometer", Channel(7), 0x5A, false),
     ];
 
     /// Status in the low byte, then a 16-bit identity when one was read.

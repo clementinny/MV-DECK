@@ -20,8 +20,10 @@
 //!   read only;
 //! - with the `dc-supply` feature, the TPS55289 at 0x75 on the main bus
 //!   (subsystem 1): setpoints, status and protection, output off, and the
-//!   output's own INA226 at 0x41 when it is fitted. Only
-//!   `dc-output-unlocked` lets OUTPUT = 1 through. While the output is on, a
+//!   output's own INA226 at 0x41 when it is fitted, whose alert limit
+//!   follows the setting. The watchdog of the independent cut-off is pulsed
+//!   through the expander at 0x21 while the converter answers. Only
+//!   `dc-output-unlocked` lets OUTPUT = 1 through, and only with both. While the output is on, a
 //!   host frame must arrive at least every second or the output goes off
 //!   and LINK_LOST latches.
 //!
@@ -38,7 +40,7 @@ use esp_hal::time::{Instant, Rate};
 use esp_hal::uart::{Config as UartConfig, Uart};
 use esp_hal::Blocking;
 use mv_deck_drivers::ina226::{self, Ina226};
-use mv_deck_drivers::{modules::Survey, outputs, tca9548a::Mux, th06};
+use mv_deck_drivers::{cutoff, cutoff::Cutoff, modules::Survey, outputs, tca9548a::Mux, th06};
 use mv_deck_protocol::{
     capability, channel, command, heartbeat, level, module, state_flag, status, subsystem,
     Calibration, Deframer, Device, Frame, Message, Quality, Unit, MAX_WIRE,
@@ -247,6 +249,26 @@ fn apply_supply(
     }
 }
 
+/// Write the output meter's alert limit when it is due. False on failure.
+fn apply_alert(
+    bus: &mut Bus,
+    alert: &mut outputs::AlertLimit,
+    supply: &outputs::DcSupply,
+    now: u64,
+) -> bool {
+    let Some(uv) = alert.due(supply, now) else {
+        return true;
+    };
+    let ok = select(bus, CH_INA226) && OUTPUT_METER.alert_above(bus, uv) == Ok(true);
+    deselect(bus);
+    if ok {
+        alert.written(uv);
+    } else {
+        alert.unknown();
+    }
+    ok
+}
+
 #[cfg(feature = "generator")]
 fn apply_generator<S: embedded_hal::spi::SpiBus, P: embedded_hal::digital::OutputPin>(
     g: &mut mv_deck_drivers::ad9833::Ad9833<S, P>,
@@ -355,6 +377,12 @@ fn main() -> ! {
             supply.off_unconfirmed();
         }
     }
+    // The expander keeps its outputs when only the program restarts, so every
+    // build returns them to rest first. Nothing happens when it is absent.
+    let mut cutoff = Cutoff::default();
+    let mut cutoff_ok = cutoff.release(&mut bus).is_ok();
+    let mut next_pulse = 0u64;
+    let mut alert = outputs::AlertLimit::default();
     let mut next_status = STATUS_US;
     let mut output_meter_ok = false;
     let mut next_output_sample = SAMPLE_US;
@@ -513,6 +541,22 @@ fn main() -> ! {
                             Some((subsystem::DC_SUPPLY, f, v)) if cfg!(feature = "dc-supply") => {
                                 let before = supply.clone();
                                 let mut st = supply.set(f, v, now);
+                                // The meter's alert limit rises before the converter does.
+                                if output_meter_ok
+                                    && !apply_alert(&mut bus, &mut alert, &supply, now)
+                                {
+                                    output_meter_ok = false;
+                                    if supply.guard(false) {
+                                        st = status::UNSAFE;
+                                    }
+                                    link.log(level::ERROR, "DC output meter refused its limit");
+                                }
+                                if st == status::OK
+                                    && f == mv_deck_protocol::field::dc::PROTECTION
+                                    && cutoff_ok
+                                {
+                                    cutoff_ok = cutoff.reset(&mut bus).is_ok();
+                                }
                                 if st == status::OK && !supply_ok {
                                     supply = before;
                                     st = status::BUSY;
@@ -593,11 +637,43 @@ fn main() -> ! {
                 });
             }
         }
+        if cfg!(feature = "dc-supply") && now >= next_pulse {
+            next_pulse = now + cutoff::PULSE_US;
+            if !cutoff_ok {
+                cutoff_ok = cutoff.release(&mut bus).is_ok();
+            }
+            // The pulse stands for a converter that answers and does what was
+            // asked. Without it the hardware disconnects the output.
+            let obeys = supply_ok && converter.output_enabled(&mut bus) == Some(supply.output);
+            if cutoff_ok && obeys {
+                cutoff_ok = cutoff.pulse(&mut bus).is_ok();
+            }
+            let before = supply.clone();
+            if output_meter_ok && !apply_alert(&mut bus, &mut alert, &supply, now) {
+                output_meter_ok = false;
+                link.log(level::ERROR, "DC output meter refused its limit");
+            }
+            if let (true, Ok((latched, cause))) = (cutoff_ok, cutoff.status(&mut bus)) {
+                supply.cutoff_status(latched, cause);
+            } else {
+                cutoff_ok = false;
+            }
+            if supply.guard(cutoff_ok && output_meter_ok) {
+                link.log(level::ERROR, "DC output off: its guard stopped answering");
+            }
+            if supply.output != before.output {
+                apply_supply(&mut bus, &converter, &mut supply, &mut link);
+            }
+            if supply != before {
+                send_fields(&mut link, subsystem::DC_SUPPLY, &supply.fields());
+            }
+        }
         if output_meter_ok && now >= next_output_sample {
             next_output_sample = now + SAMPLE_US;
             let r = read_ina226(&mut bus, &OUTPUT_METER);
             if r.is_none() {
                 output_meter_ok = false;
+                alert.unknown();
                 link.log(level::WARNING, "DC output meter stopped answering");
             }
             if r.is_some_and(|r| supply.measured(r.bus_uv, now)) {

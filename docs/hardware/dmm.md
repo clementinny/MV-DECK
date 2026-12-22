@@ -86,5 +86,5 @@ ERC missed one mistake that a comparison with the data sheet found: the TLV431 h
 5. **INA226 with negative current.** Its ground now sits at −0.23 V, so both inputs stay about 0.18 V above it at −500 mA. The low level it accepts on I²C is then about 0.83 V, only 0.12 V above the highest low level of the ISO1640. Check the bus with an oscilloscope.
 6. **Voltage drop.** The 630 mA fuse adds roughly 0.2 Ω to the 0.1 Ω shunt. Measure the total.
 7. **Noise** from U1 and U5 on the readings is not estimated. Measure it with shorted leads.
-8. **AC reading.** The converter averages over each sample. That lowers the result by about 0.55 % at 50 Hz and 0.79 % at 60 Hz. The firmware has to correct it.
+8. **AC reading.** The converter averages over each sample. That lowers the result by about 0.55 % at 50 Hz and 0.80 % at 60 Hz. The firmware has to correct it.
 9. No safety standard has been assessed.

@@ -4,6 +4,27 @@ Maintained on the software branch. Hardware status is Codex's to publish (HW-29)
 
 The plan for the whole device, with open hardware decisions, is in [architecture.md](architecture.md). The status of every feature is in [inventory.md](inventory.md). This page keeps the evidence.
 
+## Applications: what is real today
+
+No application has been validated on real hardware yet. *Simulated* means that the simulator can feed it. *Firmware* means that code for the real parts exists and compiles.
+
+| Application | Simulated | Firmware or Linux code for real parts | Hardware validated | Missing |
+| --- | --- | --- | --- | --- |
+| Device Manager | yes | yes, 17 modules, by reading only | no | Bench test with the modules |
+| DC supply | yes | yes, output locked in the default build | no | MVZ-PSU, then its test |
+| Multimeter | yes | parts only: converter driver, RMS, expander | no | MVZ-DMM, then its firmware |
+| Generator (AD9833) | yes | yes, `generator` build | no | Module test, clock of the module |
+| RF bench (ADF4351) | yes | driver only, not wired into any firmware | no | Markings of the board. Generator and amplifier stay off |
+| Spectrum (SDR) | yes, synthetic | yes, through librtlsdr | no | A receiver |
+| Sensors | yes | distance, climate, supply voltage | no | Motion, clock, infrared thermometer |
+| GPS | decoder reads recorded text | no firmware for J115 yet | no | Firmware |
+| NFC, 125 kHz tags | no | presence check for the PN532 only | no | Firmware |
+| LoRa, CC1101, nRF24L01+ | no | no | no | Firmware, and transmit rules first |
+| Serial terminal, Modbus, NMEA | yes | yes, for ports of the computer | no | RS232 and RS485 of MVZ-MAIN need panel firmware |
+| CAN | no | no | no | Firmware, listening first |
+| Audio, haptics, infrared | no | no | no | Firmware |
+| Bluetooth | no | yes, through BlueZ | no | The wireless module and its driver |
+
 ## Working now
 
 | Feature | Where | Evidence |
@@ -27,12 +48,13 @@ The plan for the whole device, with open hardware decisions, is in [architecture
 | **RF bench** (M24): generator control, stepped sweep and a component tester that compares a part with a reference cable. A sweep first measures the receiver's floor, switches the output off when it ends for any reason, and refuses a comparison when any setting changed. The path guard keeps the nominal level at the receiver at or below −20 dBm. With hardware it uses the RTL-SDR at a fixed gain | [`rust/rf.rs`](../rust/rf.rs), `desktop/src/rfbench.rs`, `desktop/src/ui/rf.rs`, [`adf4351.rs`](../firmware/drivers/src/adf4351.rs) | Engine tests: a 20 MHz filter is measured within 1.5 MHz and 0.3 dB, a silent generator ends the sweep, loss into the floor is reported. UI test: the output stays locked until cable and attenuation are stated, leaving the bench switches it off, a full cable-and-part measurement. Driver: every 7.9 MHz-step frequency within 3.1 kHz. **Simulator only; no firmware drives the ADF4351 yet, and the RTL-SDR path has never run.** |
 | **Multimeter** application (M17): eight functions as the controller offers them, statistics that ignore open and overloaded readings, hold, trend, CSV | [`rust/meter.rs`](../rust/meter.rs), `desktop/src/ui/meter.rs` | Unit tests; UI test measures, holds, exports and changes function. **Simulator only.** |
 | **DC supply output meter**: the `dc-supply` firmware reads an INA226 at 0x41 when one identifies itself, and sends channels 8 and 9 marked uncalibrated. One INA226 driver now serves every address | [`ina226.rs`](../firmware/drivers/src/ina226.rs), `firmware/sensor-esp32` | Host tests; built for the ESP32. **Not run on hardware** (B14) |
-| **MCP23017 and ADS1115 drivers**, for the control lines and the isolated multimeter | `firmware/drivers` | Host tests. Not used by any firmware until HW-13 and HW-14 are settled |
+| **Guard of the DC output** for MVZ-PSU A3: watchdog pulses, latch reset and status through the expander at 0x21, and an alert limit in the output meter that follows the setting. The output is refused without both | [`cutoff.rs`](../firmware/drivers/src/cutoff.rs), [`outputs.rs`](../firmware/drivers/src/outputs.rs), `firmware/sensor-esp32` | Host tests; all four builds compile. **Not run on hardware** |
+| **ADS1115 and TCA9535 drivers**, for the isolated multimeter, with the correction for the converter's averaging | `firmware/drivers` | Host tests. No firmware uses them until MVZ-DMM exists |
 | **Bluetooth** (M22): adapter, power, search and device list through BlueZ; `mv-deck-doctor` recognises the RTL8822CS, a missing driver, missing BlueZ and a blocked radio | `desktop/src/bluetooth.rs`, `desktop/src/ui/bluetooth.rs`, [`rust/hostcheck.rs`](../rust/hostcheck.rs) | Tests on busctl's own output; tried by hand with `busctl` and `bluetoothctl` against a stand-in BlueZ on a private bus. **No real adapter yet.** |
 | **Safety cut-off and multimeter ranges**: PROTECTION bit 6 latches and cannot be cleared while its cause lasts; each multimeter function reports its range | `protocol/`, [`rust/sim.rs`](../rust/sim.rs), `firmware/drivers/src/outputs.rs` | Driver, simulator and UI tests. **Simulator only.** |
 | **RMS calculation** for the multimeter's AC range: 200 ms by the clock, bias removed | `firmware/drivers/src/ads1115.rs` | Within 1 % at 50 and 60 Hz with the converter's rate 10 % off either way. Host test only |
 | **Serial terminal** (M15): text, hexadecimal, NMEA and Modbus RTU from a serial port of this computer; speed search; sending only on request; CSV record. The launcher list now scrolls, so entries keep their touch size | [`terminal.rs`](../rust/terminal.rs), [`nmea.rs`](../rust/nmea.rs), [`modbus.rs`](../rust/modbus.rs), [`desktop/src/terminal.rs`](../desktop/src/terminal.rs) | Published example sentences and CRCs, random bytes, a pseudo-terminal in both directions, UI test on the simulated line. **No real adapter or device yet**; the speed search was tried only on the simulated line |
-| **Device Manager** (M14): the ESP32 firmware checks 16 I²C modules at boot and on request, one every 50 ms, by reading only; the app shows found, missing, another chip or not fitted, beside the controllers and this computer's devices | [`modules.rs`](../firmware/drivers/src/modules.rs), [`modules.rs`](../desktop/src/ui/modules.rs), [`addresses.csv`](addresses.csv) | Driver tests on a register-level fake, a test that keeps the list equal to the address map, UI test on the simulator. **No real module checked yet.** |
+| **Device Manager** (M14): the ESP32 firmware checks 17 I²C modules at boot and on request, one every 50 ms, by reading only; the app shows found, missing, another chip or not fitted, beside the controllers and this computer's devices | [`modules.rs`](../firmware/drivers/src/modules.rs), [`modules.rs`](../desktop/src/ui/modules.rs), [`addresses.csv`](addresses.csv) | Driver tests on a register-level fake, a test that keeps the list equal to the address map, UI test on the simulator. **No real module checked yet.** |
 | **Pad in every application** (M14): the first press enters the controls, arrows move, Enter presses, one Escape leaves | [`desktop/src/ui/mod.rs`](../desktop/src/ui/mod.rs) | UI test that reaches and presses a control without touch |
 | **Output compared with its setting**: the `dc-supply` firmware switches off and latches over-voltage after two high readings | `firmware/drivers/src/outputs.rs` | Host test only |
 | **Controller drivers** (M13, from Codex's HW-07 to HW-10 answers): AD9833 (frequency, phase, waveform; MCLK 25 MHz provisional), TPS55289 at 0x75 (setpoints, current limit, status, output enable with read-back), TH06 on mux channel 0, TCA9548A with one channel per transaction. Output rules: DC output off at boot, refused unless the build is `dc-output-unlocked`, switched off and latched as LINK LOST after 1 s without a host frame, FAULT when an off cannot be confirmed (P-06) | [`firmware/drivers`](../firmware/drivers/), `firmware/sensor-esp32` features `generator`, `dc-supply`, `dc-output-unlocked` | 15 host tests against register-level fakes (data sheet vectors for the AD9833 frequency word and TH06 CRC); every feature set built and linted for the ESP32. **Not run on hardware.** |
@@ -97,7 +119,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `cd sdr && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked` | clean; 2 passed, one against the installed librtlsdr 2.0.1 |
 | `cd protocol && cargo test --locked` and `cargo build --target thumbv6m-none-eabi` | 6 passed; builds without std |
 | `cd firmware/panel-logic && cargo test --locked` | 8 passed |
-| `cd firmware/drivers && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked` | clean; 29 passed |
+| `cd firmware/drivers && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked` | clean; 35 passed |
 | `cd firmware/sensor-esp32 && cargo clippy --release --features F -- -D warnings` and `cargo build --release --features F` for F in none, `generator`, `dc-supply`, `generator,dc-output-unlocked` | clean, all four build |
 | `cd firmware/panel-rp2040 && cargo build --locked --release`, then `tools/uf2.py` | 24 KB, 95 UF2 blocks |
 | `cd firmware/sensor-esp32 && cargo build --locked --release` (esp toolchain 1.100.0.0) | builds; `espflash save-image --chip esp32` writes a 96.5 KB image |
