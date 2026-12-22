@@ -118,6 +118,18 @@ def library():
                    [(8, "VDRV", o), (7, "VDDH", c), (6, "VDDM", c), (5, "VSSS", c)], 25.4,
                    "Package_SO:SOIC-8_7.5x5.85mm_P1.27mm", ti("tpsi3050"),
                    "Isolated switch driver with its own 10 V gate supply"),
+        box_symbol("TLV431DBZ", "U", [(1, "REF", i), None, (3, "A", g)], [(2, "K", c)], 15.24,
+                   "Package_TO_SOT_SMD:SOT-23", ti("tlv431"), "1.24 V shunt regulator. Pin order differs from TL431"),
+        box_symbol("UCC12050", "U", [(3, "VINP", p), (1, "EN", i), (4, "SYNC", i), (5, "SYNC_OK", od), (2, "GNDP", g),
+                                     (6, "NC/GNDP", c), (7, "NC/GNDP", c), (8, "NC/GNDP", c)],
+                   [(14, "VISO", "power_out"), (13, "SEL", i), (12, "NC/GNDS", c), (11, "NC/GNDS", c),
+                    (10, "NC/GNDS", c), (15, "GNDS", g), (16, "GNDS", c), (9, "GNDS", c)], 27.94,
+                   "Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm", ti("ucc12050"), "Isolated 5 V converter, 0.5 W"),
+        box_symbol("ISO1640DW", "U", [(3, "VCC1", p), (5, "SDA1", io), (6, "SCL1", io), (1, "GND1", g), (7, "GND1", c),
+                                      (2, "NC", "no_connect"), (4, "NC", "no_connect"), (8, "NC", "no_connect")],
+                   [(14, "VCC2", p), (12, "SDA2", io), (11, "SCL2", io), (9, "GND2", g), (16, "GND2", c),
+                    (10, "NC", "no_connect"), (13, "NC", "no_connect"), (15, "NC", "no_connect")], 27.94,
+                   "Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm", ti("iso1640"), "Isolated I2C, both lines both ways"),
     ]
 
 

@@ -3,6 +3,7 @@ import csv
 import unittest
 from pathlib import Path
 
+from tools.dmm_design import SHUNT, capacitor, divider, diode_current, ohms, shunt_rail, source_fault, voltage_limits
 from tools.hw_budget import DOC, fill, read, render, totals
 from tools.psu_design import inductor_peak, loop, over_voltage, undervoltage, watchdog
 
@@ -75,3 +76,30 @@ class SupplyTests(unittest.TestCase):
                 self.assertGreater(margin, 45)
                 self.assertLess(crossover, 40e3)
         self.assertLess(inductor_peak(6, 12, 1), 8)
+
+
+class MeterTests(unittest.TestCase):
+    def test_agreed_ranges_fit_the_converter(self):
+        low, high = voltage_limits()
+        self.assertLess(low, -12 * 1.1)
+        self.assertGreater(high, 12 * 1.1)
+        self.assertTrue(0 < divider(-12) < divider(12) < 3.3)
+        self.assertLess(0.5 * SHUNT, 0.0819)  # INA226 full scale
+
+    def test_resistance_uses_a_good_part_of_the_scale(self):
+        for rx, k in ((1e3, 0), (10e3, 1), (100e3, 2), (1e6, 3)):
+            _, volts, step = ohms(rx, k)
+            self.assertGreater(volts, 0.7)
+            self.assertLess(step, 1e-3)
+
+    def test_diode_and_capacitor(self):
+        self.assertAlmostEqual(diode_current(0.3) * 1e3, 1.0, delta=0.05)
+        for farads, k in ((100e-9, 3), (1e-3, 0)):
+            self.assertGreater(capacitor(farads, k)[1], 50)
+
+    def test_input_protection(self):
+        for volts in (12, -12, 30, -30):
+            milliamps, watts = source_fault(volts)
+            self.assertLess(milliamps, 20)
+            self.assertLess(watts, 0.25)  # 1206 rating
+        self.assertTrue(3.3 * 1.02 < shunt_rail() < 3.6)

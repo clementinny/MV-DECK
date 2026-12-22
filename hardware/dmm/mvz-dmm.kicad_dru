@@ -1,0 +1,6 @@
+(version 1)
+
+# Copper of the main board's side against copper of the measuring side, on any layer.
+(rule "Isolation barrier"
+	(condition "A.NetClass == 'Primary' && B.NetClass != 'Primary'")
+	(constraint clearance (min 7mm)))
