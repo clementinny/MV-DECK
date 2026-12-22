@@ -851,9 +851,9 @@ fn dc_supply_end_to_end_with_the_simulator() {
         h.run_steps(1);
     }
     for _ in 0..9 {
-        let r = on_screen(&h, "+0.1 A");
+        let r = on_screen(&h, "+100 mA");
         assert!(r.height() >= 44.0);
-        h.get_by_label("+0.1 A").click();
+        h.get_by_label("+100 mA").click();
         h.run_steps(1);
     }
     assert_eq!(h.state().drafts.dc_voltage, Some(5_000_000));
@@ -1429,4 +1429,36 @@ fn launcher_stage_opens_the_selected_application_and_never_invents_a_signal() {
 /// Width of a control that may bleed off the right edge.
 fn on_screen_width(h: &Harness<'_, Shell>, label: &str) -> f32 {
     h.get_by_label(label).rect().intersect(SCREEN).width()
+}
+
+#[test]
+fn holding_a_supply_key_raises_the_draft_and_sends_nothing() {
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    let pos = on_screen(&h, "+10 mA").center();
+    let sent = h.state().live.devices.requests.sent;
+    let button = |pressed| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    h.hover_at(pos);
+    h.run_steps(1);
+    h.event(button(true));
+    h.run_steps(1);
+    let start = h.ctx.input(|i| i.time);
+    while h.ctx.input(|i| i.time) - start < 1.2 {
+        h.run_steps(1);
+    }
+    h.event(button(false));
+    h.run_steps(2);
+    let held = h.state().drafts.dc_current.unwrap();
+    assert!((130_000..=200_000).contains(&held), "{held}");
+    h.run_steps(5);
+    assert_eq!(h.state().drafts.dc_current, Some(held), "release stops it");
+    assert_eq!(h.state().live.devices.requests.sent, sent);
+    h.state_mut().live.stop();
 }

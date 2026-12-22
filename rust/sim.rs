@@ -29,11 +29,13 @@ pub const RANGE_PERIOD_US: u64 = 200_000;
 /// whose limits are not specified yet.
 pub mod sim_limits {
     pub const DC_VOLTAGE_MIN_UV: i32 = 0;
-    pub const DC_VOLTAGE_MAX_UV: i32 = 15_000_000;
+    /// Maxima and steps follow the MVZ-PSU-A1 design targets (HW-08), so the
+    /// app behaves as it will with the board.
+    pub const DC_VOLTAGE_MAX_UV: i32 = 12_000_000;
     pub const DC_VOLTAGE_STEP_UV: i32 = 10_000;
     pub const DC_CURRENT_MIN_UA: i32 = 0;
-    pub const DC_CURRENT_MAX_UA: i32 = 2_000_000;
-    pub const DC_CURRENT_STEP_UA: i32 = 1_000;
+    pub const DC_CURRENT_MAX_UA: i32 = 1_000_000;
+    pub const DC_CURRENT_STEP_UA: i32 = 10_000;
     /// Frequencies in centihertz.
     pub const GEN_FREQ_MIN: i32 = 100;
     pub const GEN_FREQ_MAX: i32 = 100_000_000;

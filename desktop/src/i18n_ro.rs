@@ -163,7 +163,7 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("Trip over-current (simulated)", "Declanșează supracurent (simulat)"),
     ("Output switch not offered: {}.", "Comutatorul ieșirii nu e oferit: {}."),
     ("Limits and features as reported by the controller.", "Limite și funcții așa cum le raportează controlerul."),
-    ("Simulated supply. Its limits are the simulator's, not those of the MVZ-PSU board.", "Sursă simulată. Limitele sunt ale simulatorului, nu ale plăcii MVZ-PSU."),
+    ("Simulated supply. Its maximum follows the MVZ-PSU design, 12 V and 1 A, which is not measured yet.", "Sursă simulată. Maximul urmează proiectul MVZ-PSU, 12 V și 1 A, încă nemăsurat."),
     ("SETTINGS AS RECORDED", "SETĂRI AȘA CUM AU FOST ÎNREGISTRATE"),
     ("Recorded session: the values as the controller reported them at the time. Nothing can be sent to a recording.", "Sesiune înregistrată: valorile așa cum le-a raportat controlerul atunci. Unei înregistrări nu i se poate trimite nimic."),
     ("output on", "ieșire pornită"),
@@ -605,4 +605,5 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("not set", "nesetat"),
     ("Animations", "Animații"),
     ("bench tests, diagnostics", "teste de masă, diagnoză"),
+    ("Controller: {} · max {}", "Controler: {} · max {}"),
 ];

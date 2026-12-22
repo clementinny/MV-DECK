@@ -119,7 +119,8 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 - **Only what is reported.** A setpoint can be changed only if the controller reports it as writable, along with its minimum, maximum and step. The ± buttons move by 10 and 100 reported steps, and **Apply** sends the value. A refusal (invalid, unsafe, unsupported) or a missing answer is shown under the setting, and the controller's own value stays on screen.
 - **Two presses to switch on.** **Switch output on…** arms the switch for 5 s and shows the setpoint and current limit; **Confirm: switch on** sends it. Switching off is one press. The encoder dial never changes a supply setpoint.
 - **Protection** appears as red chips for each active flag. **Clear protection** is offered only if the controller allows it.
-- **Simulator.** Its limits (0–15 V in 10 mV, 0–2 A in 1 mA) are illustrative and labelled as the simulator's. Its load switches between 10 Ω and 4 Ω every 8 s, so both constant-voltage and constant-current operation appear. **Trip over-current (simulated)** tests the protection path.
+- **Setpoint keys** change the draft by 0.1 V or 1 V and by 10 mA or 100 mA, whatever step the controller reports, up to the maximum shown beside the setpoint. Holding a key repeats it. Nothing is sent before **Apply**.
+- **Simulator.** Its range (0–12 V in 10 mV, 0–1 A in 10 mA) follows the MVZ-PSU-A1 design maxima, which are not measured yet. Its load switches between 10 Ω and 4 Ω every 8 s, so both constant-voltage and constant-current operation appear. **Trip over-current (simulated)** tests the protection path.
 - **No supply reported:** a controller without one (today's ESP32 firmware) gets an explanation and no controls.
 
 ![DC supply at 5 V with a 1 A limit, in constant current on the simulator's 4 Ω load](screenshots/supply-1024x600.png)
