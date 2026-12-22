@@ -1,154 +1,159 @@
-priority,group,part,maker,what,package,need,buy,state,fitted_by,used_on,lcsc,unit_usd,search_1688,note
-1,common,CL10A475KO8NNNC,Samsung Electro-Mechanics,"Capacitor 4.7uF, 16V, X5R, 10 %",C_0603_1608Metric,2,20,Buy,hand,PWR:2,C19666,0.0139,贴片电容 0603 4.7uF 16V X5R,
-2,common,CL10B103KB8NNNC,Samsung Electro-Mechanics,"Capacitor 10nF, 50V, X7R, 10 %",C_0603_1608Metric,5,20,Buy,hand,PSU:1 DMM:4,C1589,0.0066,贴片电容 0603 10nF 50V X7R,
-1,common,CL10B104KB8NNNC,Samsung Electro-Mechanics,"Capacitor 100nF, 50V, X7R, 10 %",C_0603_1608Metric,65,80,Buy,hand,MAIN:25 PSU:12 DMM:16 PWR:12,C1591,0.0056,贴片电容 0603 100nF 50V X7R,
-1,common,CL10B105KA8NNNC,Samsung Electro-Mechanics,"Capacitor 1uF, 25V, X7R, 10 %",C_0603_1608Metric,8,20,Buy,hand,MAIN:1 PSU:2 DMM:3 PWR:2,C29936,0.0082,贴片电容 0603 1uF 25V X7R,
-1,common,CL10B223KB8NNNC,Samsung Electro-Mechanics,"Capacitor 22nF, 50V, X7R, 10 %",C_0603_1608Metric,1,20,Buy,hand,PWR:1,C21122,0.006,贴片电容 0603 22nF 50V X7R,
-2,common,CL10B224KB8NNNC,Samsung Electro-Mechanics,"Capacitor 220nF, 50V, X7R, 10 %",C_0603_1608Metric,2,20,Buy,hand,PSU:2,C64705,0.0088,贴片电容 0603 220nF 50V X7R,
-1,common,CL10B473KB8NNNC,Samsung Electro-Mechanics,"Capacitor 47nF, 50V, X7R, 10 %",C_0603_1608Metric,2,20,Buy,hand,PWR:2,C1622,0.0054,贴片电容 0603 47nF 50V X7R,
-2,common,CL10C101JB8NNNC,Samsung Electro-Mechanics,"Capacitor 100pF, 50V, C0G, 5 %",C_0603_1608Metric,3,20,Buy,hand,PSU:1 DMM:2,C14858,0.0049,贴片电容 0603 100pF 50V C0G,
-1,common,CL10C102JB8NNNC,Samsung Electro-Mechanics,"Capacitor 1nF, 50V, C0G, 5 %",C_0603_1608Metric,2,20,Buy,hand,PSU:1 PWR:1,C163508,0.0071,贴片电容 0603 1nF 50V C0G,
-1,common,CL10C151JB8NNNC,Samsung Electro-Mechanics,"Capacitor 150pF, 50V, C0G, 5 %",C_0603_1608Metric,2,20,Buy,hand,PWR:2,C37298,0.0232,贴片电容 0603 150pF 50V C0G,
-1,common,CL10C331JB8NNNC,Samsung Electro-Mechanics,"Capacitor 330pF, 50V, C0G, 5 %",C_0603_1608Metric,2,20,Buy,hand,PWR:2,C1664,0.0115,贴片电容 0603 330pF 50V C0G,
-1,common,CL21A106KAYNNNE,Samsung Electro-Mechanics,"Capacitor 10uF, 25V, X5R, 10 %",C_0805_2012Metric,27,40,Buy,hand,MAIN:8 PSU:2 DMM:3 PWR:14,C15850,0.022,贴片电容 0805 10uF 25V X5R,
-1,common,CL21A226MAQNNNE,Samsung Electro-Mechanics,"Capacitor 22uF, 25V, X5R, 20 %",C_0805_2012Metric,14,20,Buy,hand,MAIN:12 DMM:2,C45783,0.05,贴片电容 0805 22uF 25V X5R,
-2,common,CL21A475KAQNNNE,Samsung Electro-Mechanics,"Capacitor 4.7uF, 25V, X5R, 10 %",C_0805_2012Metric,1,20,Buy,hand,DMM:1,C1779,0.0194,贴片电容 0805 4.7uF 25V X5R,
-1,common,CL32B226KAJNNNE,Samsung Electro-Mechanics,"Capacitor 22uF, 25V, X7R, 10 %",C_1210_3225Metric,17,30,Buy,hand,PSU:7 PWR:10,C309062,0.157,贴片电容 1210 22uF 25V X7R,
-later,common,GRM1555C1H102JA01D,Murata,"Capacitor 1nF, 50V, C0G, 5 %",C_0402_1005Metric,0,0,MVZ-RF only,hand,RF,C76947,0.0067,贴片电容 0402 1nF 50V C0G,
-2,common,GRM1885C1H562JA01D,Murata,"Capacitor 5.6nF, 50V, C0G, 5 %",C_0603_1608Metric,1,20,Buy,hand,PSU:1,C440183,0.0202,贴片电容 0603 5.6nF 50V C0G,
-later,connectors,SMA-J-P-H-ST-EM1,Samtec,SMA edge socket,SMA_Samtec_SMA-J-P-H-ST-EM1_EdgeMount,0,0,MVZ-RF only,hand,RF,C5199907,5.3459,SMA-J-P-H-ST-EM1 SMA 板边座,MVZ-RF is not ordered yet
-1,connectors,B12B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 12 ways",JST_XH_B12B-XH-A_1x12_P2.50mm_Vertical,3,4,Buy,hand,MAIN:2 PSU:1,C158027,0.2006,JST XH 直针座 12P,Such kits usually stop at 5 ways. Check yours first
-1,connectors,B2B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 2 ways",JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,2,0,Ordered,hand,MAIN:1 PWR:1,C158012,0.037,JST XH 直针座 2P,From the XH kit. Count what it holds
-1,connectors,B2P-VH(LF)(SN),JST,"Header JST VH 3.96 mm, 2 ways",JST_VH_B2P-VH_1x02_P3.96mm_Vertical,7,9,Buy,hand,MAIN:2 PSU:2 PWR:3,C160315,0.0551,JST VH 直针座 2P,
-1,connectors,B3B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 3 ways",JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,7,0,Ordered,hand,MAIN:6 PWR:1,C144394,0.0477,JST XH 直针座 3P,From the XH kit. Count what it holds
-2,connectors,B3P-VH(LF)(SN),JST,"Header JST VH 3.96 mm, 3 ways",JST_VH_B3P-VH_1x03_P3.96mm_Vertical,1,2,Buy,hand,DMM:1,C160316,0.088,JST VH 直针座 3P,
-1,connectors,B4B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 4 ways",JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical,9,0,Ordered,hand,MAIN:9,C144395,0.0497,JST XH 直针座 4P,From the XH kit. Count what it holds
-1,connectors,B4P-VH(LF)(SN),JST,"Header JST VH 3.96 mm, 4 ways",JST_VH_B4P-VH_1x04_P3.96mm_Vertical,2,3,Buy,hand,MAIN:1 PWR:1,C160317,0.122,JST VH 直针座 4P,
-1,connectors,B5B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 5 ways",JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical,3,0,Ordered,hand,MAIN:3,C157991,0.0893,JST XH 直针座 5P,From the XH kit. Count what it holds
-1,connectors,B6B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 6 ways",JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical,8,10,Buy,hand,MAIN:6 DMM:1 PWR:1,C144397,0.0912,JST XH 直针座 6P,Such kits usually stop at 5 ways. Check yours first
-1,connectors,B8B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 8 ways",JST_XH_B8B-XH-A_1x08_P2.50mm_Vertical,3,4,Buy,hand,MAIN:3,C157972,0.1287,JST XH 直针座 8P,Such kits usually stop at 5 ways. Check yours first
-1,connectors,PZ254V-11-02P,XFCN,"Pin header 2 ways, 2.54 mm",PinHeader_1x02_P2.54mm_Vertical,2,0,You have it,hand,MAIN:2,C492401,0.0168,PZ254V-11-02P 2.54mm 排针,Cut from the strips you have
-1,connectors,PZ254V-11-06P,XFCN,"Pin header 6 ways, 2.54 mm",PinHeader_1x06_P2.54mm_Vertical,1,0,You have it,hand,MAIN:1,C492405,0.0437,PZ254V-11-06P 2.54mm 排针,Cut from the strips you have
-2,chips and small parts,1N4148W-7-F,Diodes Incorporated,Small diode,D_SOD-123,1,2,Buy,hand,DMM:1,C83528,0.0287,1N4148W-7-F 贴片二极管 1N4148W,
-2,power and protection,S3BB-13-F,Diodes Incorporated,Diode 3 A 100 V,D_SMB,2,3,Buy,hand,DMM:2,C110514,0.4148,S3BB-13-F S3B 二极管 SMB,
-1,power and protection,SMBJ10A,Littelfuse,"Surge clamp 10 V, one way",D_SMB,2,3,Buy,hand,PSU:1 PWR:1,C353406,0.0429,SMBJ10A TVS 二极管 单向,"A, not CA"
-2,power and protection,SMBJ12A,Littelfuse,"Surge clamp 12 V, one way",D_SMB,1,2,Buy,hand,PSU:1,C353398,0.0407,SMBJ12A TVS 二极管 单向,"A, not CA"
-1,power and protection,SMBJ18A,Littelfuse,"Surge clamp 18 V, one way",D_SMB,1,2,Buy,hand,PWR:1,C353379,0.0406,SMBJ18A TVS 二极管 单向,"A, not CA"
-2,power and protection,0451003.MRL,Littelfuse,"Fuse 3 A fast, 125 V",Fuse_Littelfuse-NANO2-451_453,1,2,Buy,hand,DMM:1,C13982,0.2206,0451003.MRL 贴片保险丝 3A 快断,
-2,power and protection,0451005.MRL,Littelfuse,"Fuse 5 A fast, 125 V",Fuse_Littelfuse-NANO2-451_453,1,2,Buy,hand,PSU:1,C48467,0.2078,0451005.MRL 贴片保险丝 5A 快断,
-2,power and protection,0452004.MRL,Littelfuse,"Fuse 4 A slow, 125 V",Fuse_Littelfuse-NANO2-451_453,1,2,Buy,hand,PSU:1,C99551,0.2411,0452004.MRL 贴片保险丝 4A 慢断,
-1,power and protection,0452005.MRL,Littelfuse,"Fuse 5 A slow, 125 V",Fuse_Littelfuse-NANO2-451_453,1,2,Buy,hand,PWR:1,C66503,0.2979,0452005.MRL 贴片保险丝 5A 慢断,
-1,power and protection,BLM21SP601SN1D,Murata,Ferrite bead 600 ohm,L_0805_2012Metric,1,2,Buy,hand,MAIN:1,C3716677,0.3351,BLM21SP601SN1D 磁珠 0805 600R,
-1,power and protection,MWSA0603S-1R0MT,Sunlord,"Inductor 1.0 uH, 12 A",L_Sunlord_MWSA0603S,1,2,Buy,hand,PWR:1,C112125,0.105,MWSA0603S-1R0MT 一体成型电感 1uH 0603,
-1,power and protection,MWSA0603S-3R3MT,Sunlord,"Inductor 3.3 uH, 8.5 A",L_Sunlord_MWSA0603S,2,3,Buy,hand,PWR:2,C408446,0.1109,MWSA0603S-3R3MT 一体成型电感 3.3uH,
-2,power and protection,MWSA0604S-4R7MT,Sunlord,"Inductor 4.7 uH, 7 A",L_Sunlord_MWSA0604S,1,2,Buy,hand,PSU:1,C408457,0.2052,MWSA0604S-4R7MT 一体成型电感 4.7uH,
-1,power and protection,SRN6045TA-2R2Y,Bourns,Inductor 2.2 uH,L_Bourns_SRN6045TA,1,2,Buy,hand,MAIN:1,C1332316,0.2874,SRN6045TA-2R2Y 功率电感 2.2uH 6x6mm,
-1,chips and small parts,150060VS75000,Würth Elektronik,LED green,LED_0603_1608Metric,4,5,Buy,hand,PSU:1 PWR:3,C6848499,0.2034,150060VS75000 贴片 LED 0603 绿色,Any green 0603 LED will do
-later,chips and small parts,HMC849ALP4CE,Analog Devices,RF switch,LFCSP-16-1EP_4x4mm_P0.65mm_EP2.4x2.4mm,0,0,MVZ-RF only,factory,RF,C1526239,11.916,HMC849ALP4CE 射频开关,MVZ-RF is not ordered yet
-1,chips and small parts,BQ25798RQMR,Texas Instruments,Battery charger,Texas_RQM0029A_VQFN-29_4x4mm_P0.4mm,1,0,Buy,factory,PWR:1,C2876593,2.9432,BQ25798RQMR 充电管理芯片,
-1,chips and small parts,TPS25730DREFR,Texas Instruments,USB PD controller,Texas_REF0038A_WQFN-38-2EP_6x4mm_P0.4,1,0,Buy,factory,PWR:1,C22438973,3.3762,TPS25730DREFR USB PD 芯片,
-2,chips and small parts,TPS3851H33EDRBR,Texas Instruments,Watchdog and 3.3 V supervisor,Texas_DRB0008A,1,0,Buy,factory,PSU:1,C717624,1.9453,TPS3851H33EDRBR 看门狗芯片,H33E in the code matters
-2,chips and small parts,ADS1115IDGSR,Texas Instruments,"16-bit converter, bare chip",TSSOP-10_3x3mm_P0.5mm,1,0,Buy,factory,DMM:1,C37593,1.177,ADS1115IDGSR 模数转换芯片,The ADS1115 modules do not fit this board
-1,chips and small parts,INA226AIDGSR,Texas Instruments,"Voltage and current monitor, bare chip",VSSOP-10_3x3mm_P0.5mm,3,0,Buy,factory,PSU:1 DMM:1 PWR:1,C49851,0.661,INA226AIDGSR 电流检测芯片,The INA226 modules do not fit these boards
-2,chips and small parts,ISO1640DWR,Texas Instruments,"Isolator for I2C, wide package",SOIC-16W_7.5x10.3mm_P1.27mm,1,1,Buy,hand,DMM:1,C5216237,6.0703,ISO1640DWR I2C 数字隔离器 SOIC-16,Not ISO1640BDR: that one is the narrow 8-pin package
-2,chips and small parts,LM7705MM/NOPB,Texas Instruments,-0.23 V supply,VSSOP-8_3x3mm_P0.65mm,1,2,Buy,hand,DMM:1,C129980,0.8677,LM7705MM/NOPB 负压发生器芯片,
-1,chips and small parts,MAX3232ECPWR,Texas Instruments,"RS232 transceiver, bare chip",TSSOP-16_4.4x5mm_P0.65mm,1,2,Buy,hand,MAIN:1,C11317,0.7244,MAX3232ECPWR RS232 芯片,The ordered module can go back
-1,chips and small parts,MAX3485ESA+,Analog Devices,"RS485 transceiver, bare chip",SOIC-8_3.9x4.9mm_P1.27mm,1,2,Buy,hand,MAIN:1,C18148,1.6133,MAX3485ESA+ RS485 芯片,The ordered module can go back
-1,chips and small parts,MCP23017-E/SO,Microchip,"I/O expander, bare chip, wide SOIC-28",SOIC-28W_7.5x17.9mm_P1.27mm,2,3,Buy,hand,MAIN:2,C47023,1.7223,MCP23017-E/SO IO 扩展芯片 SOP-28,The ordered module can go back
-2,precision,OPA2333AIDGKR,Texas Instruments,Precision amplifier,VSSOP-8_3x3mm_P0.65mm,2,2,Buy,hand,DMM:2,C19608,2.546,OPA2333AIDGKR 零漂移运放,
-1,chips and small parts,SN65HVD230DR,Texas Instruments,"CAN transceiver, bare chip",SOIC-8_3.9x4.9mm_P1.27mm,1,2,Buy,hand,MAIN:1,C12084,0.5682,SN65HVD230DR CAN 收发器芯片,The ordered module can go back
-1,chips and small parts,SN74LVC2G74DCUR,Texas Instruments,Flip-flop for the latches,VSSOP-8_2.3x2mm_P0.5mm,2,0,Buy,factory,PSU:1 PWR:1,C7851,1.1444,SN74LVC2G74DCUR D 触发器,
-2,chips and small parts,TCA9535PWR,Texas Instruments,I/O expander of the multimeter,TSSOP-24_4.4x7.8mm_P0.65mm,1,2,In the cart,hand,DMM:1,C130204,1.2747,TCA9535PWR IO 扩展芯片 TSSOP-24,One is needed. The second is the spare
-1,chips and small parts,TCA9548APWR,Texas Instruments,"I2C multiplexer, bare chip",TSSOP-24_4.4x7.8mm_P0.65mm,1,2,Buy,hand,MAIN:1,C130026,0.8482,TCA9548APWR I2C 多路复用芯片,The ordered module stays for the bench
-2,chips and small parts,TMUX1108PWR,Texas Instruments,8-way analogue switch,TSSOP-16_4.4x5mm_P0.65mm,1,1,Buy,hand,DMM:1,C1021800,3.4934,TMUX1108PWR 模拟开关芯片,
-1,chips and small parts,TPS16630PWPR,Texas Instruments,Electronic fuse and main switch,HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm_Mask2.96x2.96mm_ThermalVias,1,0,Buy,factory,PWR:1,C1849461,2.813,TPS16630PWPR 电子保险丝芯片,"PWPR, not RGER"
-2,chips and small parts,TPSI3050DWZR,Texas Instruments,Isolated gate driver,SOIC-8_7.5x5.85mm_P1.27mm,1,1,Buy,hand,PSU:1,C17227641,4.4376,TPSI3050DWZR 隔离栅极驱动芯片,
-2,chips and small parts,UCC12040DVER,Texas Instruments,Isolated 5 V supply,SOIC-16W_7.5x10.3mm_P1.27mm,1,1,Buy,hand,DMM:1,C5216535,5.6552,UCC12040DVER 隔离电源芯片,Replaces the Hi-Link modules
-2,power and protection,CSD17578Q3A,Texas Instruments,N-channel MOSFET 30 V,VSON-8_3.3x3.3mm_P0.65mm_NexFET,2,0,Buy,factory,PSU:2,C205986,0.4249,CSD17578Q3A N 沟道 MOS 管,
-1,power and protection,CSD25402Q3A,Texas Instruments,P-channel MOSFET 20 V,VSON-8_3.3x3.3mm_P0.65mm_NexFET,1,0,Buy,factory,PWR:1,C111356,1.0761,CSD25402Q3A P 沟道 MOS 管,
-1,chips and small parts,2N7002-7-F,Diodes Incorporated,"N-channel MOSFET, small",SOT-23,2,3,Buy,hand,DMM:1 PWR:1,C85049,0.0456,2N7002-7-F N 沟道 MOS 管 SOT-23,
-1,chips and small parts,AO3400A,Alpha & Omega,"N-channel MOSFET, 30 V",SOT-23,1,2,Buy,hand,MAIN:1,C20917,0.078,AO3400A N 沟道 MOS 管 SOT-23,
-2,chips and small parts,"BAV199,215",Nexperia,Low leakage double diode,SOT-23,2,3,Buy,hand,DMM:2,C40919,0.0352,BAV199 低漏电二极管 SOT-23,Not BAV99: it leaks more
-2,chips and small parts,LM5050MK-1/NOPB,Texas Instruments,Ideal diode controller,TSOT-23-6,1,2,Buy,hand,PSU:1,C129323,1.1054,LM5050MK-1/NOPB 理想二极管控制器,
-1,chips and small parts,NUP2105LT1G,onsemi,CAN surge protection,SOT-23,1,2,Buy,hand,MAIN:1,C14486,0.0699,NUP2105LT1G CAN 总线 ESD 保护,
-2,precision,REF3030AIDBZR,Texas Instruments,3.0 V reference,SOT-23,1,2,Buy,hand,DMM:1,C38423,0.4819,REF3030AIDBZR 3.0V 基准电压芯片,
-1,chips and small parts,SM712-02HTG,Littelfuse,RS485 surge protection,SOT-23,1,2,Buy,hand,MAIN:1,C5449363,0.0447,SM712-02HTG RS485 TVS 保护,
-2,chips and small parts,SN74LVC1G04DBVR,Texas Instruments,Inverter,SOT-23-5,1,2,Buy,hand,PSU:1,C7827,0.0642,SN74LVC1G04DBVR 反相器 SOT-23-5,
-1,chips and small parts,SN74LVC1G17DBVR,Texas Instruments,Schmitt buffer,SOT-23-5,2,3,Buy,hand,MAIN:2,C19829662,0.0461,SN74LVC1G17DBVR 施密特缓冲器 SOT-23-5,
-2,precision,TLV431ACDBZR,Texas Instruments,Shunt regulator,SOT-23,1,2,Buy,hand,DMM:1,C165142,0.5796,TLV431ACDBZR 并联稳压 1.24V SOT-23,Another pin order than TL431
-2,chips and small parts,TLV75533PDBVR,Texas Instruments,3.3 V regulator,SOT-23-5,1,2,Buy,hand,DMM:1,C404027,0.1212,TLV75533PDBVR 3.3V LDO SOT-23-5,
-1,chips and small parts,TPS2051CDBVR,Texas Instruments,Power switch 0.5 A,SOT-23-5,1,2,Buy,hand,MAIN:1,C129581,0.3831,TPS2051CDBVR USB 限流开关 0.5A,
-1,chips and small parts,TPS2069CDBVR,Texas Instruments,Power switch 1.5 A,SOT-23-5,2,3,Buy,hand,MAIN:2,C181752,0.1614,TPS2069CDBVR USB 限流开关 1.5A,Low stock
-2,chips and small parts,TPS3700DDCR,Texas Instruments,Window comparator,SOT-23-6,1,2,Buy,hand,PSU:1,C33002,1.5091,TPS3700DDCR 窗口比较器,
-1,chips and small parts,TPS563201DDCR,Texas Instruments,3.3 V converter,SOT-23-6,1,2,Buy,hand,MAIN:1,C116592,0.0632,TPS563201DDCR 3A 降压芯片 SOT-23-6,
-1,chips and small parts,TPS70933DBVR,Texas Instruments,"3.3 V regulator, 30 V input",SOT-23-5,1,2,Buy,hand,PWR:1,C89347,0.3263,TPS70933DBVR 30V 输入 3.3V LDO,
-1,chips and small parts,ESP32-WROOM-32U-N4,Espressif,Controller module,ESP32-WROOM-32U,1,1,Buy,hand,MAIN:1,C328062,4.0746,ESP32-WROOM-32U-N4 ESP32-WROOM-32U 模块,The bare metal module. Yours is a development board and stays on the bench
-2,power and protection,G6K-2F-Y DC5,Omron,Signal relay 5 V,Relay_DPDT_Omron_G6K-2F-Y,1,2,Buy,hand,DMM:1,C326376,2.0788,G6K-2F-Y DC5 信号继电器 5V 贴片,
-1,common,RC0603FR-07100KL,Yageo,"Resistor 100k, 1 %, 0.1 W",R_0603_1608Metric,14,20,Buy,hand,MAIN:3 PSU:5 DMM:2 PWR:4,C14675,0.0018,贴片电阻 0603 100k 1%,
-1,common,RC0603FR-07100RL,Yageo,"Resistor 100R, 1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,MAIN:1 PWR:1,C105588,0.002,贴片电阻 0603 100R 1%,
-1,common,RC0603FR-0710KL,Yageo,"Resistor 10k, 1 %, 0.1 W",R_0603_1608Metric,63,80,Buy,hand,MAIN:48 PSU:2 DMM:6 PWR:7,C98220,0.0017,贴片电阻 0603 10k 1%,
-1,common,RC0603FR-0710RL,Yageo,"Resistor 10R, 1 %, 0.1 W",R_0603_1608Metric,7,20,Buy,hand,PSU:3 DMM:2 PWR:2,C109318,0.0042,贴片电阻 0603 10R 1%,
-1,common,RC0603FR-07127KL,Yageo,"Resistor 127k, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C245905,0.0019,贴片电阻 0603 127k 1%,
-2,common,RC0603FR-0718KL,Yageo,"Resistor 18k, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,DMM:1,C114610,0.0035,贴片电阻 0603 18k 1%,
-later,common,RC0603FR-07191RL,Yageo,"Resistor 191R, 1 %, 0.1 W",R_0603_1608Metric,0,0,MVZ-RF only,hand,RF,C185362,0.0017,贴片电阻 0603 191R 1%,
-1,common,RC0603FR-071KL,Yageo,"Resistor 1k, 1 %, 0.1 W",R_0603_1608Metric,11,20,Buy,hand,MAIN:4 PSU:3 DMM:4,C22548,0.0018,贴片电阻 0603 1k 1%,
-1,common,RC0603FR-0720KL,Yageo,"Resistor 20k, 1 %, 0.1 W",R_0603_1608Metric,3,20,Buy,hand,PSU:1 PWR:2,C105575,0.0022,贴片电阻 0603 20k 1%,
-2,common,RC0603FR-0724K9L,Yageo,"Resistor 24k9, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PSU:1,C137761,0.0018,贴片电阻 0603 24k9 1%,
-2,common,RC0603FR-0725K5L,Yageo,"Resistor 25k5, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PSU:1,C273793,0.0011,贴片电阻 0603 25k5 1%,
-1,common,RC0603FR-072K2L,Yageo,"Resistor 2k2, 1 %, 0.1 W",R_0603_1608Metric,6,20,Buy,hand,MAIN:2 PSU:1 PWR:3,C114662,0.0016,贴片电阻 0603 2k2 1%,
-1,common,RC0603FR-0730K1L,Yageo,"Resistor 30k1, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C137745,0.0016,贴片电阻 0603 30k1 1%,
-1,common,RC0603FR-0733K2L,Yageo,"Resistor 33k2, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,MAIN:1,C185338,0.0017,贴片电阻 0603 33k2 1%,
-1,common,RC0603FR-0733RL,Yageo,"Resistor 33R, 1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,MAIN:2,C108661,0.0018,贴片电阻 0603 33R 1%,
-later,common,RC0603FR-0735R7L,Yageo,"Resistor 35R7, 1 %, 0.1 W",R_0603_1608Metric,0,0,MVZ-RF only,hand,RF,C245956,0.0024,贴片电阻 0603 35R7 1%,
-2,common,RC0603FR-073K3L,Yageo,"Resistor 3k3, 1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,DMM:2,C108078,0.0016,贴片电阻 0603 3k3 1%,
-1,common,RC0603FR-0745K3L,Yageo,"Resistor 45k3, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C245971,0.0016,贴片电阻 0603 45k3 1%,
-1,common,RC0603FR-0747KL,Yageo,"Resistor 47k, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C105579,0.0021,贴片电阻 0603 47k 1%,
-2,common,RC0603FR-07499RL,Yageo,"Resistor 499R, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,DMM:1,C137714,0.0023,贴片电阻 0603 499R 1%,
-2,common,RC0603FR-0749K9L,Yageo,"Resistor 49k9, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PSU:1,C114624,0.0027,贴片电阻 0603 49k9 1%,
-1,common,RC0603FR-074K7L,Yageo,"Resistor 4k7, 1 %, 0.1 W",R_0603_1608Metric,4,20,Buy,hand,MAIN:4,C99782,0.0031,贴片电阻 0603 4k7 1%,
-1,common,RC0603FR-075K23L,Yageo,"Resistor 5k23, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C23068,0.0017,贴片电阻 0603 5k23 1%,Yageo's is nearly sold out. 0603WAF5231T5E from UNI-ROYAL is the same value
-1,common,RC0603FR-076K04L,Yageo,"Resistor 6k04, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C141680,0.0011,贴片电阻 0603 6k04 1%,
-1,common,RC0603FR-0773K2L,Yageo,"Resistor 73k2, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C163420,0.0021,贴片电阻 0603 73k2 1%,
-1,common,RC0603FR-0775KL,Yageo,"Resistor 75k, 1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,PWR:2,C114636,0.0018,贴片电阻 0603 75k 1%,
-2,common,RC0603FR-077K32L,Yageo,"Resistor 7k32, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PSU:1,C23101,0.0025,贴片电阻 0603 7k32 1%,Yageo's is nearly sold out. 0603WAF7321T5E from UNI-ROYAL is the same value
-1,common,RC0603FR-077K5L,Yageo,"Resistor 7k5, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C114634,0.002,贴片电阻 0603 7k5 1%,
-1,common,RC1206FR-07120RL,Yageo,"Resistor 120R, 1 %, 0.25 W",R_1206_3216Metric,2,20,Buy,hand,MAIN:2,C114928,0.0073,贴片电阻 1206 120R 1%,
-2,common,RC1206FR-071K1L,Yageo,"Resistor 1k1, 1 %, 0.25 W",R_1206_3216Metric,2,20,Buy,hand,DMM:2,C137377,0.0065,贴片电阻 1206 1k1 1%,
-2,common,RC1206FR-073M01L,Yageo,"Resistor 3M01, 1 %, 0.25 W",R_1206_3216Metric,3,20,Buy,hand,DMM:3,C488770,0.0099,贴片电阻 1206 3M01 1%,
-1,common,RC1206FR-0782RL,Yageo,"Resistor 82R, 1 %, 0.25 W",R_1206_3216Metric,2,20,Buy,hand,MAIN:2,C488989,0.0071,贴片电阻 1206 82R 1%,
-2,precision,RT0603BRD07100KL,Yageo,"Resistor 100k, 0.1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,DMM:1,C122538,0.0196,贴片电阻 0603 100k 0.1% 25ppm,
-2,precision,RT0603BRD0710KL,Yageo,"Resistor 10k, 0.1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,PSU:1 DMM:1,C95204,0.0251,贴片电阻 0603 10k 0.1% 25ppm,
-2,precision,RT0603BRD071ML,Yageo,"Resistor 1M, 0.1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,DMM:2,C326730,0.032,贴片电阻 0603 1M 0.1% 25ppm,
-2,precision,RT0603BRD07309KL,Yageo,"Resistor 309k, 0.1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PSU:1,C861311,0.0298,贴片电阻 0603 309k 0.1% 25ppm,
-2,precision,RT0603BRD07499RL,Yageo,"Resistor 499R, 0.1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,DMM:1,C861432,0.0295,贴片电阻 0603 499R 0.1% 25ppm,
-1,precision,WSL2512R0100FEA,Vishay,"Shunt 10m, 1 %, 1 W",R_2512_6332Metric,2,3,Buy,hand,PSU:1 PWR:1,C844901,0.3574,合金电阻 2512 10mR 1% 1W,Cheap ones drift. Buy this maker
-2,precision,WSL2512R0500FEA,Vishay,"Shunt 50m, 1 %, 1 W",R_2512_6332Metric,1,2,Buy,hand,PSU:1,C413486,0.2006,合金电阻 2512 50mR 1% 1W,Cheap ones drift. Buy this maker
-2,precision,WSL2512R1000FEA,Vishay,"Shunt 100m, 1 %, 1 W",R_2512_6332Metric,1,2,Buy,hand,DMM:1,C844904,0.4086,合金电阻 2512 100mR 1% 1W,Cheap ones drift. Buy this maker
-1,connectors,1725669,Phoenix Contact,"Screw terminal, 3 ways, 2.54 mm","TerminalBlock_Phoenix_MPT-0,5-3-2.54_1x03_P2.54mm_Horizontal",3,4,Buy,hand,MAIN:3,C5288763,1.916,1725669 2.54mm 接线端子 3P,
-1,chips and small parts,RP2040-Zero,Waveshare,Panel controller,Waveshare_RP2040-Zero,1,0,Ordered,hand,MAIN:1,C5350143,5.919,RP2040-Zero RP2040-Zero 微雪,
-2,chips and small parts,TPS55289RYQR,Texas Instruments,Converter of the DC supply,Texas_RYQ0021A,1,0,Buy,factory,PSU:1,C5942077,6.0785,TPS55289RYQR 升降压芯片,
-1,chips and small parts,TPS56637RPAR,Texas Instruments,5 V converter 6 A,Texas_RPA0010A,2,0,Buy,factory,PWR:2,C841386,2.4516,TPS56637RPAR 6A 降压芯片,
-1,connectors,TYPE-C-31-M-12,HRO,"USB-C socket, 16 pins",USB_C_HRO_TYPE-C-31-M-12_Edge,1,0,Buy,factory,PWR:1,C165948,0.186,TYPE-C-31-M-12 Type-C 16P 母座,
-2,cables and walls,Fuse 1.6 A fast,,"5 x 20 mm glass, 250 V",,1,10,Buy,hand,case,C142725,,5x20 玻璃保险丝 F1.6A 250V,DC supply output. Littelfuse 021701.6MXP
-2,cables and walls,Fuse 630 mA fast,,"5 x 20 mm glass, 250 V",,1,10,Buy,hand,case,C142814,,5x20 玻璃保险丝 F630mA 250V,Multimeter mA socket. Littelfuse 0217.630MXP
-2,cables and walls,Fuse holder for a panel,,"5 x 20 mm, screw cap, 250 V 10 A",,2,3,Buy,hand,case,,,5x20 保险丝座 面板安装 螺旋,Only if yours are not of this kind
-2,cables and walls,"4 mm socket, shrouded",,"Panel, insulated, 1000 V CAT III marking, 10 A",,3,4,Buy,hand,case,,,4mm 香蕉插座 面板 全绝缘 护套式,"V red, COM black, mA another colour"
-2,cables and walls,"Binding post, 4 mm",,"Panel, insulated, 10 A",,2,2,Buy,hand,case,,,4mm 接线柱 面板 红黑 10A,DC supply plus and minus. Another shape than the multimeter sockets
-1,cables and walls,Temperature sensor 103AT-2,,"NTC 10 kohm at 25 C, B 3435, 1 %",,1,2,Buy,hand,case,C5346323,,103AT-2 NTC 10K B3435 1% 热敏电阻,Without it the battery does not charge. Not in stock at LCSC on the check date
-1,cables and walls,Housing XHP-6,,"JST XH 2.50 mm, 6 ways",,7,10,Buy,hand,case,C144405,,XH2.54 胶壳 6P,
-1,cables and walls,Housing XHP-8,,"JST XH 2.50 mm, 8 ways",,3,4,Buy,hand,case,C144407,,XH2.54 胶壳 8P,
-1,cables and walls,Housing XHP-12,,"JST XH 2.50 mm, 12 ways",,3,4,Buy,hand,case,C157888,,XH2.54 胶壳 12P,
-1,cables and walls,Contacts SXH-001T-P0.6,,"JST XH, AWG 22 to 28",,173,250,Buy,hand,case,C140573,,XH2.54 端子,Less what the kit holds
-1,cables and walls,Housing VHR-2N,,"JST VH 3.96 mm, 2 ways",,7,10,Buy,hand,case,C595405,,VH3.96 胶壳 2P,VHR-2N-BK is the black version
-2,cables and walls,Housing VHR-3N,,"JST VH 3.96 mm, 3 ways",,1,2,Buy,hand,case,C157899,,VH3.96 胶壳 3P,
-1,cables and walls,Housing VHR-4N,,"JST VH 3.96 mm, 4 ways",,2,3,Buy,hand,case,C157898,,VH3.96 胶壳 4P,
-1,cables and walls,Contacts SVH-21T-P1.1,,"JST VH, AWG 18 to 22",,25,40,Buy,hand,case,C160349,,VH3.96 端子,
-1,cables and walls,Silicone wire AWG 18,,"Red and black, 2 m each",,1,1,Buy,hand,case,,,18AWG 硅胶线 红黑,Battery and 5 V
-1,cables and walls,Silicone wire AWG 26,,"Six colours, 5 m each",,1,1,Buy,hand,case,,,26AWG 硅胶线 六色,Signals
-1,cables and walls,USB-C plug with wires,,"Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm",,1,2,Buy,hand,case,,,Type-C 公头 两线 5A 供电线 20AWG,NanoPi supply. Measure 5 V and its polarity first
-1,cables and walls,Momentary push button,,"Panel, normally open, 12 mm",,2,3,Buy,hand,case,,,12mm 自复位 按钮开关 常开,On and forced off. Only if yours are not of this kind
-3,cables and walls,"IPEX to SMA cable, 15 cm",,SMA socket for a panel,,4,5,Buy,hand,case,,,IPEX 转 SMA 母 面板 15cm,"LoRa, CC1101, nRF24 and GPS. Check the socket on each module first"
-3,cables and walls,BNC socket with cable,,"Panel, 50 ohm, 15 cm",,1,1,Buy,hand,case,,,BNC 母座 面板 带线,AD9833 output
-3,cables and walls,"HDMI cable, right angle",,"Flat, 20 to 30 cm",,1,1,Buy,hand,case,,,HDMI 弯头 软排线 30cm,Choose the direction after measuring
-3,cables and walls,"Screws M3, nylon and steel",,6 and 8 mm,,40,60,Buy,hand,case,,,M3 尼龙螺丝 套装,Nylon only on H2 and H4 of MVZ-DMM
-1,cables and walls,Flux and solder wick,,"No-clean gel, 2 mm wick",,1,1,Buy,hand,case,,,免洗助焊膏 吸锡带 2mm,For the parts with 0.65 mm pitch
+priority,shop,group,part,maker,what,package,need,buy,state,fitted_by,used_on,lcsc,unit_usd,search_1688,note
+1,LCSC,common,CL10A475KO8NNNC,Samsung Electro-Mechanics,"Capacitor 4.7uF, 16V, X5R, 10 %",C_0603_1608Metric,2,20,Buy,hand,PWR:2,C19666,0.0139,贴片电容 0603 4.7uF 16V X5R,
+2,LCSC,common,CL10B103KB8NNNC,Samsung Electro-Mechanics,"Capacitor 10nF, 50V, X7R, 10 %",C_0603_1608Metric,5,20,Buy,hand,PSU:1 DMM:4,C1589,0.0066,贴片电容 0603 10nF 50V X7R,
+1,LCSC,common,CL10B104KB8NNNC,Samsung Electro-Mechanics,"Capacitor 100nF, 50V, X7R, 10 %",C_0603_1608Metric,65,80,Buy,hand,MAIN:25 PSU:12 DMM:16 PWR:12,C1591,0.0056,贴片电容 0603 100nF 50V X7R,
+1,LCSC,common,CL10B105KA8NNNC,Samsung Electro-Mechanics,"Capacitor 1uF, 25V, X7R, 10 %",C_0603_1608Metric,8,20,Buy,hand,MAIN:1 PSU:2 DMM:3 PWR:2,C29936,0.0082,贴片电容 0603 1uF 25V X7R,
+1,LCSC,common,CL10B223KB8NNNC,Samsung Electro-Mechanics,"Capacitor 22nF, 50V, X7R, 10 %",C_0603_1608Metric,1,20,Buy,hand,PWR:1,C21122,0.006,贴片电容 0603 22nF 50V X7R,
+2,LCSC,common,CL10B224KB8NNNC,Samsung Electro-Mechanics,"Capacitor 220nF, 50V, X7R, 10 %",C_0603_1608Metric,2,20,Buy,hand,PSU:2,C64705,0.0088,贴片电容 0603 220nF 50V X7R,
+1,LCSC,common,CL10B473KB8NNNC,Samsung Electro-Mechanics,"Capacitor 47nF, 50V, X7R, 10 %",C_0603_1608Metric,2,20,Buy,hand,PWR:2,C1622,0.0054,贴片电容 0603 47nF 50V X7R,
+2,LCSC,common,CL10C101JB8NNNC,Samsung Electro-Mechanics,"Capacitor 100pF, 50V, C0G, 5 %",C_0603_1608Metric,3,20,Buy,hand,PSU:1 DMM:2,C14858,0.0049,贴片电容 0603 100pF 50V C0G,
+1,LCSC,common,CL10C102JB8NNNC,Samsung Electro-Mechanics,"Capacitor 1nF, 50V, C0G, 5 %",C_0603_1608Metric,2,20,Buy,hand,PSU:1 PWR:1,C163508,0.0071,贴片电容 0603 1nF 50V C0G,
+1,LCSC,common,CL10C151JB8NNNC,Samsung Electro-Mechanics,"Capacitor 150pF, 50V, C0G, 5 %",C_0603_1608Metric,2,20,Buy,hand,PWR:2,C37298,0.0232,贴片电容 0603 150pF 50V C0G,
+1,LCSC,common,CL10C331JB8NNNC,Samsung Electro-Mechanics,"Capacitor 330pF, 50V, C0G, 5 %",C_0603_1608Metric,2,20,Buy,hand,PWR:2,C1664,0.0115,贴片电容 0603 330pF 50V C0G,
+1,LCSC,common,CL21A106KAYNNNE,Samsung Electro-Mechanics,"Capacitor 10uF, 25V, X5R, 10 %",C_0805_2012Metric,27,40,Buy,hand,MAIN:8 PSU:2 DMM:3 PWR:14,C15850,0.022,贴片电容 0805 10uF 25V X5R,
+1,LCSC,common,CL21A226MAQNNNE,Samsung Electro-Mechanics,"Capacitor 22uF, 25V, X5R, 20 %",C_0805_2012Metric,14,20,Buy,hand,MAIN:12 DMM:2,C45783,0.05,贴片电容 0805 22uF 25V X5R,
+2,LCSC,common,CL21A475KAQNNNE,Samsung Electro-Mechanics,"Capacitor 4.7uF, 25V, X5R, 10 %",C_0805_2012Metric,1,20,Buy,hand,DMM:1,C1779,0.0194,贴片电容 0805 4.7uF 25V X5R,
+1,LCSC,common,CL32B226KAJNNNE,Samsung Electro-Mechanics,"Capacitor 22uF, 25V, X7R, 10 %",C_1210_3225Metric,17,30,Buy,hand,PSU:7 PWR:10,C309062,0.157,贴片电容 1210 22uF 25V X7R,
+later,LCSC,common,GRM1555C1H102JA01D,Murata,"Capacitor 1nF, 50V, C0G, 5 %",C_0402_1005Metric,0,0,MVZ-RF only,hand,RF,C76947,0.0067,贴片电容 0402 1nF 50V C0G,
+2,LCSC,common,GRM1885C1H562JA01D,Murata,"Capacitor 5.6nF, 50V, C0G, 5 %",C_0603_1608Metric,1,20,Buy,hand,PSU:1,C440183,0.0202,贴片电容 0603 5.6nF 50V C0G,
+later,LCSC,connectors,SMA-J-P-H-ST-EM1,Samtec,SMA edge socket,SMA_Samtec_SMA-J-P-H-ST-EM1_EdgeMount,0,0,MVZ-RF only,hand,RF,C5199907,5.3459,SMA-J-P-H-ST-EM1 SMA 板边座,MVZ-RF is not ordered yet
+1,LCSC,connectors,B12B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 12 ways",JST_XH_B12B-XH-A_1x12_P2.50mm_Vertical,3,4,Buy,hand,MAIN:2 PSU:1,C158027,0.2006,JST XH 直针座 12P,Such kits usually stop at 5 ways. Check yours first
+1,LCSC,connectors,B2B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 2 ways",JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,2,0,Ordered,hand,MAIN:1 PWR:1,C158012,0.037,JST XH 直针座 2P,From the XH kit. Count what it holds
+1,LCSC,connectors,B2P-VH(LF)(SN),JST,"Header JST VH 3.96 mm, 2 ways",JST_VH_B2P-VH_1x02_P3.96mm_Vertical,7,9,Buy,hand,MAIN:2 PSU:2 PWR:3,C160315,0.0551,JST VH 直针座 2P,
+1,LCSC,connectors,B3B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 3 ways",JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,7,0,Ordered,hand,MAIN:6 PWR:1,C144394,0.0477,JST XH 直针座 3P,From the XH kit. Count what it holds
+2,LCSC,connectors,B3P-VH(LF)(SN),JST,"Header JST VH 3.96 mm, 3 ways",JST_VH_B3P-VH_1x03_P3.96mm_Vertical,1,2,Buy,hand,DMM:1,C160316,0.088,JST VH 直针座 3P,
+1,LCSC,connectors,B4B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 4 ways",JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical,9,0,Ordered,hand,MAIN:9,C144395,0.0497,JST XH 直针座 4P,From the XH kit. Count what it holds
+1,LCSC,connectors,B4P-VH(LF)(SN),JST,"Header JST VH 3.96 mm, 4 ways",JST_VH_B4P-VH_1x04_P3.96mm_Vertical,2,3,Buy,hand,MAIN:1 PWR:1,C160317,0.122,JST VH 直针座 4P,
+1,LCSC,connectors,B5B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 5 ways",JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical,3,0,Ordered,hand,MAIN:3,C157991,0.0893,JST XH 直针座 5P,From the XH kit. Count what it holds
+1,LCSC,connectors,B6B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 6 ways",JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical,8,10,Buy,hand,MAIN:6 DMM:1 PWR:1,C144397,0.0912,JST XH 直针座 6P,Such kits usually stop at 5 ways. Check yours first
+1,LCSC,connectors,B8B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 8 ways",JST_XH_B8B-XH-A_1x08_P2.50mm_Vertical,3,4,Buy,hand,MAIN:3,C157972,0.1287,JST XH 直针座 8P,Such kits usually stop at 5 ways. Check yours first
+1,LCSC,connectors,PZ254V-11-02P,XFCN,"Pin header 2 ways, 2.54 mm",PinHeader_1x02_P2.54mm_Vertical,2,0,You have it,hand,MAIN:2,C492401,0.0168,PZ254V-11-02P 2.54mm 排针,Cut from the strips you have
+1,LCSC,connectors,PZ254V-11-06P,XFCN,"Pin header 6 ways, 2.54 mm",PinHeader_1x06_P2.54mm_Vertical,1,0,You have it,hand,MAIN:1,C492405,0.0437,PZ254V-11-06P 2.54mm 排针,Cut from the strips you have
+2,LCSC,chips and small parts,1N4148W-7-F,Diodes Incorporated,Small diode,D_SOD-123,1,2,Buy,hand,DMM:1,C83528,0.0287,1N4148W-7-F 贴片二极管 1N4148W,
+2,LCSC,power and protection,S3BB-13-F,Diodes Incorporated,Diode 3 A 100 V,D_SMB,2,3,Buy,hand,DMM:2,C110514,0.4148,S3BB-13-F S3B 二极管 SMB,
+1,LCSC,power and protection,SMBJ10A,Littelfuse,"Surge clamp 10 V, one way",D_SMB,2,3,Buy,hand,PSU:1 PWR:1,C353406,0.0429,SMBJ10A TVS 二极管 单向,"A, not CA"
+2,LCSC,power and protection,SMBJ12A,Littelfuse,"Surge clamp 12 V, one way",D_SMB,1,2,Buy,hand,PSU:1,C353398,0.0407,SMBJ12A TVS 二极管 单向,"A, not CA"
+1,LCSC,power and protection,SMBJ18A,Littelfuse,"Surge clamp 18 V, one way",D_SMB,1,2,Buy,hand,PWR:1,C353379,0.0406,SMBJ18A TVS 二极管 单向,"A, not CA"
+2,LCSC,power and protection,0451003.MRL,Littelfuse,"Fuse 3 A fast, 125 V",Fuse_Littelfuse-NANO2-451_453,1,2,Buy,hand,DMM:1,C13982,0.2206,0451003.MRL 贴片保险丝 3A 快断,
+2,LCSC,power and protection,0451005.MRL,Littelfuse,"Fuse 5 A fast, 125 V",Fuse_Littelfuse-NANO2-451_453,1,2,Buy,hand,PSU:1,C48467,0.2078,0451005.MRL 贴片保险丝 5A 快断,
+2,LCSC,power and protection,0452004.MRL,Littelfuse,"Fuse 4 A slow, 125 V",Fuse_Littelfuse-NANO2-451_453,1,2,Buy,hand,PSU:1,C99551,0.2411,0452004.MRL 贴片保险丝 4A 慢断,
+1,LCSC,power and protection,0452005.MRL,Littelfuse,"Fuse 5 A slow, 125 V",Fuse_Littelfuse-NANO2-451_453,1,2,Buy,hand,PWR:1,C66503,0.2979,0452005.MRL 贴片保险丝 5A 慢断,
+1,LCSC,power and protection,BLM21SP601SN1D,Murata,Ferrite bead 600 ohm,L_0805_2012Metric,1,2,Buy,hand,MAIN:1,C3716677,0.3351,BLM21SP601SN1D 磁珠 0805 600R,
+1,LCSC,power and protection,MWSA0603S-1R0MT,Sunlord,"Inductor 1.0 uH, 12 A",L_Sunlord_MWSA0603S,1,2,Buy,hand,PWR:1,C112125,0.105,MWSA0603S-1R0MT 一体成型电感 1uH 0603,
+1,LCSC,power and protection,MWSA0603S-3R3MT,Sunlord,"Inductor 3.3 uH, 8.5 A",L_Sunlord_MWSA0603S,2,3,Buy,hand,PWR:2,C408446,0.1109,MWSA0603S-3R3MT 一体成型电感 3.3uH,
+2,LCSC,power and protection,MWSA0604S-4R7MT,Sunlord,"Inductor 4.7 uH, 7 A",L_Sunlord_MWSA0604S,1,2,Buy,hand,PSU:1,C408457,0.2052,MWSA0604S-4R7MT 一体成型电感 4.7uH,
+1,LCSC,power and protection,SRN6045TA-2R2Y,Bourns,Inductor 2.2 uH,L_Bourns_SRN6045TA,1,2,Buy,hand,MAIN:1,C1332316,0.2874,SRN6045TA-2R2Y 功率电感 2.2uH 6x6mm,
+1,LCSC,chips and small parts,150060VS75000,Würth Elektronik,LED green,LED_0603_1608Metric,4,5,Buy,hand,PSU:1 PWR:3,C6848499,0.2034,150060VS75000 贴片 LED 0603 绿色,Any green 0603 LED will do
+later,factory,chips and small parts,HMC849ALP4CE,Analog Devices,RF switch,LFCSP-16-1EP_4x4mm_P0.65mm_EP2.4x2.4mm,0,0,MVZ-RF only,factory,RF,C1526239,11.916,HMC849ALP4CE 射频开关,MVZ-RF is not ordered yet
+1,factory,chips and small parts,BQ25798RQMR,Texas Instruments,Battery charger,Texas_RQM0029A_VQFN-29_4x4mm_P0.4mm,1,0,Buy,factory,PWR:1,C2876593,2.9432,BQ25798RQMR 充电管理芯片,
+1,factory,chips and small parts,TPS25730DREFR,Texas Instruments,USB PD controller,Texas_REF0038A_WQFN-38-2EP_6x4mm_P0.4,1,0,Buy,factory,PWR:1,C22438973,3.3762,TPS25730DREFR USB PD 芯片,
+2,factory,chips and small parts,TPS3851H33EDRBR,Texas Instruments,Watchdog and 3.3 V supervisor,Texas_DRB0008A,1,0,Buy,factory,PSU:1,C717624,1.9453,TPS3851H33EDRBR 看门狗芯片,H33E in the code matters
+2,factory,chips and small parts,ADS1115IDGSR,Texas Instruments,"16-bit converter, bare chip",TSSOP-10_3x3mm_P0.5mm,1,0,Buy,factory,DMM:1,C37593,1.177,ADS1115IDGSR 模数转换芯片,The ADS1115 modules do not fit this board
+1,factory,chips and small parts,INA226AIDGSR,Texas Instruments,"Voltage and current monitor, bare chip",VSSOP-10_3x3mm_P0.5mm,3,0,Buy,factory,PSU:1 DMM:1 PWR:1,C49851,0.661,INA226AIDGSR 电流检测芯片,The INA226 modules do not fit these boards
+2,LCSC,chips and small parts,ISO1640DWR,Texas Instruments,"Isolator for I2C, wide package",SOIC-16W_7.5x10.3mm_P1.27mm,1,1,Buy,hand,DMM:1,C5216237,6.0703,ISO1640DWR I2C 数字隔离器 SOIC-16,Not ISO1640BDR: that one is the narrow 8-pin package
+2,LCSC,chips and small parts,LM7705MM/NOPB,Texas Instruments,-0.23 V supply,VSSOP-8_3x3mm_P0.65mm,1,2,Buy,hand,DMM:1,C129980,0.8677,LM7705MM/NOPB 负压发生器芯片,
+1,LCSC,chips and small parts,MAX3232ECPWR,Texas Instruments,"RS232 transceiver, bare chip",TSSOP-16_4.4x5mm_P0.65mm,1,2,Buy,hand,MAIN:1,C11317,0.7244,MAX3232ECPWR RS232 芯片,The ordered module can go back
+1,LCSC,chips and small parts,MAX3485ESA+,Analog Devices,"RS485 transceiver, bare chip",SOIC-8_3.9x4.9mm_P1.27mm,1,2,Buy,hand,MAIN:1,C18148,1.6133,MAX3485ESA+ RS485 芯片,The ordered module can go back
+1,LCSC,chips and small parts,MCP23017-E/SO,Microchip,"I/O expander, bare chip, wide SOIC-28",SOIC-28W_7.5x17.9mm_P1.27mm,2,3,Buy,hand,MAIN:2,C47023,1.7223,MCP23017-E/SO IO 扩展芯片 SOP-28,The ordered module can go back
+2,LCSC,precision,OPA2333AIDGKR,Texas Instruments,Precision amplifier,VSSOP-8_3x3mm_P0.65mm,2,2,Buy,hand,DMM:2,C19608,2.546,OPA2333AIDGKR 零漂移运放,
+1,LCSC,chips and small parts,SN65HVD230DR,Texas Instruments,"CAN transceiver, bare chip",SOIC-8_3.9x4.9mm_P1.27mm,1,2,Buy,hand,MAIN:1,C12084,0.5682,SN65HVD230DR CAN 收发器芯片,The ordered module can go back
+1,factory,chips and small parts,SN74LVC2G74DCUR,Texas Instruments,Flip-flop for the latches,VSSOP-8_2.3x2mm_P0.5mm,2,0,Buy,factory,PSU:1 PWR:1,C7851,1.1444,SN74LVC2G74DCUR D 触发器,
+2,Superbuy,chips and small parts,TCA9535PWR,Texas Instruments,I/O expander of the multimeter,TSSOP-24_4.4x7.8mm_P0.65mm,1,2,In the cart,hand,DMM:1,C130204,1.2747,TCA9535PWR IO 扩展芯片 TSSOP-24,One is needed. The second is the spare
+1,LCSC,chips and small parts,TCA9548APWR,Texas Instruments,"I2C multiplexer, bare chip",TSSOP-24_4.4x7.8mm_P0.65mm,1,2,Buy,hand,MAIN:1,C130026,0.8482,TCA9548APWR I2C 多路复用芯片,The ordered module stays for the bench
+2,LCSC,chips and small parts,TMUX1108PWR,Texas Instruments,8-way analogue switch,TSSOP-16_4.4x5mm_P0.65mm,1,1,Buy,hand,DMM:1,C1021800,3.4934,TMUX1108PWR 模拟开关芯片,
+1,factory,chips and small parts,TPS16630PWPR,Texas Instruments,Electronic fuse and main switch,HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm_Mask2.96x2.96mm_ThermalVias,1,0,Buy,factory,PWR:1,C1849461,2.813,TPS16630PWPR 电子保险丝芯片,"PWPR, not RGER"
+2,LCSC,chips and small parts,TPSI3050DWZR,Texas Instruments,Isolated gate driver,SOIC-8_7.5x5.85mm_P1.27mm,1,1,Buy,hand,PSU:1,C17227641,4.4376,TPSI3050DWZR 隔离栅极驱动芯片,
+2,LCSC,chips and small parts,UCC12040DVER,Texas Instruments,Isolated 5 V supply,SOIC-16W_7.5x10.3mm_P1.27mm,1,1,Buy,hand,DMM:1,C5216535,5.6552,UCC12040DVER 隔离电源芯片,Replaces the Hi-Link modules
+2,factory,power and protection,CSD17578Q3A,Texas Instruments,N-channel MOSFET 30 V,VSON-8_3.3x3.3mm_P0.65mm_NexFET,2,0,Buy,factory,PSU:2,C205986,0.4249,CSD17578Q3A N 沟道 MOS 管,
+1,factory,power and protection,CSD25402Q3A,Texas Instruments,P-channel MOSFET 20 V,VSON-8_3.3x3.3mm_P0.65mm_NexFET,1,0,Buy,factory,PWR:1,C111356,1.0761,CSD25402Q3A P 沟道 MOS 管,
+1,LCSC,chips and small parts,2N7002-7-F,Diodes Incorporated,"N-channel MOSFET, small",SOT-23,2,3,Buy,hand,DMM:1 PWR:1,C85049,0.0456,2N7002-7-F N 沟道 MOS 管 SOT-23,
+1,LCSC,chips and small parts,AO3400A,Alpha & Omega,"N-channel MOSFET, 30 V",SOT-23,1,2,Buy,hand,MAIN:1,C20917,0.078,AO3400A N 沟道 MOS 管 SOT-23,
+2,LCSC,chips and small parts,"BAV199,215",Nexperia,Low leakage double diode,SOT-23,2,3,Buy,hand,DMM:2,C40919,0.0352,BAV199 低漏电二极管 SOT-23,Not BAV99: it leaks more
+2,LCSC,chips and small parts,LM5050MK-1/NOPB,Texas Instruments,Ideal diode controller,TSOT-23-6,1,2,Buy,hand,PSU:1,C129323,1.1054,LM5050MK-1/NOPB 理想二极管控制器,
+1,LCSC,chips and small parts,NUP2105LT1G,onsemi,CAN surge protection,SOT-23,1,2,Buy,hand,MAIN:1,C14486,0.0699,NUP2105LT1G CAN 总线 ESD 保护,
+2,LCSC,precision,REF3030AIDBZR,Texas Instruments,3.0 V reference,SOT-23,1,2,Buy,hand,DMM:1,C38423,0.4819,REF3030AIDBZR 3.0V 基准电压芯片,
+1,LCSC,chips and small parts,SM712-02HTG,Littelfuse,RS485 surge protection,SOT-23,1,2,Buy,hand,MAIN:1,C5449363,0.0447,SM712-02HTG RS485 TVS 保护,
+2,LCSC,chips and small parts,SN74LVC1G04DBVR,Texas Instruments,Inverter,SOT-23-5,1,2,Buy,hand,PSU:1,C7827,0.0642,SN74LVC1G04DBVR 反相器 SOT-23-5,
+1,LCSC,chips and small parts,SN74LVC1G17DBVR,Texas Instruments,Schmitt buffer,SOT-23-5,2,3,Buy,hand,MAIN:2,C19829662,0.0461,SN74LVC1G17DBVR 施密特缓冲器 SOT-23-5,
+2,LCSC,precision,TLV431ACDBZR,Texas Instruments,Shunt regulator,SOT-23,1,2,Buy,hand,DMM:1,C165142,0.5796,TLV431ACDBZR 并联稳压 1.24V SOT-23,Another pin order than TL431
+2,LCSC,chips and small parts,TLV75533PDBVR,Texas Instruments,3.3 V regulator,SOT-23-5,1,2,Buy,hand,DMM:1,C404027,0.1212,TLV75533PDBVR 3.3V LDO SOT-23-5,
+1,LCSC,chips and small parts,TPS2051CDBVR,Texas Instruments,Power switch 0.5 A,SOT-23-5,1,2,Buy,hand,MAIN:1,C129581,0.3831,TPS2051CDBVR USB 限流开关 0.5A,
+1,LCSC,chips and small parts,TPS2069CDBVR,Texas Instruments,Power switch 1.5 A,SOT-23-5,2,3,Buy,hand,MAIN:2,C181752,0.1614,TPS2069CDBVR USB 限流开关 1.5A,Low stock
+2,LCSC,chips and small parts,TPS3700DDCR,Texas Instruments,Window comparator,SOT-23-6,1,2,Buy,hand,PSU:1,C33002,1.5091,TPS3700DDCR 窗口比较器,
+1,LCSC,chips and small parts,TPS563201DDCR,Texas Instruments,3.3 V converter,SOT-23-6,1,2,Buy,hand,MAIN:1,C116592,0.0632,TPS563201DDCR 3A 降压芯片 SOT-23-6,
+1,LCSC,chips and small parts,TPS70933DBVR,Texas Instruments,"3.3 V regulator, 30 V input",SOT-23-5,1,2,Buy,hand,PWR:1,C89347,0.3263,TPS70933DBVR 30V 输入 3.3V LDO,
+1,LCSC,chips and small parts,ESP32-WROOM-32U-N4,Espressif,Controller module,ESP32-WROOM-32U,1,1,Buy,hand,MAIN:1,C328062,4.0746,ESP32-WROOM-32U-N4 ESP32-WROOM-32U 模块,The bare metal module. Yours is a development board and stays on the bench
+2,LCSC,power and protection,G6K-2F-Y DC5,Omron,Signal relay 5 V,Relay_DPDT_Omron_G6K-2F-Y,1,2,Buy,hand,DMM:1,C326376,2.0788,G6K-2F-Y DC5 信号继电器 5V 贴片,
+1,LCSC,common,RC0603FR-07100KL,Yageo,"Resistor 100k, 1 %, 0.1 W",R_0603_1608Metric,14,20,Buy,hand,MAIN:3 PSU:5 DMM:2 PWR:4,C14675,0.0018,贴片电阻 0603 100k 1%,
+1,LCSC,common,RC0603FR-07100RL,Yageo,"Resistor 100R, 1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,MAIN:1 PWR:1,C105588,0.002,贴片电阻 0603 100R 1%,
+1,LCSC,common,RC0603FR-0710KL,Yageo,"Resistor 10k, 1 %, 0.1 W",R_0603_1608Metric,63,80,Buy,hand,MAIN:48 PSU:2 DMM:6 PWR:7,C98220,0.0017,贴片电阻 0603 10k 1%,
+1,LCSC,common,RC0603FR-0710RL,Yageo,"Resistor 10R, 1 %, 0.1 W",R_0603_1608Metric,7,20,Buy,hand,PSU:3 DMM:2 PWR:2,C109318,0.0042,贴片电阻 0603 10R 1%,
+1,LCSC,common,RC0603FR-07127KL,Yageo,"Resistor 127k, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C245905,0.0019,贴片电阻 0603 127k 1%,
+2,LCSC,common,RC0603FR-0718KL,Yageo,"Resistor 18k, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,DMM:1,C114610,0.0035,贴片电阻 0603 18k 1%,
+later,LCSC,common,RC0603FR-07191RL,Yageo,"Resistor 191R, 1 %, 0.1 W",R_0603_1608Metric,0,0,MVZ-RF only,hand,RF,C185362,0.0017,贴片电阻 0603 191R 1%,
+1,LCSC,common,RC0603FR-071KL,Yageo,"Resistor 1k, 1 %, 0.1 W",R_0603_1608Metric,11,20,Buy,hand,MAIN:4 PSU:3 DMM:4,C22548,0.0018,贴片电阻 0603 1k 1%,
+1,LCSC,common,RC0603FR-0720KL,Yageo,"Resistor 20k, 1 %, 0.1 W",R_0603_1608Metric,3,20,Buy,hand,PSU:1 PWR:2,C105575,0.0022,贴片电阻 0603 20k 1%,
+2,LCSC,common,RC0603FR-0724K9L,Yageo,"Resistor 24k9, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PSU:1,C137761,0.0018,贴片电阻 0603 24k9 1%,
+2,LCSC,common,RC0603FR-0725K5L,Yageo,"Resistor 25k5, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PSU:1,C273793,0.0011,贴片电阻 0603 25k5 1%,
+1,LCSC,common,RC0603FR-072K2L,Yageo,"Resistor 2k2, 1 %, 0.1 W",R_0603_1608Metric,6,20,Buy,hand,MAIN:2 PSU:1 PWR:3,C114662,0.0016,贴片电阻 0603 2k2 1%,
+1,LCSC,common,RC0603FR-0730K1L,Yageo,"Resistor 30k1, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C137745,0.0016,贴片电阻 0603 30k1 1%,
+1,LCSC,common,RC0603FR-0733K2L,Yageo,"Resistor 33k2, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,MAIN:1,C185338,0.0017,贴片电阻 0603 33k2 1%,
+1,LCSC,common,RC0603FR-0733RL,Yageo,"Resistor 33R, 1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,MAIN:2,C108661,0.0018,贴片电阻 0603 33R 1%,
+later,LCSC,common,RC0603FR-0735R7L,Yageo,"Resistor 35R7, 1 %, 0.1 W",R_0603_1608Metric,0,0,MVZ-RF only,hand,RF,C245956,0.0024,贴片电阻 0603 35R7 1%,
+2,LCSC,common,RC0603FR-073K3L,Yageo,"Resistor 3k3, 1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,DMM:2,C108078,0.0016,贴片电阻 0603 3k3 1%,
+1,LCSC,common,RC0603FR-0745K3L,Yageo,"Resistor 45k3, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C245971,0.0016,贴片电阻 0603 45k3 1%,
+1,LCSC,common,RC0603FR-0747KL,Yageo,"Resistor 47k, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C105579,0.0021,贴片电阻 0603 47k 1%,
+2,LCSC,common,RC0603FR-07499RL,Yageo,"Resistor 499R, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,DMM:1,C137714,0.0023,贴片电阻 0603 499R 1%,
+2,LCSC,common,RC0603FR-0749K9L,Yageo,"Resistor 49k9, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PSU:1,C114624,0.0027,贴片电阻 0603 49k9 1%,
+1,LCSC,common,RC0603FR-074K7L,Yageo,"Resistor 4k7, 1 %, 0.1 W",R_0603_1608Metric,4,20,Buy,hand,MAIN:4,C99782,0.0031,贴片电阻 0603 4k7 1%,
+1,LCSC,common,RC0603FR-075K23L,Yageo,"Resistor 5k23, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C23068,0.0017,贴片电阻 0603 5k23 1%,Yageo's is nearly sold out. 0603WAF5231T5E from UNI-ROYAL is the same value
+1,LCSC,common,RC0603FR-076K04L,Yageo,"Resistor 6k04, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C141680,0.0011,贴片电阻 0603 6k04 1%,
+1,LCSC,common,RC0603FR-0773K2L,Yageo,"Resistor 73k2, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C163420,0.0021,贴片电阻 0603 73k2 1%,
+1,LCSC,common,RC0603FR-0775KL,Yageo,"Resistor 75k, 1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,PWR:2,C114636,0.0018,贴片电阻 0603 75k 1%,
+2,LCSC,common,RC0603FR-077K32L,Yageo,"Resistor 7k32, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PSU:1,C23101,0.0025,贴片电阻 0603 7k32 1%,Yageo's is nearly sold out. 0603WAF7321T5E from UNI-ROYAL is the same value
+1,LCSC,common,RC0603FR-077K5L,Yageo,"Resistor 7k5, 1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PWR:1,C114634,0.002,贴片电阻 0603 7k5 1%,
+1,LCSC,common,RC1206FR-07120RL,Yageo,"Resistor 120R, 1 %, 0.25 W",R_1206_3216Metric,2,20,Buy,hand,MAIN:2,C114928,0.0073,贴片电阻 1206 120R 1%,
+2,LCSC,common,RC1206FR-071K1L,Yageo,"Resistor 1k1, 1 %, 0.25 W",R_1206_3216Metric,2,20,Buy,hand,DMM:2,C137377,0.0065,贴片电阻 1206 1k1 1%,
+2,LCSC,common,RC1206FR-073M01L,Yageo,"Resistor 3M01, 1 %, 0.25 W",R_1206_3216Metric,3,20,Buy,hand,DMM:3,C488770,0.0099,贴片电阻 1206 3M01 1%,
+1,LCSC,common,RC1206FR-0782RL,Yageo,"Resistor 82R, 1 %, 0.25 W",R_1206_3216Metric,2,20,Buy,hand,MAIN:2,C488989,0.0071,贴片电阻 1206 82R 1%,
+2,LCSC,precision,RT0603BRD07100KL,Yageo,"Resistor 100k, 0.1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,DMM:1,C122538,0.0196,贴片电阻 0603 100k 0.1% 25ppm,
+2,LCSC,precision,RT0603BRD0710KL,Yageo,"Resistor 10k, 0.1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,PSU:1 DMM:1,C95204,0.0251,贴片电阻 0603 10k 0.1% 25ppm,
+2,LCSC,precision,RT0603BRD071ML,Yageo,"Resistor 1M, 0.1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,DMM:2,C326730,0.032,贴片电阻 0603 1M 0.1% 25ppm,
+2,LCSC,precision,RT0603BRD07309KL,Yageo,"Resistor 309k, 0.1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,PSU:1,C861311,0.0298,贴片电阻 0603 309k 0.1% 25ppm,
+2,LCSC,precision,RT0603BRD07499RL,Yageo,"Resistor 499R, 0.1 %, 0.1 W",R_0603_1608Metric,1,20,Buy,hand,DMM:1,C861432,0.0295,贴片电阻 0603 499R 0.1% 25ppm,
+1,LCSC,precision,WSL2512R0100FEA,Vishay,"Shunt 10m, 1 %, 1 W",R_2512_6332Metric,2,3,Buy,hand,PSU:1 PWR:1,C844901,0.3574,合金电阻 2512 10mR 1% 1W,Cheap ones drift. Buy this maker
+2,LCSC,precision,WSL2512R0500FEA,Vishay,"Shunt 50m, 1 %, 1 W",R_2512_6332Metric,1,2,Buy,hand,PSU:1,C413486,0.2006,合金电阻 2512 50mR 1% 1W,Cheap ones drift. Buy this maker
+2,LCSC,precision,WSL2512R1000FEA,Vishay,"Shunt 100m, 1 %, 1 W",R_2512_6332Metric,1,2,Buy,hand,DMM:1,C844904,0.4086,合金电阻 2512 100mR 1% 1W,Cheap ones drift. Buy this maker
+1,LCSC,connectors,1725669,Phoenix Contact,"Screw terminal, 3 ways, 2.54 mm","TerminalBlock_Phoenix_MPT-0,5-3-2.54_1x03_P2.54mm_Horizontal",3,4,Buy,hand,MAIN:3,C5288763,1.916,1725669 2.54mm 接线端子 3P,
+1,LCSC,chips and small parts,RP2040-Zero,Waveshare,Panel controller,Waveshare_RP2040-Zero,1,0,Ordered,hand,MAIN:1,C5350143,5.919,RP2040-Zero RP2040-Zero 微雪,
+2,factory,chips and small parts,TPS55289RYQR,Texas Instruments,Converter of the DC supply,Texas_RYQ0021A,1,0,Buy,factory,PSU:1,C5942077,6.0785,TPS55289RYQR 升降压芯片,
+1,factory,chips and small parts,TPS56637RPAR,Texas Instruments,5 V converter 6 A,Texas_RPA0010A,2,0,Buy,factory,PWR:2,C841386,2.4516,TPS56637RPAR 6A 降压芯片,
+1,factory,connectors,TYPE-C-31-M-12,HRO,"USB-C socket, 16 pins",USB_C_HRO_TYPE-C-31-M-12_Edge,1,0,Buy,factory,PWR:1,C165948,0.186,TYPE-C-31-M-12 Type-C 16P 母座,
+2,Superbuy,cables and walls,Fuse 1.6 A fast,,"5 x 20 mm glass, 250 V",,1,10,Buy,hand,case,C142725,,力特 Littelfuse 5x20 保险丝 F1.6A 250V 快断,DC supply output. Littelfuse 021701.6MXP
+2,Superbuy,cables and walls,Fuse 630 mA fast,,"5 x 20 mm glass, 250 V",,1,10,Buy,hand,case,C142814,,力特 Littelfuse 5x20 保险丝 F630mA 250V 快断,Multimeter mA socket. Littelfuse 0217.630MXP
+2,Superbuy,cables and walls,Fuse holder for a panel,,"5 x 20 mm, screw cap, 250 V 10 A",,2,3,Buy,hand,case,,,5x20 保险丝座 面板安装 螺旋,"Screw cap at the front, so that a fuse can be changed from outside"
+2,Superbuy,cables and walls,"4 mm socket, shrouded",,"Panel, insulated, 1000 V CAT III marking, 10 A",,3,4,Buy,hand,case,,,4mm 香蕉插座 面板 全绝缘 护套式,"V red, COM black, mA another colour"
+2,Superbuy,cables and walls,"Binding post, 4 mm",,"Panel, insulated, 10 A",,2,2,Buy,hand,case,,,4mm 接线柱 面板 红黑 10A,DC supply plus and minus. Another shape than the multimeter sockets
+1,Superbuy,cables and walls,Temperature sensor 103AT-2,,"NTC 10 kohm at 25 C, B 3435, 1 %",,1,2,Buy,hand,case,C5346323,,103AT-2 NTC 10K B3435 1% 热敏电阻,Without it the battery does not charge. Not in stock at LCSC on the check date
+1,LCSC,cables and walls,Housing XHP-6,,"JST XH 2.50 mm, 6 ways",,7,10,Buy,hand,case,C144405,,XH2.54 胶壳 6P,
+1,LCSC,cables and walls,Housing XHP-8,,"JST XH 2.50 mm, 8 ways",,3,4,Buy,hand,case,C144407,,XH2.54 胶壳 8P,
+1,LCSC,cables and walls,Housing XHP-12,,"JST XH 2.50 mm, 12 ways",,3,4,Buy,hand,case,C157888,,XH2.54 胶壳 12P,
+1,LCSC,cables and walls,Contacts SXH-001T-P0.6,,"JST XH, AWG 22 to 28",,173,250,Buy,hand,case,C140573,,XH2.54 端子,Less what the kit holds
+1,LCSC,cables and walls,Housing VHR-2N,,"JST VH 3.96 mm, 2 ways",,7,10,Buy,hand,case,C595405,,VH3.96 胶壳 2P,VHR-2N-BK is the black version
+2,LCSC,cables and walls,Housing VHR-3N,,"JST VH 3.96 mm, 3 ways",,1,2,Buy,hand,case,C157899,,VH3.96 胶壳 3P,
+1,LCSC,cables and walls,Housing VHR-4N,,"JST VH 3.96 mm, 4 ways",,2,3,Buy,hand,case,C157898,,VH3.96 胶壳 4P,
+1,LCSC,cables and walls,Contacts SVH-21T-P1.1,,"JST VH, AWG 18 to 22",,25,40,Buy,hand,case,C160349,,VH3.96 端子,
+1,Superbuy,cables and walls,Silicone wire AWG 18,,"Red and black, 2 m each",,1,1,Buy,hand,case,,,18AWG 硅胶线 红黑,Battery and 5 V
+1,Superbuy,cables and walls,Silicone wire AWG 26,,"Six colours, 5 m each",,1,1,Buy,hand,case,,,26AWG 硅胶线 六色,Signals
+1,Superbuy,cables and walls,USB-C plug with wires,,"Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm",,1,2,Buy,hand,case,,,Type-C 公头 两线 5A 供电线 20AWG,NanoPi supply. Measure 5 V and its polarity first
+1,Superbuy,cables and walls,Momentary push button,,"Panel, normally open, 12 mm",,2,3,Buy,hand,case,,,12mm 自复位 按钮开关 常开 无锁 面板,"On and forced off. Springs back. One green or black, one red. A switch that stays on does not work here"
+1,Superbuy,cables and walls,EC11 encoder with switch,,"20 detents and 20 pulses, D shaft 6 mm, 15 or 20 mm long, M7 thread and nut",,1,2,Buy,hand,case,,,EC11 编码器 20定位 20脉冲 带开关 D轴 20mm 带螺母,Not 30 detents with 15 pulses: the firmware expects 4 edges for each detent
+1,Superbuy,cables and walls,Knob for EC11,,"6 mm D hole, aluminium, 20 to 25 mm wide",,1,1,Buy,hand,case,,,EC11 旋钮帽 铝合金 6mm D型孔,Graphite or black
+1,Superbuy,cables and walls,Tactile switch with cap,,"12 x 12 x 7.3 mm, square stem, with caps",,4,10,Buy,hand,case,,,轻触开关 12x12x7.3 带帽 方头,"Left, right, FN and ESC. They go on a piece of prototype board"
+1,Superbuy,cables and walls,Fuse 4 A slow,,"5 x 20 mm glass, T4A 250 V",,2,10,Buy,hand,case,,,力特 Littelfuse 5x20 保险丝 T4A 250V 慢断,One in the plus wire of each battery pack
+1,Superbuy,cables and walls,Fuse holder in a wire,,"5 x 20 mm, with AWG 18 wire or thicker",,2,3,Buy,hand,case,,,5x20 保险丝盒 带线 18AWG,"One for each battery pack, close to the pack"
+3,Superbuy,cables and walls,"IPEX to SMA cable, 15 cm",,SMA socket for a panel,,4,5,Buy,hand,case,,,IPEX 转 SMA 母 面板 15cm,"LoRa, CC1101, nRF24 and GPS. Check the socket on each module first"
+3,Superbuy,cables and walls,BNC socket with cable,,"Panel, 50 ohm, 15 cm",,1,1,Buy,hand,case,,,BNC 母座 面板 带线,AD9833 output
+3,Superbuy,cables and walls,"HDMI cable, right angle",,"Flat, 20 to 30 cm",,1,1,Buy,hand,case,,,HDMI 弯头 软排线 30cm,Choose the direction after measuring
+3,Superbuy,cables and walls,"Screws M3, nylon and steel",,6 and 8 mm,,40,60,Buy,hand,case,,,M3 尼龙螺丝 套装,Nylon only on H2 and H4 of MVZ-DMM
+1,Superbuy,cables and walls,Flux and solder wick,,"No-clean gel, 2 mm wick",,1,1,Buy,hand,case,,,免洗助焊膏 吸锡带 2mm,For the parts with 0.65 mm pitch

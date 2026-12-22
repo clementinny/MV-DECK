@@ -12,10 +12,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HW, DOC = ROOT / "hardware", ROOT / "docs/hardware/shopping-list.md"
 OUT = HW / "shopping-list.csv"
+ORDER = HW / "lcsc-order.csv"
 CHECKED = "2026-12-22"
 START, END = "<!-- list:start -->\n", "<!-- list:end -->\n"
 BUILD = ("MAIN", "PSU", "DMM", "PWR")  # MVZ-RF is not ordered for the first prototype
-FIELDS = ["priority", "group", "part", "maker", "what", "package", "need", "buy", "state", "fitted_by", "used_on", "lcsc", "unit_usd", "search_1688", "note"]
+FIELDS = ["priority", "shop", "group", "part", "maker", "what", "package", "need", "buy", "state", "fitted_by", "used_on", "lcsc", "unit_usd", "search_1688", "note"]
 STATES = {"have": "You have it", "ordered": "Ordered", "cart": "In the cart", "confirm": "Check yours first", "buy": "Buy"}
 
 
@@ -59,11 +60,11 @@ def rows():
         price = float(s["price_usd"])
         buy = 0 if optional or s["state"] in ("have", "ordered") else 0 if s["fit"] == "factory" else 2 if s["state"] == "cart" else quantity(need, price, r["MPN"])
         out.append(dict(zip(FIELDS, (
-            "later" if optional else 1 if r["MAIN"] != "0" or r["PWR"] != "0" else 2, group(r["MPN"], r["Footprint"]), r["MPN"], r["Manufacturer"],
+            "later" if optional else 1 if r["MAIN"] != "0" or r["PWR"] != "0" else 2, "factory" if s["fit"] == "factory" else "Superbuy" if s["state"] == "cart" else "LCSC", group(r["MPN"], r["Footprint"]), r["MPN"], r["Manufacturer"],
             s["what"], r["Footprint"], need, buy, "MVZ-RF only" if optional else STATES[s["state"]], s["fit"], used or "RF", s["lcsc"],
             s["price_usd"], s["search_1688"], s["note"]))))
     for r in read("extras.csv"):
-        out.append(dict(zip(FIELDS, (int(r["priority"]), "cables and walls", r["item"], "", r["spec"], "", int(r["need"]), int(r["buy"]), "Buy", "hand", "case", r["lcsc"], "",
+        out.append(dict(zip(FIELDS, (int(r["priority"]), r["shop"], "cables and walls", r["item"], "", r["spec"], "", int(r["need"]), int(r["buy"]), "Buy", "hand", "case", r["lcsc"], "",
                                      r["search_1688"], r["note"]))))
     return out
 
@@ -75,21 +76,34 @@ def text(table):
     return out.getvalue()
 
 
+def order(table):
+    """What goes into the LCSC cart, in the form its BOM tool reads."""
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\n")
+    w.writerow(["LCSC Part Number", "Quantity", "Description"])
+    w.writerows([r["lcsc"], r["buy"], r["part"]] for r in table if r["shop"] == "LCSC" and r["buy"])
+    return out.getvalue()
+
+
 def lines(table, head, cells):
     return [f"| {' | '.join(head)} |", "|" + " --- |" * len(head), *(f"| {' | '.join(str(c) for c in cells(r))} |" for r in table), ""]
 
 
 def render(table):
-    out = []
+    out = ["## Superbuy", ""]
     for title, use in (("Take out of the cart", "remove"), ("Return, if the shop still takes it", "return"),
                        ("Keep in the cart, and buy", "buy")):
         out += [f"### {title}", "", *lines([r for r in read("owned.csv") if r["use"] == use], ("Item", "Quantity", "Why or where"),
                                            lambda r: (r["item"], r["quantity"], ". ".join(filter(None, (r["where"], r["note"])))))]
-    buy = [r for r in table if r["buy"] and r["state"] != "In the cart"]
-    order = {"power and protection": "Power and protection: buy exactly these", "precision": "Precision: buy exactly these",
+    wall = sorted((r for r in table if r["shop"] == "Superbuy" and r["group"] == "cables and walls"), key=lambda r: (r["priority"], r["part"]))
+    out += ["### Add to the Superbuy cart", "", *lines(wall, ("Part", "Exact kind", "Need", "Buy", "1688 search", "Note"),
+                                                       lambda r: tuple(r[k] for k in ("part", "what", "need", "buy", "search_1688", "note")))]
+    out += ["## LCSC", "", "Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lcsc-order.csv) can be loaded into its BOM tool. **Order after the independent review.**", ""]
+    buy = [r for r in table if r["buy"] and r["shop"] == "LCSC"]
+    titles = {"power and protection": "Power and protection: buy exactly these", "precision": "Precision: buy exactly these",
              "chips and small parts": "Chips and small parts to solder by hand", "connectors": "Connectors",
-             "common": "Common resistors and capacitors", "cables and walls": "Cables, walls and tools"}
-    for key, title in order.items():
+             "common": "Common resistors and capacitors", "cables and walls": "Housings and contacts for the cables"}
+    for key, title in titles.items():
         part = sorted((r for r in buy if r["group"] == key), key=lambda r: (r["priority"], r["part"]))
         out += [f"### {title}", "", *lines(part, ("Priority", "Part", "What", "Need", "Buy", "LCSC", "1688 search", "Note"),
                                            lambda r: tuple(r[k] or "" for k in ("priority", "part", "what", "need", "buy", "lcsc", "search_1688", "note")))]
@@ -109,8 +123,8 @@ if __name__ == "__main__":
     head, rest = before.split(START)
     after = head + START + render(table) + END + rest.split(END)[1]
     if "--check" in sys.argv:
-        if before != after or OUT.read_text(encoding="utf-8") != new:
+        if before != after or OUT.read_text(encoding="utf-8") != new or ORDER.read_text(encoding="utf-8") != order(table):
             sys.exit("The shopping list is out of date: run python3 tools/shopping.py")
     else:
-        OUT.write_text(new, encoding="utf-8"), DOC.write_text(after, encoding="utf-8")
+        OUT.write_text(new, encoding="utf-8"), ORDER.write_text(order(table), encoding="utf-8"), DOC.write_text(after, encoding="utf-8")
     print(f"Shopping list OK | {len(table)} lines, {sum(1 for r in table if r['buy'])} to buy")

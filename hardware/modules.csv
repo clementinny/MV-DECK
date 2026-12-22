@@ -28,7 +28,7 @@ Microphone,INMP441 module,1,MAIN J143,exact model unknown
 Speaker amplifier,MAX98357A module,1,MAIN J144,exact model unknown
 Infrared receiver,HX1838,1,MAIN J145,exact model unknown
 Infrared LED,Vishay TSAL6200,1,MAIN J146,exact code
-Battery,"Great Power ICR18650, 2S2P, 7.4 V, 3600 mAh",1,PWR J3,cell data and protection board unknown
+Battery,"Great Power ICR18650, 2S2P, 7.4 V, 3600 mAh, two packs side by side",2,PWR J3,cell data and protection board unknown
 Battery temperature sensor,"103AT-2, 10 kohm",1,PWR J2,exact code
 DC supply output fuse,"1.6 A fast, 5 x 20 mm, Littelfuse 021701.6MXP, in a panel holder",1,output cable,to buy
 Multimeter current fuse,"630 mA fast, 5 x 20 mm, Littelfuse 0217.630MXP, in a panel holder",1,mA cable,to buy

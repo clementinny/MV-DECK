@@ -1,24 +1,29 @@
-item,spec,need,buy,priority,lcsc,search_1688,note
-Fuse 1.6 A fast,"5 x 20 mm glass, 250 V",1,10,2,C142725,5x20 玻璃保险丝 F1.6A 250V,DC supply output. Littelfuse 021701.6MXP
-Fuse 630 mA fast,"5 x 20 mm glass, 250 V",1,10,2,C142814,5x20 玻璃保险丝 F630mA 250V,Multimeter mA socket. Littelfuse 0217.630MXP
-Fuse holder for a panel,"5 x 20 mm, screw cap, 250 V 10 A",2,3,2,,5x20 保险丝座 面板安装 螺旋,Only if yours are not of this kind
-"4 mm socket, shrouded","Panel, insulated, 1000 V CAT III marking, 10 A",3,4,2,,4mm 香蕉插座 面板 全绝缘 护套式,"V red, COM black, mA another colour"
-"Binding post, 4 mm","Panel, insulated, 10 A",2,2,2,,4mm 接线柱 面板 红黑 10A,DC supply plus and minus. Another shape than the multimeter sockets
-Temperature sensor 103AT-2,"NTC 10 kohm at 25 C, B 3435, 1 %",1,2,1,C5346323,103AT-2 NTC 10K B3435 1% 热敏电阻,Without it the battery does not charge. Not in stock at LCSC on the check date
-Housing XHP-6,"JST XH 2.50 mm, 6 ways",7,10,1,C144405,XH2.54 胶壳 6P,
-Housing XHP-8,"JST XH 2.50 mm, 8 ways",3,4,1,C144407,XH2.54 胶壳 8P,
-Housing XHP-12,"JST XH 2.50 mm, 12 ways",3,4,1,C157888,XH2.54 胶壳 12P,
-Contacts SXH-001T-P0.6,"JST XH, AWG 22 to 28",173,250,1,C140573,XH2.54 端子,Less what the kit holds
-Housing VHR-2N,"JST VH 3.96 mm, 2 ways",7,10,1,C595405,VH3.96 胶壳 2P,VHR-2N-BK is the black version
-Housing VHR-3N,"JST VH 3.96 mm, 3 ways",1,2,2,C157899,VH3.96 胶壳 3P,
-Housing VHR-4N,"JST VH 3.96 mm, 4 ways",2,3,1,C157898,VH3.96 胶壳 4P,
-Contacts SVH-21T-P1.1,"JST VH, AWG 18 to 22",25,40,1,C160349,VH3.96 端子,
-Silicone wire AWG 18,"Red and black, 2 m each",1,1,1,,18AWG 硅胶线 红黑,Battery and 5 V
-Silicone wire AWG 26,"Six colours, 5 m each",1,1,1,,26AWG 硅胶线 六色,Signals
-USB-C plug with wires,"Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm",1,2,1,,Type-C 公头 两线 5A 供电线 20AWG,NanoPi supply. Measure 5 V and its polarity first
-Momentary push button,"Panel, normally open, 12 mm",2,3,1,,12mm 自复位 按钮开关 常开,On and forced off. Only if yours are not of this kind
-"IPEX to SMA cable, 15 cm",SMA socket for a panel,4,5,3,,IPEX 转 SMA 母 面板 15cm,"LoRa, CC1101, nRF24 and GPS. Check the socket on each module first"
-BNC socket with cable,"Panel, 50 ohm, 15 cm",1,1,3,,BNC 母座 面板 带线,AD9833 output
-"HDMI cable, right angle","Flat, 20 to 30 cm",1,1,3,,HDMI 弯头 软排线 30cm,Choose the direction after measuring
-"Screws M3, nylon and steel","6 and 8 mm",40,60,3,,M3 尼龙螺丝 套装,Nylon only on H2 and H4 of MVZ-DMM
-Flux and solder wick,"No-clean gel, 2 mm wick",1,1,1,,免洗助焊膏 吸锡带 2mm,For the parts with 0.65 mm pitch
+item,spec,need,buy,priority,shop,lcsc,search_1688,note
+Fuse 1.6 A fast,"5 x 20 mm glass, 250 V",1,10,2,Superbuy,C142725,力特 Littelfuse 5x20 保险丝 F1.6A 250V 快断,DC supply output. Littelfuse 021701.6MXP
+Fuse 630 mA fast,"5 x 20 mm glass, 250 V",1,10,2,Superbuy,C142814,力特 Littelfuse 5x20 保险丝 F630mA 250V 快断,Multimeter mA socket. Littelfuse 0217.630MXP
+Fuse holder for a panel,"5 x 20 mm, screw cap, 250 V 10 A",2,3,2,Superbuy,,5x20 保险丝座 面板安装 螺旋,"Screw cap at the front, so that a fuse can be changed from outside"
+"4 mm socket, shrouded","Panel, insulated, 1000 V CAT III marking, 10 A",3,4,2,Superbuy,,4mm 香蕉插座 面板 全绝缘 护套式,"V red, COM black, mA another colour"
+"Binding post, 4 mm","Panel, insulated, 10 A",2,2,2,Superbuy,,4mm 接线柱 面板 红黑 10A,DC supply plus and minus. Another shape than the multimeter sockets
+Temperature sensor 103AT-2,"NTC 10 kohm at 25 C, B 3435, 1 %",1,2,1,Superbuy,C5346323,103AT-2 NTC 10K B3435 1% 热敏电阻,Without it the battery does not charge. Not in stock at LCSC on the check date
+Housing XHP-6,"JST XH 2.50 mm, 6 ways",7,10,1,LCSC,C144405,XH2.54 胶壳 6P,
+Housing XHP-8,"JST XH 2.50 mm, 8 ways",3,4,1,LCSC,C144407,XH2.54 胶壳 8P,
+Housing XHP-12,"JST XH 2.50 mm, 12 ways",3,4,1,LCSC,C157888,XH2.54 胶壳 12P,
+Contacts SXH-001T-P0.6,"JST XH, AWG 22 to 28",173,250,1,LCSC,C140573,XH2.54 端子,Less what the kit holds
+Housing VHR-2N,"JST VH 3.96 mm, 2 ways",7,10,1,LCSC,C595405,VH3.96 胶壳 2P,VHR-2N-BK is the black version
+Housing VHR-3N,"JST VH 3.96 mm, 3 ways",1,2,2,LCSC,C157899,VH3.96 胶壳 3P,
+Housing VHR-4N,"JST VH 3.96 mm, 4 ways",2,3,1,LCSC,C157898,VH3.96 胶壳 4P,
+Contacts SVH-21T-P1.1,"JST VH, AWG 18 to 22",25,40,1,LCSC,C160349,VH3.96 端子,
+Silicone wire AWG 18,"Red and black, 2 m each",1,1,1,Superbuy,,18AWG 硅胶线 红黑,Battery and 5 V
+Silicone wire AWG 26,"Six colours, 5 m each",1,1,1,Superbuy,,26AWG 硅胶线 六色,Signals
+USB-C plug with wires,"Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm",1,2,1,Superbuy,,Type-C 公头 两线 5A 供电线 20AWG,NanoPi supply. Measure 5 V and its polarity first
+Momentary push button,"Panel, normally open, 12 mm",2,3,1,Superbuy,,12mm 自复位 按钮开关 常开 无锁 面板,"On and forced off. Springs back. One green or black, one red. A switch that stays on does not work here"
+EC11 encoder with switch,"20 detents and 20 pulses, D shaft 6 mm, 15 or 20 mm long, M7 thread and nut",1,2,1,Superbuy,,EC11 编码器 20定位 20脉冲 带开关 D轴 20mm 带螺母,Not 30 detents with 15 pulses: the firmware expects 4 edges for each detent
+Knob for EC11,"6 mm D hole, aluminium, 20 to 25 mm wide",1,1,1,Superbuy,,EC11 旋钮帽 铝合金 6mm D型孔,Graphite or black
+Tactile switch with cap,"12 x 12 x 7.3 mm, square stem, with caps",4,10,1,Superbuy,,轻触开关 12x12x7.3 带帽 方头,"Left, right, FN and ESC. They go on a piece of prototype board"
+Fuse 4 A slow,"5 x 20 mm glass, T4A 250 V",2,10,1,Superbuy,,力特 Littelfuse 5x20 保险丝 T4A 250V 慢断,One in the plus wire of each battery pack
+Fuse holder in a wire,"5 x 20 mm, with AWG 18 wire or thicker",2,3,1,Superbuy,,5x20 保险丝盒 带线 18AWG,"One for each battery pack, close to the pack"
+"IPEX to SMA cable, 15 cm",SMA socket for a panel,4,5,3,Superbuy,,IPEX 转 SMA 母 面板 15cm,"LoRa, CC1101, nRF24 and GPS. Check the socket on each module first"
+BNC socket with cable,"Panel, 50 ohm, 15 cm",1,1,3,Superbuy,,BNC 母座 面板 带线,AD9833 output
+"HDMI cable, right angle","Flat, 20 to 30 cm",1,1,3,Superbuy,,HDMI 弯头 软排线 30cm,Choose the direction after measuring
+"Screws M3, nylon and steel",6 and 8 mm,40,60,3,Superbuy,,M3 尼龙螺丝 套装,Nylon only on H2 and H4 of MVZ-DMM
+Flux and solder wick,"No-clean gel, 2 mm wick",1,1,1,Superbuy,,免洗助焊膏 吸锡带 2mm,For the parts with 0.65 mm pitch

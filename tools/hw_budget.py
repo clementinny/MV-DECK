@@ -67,13 +67,13 @@ def spare(rows, volts, limit=None):
 
 def render_cases(rows):
     limit = pwr_design.load_limit()[0]
-    out = ["| Scenario | From the battery | At 7.4 V | At 6.6 V | Within 2.23 A | Runtime, aged pack | Heat in the case |", "| --- | ---: | ---: | ---: | --- | ---: | ---: |"]
+    out = ["| Scenario | From the battery | At 7.4 V | At 6.6 V | Within 2.23 A | Runtime, one pack | Two packs | Heat in the case |", "| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |"]
     for key, name in SCENARIOS.items():
         *_, watts, heat = totals(rows, key)
         watts, heat = watts / EFF_PATH, heat + watts * (1 / EFF_PATH - 1)
         fits = "yes" if watts / 6.6 <= limit else "only above %.1f V" % (watts / limit) if watts / 8.4 <= limit else "**no**"
-        run = "not possible" if fits == "**no**" else "%.1f to %.1f h" % tuple(ENERGY_WH * a / watts for a in AGED)
-        out.append(f"| {name} | {watts:.1f} W | {watts / 7.4:.1f} A | {watts / 6.6:.1f} A | {fits} | {run} | {heat:.1f} W |")
+        run = ["not possible" if fits == "**no**" else "%.1f to %.1f h" % tuple(n * ENERGY_WH * a / watts for a in AGED) for n in (1, 2)]
+        out.append(f"| {name} | {watts:.1f} W | {watts / 7.4:.1f} A | {watts / 6.6:.1f} A | {fits} | {run[0]} | {run[1]} | {heat:.1f} W |")
     after = pwr_design.load_limit(5.1)[0]
     out += ["", "| Pack voltage | DC supply beside normal use, now | With the 3.5 A limit, after a passed battery test |", "| ---: | ---: | ---: |"]
     for v in (8.4, 7.8, 7.4, 7.0, 6.6):

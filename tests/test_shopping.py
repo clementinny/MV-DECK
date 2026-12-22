@@ -15,6 +15,13 @@ class ShoppingTests(unittest.TestCase):
     def test_published_list_is_current(self):
         self.assertEqual(shopping.OUT.read_text(encoding="utf-8"), shopping.text(self.rows))
 
+    def test_lcsc_order_is_current_and_complete(self):
+        self.assertEqual(shopping.ORDER.read_text(encoding="utf-8"), shopping.order(self.rows))
+        for r in self.rows:
+            self.assertIn(r["shop"], {"LCSC", "Superbuy", "factory"}, r["part"])
+            if r["shop"] == "LCSC" and r["buy"]:
+                self.assertRegex(r["lcsc"], r"^C\d+$", r["part"])
+
     def test_every_needed_part_has_a_source(self):
         for r in self.rows:
             if r["need"] and r["group"] != "cables and walls":

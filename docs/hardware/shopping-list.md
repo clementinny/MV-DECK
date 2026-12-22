@@ -2,7 +2,7 @@
 
 For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left out for now, see [Decisions](#decisions). The [table with every part](../../hardware/shopping-list.csv) also shows what you have, what is ordered and what the factory fits. [Your stock](../../hardware/owned.csv) lists the use of each thing you own.
 
-> **Order cables, fuses and bench parts whenever you like. Wait with board parts until the boards have passed the independent review**, because a correction can change a part.
+> **Two carts.** Superbuy: order whenever you like, nothing there depends on the boards. LCSC: order after the independent review, because a correction can change a part.
 
 - LCSC codes, stock and prices were read on 22 December 2026 and change daily. Search by code there, and compare the maker's number.
 - On 1688, compare the full code with the photo. For chips prefer LCSC: copies are common elsewhere.
@@ -10,6 +10,8 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 - *Buy* includes spares. Shops often sell small parts in packs of 50 or 100.
 
 <!-- list:start -->
+## Superbuy
+
 ### Take out of the cart
 
 | Item | Quantity | Why or where |
@@ -17,6 +19,7 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | ADS1115 module | 1 | MVZ-DMM needs the bare chip ADS1115IDGSR |
 | Hi-Link B0505S-1WR3 | 2 | Not regulated. UCC12040DVER does this job |
 | INA226 modules, thought to be R010 | 2 | The boards carry the chips and their own shunts |
+| Panel sockets, 4 mm, insulated | 1 | Not this listing. Buy the shrouded sockets and the binding posts in the list below |
 | ISO1640BDR | 1 | Narrow package. ISO1640DWR is the one that fits |
 
 ### Return, if the shop still takes it
@@ -29,7 +32,6 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | SN65HVD230 module | 1 | MVZ-MAIN has the chip |
 | MAX3232 module | 1 | MVZ-MAIN has the chip |
 | Level converters, 4 channels | 2 | Every line of MVZ-MAIN is already 3.3 V |
-| ESP32-S3-CAM N16R8 | 1 | The camera moved to a later revision |
 | INA226 module R100 | 1 | MVZ-DMM has the chip and the shunt |
 | MCP23017 module | 1 | MVZ-MAIN has two chips |
 
@@ -46,7 +48,35 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | Crocodile clip leads | 1 | DC supply |
 | Multimeter probes | 1 | multimeter. With shrouded 4 mm plugs, to match the sockets |
 | Banana plugs, 4 mm | 1 | DC supply |
-| Panel sockets, 4 mm, insulated | 1 | right wall. Three for the multimeter, shrouded. Red, black and one more colour |
+
+### Add to the Superbuy cart
+
+| Part | Exact kind | Need | Buy | 1688 search | Note |
+| --- | --- | --- | --- | --- | --- |
+| EC11 encoder with switch | 20 detents and 20 pulses, D shaft 6 mm, 15 or 20 mm long, M7 thread and nut | 1 | 2 | EC11 编码器 20定位 20脉冲 带开关 D轴 20mm 带螺母 | Not 30 detents with 15 pulses: the firmware expects 4 edges for each detent |
+| Flux and solder wick | No-clean gel, 2 mm wick | 1 | 1 | 免洗助焊膏 吸锡带 2mm | For the parts with 0.65 mm pitch |
+| Fuse 4 A slow | 5 x 20 mm glass, T4A 250 V | 2 | 10 | 力特 Littelfuse 5x20 保险丝 T4A 250V 慢断 | One in the plus wire of each battery pack |
+| Fuse holder in a wire | 5 x 20 mm, with AWG 18 wire or thicker | 2 | 3 | 5x20 保险丝盒 带线 18AWG | One for each battery pack, close to the pack |
+| Knob for EC11 | 6 mm D hole, aluminium, 20 to 25 mm wide | 1 | 1 | EC11 旋钮帽 铝合金 6mm D型孔 | Graphite or black |
+| Momentary push button | Panel, normally open, 12 mm | 2 | 3 | 12mm 自复位 按钮开关 常开 无锁 面板 | On and forced off. Springs back. One green or black, one red. A switch that stays on does not work here |
+| Silicone wire AWG 18 | Red and black, 2 m each | 1 | 1 | 18AWG 硅胶线 红黑 | Battery and 5 V |
+| Silicone wire AWG 26 | Six colours, 5 m each | 1 | 1 | 26AWG 硅胶线 六色 | Signals |
+| Tactile switch with cap | 12 x 12 x 7.3 mm, square stem, with caps | 4 | 10 | 轻触开关 12x12x7.3 带帽 方头 | Left, right, FN and ESC. They go on a piece of prototype board |
+| Temperature sensor 103AT-2 | NTC 10 kohm at 25 C, B 3435, 1 % | 1 | 2 | 103AT-2 NTC 10K B3435 1% 热敏电阻 | Without it the battery does not charge. Not in stock at LCSC on the check date |
+| USB-C plug with wires | Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm | 1 | 2 | Type-C 公头 两线 5A 供电线 20AWG | NanoPi supply. Measure 5 V and its polarity first |
+| 4 mm socket, shrouded | Panel, insulated, 1000 V CAT III marking, 10 A | 3 | 4 | 4mm 香蕉插座 面板 全绝缘 护套式 | V red, COM black, mA another colour |
+| Binding post, 4 mm | Panel, insulated, 10 A | 2 | 2 | 4mm 接线柱 面板 红黑 10A | DC supply plus and minus. Another shape than the multimeter sockets |
+| Fuse 1.6 A fast | 5 x 20 mm glass, 250 V | 1 | 10 | 力特 Littelfuse 5x20 保险丝 F1.6A 250V 快断 | DC supply output. Littelfuse 021701.6MXP |
+| Fuse 630 mA fast | 5 x 20 mm glass, 250 V | 1 | 10 | 力特 Littelfuse 5x20 保险丝 F630mA 250V 快断 | Multimeter mA socket. Littelfuse 0217.630MXP |
+| Fuse holder for a panel | 5 x 20 mm, screw cap, 250 V 10 A | 2 | 3 | 5x20 保险丝座 面板安装 螺旋 | Screw cap at the front, so that a fuse can be changed from outside |
+| BNC socket with cable | Panel, 50 ohm, 15 cm | 1 | 1 | BNC 母座 面板 带线 | AD9833 output |
+| HDMI cable, right angle | Flat, 20 to 30 cm | 1 | 1 | HDMI 弯头 软排线 30cm | Choose the direction after measuring |
+| IPEX to SMA cable, 15 cm | SMA socket for a panel | 4 | 5 | IPEX 转 SMA 母 面板 15cm | LoRa, CC1101, nRF24 and GPS. Check the socket on each module first |
+| Screws M3, nylon and steel | 6 and 8 mm | 40 | 60 | M3 尼龙螺丝 套装 | Nylon only on H2 and H4 of MVZ-DMM |
+
+## LCSC
+
+Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lcsc-order.csv) can be loaded into its BOM tool. **Order after the independent review.**
 
 ### Power and protection: buy exactly these
 
@@ -178,33 +208,18 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | 2 | RC1206FR-071K1L | Resistor 1k1, 1 %, 0.25 W | 2 | 20 | C137377 | 贴片电阻 1206 1k1 1% |  |
 | 2 | RC1206FR-073M01L | Resistor 3M01, 1 %, 0.25 W | 3 | 20 | C488770 | 贴片电阻 1206 3M01 1% |  |
 
-### Cables, walls and tools
+### Housings and contacts for the cables
 
 | Priority | Part | What | Need | Buy | LCSC | 1688 search | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Contacts SVH-21T-P1.1 | JST VH, AWG 18 to 22 | 25 | 40 | C160349 | VH3.96 端子 |  |
 | 1 | Contacts SXH-001T-P0.6 | JST XH, AWG 22 to 28 | 173 | 250 | C140573 | XH2.54 端子 | Less what the kit holds |
-| 1 | Flux and solder wick | No-clean gel, 2 mm wick | 1 | 1 |  | 免洗助焊膏 吸锡带 2mm | For the parts with 0.65 mm pitch |
 | 1 | Housing VHR-2N | JST VH 3.96 mm, 2 ways | 7 | 10 | C595405 | VH3.96 胶壳 2P | VHR-2N-BK is the black version |
 | 1 | Housing VHR-4N | JST VH 3.96 mm, 4 ways | 2 | 3 | C157898 | VH3.96 胶壳 4P |  |
 | 1 | Housing XHP-12 | JST XH 2.50 mm, 12 ways | 3 | 4 | C157888 | XH2.54 胶壳 12P |  |
 | 1 | Housing XHP-6 | JST XH 2.50 mm, 6 ways | 7 | 10 | C144405 | XH2.54 胶壳 6P |  |
 | 1 | Housing XHP-8 | JST XH 2.50 mm, 8 ways | 3 | 4 | C144407 | XH2.54 胶壳 8P |  |
-| 1 | Momentary push button | Panel, normally open, 12 mm | 2 | 3 |  | 12mm 自复位 按钮开关 常开 | On and forced off. Only if yours are not of this kind |
-| 1 | Silicone wire AWG 18 | Red and black, 2 m each | 1 | 1 |  | 18AWG 硅胶线 红黑 | Battery and 5 V |
-| 1 | Silicone wire AWG 26 | Six colours, 5 m each | 1 | 1 |  | 26AWG 硅胶线 六色 | Signals |
-| 1 | Temperature sensor 103AT-2 | NTC 10 kohm at 25 C, B 3435, 1 % | 1 | 2 | C5346323 | 103AT-2 NTC 10K B3435 1% 热敏电阻 | Without it the battery does not charge. Not in stock at LCSC on the check date |
-| 1 | USB-C plug with wires | Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm | 1 | 2 |  | Type-C 公头 两线 5A 供电线 20AWG | NanoPi supply. Measure 5 V and its polarity first |
-| 2 | 4 mm socket, shrouded | Panel, insulated, 1000 V CAT III marking, 10 A | 3 | 4 |  | 4mm 香蕉插座 面板 全绝缘 护套式 | V red, COM black, mA another colour |
-| 2 | Binding post, 4 mm | Panel, insulated, 10 A | 2 | 2 |  | 4mm 接线柱 面板 红黑 10A | DC supply plus and minus. Another shape than the multimeter sockets |
-| 2 | Fuse 1.6 A fast | 5 x 20 mm glass, 250 V | 1 | 10 | C142725 | 5x20 玻璃保险丝 F1.6A 250V | DC supply output. Littelfuse 021701.6MXP |
-| 2 | Fuse 630 mA fast | 5 x 20 mm glass, 250 V | 1 | 10 | C142814 | 5x20 玻璃保险丝 F630mA 250V | Multimeter mA socket. Littelfuse 0217.630MXP |
-| 2 | Fuse holder for a panel | 5 x 20 mm, screw cap, 250 V 10 A | 2 | 3 |  | 5x20 保险丝座 面板安装 螺旋 | Only if yours are not of this kind |
 | 2 | Housing VHR-3N | JST VH 3.96 mm, 3 ways | 1 | 2 | C157899 | VH3.96 胶壳 3P |  |
-| 3 | BNC socket with cable | Panel, 50 ohm, 15 cm | 1 | 1 |  | BNC 母座 面板 带线 | AD9833 output |
-| 3 | HDMI cable, right angle | Flat, 20 to 30 cm | 1 | 1 |  | HDMI 弯头 软排线 30cm | Choose the direction after measuring |
-| 3 | IPEX to SMA cable, 15 cm | SMA socket for a panel | 4 | 5 |  | IPEX 转 SMA 母 面板 15cm | LoRa, CC1101, nRF24 and GPS. Check the socket on each module first |
-| 3 | Screws M3, nylon and steel | 6 and 8 mm | 40 | 60 |  | M3 尼龙螺丝 套装 | Nylon only on H2 and H4 of MVZ-DMM |
 
 ### Fitted by the board factory
 
@@ -229,6 +244,10 @@ At the shop's prices of 2026-12-22, the electronic parts to buy cost about **92 
 <!-- list:end -->
 
 ## Decisions
+
+**The camera stays.** It needs a USB port and no pins, and the hub has one port left. No board changes.
+
+**Known kinds instead of unknown ones.** The owner's encoder, buttons and fuses are not at hand and their kinds are unknown, so the list buys the exact kinds. The TH06 and the motion sensor are not bought again.
 
 **UCC12040 instead of Hi-Link B0505S-1WR3.** The multimeter's 3.3 V regulator accepts 5.5 V at most.
 

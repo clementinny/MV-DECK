@@ -90,6 +90,7 @@ Label the SDR's antenna socket and the guard's output clearly. **Never connect t
 
 ## Fuses, battery and repair
 
+- **Second battery pack:** the owner wants two. The place of the RF box, 86 × 134 × 24 mm, is free in the first prototype and takes one pack of 70 × 80 × 22 mm. This is an estimate until a pack is measured. MVZ-RF then needs another place later.
 - The two replaceable 5 × 20 mm fuses sit in panel holders on the right wall, next to their own sockets: 1.6 A for the DC supply, 630 mA for the multimeter's mA socket. They are part of the cables, so no board changes. Label them with the value and "fast".
 - Give the battery its own cover with screws, so that it can be unplugged without opening the deck. **Unplug it before any other work.**
 - Leave an opening, or a part of the same cover, over F1 of MVZ-PWR. It is soldered, so a blown F1 means that the cause has to be found first.

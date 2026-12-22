@@ -12,7 +12,7 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 | --- | --- | --- | --- |
 | C1 | PSU | **The latch was not certain to start tripped.** It relied on output `WDO` of the TPS3431 being low at power-up. The data sheet says so in one place and the opposite in another. With `WDO` high, the latch starts in an undefined state | Fixed in A3. A TPS3851 drives the latch with `RESET`, which is low from 0.8 V until 200 ms after 3.3 V is good. `WDO` is joined to it |
 | C2 | DMM | **Mains on the V terminal would have met a surge clamp with no fuse before it.** D1 conducts above 37 V and is connected straight across V and COM. A wrong use at 230 V could burn the board | Fixed in A2. D1 is gone. In voltage mode only 10 MΩ connects V and COM. In resistance mode 2.2 kΩ does, good for 30 V. The meter is still not allowed on the mains |
-| C3 | Battery | **The pack is more than three years old and unidentified.** Its capacity in a data sheet would not prove that it can give 3.5 A today | Open. The limit is 2.4 A until the [battery test](power.md) has passed. Stop using a pack that is swollen, dented or uneven |
+| C3 | Battery | **The packs are more than three years old, and their current limit and inner protection are unknown.** The owner reports that both work well. Its capacity in a data sheet would not prove that it can give 3.5 A today | Open. The limit is 2.4 A until the [battery test](power.md) has passed. Stop using a pack that is swollen, dented or uneven |
 
 ## Important
 
