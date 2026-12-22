@@ -12,7 +12,7 @@ An isolated multimeter for low voltage, on a 100 × 50 mm board with 82 parts to
 | --- | --- | --- |
 | DC voltage | ±12 V | 10 MΩ divider to a 1.5 V bias. AIN0 minus AIN3 |
 | AC voltage | 6 V RMS sine, 50 and 60 Hz | The same input at 860 samples per second. Firmware calculates the RMS value |
-| Direct current | ±500 mA | 100 mΩ shunt and INA226 on its own terminal, behind a replaceable 630 mA fuse on the back wall |
+| Direct current | ±500 mA | 100 mΩ shunt and INA226 on its own terminal, behind a replaceable 630 mA fuse on the right wall |
 | Resistance | to 1 MΩ | 3.0 V through 499 Ω, 10 kΩ, 100 kΩ or 1 MΩ. Compares AIN1 with AIN2 |
 | Continuity | 30 Ω threshold | Resistance with 499 Ω, about 1.1 mA. The buzzer is on the main board |
 | Diode | 1.0 mA at 0.3 V, 0.85 mA at 0.7 V | The same source. The current falls as the diode's voltage rises: 0.44 mA at 1.8 V |

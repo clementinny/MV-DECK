@@ -5,7 +5,7 @@ from pathlib import Path
 
 from tools import bom, enclosure, pwr_design, rf_design
 from tools.dmm_design import SHUNT, capacitor, divider, diode_current, ohms, shunt_rail, source_fault, voltage_limits
-from tools.hw_budget import DOC, fill, read, render, totals
+from tools.hw_budget import CASES, DOC, fill, read, render, render_cases, spare, totals
 from tools.psu_design import inductor_peak, loop, over_voltage, undervoltage, watchdog
 
 HW = Path(__file__).resolve().parents[1] / "hardware"
@@ -44,6 +44,18 @@ class BudgetTests(unittest.TestCase):
     def test_document_is_current(self):
         text = DOC.read_text(encoding="utf-8")
         self.assertEqual(text, fill(text, render(read())))
+
+    def test_scenarios_are_current_and_stay_below_the_limits(self):
+        cases = read(CASES)
+        self.assertIn(render_cases(cases), DOC.read_text(encoding="utf-8"))
+        watts = [totals(cases, k)[3] for k in ("idle", "normal", "sdr", "supply", "all")]
+        self.assertEqual(watts, sorted(watts))
+        self.assertLess(watts[-1], totals(read(), "max_a")[3])
+
+    def test_dc_supply_gets_less_from_an_empty_battery(self):
+        cases = read(CASES)
+        self.assertGreater(spare(cases, 8.4), spare(cases, 6.6))
+        self.assertLess(spare(cases, 8.4), 12)
 
     def test_known_sum(self):
         load = [{"rail": "5V", "max_a": "1"}, {"rail": "BATT", "max_a": "8.8"}]

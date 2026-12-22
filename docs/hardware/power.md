@@ -41,12 +41,76 @@ At the typical load, 85 % of 26.64 Wh lasts about 2.0 hours.
 
 Assumed efficiency: 92 % for the 5 V converter, 90 % for the 3.3 V converter and 88 % for the DC supply. The 12 W of the DC supply's load leaves the case and is not counted as heat.
 
+## Six ways of using it
+
+These are the realistic loads of [`hardware/scenarios.csv`](../../hardware/scenarios.csv), not the limits above. Almost all of them are estimates. MVZ-RF and its amplifier are left out, because they are not built yet.
+
+<!-- cases:start -->
+| Scenario | From the battery | At 7.4 V | At 6.6 V | Within 2.23 A | Runtime, aged pack | Heat in the case |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| Idle, screen dimmed | 5.9 W | 0.8 A | 0.9 A | yes | 2.5 to 3.6 h | 5.9 W |
+| Normal use | 10.2 W | 1.4 A | 1.5 A | yes | 1.4 to 2.1 h | 10.2 W |
+| NanoPi at full load | 16.8 W | 2.3 A | 2.6 A | only above 7.5 V | 0.9 to 1.3 h | 16.8 W |
+| DC supply at 12 W | 24.1 W | 3.3 A | 3.7 A | **no** | not possible | 12.1 W |
+| SDR running | 14.3 W | 1.9 A | 2.2 A | yes | 1.0 to 1.5 h | 14.3 W |
+| All subsystems working | 38.1 W | 5.1 A | 5.8 A | **no** | not possible | 26.1 W |
+
+| Pack voltage | DC supply beside normal use, now | With the 3.5 A limit, after a passed battery test |
+| ---: | ---: | ---: |
+| 8.4 V | 7.7 W | 12.0 W |
+| 7.8 V | 6.5 W | 12.0 W |
+| 7.4 V | 5.8 W | 12.0 W |
+| 7.0 V | 5.0 W | 11.4 W |
+| 6.6 V | 4.2 W | 10.3 W |
+
+| USB charger | Into the deck | Left for charging in normal use | With the DC supply at 12 W |
+| --- | ---: | ---: | ---: |
+| 5 V | 6.8 W | none, the battery adds 3.4 W | none, the battery adds 17.3 W |
+| 9 V | 12.2 W | 2.0 W | none, the battery adds 11.9 W |
+| 15 V | 20.3 W | 10.1 W | none, the battery adds 3.8 W |
+<!-- cases:end -->
+
+- **Runtime** assumes that the pack still gives 55 to 80 % of its printed 26.64 Wh. The real figure needs a test.
+- **2.23 A** is the lowest value at which U5 may start to limit, with R24 = 7.5 kΩ.
+- Below 6.6 V Linux has to shut down. U5 opens at 6.2 V.
+
 ## What this means
 
-1. **The battery cannot be assumed to carry everything at once.** With every load at its largest, it would have to give 1.9 to 2.5 times its capacity per hour. No data sheet was found for the Great Power 1800 mAh cell, and the limit of its protection board is unknown.
-2. **Rule until the cell is identified:** at most **3.6 A** from the battery, which is 1 C. That is 23 W when nearly empty. The typical load fits. The DC supply at 12 W fits only with the screen dimmed or the RF amplifier off. The protection board, the fuse and the software limit will follow this number.
-3. **The NanoPi needs its own 5 V path.** Its schematic is drawn for 5 V at 4 A on USB-C. It does not take 12 V. MVZ-PWR therefore gets two 5 V converters: one for the NanoPi and one for MVZ-MAIN.
-4. **MVZ-MAIN takes up to 5.5 A.** Its connector has two contacts for 5 V and two for ground.
+1. **Now, 12 W from the DC supply does not fit beside normal use at any battery voltage.** The second table shows what does. 5 V at 1 A fits down to about 7.0 V. The software should refuse more, instead of letting U5 cut the whole deck.
+2. **After a passed battery test**, R24 = 5.1 kΩ gives 3.5 A. Then 12 W works down to about 7.3 V.
+3. **A USB charger does not raise the limit of U5.** It only saves the battery.
+4. **Everything at once does not fit**, and is not a goal.
+5. **The NanoPi at full load needs up to 2.6 A from a nearly empty pack**, by the estimate of 10 W. Until R24 is changed, Linux has to limit the processor's speed when the battery is below 7.5 V, or the deck may switch off.
+6. **The NanoPi needs its own 5 V path.** Its schematic is drawn for 5 V at 4 A on USB-C. It does not take 12 V. MVZ-PWR therefore has two 5 V converters: one for the NanoPi and one for MVZ-MAIN.
+7. **MVZ-MAIN takes up to 5.5 A.** Its connector has two contacts for 5 V and two for ground.
+
+## Charging
+
+| Question | Answer from the data sheets |
+| --- | --- |
+| USB PD | U1 asks for up to 15 V and accepts any charger from 5 V. Nothing has to be programmed |
+| Using the deck while it charges | Yes. U2 feeds the deck first and charges with the rest. If the charger is too weak, the battery helps |
+| Charging current and voltage | 1 A and 8.4 V without firmware. That is 0.28 C, moderate for an old pack |
+| Charger removed under load | U2 switches to the battery by itself. Watch 5 V on an oscilloscope, because the NanoPi may restart |
+| Battery removed, or cut off by its BMS, with USB present | **Not safe to rely on.** With charging enabled, the data sheet describes a supply that may swing between about 7.2 V and 9.4 V. Every part accepts that on paper. The firmware should stop charging when the pack disappears. Test it on the bench, and do not use the deck without a pack |
+| BMS cuts off without USB | Everything goes dark at once, and the DC supply's output with it. Many BMS boards stay off until a charger is connected |
+| Will this BMS fit? | **Unknown.** It needs a cut-off above 3 A for discharge and 1 A for charge, over-voltage at about 4.25 to 4.30 V for each cell, and balancing or a separate check of both groups |
+
+## Test the battery first
+
+The pack is more than three years old and has no known data sheet. **Its printed capacity does not show that it can give 3.5 A.** Do this outside, or on a surface that cannot burn, and stay with it.
+
+1. **Look.** Swollen, dented, leaking, rusty or smelling sweet: do not use it, and hand it in for recycling.
+2. **Measure both cell groups.** Below 2.5 V for either group, or more than 0.1 V between them: do not use it.
+3. **Charge at 0.5 A** with a 2S charger, up to 8.4 V. It must stay below 40 °C. Afterwards both groups must be within 0.03 V.
+4. **Rest one hour, then a day.** It should not lose more than 0.05 V on the second day.
+5. **Resistance:** note the voltage without load and after 10 s at 1 A. The difference in volts is the resistance in ohm. Aim for less than 0.2 Ω with its BMS and cable.
+6. **Capacity:** discharge at 1 A to 6.4 V and count the ampere hours. Below 2.2 Ah, about 60 %, buy a new pack.
+7. **Only then 2.4 A for ten minutes**, and later 3.5 A. Stop at 50 °C.
+
+Steps 3, 5, 6 and 7 are our own cautious limits, not the maker's. If the cells' data sheet turns up, its limits count.
+
+If the pack fails, choose a new 2S pack with a known cell, a stated continuous current of at least 5 A, and a BMS that balances.
 
 ## Heat
 

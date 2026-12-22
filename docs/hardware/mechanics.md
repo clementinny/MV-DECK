@@ -88,6 +88,51 @@ Label the SDR's antenna socket and the guard's output clearly. **Never connect t
 - The hub's upstream USB cable has its 5 V wire cut, so that the hub cannot feed the NanoPi.
 - The contact codes come from JST's numbering. Compare them with the housing when ordering.
 
+## Fuses, battery and repair
+
+- The two replaceable 5 × 20 mm fuses sit in panel holders on the right wall, next to their own sockets: 1.6 A for the DC supply, 630 mA for the multimeter's mA socket. They are part of the cables, so no board changes. Label them with the value and "fast".
+- Give the battery its own cover with screws, so that it can be unplugged without opening the deck. **Unplug it before any other work.**
+- Leave an opening, or a part of the same cover, over F1 of MVZ-PWR. It is soldered, so a blown F1 means that the cause has to be found first.
+- The front with screen, keys and speaker should hinge or lift off on cables of about 200 mm. MVZ-MAIN on the middle plate comes out next, then the rear level.
+- Use brass inserts for screws that are opened often. No glue on boards or on the battery.
+- The DC supply uses binding posts and the multimeter uses shrouded sockets, at least 40 mm apart, so that they cannot be confused.
+
+## Space for cables
+
+| Cable | Allow |
+| --- | --- |
+| RG316, 2.5 mm thick | 15 mm bend radius, and 25 mm in front of an SMA socket |
+| Thin IPEX cable | 10 mm bend radius. Do not pull on its plug: it is made for few insertions |
+| HDMI, USB-A and USB-C with straight plugs | 40 to 50 mm in front of the socket. Right-angle plugs need about 20 mm |
+| Bundles on JST XH and VH | 15 mm above the header, then a bend. This is what makes the levels 20 to 24 mm deep |
+
+These are planning values. Try the real cables before the case is drawn.
+
+**The tightest place is in front of the NanoPi:** 30.5 mm to MVZ-PWR above it, where USB-C, HDMI or USB may leave. Check which edge each socket is on, and use right-angle plugs.
+
+## Radio and noise
+
+| Source or victim | Rule |
+| --- | --- |
+| MVZ-PWR and MVZ-PSU, converters at about 500 kHz | At least 50 mm from the GPS antenna and the SDR. The multimeter lies only 3 mm beside MVZ-PSU: put a thin metal wall between them, connected to the deck's ground and insulated on both sides |
+| Screen and HDMI cable | The usual cause of noise in an SDR. Short cable with a ferrite core, away from antennas |
+| ADF4351 | In a closed metal box, or outside the deck. Never near the GPS or the SDR while it runs |
+| GPS | Antenna on the top wall, sky side up |
+| LoRa, CC1101 and nRF24L01+ | Sockets at least 60 mm apart. Only one sends at a time |
+| PN532, 125 kHz coil | No metal and no battery within 20 mm behind them |
+
+## Cooling the NanoPi
+
+FriendlyElec also offers a metal housing for this board. If yours came with it, keep it as a heat sink, and open the wall above and below. If not, use a thermal pad to an aluminium plate of at least 60 × 80 mm on the rear wall. Below 70 °C for the processor after 30 minutes at full load is our target.
+
+## Hands
+
+Joystick on the left and dial on the right are within reach of the thumbs, with the centres 215 mm apart. **268 mm is wide, and the deck may weigh over 1 kg.** Print the front and the grips first, put 1 kg inside and hold them for ten minutes. Then decide on the size.
+
+## A smaller first version
+
+MVZ-RF is not built for the first prototype. Without its box, the middle level can move left. MVZ-MAIN and the battery then decide the width, and the screen with both hand controls needs about 250 mm. **No size is final until the parts have been measured.**
+
 ## Still unknown
 
 | Item | Effect |

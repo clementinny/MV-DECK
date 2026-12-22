@@ -4489,7 +4489,7 @@
 				(hide yes)
 			)
 		)
-		(property "Note" "Backup only. The replaceable 1.6 A fuse sits in the output cable, on the back wall"
+		(property "Note" "Backup only. The replaceable 1.6 A fuse sits in the output cable, on the right wall"
 			(at 110.49 185.42 90)
 			(effects
 				(font

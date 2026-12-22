@@ -100,7 +100,7 @@ def cutoff(p):
            maker="Vishay", note="Kelvin connection to R24 and R25")
     s.part("Device:Fuse", "F2", "5A fast", (110, 185), {"1": "VSH", "2": "VOUT"}, 90,
            fp="Fuse:Fuse_Littelfuse-NANO2-451_453", mpn="0451005.MRL", maker="Littelfuse",
-           note="Backup only. The replaceable 1.6 A fuse sits in the output cable, on the back wall")
+           note="Backup only. The replaceable 1.6 A fuse sits in the output cable, on the right wall")
     k.r("R24", "10R", 55, 215, "VSW", "INP"), k.r("R25", "10R", 55, 232, "VSH", "INN"), k.c("C25", "100n", 95, 225, "INP", "INN")
     s.part("Sensor_Energy:INA226", "U4", "INA226AIDGSR", (160, 225), {
         "Vbus": "VSNS", "Vin+": "INP", "Vin-": "INN", "VS": "+3V3", "GND": "GND", "A1": "GND", "A0": "+3V3",

@@ -32,7 +32,7 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | Crocodile clip leads | 1 | DC supply |
 | Multimeter probes | 1 | multimeter. With shrouded 4 mm plugs, to match the sockets |
 | Banana plugs, 4 mm | 1 | DC supply |
-| Panel sockets, 4 mm, insulated | 1 | back wall. Three for the multimeter, shrouded. Red, black and one more colour |
+| Panel sockets, 4 mm, insulated | 1 | right wall. Three for the multimeter, shrouded. Red, black and one more colour |
 
 ### Power and protection: buy exactly these
 

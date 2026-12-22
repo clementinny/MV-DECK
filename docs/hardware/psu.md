@@ -8,7 +8,7 @@ A 1 to 12 V, 1 A supply with a cut-off that does not depend on the firmware, the
 
 ```mermaid
 flowchart LR
-    bat["Battery 6 to 8.4 V"] --> f1["Fuse 4 A"] --> conv["TPS55289"] --> q1["Q1 · ideal diode"] --> q2["Q2 · disconnect"] --> ina["INA226 R010"] --> d2["Clamp D2"] --> f2["Fuse 5 A, backup"] --> f3["Fuse 1.6 A, back wall"] --> out["Output"]
+    bat["Battery 6 to 8.4 V"] --> f1["Fuse 4 A"] --> conv["TPS55289"] --> q1["Q1 · ideal diode"] --> q2["Q2 · disconnect"] --> ina["INA226 R010"] --> d2["Clamp D2"] --> f2["Fuse 5 A, backup"] --> f3["Fuse 1.6 A, right wall"] --> out["Output"]
     wd["Watchdog and 3.3 V supervisor TPS3851"] --> latch["Latch"]
     ov["Over-voltage TPS3700"] --> latch
     lim["INA226 alert, limit follows the setting"] --> latch
@@ -93,7 +93,7 @@ The project library holds four symbols that KiCad lacks, drawn from TI's pin tab
 2. **LM5050-1 with its supply below its input.** Here VS is 6 to 8.4 V while IN can be 12 V. The data sheet allows a separate supply but shows no gate voltage for this case. Measure Q1's gate voltage at 12 V out.
 3. **Fuses.** The melting curves were not compared with the battery's short-circuit current, which is unknown.
 4. **Capacitance.** The effective value under DC bias is assumed to be 30 to 60 µF.
-5. **An outside source on the output.** The 1.6 A fuse on the back wall should open before F2. Their published melting values are close enough that a very strong source may open both. Test with a current-limited supply only.
+5. **An outside source on the output.** The 1.6 A fuse on the right wall should open before F2. Their published melting values are close enough that a very strong source may open both. Test with a current-limited supply only.
 6. **Not isolated.** The output's negative terminal is the deck's ground.
 7. **Codes.** Every code exists in the LCSC catalogue with the expected value and package. The makers' data sheets of the passive parts were not all read. The one for the Sunlord inductor could not be opened from here.
 8. **C16 is a place without a part.** TI shows a filter capacitor on the current measurement but gives no value.

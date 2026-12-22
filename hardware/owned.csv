@@ -52,7 +52,7 @@ ADF4351 EVAL Board V1.5,1,have,confirm,MAIN J125,Photo of both sides
 Great Power pack 7.4 V 3600 mAh,1,have,confirm,PWR J3,Test before use
 BMS 2S,1,have,confirm,battery,Read the marking
 Buck and boost converters,1,have,bench,,Not in the deck
-Fuses and holders,1,have,confirm,back wall,5 x 20 mm for a panel is what is needed
+Fuses and holders,1,have,confirm,right wall,5 x 20 mm for a panel is what is needed
 JST-XH crimping tool,1,have,tool,,Check that it also closes VH contacts
 "Arduino kit resistors and capacitors, THT",1,have,bench,,The boards use no THT resistor or capacitor
 Ceramic and electrolytic capacitors,1,have,bench,,Values and voltages not checked
@@ -70,5 +70,5 @@ Crocodile clip leads,1,cart,buy,DC supply,
 Multimeter probes,1,cart,buy,multimeter,"With shrouded 4 mm plugs, to match the sockets"
 "Banana plugs, 4 mm",1,cart,buy,DC supply,
 "INA226 modules, thought to be R010",2,cart,remove,,The boards carry the chips and their own shunts
-"Panel sockets, 4 mm, insulated",1,found,buy,back wall,"Three for the multimeter, shrouded. Red, black and one more colour"
+"Panel sockets, 4 mm, insulated",1,found,buy,right wall,"Three for the multimeter, shrouded. Red, black and one more colour"
 ISO1640BDR,1,found,remove,,Narrow package. ISO1640DWR is the one that fits
