@@ -120,6 +120,23 @@ def library():
                    "Isolated switch driver with its own 10 V gate supply"),
         box_symbol("TLV431DBZ", "U", [(1, "REF", i), None, (3, "A", g)], [(2, "K", c)], 15.24,
                    "Package_TO_SOT_SMD:SOT-23", ti("tlv431"), "1.24 V shunt regulator. Pin order differs from TL431"),
+        box_symbol("TPS56637", "U", [(8, "VIN", p), (1, "EN", i), (10, "MODE", i), (4, "PG", od), (5, "NC", "no_connect"), (3, "AGND", g)],
+                   [(7, "BOOT", c), (6, "SW", o), (2, "FB", i), None, None, (9, "PGND", g)], 25.4,
+                   "mvdeck:Texas_RPA0010A", ti("tps56637"), "Step-down converter, 6 A, 500 kHz"),
+        box_symbol("TPS16630", "U", [(1, "IN", p), (2, "IN", c), (5, "P_IN", p), (6, "UVLO", i), (7, "OVP", i), (12, "~{SHDN}", i),
+                                     (11, "MODE", i), (9, "dVdT", c), (8, "GND", g), (25, "PAD", c)],
+                   [(17, "OUT", "power_out"), (18, "OUT", c), None, (14, "~{FLT}", od), (16, "PGOOD", od), (13, "IMON", o), (10, "ILIM", c),
+                    *((n, "NC", "no_connect") for n in (3, 4, 15, 19, 20, 21, 22, 23, 24))], 27.94,
+                   "Package_DFN_QFN:Texas_RGE0024H_VQFN-24-1EP_4x4mm_P0.5mm_EP2.7x2.7mm_ThermalVias", ti("tps1663"),
+                   "Electronic fuse, 60 V, 6 A, adjustable limit"),
+        box_symbol("BQ29209", "U", [(1, "VC2", i), (2, "VC1", i), (3, "VC1_CB", c), (4, "CD", c), (6, "~{CB_EN}", i)],
+                   [(7, "VDD", p), (8, "OUT", o), None, (5, "GND", g), (9, "PAD", c)], 25.4, "Package_DFN_QFN:Texas_DRB0008A",
+                   ti("bq29209"), "Two-cell over-voltage monitor with balancing, 4.30 V"),
+        box_symbol("TPS70933", "U", [(1, "IN", p), (3, "EN", i), (2, "GND", g)], [(5, "OUT", "power_out"), (4, "NC", "no_connect")],
+                   20.32, "Package_TO_SOT_SMD:SOT-23-5", ti("tps709"), "3.3 V regulator, 30 V input, 1 uA"),
+        box_symbol("CSD25402Q3A", "Q", [(4, "G", i)], [(5, "S", c), (1, "D", c), (2, "D", c), (3, "D", c)], 15.24,
+                   "Package_SON:VSON-8_3.3x3.3mm_P0.65mm_NexFET", ti("csd25402q3a"),
+                   "P-channel MOSFET, 20 V, 7.7 mohm. Drain and source are opposite to TI's N-channel parts"),
         box_symbol("UCC12050", "U", [(3, "VINP", p), (1, "EN", i), (4, "SYNC", i), (5, "SYNC_OK", od), (2, "GNDP", g),
                                      (6, "NC/GNDP", c), (7, "NC/GNDP", c), (8, "NC/GNDP", c)],
                    [(14, "VISO", "power_out"), (13, "SEL", i), (12, "NC/GNDS", c), (11, "NC/GNDS", c),
@@ -142,7 +159,18 @@ def write_ryq(folder):
     pads += [(n, x, y, .25, .6) for n, x, y in ((6, -1.54, 1.4), (12, 1.54, 1.4), (19, 1.54, -1.4), (20, -1.54, -1.4))]
     pads += [(n, x, 0, .25, 3.4) for n, x in ((7, -1.04), (8, -.54), (9, 0), (10, .54), (11, 1.04))]
     pads += [(9, 0, 0, .33, 2.35)]
+    write_footprint(folder, "Texas_RYQ0021A", "VQFN-HR 21, 3x5 mm, TI drawing 4226658/A, " + ti("tps55289"), 2.5, 1.5, pads)
 
+
+def write_rpa(folder):
+    """TPS56637 land pattern, TI drawing 4224047/A."""
+    pads = [(n, -1.4, -.75 + (n - 1) * .5, .6, .25) for n in range(1, 5)]
+    pads += [(5, -.93, 1.4, .25, .6), (7, .87, 1.4, .25, .6), (10, -.93, -1.4, .25, .6), (6, .37, .85, .25, 1.7),
+             (9, -.21, -.65, .4, 2.1), (8, .95, -.65, .4, 2.1), *((8, 1.42, y, .56, .25) for y in (-.75, -.25, .25))]
+    write_footprint(folder, "Texas_RPA0010A", "VQFN-HR 10, 3x3 mm, TI drawing 4224047/A, " + ti("tps56637"), 1.5, 1.5, pads)
+
+
+def write_footprint(folder, name, description, hw, hh, pads):
     def line(layer, width, pts):
         return [["fp_line", ["start", *map(float, a)], ["end", *map(float, b)],
                  ["stroke", ["width", width], ["type", "solid"]], ["layer", Q(layer)]] for a, b in zip(pts, pts[1:])]
@@ -150,17 +178,17 @@ def write_ryq(folder):
     def box(layer, width, w, h):
         return line(layer, width, [(-w, -h), (w, -h), (w, h), (-w, h), (-w, -h)])
 
-    tree = ["footprint", Q("Texas_RYQ0021A"), ["version", 20241229], ["generator", Q("mvdeck_tools")],
-            ["layer", Q("F.Cu")], ["descr", Q("VQFN-HR 21, 3x5 mm, TI drawing 4226658/A, " + ti("tps55289"))],
-            ["property", Q("Reference"), Q("REF**"), ["at", 0, -3.2, 0], ["layer", Q("F.SilkS")],
+    tree = ["footprint", Q(name), ["version", 20241229], ["generator", Q("mvdeck_tools")],
+            ["layer", Q("F.Cu")], ["descr", Q(description)],
+            ["property", Q("Reference"), Q("REF**"), ["at", 0, -hh - 1.7, 0], ["layer", Q("F.SilkS")],
              ["effects", ["font", ["size", 1, 1], ["thickness", .15]]]],
-            ["property", Q("Value"), Q("Texas_RYQ0021A"), ["at", 0, 3.2, 0], ["layer", Q("F.Fab")],
+            ["property", Q("Value"), Q(name), ["at", 0, hh + 1.7, 0], ["layer", Q("F.Fab")],
              ["effects", ["font", ["size", 1, 1], ["thickness", .15]]]],
-            ["attr", "smd"], *box("F.CrtYd", .05, 2.95, 1.95),
-            *line("F.Fab", .1, [(-2.5, -1), (-2, -1.5), (2.5, -1.5), (2.5, 1.5), (-2.5, 1.5), (-2.5, -1)]),
-            *line("F.SilkS", .12, [(-2.9, -1.3), (-2.9, -1.85), (-2.35, -1.85)]),
+            ["attr", "smd"], *box("F.CrtYd", .05, round(hw + .45, 3), round(hh + .45, 3)),
+            *line("F.Fab", .1, [(-hw, .5 - hh), (.5 - hw, -hh), (hw, -hh), (hw, hh), (-hw, hh), (-hw, .5 - hh)]),
+            *line("F.SilkS", .12, [(-hw - .4, .2 - hh), (-hw - .4, -hh - .35), (.15 - hw, -hh - .35)]),
             *[["pad", Q(str(n)), "smd", "roundrect", ["at", float(x), float(y)], ["size", float(w), float(h)],
                ["layers", Q("F.Cu"), Q("F.Mask"), Q("F.Paste")], ["roundrect_rratio", .2]] for n, x, y, w, h in pads],
             ["embedded_fonts", "no"]]
     Path(folder).mkdir(parents=True, exist_ok=True)
-    (Path(folder) / "Texas_RYQ0021A.kicad_mod").write_text(dump(tree) + "\n", encoding="utf-8")
+    (Path(folder) / f"{name}.kicad_mod").write_text(dump(tree) + "\n", encoding="utf-8")

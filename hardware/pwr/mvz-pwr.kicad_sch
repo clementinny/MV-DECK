@@ -1,0 +1,156 @@
+(kicad_sch
+	(version 20250114)
+	(generator "mvdeck_tools")
+	(generator_version "9.0")
+	(uuid "fc50321f-2803-58f7-874a-d8d97961e1d3")
+	(paper "A4")
+	(title_block
+		(title "MVZ-PWR · Index")
+		(date "2026-12-22")
+		(rev "A1")
+		(company "MV-DECK ZERO")
+		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
+		(comment 2 "The battery's cell, protection board and connector are not identified yet")
+	)
+	(lib_symbols)
+	(text "MVZ-PWR\nRevision A1, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\nThe battery's cell, protection board and connector are not identified yet"
+		(exclude_from_sim no)
+		(at 20 20 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left top)
+		)
+		(uuid "7a42a876-0cad-54cf-9b89-36928acbedfc")
+	)
+	(sheet
+		(at 20.32 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "31ab4bf1-9c9a-5031-ad86-cf19bdd533a5")
+		(property "Sheetname" "USB-C input and charger"
+			(at 20.32 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "charger.kicad_sch"
+			(at 20.32 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-pwr"
+				(path "/fc50321f-2803-58f7-874a-d8d97961e1d3"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 109.22 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "32fdb550-bc73-5cde-8dc7-1227bdefa9f4")
+		(property "Sheetname" "Battery, meter and main switch"
+			(at 109.22 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "battery.kicad_sch"
+			(at 109.22 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-pwr"
+				(path "/fc50321f-2803-58f7-874a-d8d97961e1d3"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 198.12 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "cd1cd314-c795-5fec-bd3f-caef29fed101")
+		(property "Sheetname" "5 V rails and connectors"
+			(at 198.12 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "rails.kicad_sch"
+			(at 198.12 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-pwr"
+				(path "/fc50321f-2803-58f7-874a-d8d97961e1d3"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)
