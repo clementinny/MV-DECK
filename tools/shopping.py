@@ -81,7 +81,8 @@ def lines(table, head, cells):
 
 def render(table):
     out = []
-    for title, use in (("Take out of the cart", "remove"), ("Keep in the cart, and buy", "buy")):
+    for title, use in (("Take out of the cart", "remove"), ("Return, if the shop still takes it", "return"),
+                       ("Keep in the cart, and buy", "buy")):
         out += [f"### {title}", "", *lines([r for r in read("owned.csv") if r["use"] == use], ("Item", "Quantity", "Why or where"),
                                            lambda r: (r["item"], r["quantity"], ". ".join(filter(None, (r["where"], r["note"])))))]
     buy = [r for r in table if r["buy"] and r["state"] != "In the cart"]

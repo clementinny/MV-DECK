@@ -52,11 +52,11 @@ later,chips and small parts,HMC849ALP4CE,Analog Devices,RF switch,LFCSP-16-1EP_4
 1,chips and small parts,INA226AIDGSR,Texas Instruments,"Voltage and current monitor, bare chip",VSSOP-10_3x3mm_P0.5mm,3,0,Buy,factory,PSU:1 DMM:1 PWR:1,C49851,0.661,INA226AIDGSR 电流检测芯片,The INA226 modules do not fit these boards
 2,chips and small parts,ISO1640DWR,Texas Instruments,"Isolator for I2C, wide package",SOIC-16W_7.5x10.3mm_P1.27mm,1,1,Buy,hand,DMM:1,C5216237,6.0703,ISO1640DWR I2C 数字隔离器 SOIC-16,Not ISO1640BDR: that one is the narrow 8-pin package
 2,chips and small parts,LM7705MM/NOPB,Texas Instruments,-0.23 V supply,VSSOP-8_3x3mm_P0.65mm,1,2,Buy,hand,DMM:1,C129980,0.8677,LM7705MM/NOPB 负压发生器芯片,
-1,chips and small parts,MAX3232ECPWR,Texas Instruments,"RS232 transceiver, bare chip",TSSOP-16_4.4x5mm_P0.65mm,1,2,Buy,hand,MAIN:1,C11317,0.7244,MAX3232ECPWR RS232 芯片,The ordered module stays for the bench
-1,chips and small parts,MAX3485ESA+,Analog Devices,"RS485 transceiver, bare chip",SOIC-8_3.9x4.9mm_P1.27mm,1,2,Buy,hand,MAIN:1,C18148,1.6133,MAX3485ESA+ RS485 芯片,The ordered module stays for the bench
-1,chips and small parts,MCP23017-E/SO,Microchip,"I/O expander, bare chip, wide SOIC-28",SOIC-28W_7.5x17.9mm_P1.27mm,2,3,Buy,hand,MAIN:2,C47023,1.7223,MCP23017-E/SO IO 扩展芯片 SOP-28,The ordered module stays for the bench
+1,chips and small parts,MAX3232ECPWR,Texas Instruments,"RS232 transceiver, bare chip",TSSOP-16_4.4x5mm_P0.65mm,1,2,Buy,hand,MAIN:1,C11317,0.7244,MAX3232ECPWR RS232 芯片,The ordered module can go back
+1,chips and small parts,MAX3485ESA+,Analog Devices,"RS485 transceiver, bare chip",SOIC-8_3.9x4.9mm_P1.27mm,1,2,Buy,hand,MAIN:1,C18148,1.6133,MAX3485ESA+ RS485 芯片,The ordered module can go back
+1,chips and small parts,MCP23017-E/SO,Microchip,"I/O expander, bare chip, wide SOIC-28",SOIC-28W_7.5x17.9mm_P1.27mm,2,3,Buy,hand,MAIN:2,C47023,1.7223,MCP23017-E/SO IO 扩展芯片 SOP-28,The ordered module can go back
 2,precision,OPA2333AIDGKR,Texas Instruments,Precision amplifier,VSSOP-8_3x3mm_P0.65mm,2,2,Buy,hand,DMM:2,C19608,2.546,OPA2333AIDGKR 零漂移运放,
-1,chips and small parts,SN65HVD230DR,Texas Instruments,"CAN transceiver, bare chip",SOIC-8_3.9x4.9mm_P1.27mm,1,2,Buy,hand,MAIN:1,C12084,0.5682,SN65HVD230DR CAN 收发器芯片,The ordered module stays for the bench
+1,chips and small parts,SN65HVD230DR,Texas Instruments,"CAN transceiver, bare chip",SOIC-8_3.9x4.9mm_P1.27mm,1,2,Buy,hand,MAIN:1,C12084,0.5682,SN65HVD230DR CAN 收发器芯片,The ordered module can go back
 1,chips and small parts,SN74LVC2G74DCUR,Texas Instruments,Flip-flop for the latches,VSSOP-8_2.3x2mm_P0.5mm,2,0,Buy,factory,PSU:1 PWR:1,C7851,1.1444,SN74LVC2G74DCUR D 触发器,
 2,chips and small parts,TCA9535PWR,Texas Instruments,I/O expander of the multimeter,TSSOP-24_4.4x7.8mm_P0.65mm,1,2,In the cart,hand,DMM:1,C130204,1.2747,TCA9535PWR IO 扩展芯片 TSSOP-24,One is needed. The second is the spare
 1,chips and small parts,TCA9548APWR,Texas Instruments,"I2C multiplexer, bare chip",TSSOP-24_4.4x7.8mm_P0.65mm,1,2,Buy,hand,MAIN:1,C130026,0.8482,TCA9548APWR I2C 多路复用芯片,The ordered module stays for the bench
@@ -82,7 +82,7 @@ later,chips and small parts,HMC849ALP4CE,Analog Devices,RF switch,LFCSP-16-1EP_4
 2,chips and small parts,TPS3700DDCR,Texas Instruments,Window comparator,SOT-23-6,1,2,Buy,hand,PSU:1,C33002,1.5091,TPS3700DDCR 窗口比较器,
 1,chips and small parts,TPS563201DDCR,Texas Instruments,3.3 V converter,SOT-23-6,1,2,Buy,hand,MAIN:1,C116592,0.0632,TPS563201DDCR 3A 降压芯片 SOT-23-6,
 1,chips and small parts,TPS70933DBVR,Texas Instruments,"3.3 V regulator, 30 V input",SOT-23-5,1,2,Buy,hand,PWR:1,C89347,0.3263,TPS70933DBVR 30V 输入 3.3V LDO,
-1,chips and small parts,ESP32-WROOM-32U-N4,Espressif,Controller module,ESP32-WROOM-32U,1,1,Check yours first,hand,MAIN:1,C328062,4.0746,ESP32-WROOM-32U-N4 ESP32-WROOM-32U 模块,"Yours fits if it is the bare metal module, not a development board"
+1,chips and small parts,ESP32-WROOM-32U-N4,Espressif,Controller module,ESP32-WROOM-32U,1,1,Buy,hand,MAIN:1,C328062,4.0746,ESP32-WROOM-32U-N4 ESP32-WROOM-32U 模块,The bare metal module. Yours is a development board and stays on the bench
 2,power and protection,G6K-2F-Y DC5,Omron,Signal relay 5 V,Relay_DPDT_Omron_G6K-2F-Y,1,2,Buy,hand,DMM:1,C326376,2.0788,G6K-2F-Y DC5 信号继电器 5V 贴片,
 1,common,RC0603FR-07100KL,Yageo,"Resistor 100k, 1 %, 0.1 W",R_0603_1608Metric,14,20,Buy,hand,MAIN:3 PSU:5 DMM:2 PWR:4,C14675,0.0018,贴片电阻 0603 100k 1%,
 1,common,RC0603FR-07100RL,Yageo,"Resistor 100R, 1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,MAIN:1 PWR:1,C105588,0.002,贴片电阻 0603 100R 1%,

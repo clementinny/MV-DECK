@@ -9,8 +9,8 @@ LoRa radio,Waveshare Core1262-HF,1,MAIN J121,compare the pin order
 Sub-GHz radio,CC1101 module,1,MAIN J122,exact model unknown
 2.4 GHz radio,nRF24L01+ module,1,MAIN J123,exact model unknown
 Low frequency generator,AD9833 module,1,MAIN J124,exact model and clock unknown
-RF generator,ADF4351 EVAL Board V1.5,1,MAIN J125,supply input and clock unknown
-RF amplifier,"5 to 6000 MHz, 20 dB, 5 V",1,RF J8,exact model unknown
+RF generator,ADF4351 EVAL Board V1.5,1,MAIN J125,"board read: 5 V round socket, 25 MHz clock"
+RF amplifier,"5 to 6000 MHz, 20 dB, 5 V",1,RF J8,label read; chip under the shield unknown
 RF attenuators,"20 dB and 30 dB, SMA, 2 W",2,cable,in the cart
 RF terminator,"50 ohm, SMA, 2 W",1,cable,in the cart
 Climate sensor,TH06 module,1,MAIN J131,exact model unknown

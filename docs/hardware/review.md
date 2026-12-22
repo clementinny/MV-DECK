@@ -48,6 +48,6 @@ One board at a time, from a bench supply limited to 0.1 A at first, without the 
 
 They do not stop the review. They stop the order.
 
-1. Photos of the battery's label and protection board, and its connector.
-2. Model and size of the screen, the hub, and both sides of the ADF4351 board and the amplifier.
+1. Photos of the battery's wires, both ends and its protection board. The label is read: 2S2P, no current limit stated.
+2. Model and size of the screen, and the hub. The ADF4351 board and the amplifier's label are read.
 3. The chip on the M.2 wireless module.

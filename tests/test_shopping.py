@@ -30,7 +30,9 @@ class ShoppingTests(unittest.TestCase):
     def test_owned_things_have_a_decision(self):
         with (ROOT / "hardware/owned.csv").open(encoding="utf-8", newline="") as stream:
             for r in csv.DictReader(stream):
-                self.assertIn(r["use"], {"deck", "bench", "tool", "confirm", "later", "buy", "remove"}, r["item"])
+                self.assertIn(r["use"], {"deck", "bench", "tool", "confirm", "later", "buy", "remove", "return"}, r["item"])
+                if r["use"] == "return":
+                    self.assertEqual(r["state"], "ordered", r["item"])
                 self.assertIn(r["state"], {"have", "ordered", "cart", "found"}, r["item"])
 
 

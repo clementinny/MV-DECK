@@ -45,7 +45,7 @@ Taken on 22 December 2026, in two rounds. They settle the direction. **Nothing b
 | HW-20 | NanoPi R76S with 4 GB RAM and 64 GB eMMC | |
 | HW-21 | The Core1262-HF needs RXEN and TXEN, so **GPIO26 is not free**. The module's switch takes one line high to receive and the other to transmit, its TCXO runs at 1.8 V, and DIO2 goes to a module pin only | |
 | HW-24 | The camera moves to a later revision, so one USB port is free | |
-| HW-30 | ADF4351: LE, CE and lock detect through the expander at 0x21, a pull-down on CE, SPI shared one transfer at a time | Contacts: proposed below. The common board has a 25 MHz oscillator, a 5 V input and 3.3 V logic; read the marking on this one |
+| HW-30 | ADF4351: LE, CE and lock detect through the expander at 0x21, a pull-down on CE, SPI shared one transfer at a time | Contacts: proposed below. The board has a 25 MHz oscillator and a 5 V input, read from photos; [wiring](hardware/rf.md#the-adf4351-board) |
 | HW-31 | 20 and 30 dB attenuators and a 50 Ω terminator are being bought. The amplifier stays, with a bypass. The −20 dBm limit applies to the estimated level at the SDR's input, after attenuation, and does not replace physical protection | |
 
 ### Problems found, and how each is settled
@@ -174,7 +174,7 @@ HW-01 to HW-10 are in [software-status.md](software-status.md#for-codex). Where 
 
 Closed without a hardware change: **HW-21**, by the pin proposal and the module facts above; **HW-26**, because the MAX-M10S sends NMEA by itself and needs no settings; **HW-32**, the directional bridge, left out of the first version.
 
-**To read on the parts when they arrive:** the marking on the ADF4351 board's oscillator, the chip on the M.2 module, and the addresses, which the Device Manager shows.
+**To read on the parts when they arrive:** the chip on the M.2 module, and the addresses, which the Device Manager shows.
 
 ### Sources
 

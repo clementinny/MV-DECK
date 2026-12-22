@@ -19,6 +19,20 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | INA226 modules, thought to be R010 | 2 | The boards carry the chips and their own shunts |
 | ISO1640BDR | 1 | Narrow package. ISO1640DWR is the one that fits |
 
+### Return, if the shop still takes it
+
+| Item | Quantity | Why or where |
+| --- | --- | --- |
+| MP1584EN, 3.3 V | 1 | MVZ-MAIN has its own 3.3 V converter |
+| MP1584EN, adjustable | 1 | MVZ-PWR has its own 5 V converters |
+| MAX3485 module | 1 | MVZ-MAIN has the chip |
+| SN65HVD230 module | 1 | MVZ-MAIN has the chip |
+| MAX3232 module | 1 | MVZ-MAIN has the chip |
+| Level converters, 4 channels | 2 | Every line of MVZ-MAIN is already 3.3 V |
+| ESP32-S3-CAM N16R8 | 1 | The camera moved to a later revision |
+| INA226 module R100 | 1 | MVZ-DMM has the chip and the shunt |
+| MCP23017 module | 1 | MVZ-MAIN has two chips |
+
 ### Keep in the cart, and buy
 
 | Item | Quantity | Why or where |
@@ -76,13 +90,13 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | 1 | 150060VS75000 | LED green | 4 | 5 | C6848499 | 150060VS75000 贴片 LED 0603 绿色 | Any green 0603 LED will do |
 | 1 | 2N7002-7-F | N-channel MOSFET, small | 2 | 3 | C85049 | 2N7002-7-F N 沟道 MOS 管 SOT-23 |  |
 | 1 | AO3400A | N-channel MOSFET, 30 V | 1 | 2 | C20917 | AO3400A N 沟道 MOS 管 SOT-23 |  |
-| 1 | ESP32-WROOM-32U-N4 | Controller module | 1 | 1 | C328062 | ESP32-WROOM-32U-N4 ESP32-WROOM-32U 模块 | Yours fits if it is the bare metal module, not a development board |
-| 1 | MAX3232ECPWR | RS232 transceiver, bare chip | 1 | 2 | C11317 | MAX3232ECPWR RS232 芯片 | The ordered module stays for the bench |
-| 1 | MAX3485ESA+ | RS485 transceiver, bare chip | 1 | 2 | C18148 | MAX3485ESA+ RS485 芯片 | The ordered module stays for the bench |
-| 1 | MCP23017-E/SO | I/O expander, bare chip, wide SOIC-28 | 2 | 3 | C47023 | MCP23017-E/SO IO 扩展芯片 SOP-28 | The ordered module stays for the bench |
+| 1 | ESP32-WROOM-32U-N4 | Controller module | 1 | 1 | C328062 | ESP32-WROOM-32U-N4 ESP32-WROOM-32U 模块 | The bare metal module. Yours is a development board and stays on the bench |
+| 1 | MAX3232ECPWR | RS232 transceiver, bare chip | 1 | 2 | C11317 | MAX3232ECPWR RS232 芯片 | The ordered module can go back |
+| 1 | MAX3485ESA+ | RS485 transceiver, bare chip | 1 | 2 | C18148 | MAX3485ESA+ RS485 芯片 | The ordered module can go back |
+| 1 | MCP23017-E/SO | I/O expander, bare chip, wide SOIC-28 | 2 | 3 | C47023 | MCP23017-E/SO IO 扩展芯片 SOP-28 | The ordered module can go back |
 | 1 | NUP2105LT1G | CAN surge protection | 1 | 2 | C14486 | NUP2105LT1G CAN 总线 ESD 保护 |  |
 | 1 | SM712-02HTG | RS485 surge protection | 1 | 2 | C5449363 | SM712-02HTG RS485 TVS 保护 |  |
-| 1 | SN65HVD230DR | CAN transceiver, bare chip | 1 | 2 | C12084 | SN65HVD230DR CAN 收发器芯片 | The ordered module stays for the bench |
+| 1 | SN65HVD230DR | CAN transceiver, bare chip | 1 | 2 | C12084 | SN65HVD230DR CAN 收发器芯片 | The ordered module can go back |
 | 1 | SN74LVC1G17DBVR | Schmitt buffer | 2 | 3 | C19829662 | SN74LVC1G17DBVR 施密特缓冲器 SOT-23-5 |  |
 | 1 | TCA9548APWR | I2C multiplexer, bare chip | 1 | 2 | C130026 | TCA9548APWR I2C 多路复用芯片 | The ordered module stays for the bench |
 | 1 | TPS2051CDBVR | Power switch 0.5 A | 1 | 2 | C129581 | TPS2051CDBVR USB 限流开关 0.5A |  |
@@ -226,7 +240,9 @@ At the shop's prices of 2026-12-22, the electronic parts to buy cost about **92 
 
 So the Hi-Link modules are not needed. The first design used the UCC12050, which has the same pins and is sold out.
 
-**Modules or chips.** The boards carry bare chips for the I²C multiplexer, both expanders, CAN, RS232, RS485 and all current meters. They cost little, need no cables and have known pull-ups. The modules that you bought for these functions are for the bench: the firmware can be tested with them before the boards exist. Do not buy more of them.
+**Modules or chips.** The boards carry bare chips for the I²C multiplexer, both expanders, CAN, RS232, RS485 and all current meters. They cost little, need no cables and have known pull-ups. The modules bought for these functions can go back. Compare the refund with what the return costs, because some are worth less than their postage. The exception is the TCA9548A module: together with the ESP32 development board it lets the firmware read the TH06 and the VL53L0X before MVZ-MAIN exists.
+
+**A bare ESP32 module.** The owner's ESP32 is a development board with its own USB chip and regulator. MVZ-MAIN has a place for the bare module, which costs about 4 dollars. Changing the finished board to save that is not worth it.
 
 **MVZ-RF later.** Its switch HMC849 is sold out and costs 12 dollars. The two attenuators, the terminator and the coaxial cables do the same work by hand.
 
