@@ -22,7 +22,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("O", "open CSV"),
     ("1 … 6", "replay, compare, power, sources, settings"),
     ("7 8 9 0", "DC supply, sensors, generator, spectrum"),
-    ("B  D", "bench tests, diagnostics"),
+    ("B D M R", "bench tests, diagnostics, multimeter, RF"),
     ("Esc or F13 (FN)", "home"),
     ("F11", "full screen"),
     ("Tab", "focus controls"),
@@ -113,6 +113,8 @@ pub fn keyboard(input: &mut InputState, focused: bool, typing: bool) -> Vec<Acti
     key(Key::Num0, Action::Show(View::Spectrum), &mut out);
     key(Key::B, Action::Show(View::Bench), &mut out);
     key(Key::D, Action::Show(View::Diagnostics), &mut out);
+    key(Key::M, Action::Show(View::Meter), &mut out);
+    key(Key::R, Action::Show(View::Rf), &mut out);
     // The panel's FN key goes home from anywhere.
     key(Key::F13, Action::Home, &mut out);
     if input.consume_key(Modifiers::COMMAND, Key::O) {

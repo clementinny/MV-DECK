@@ -52,6 +52,10 @@ fn describe(m: &Message) -> String {
                 Unit::Micrometre => format!("{:.1} mm", v * 1000.0),
                 Unit::MilliCelsius => format!("{:.2} °C", f64::from(*value) / 1000.0),
                 Unit::MilliPercentRh => format!("{:.1} %RH", f64::from(*value) / 1000.0),
+                Unit::Milliohm | Unit::Picofarad | Unit::Microwatt => {
+                    let (v, u) = mv_deck::meter::format(*unit, *value);
+                    format!("{v} {u}")
+                }
                 Unit::Other(u) => format!("{value} (unit {u})"),
             };
             format!("SAMPLE ch{channel} {shown} {quality:?} {calibration:?}")

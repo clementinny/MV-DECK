@@ -55,12 +55,18 @@ pub const CAPABILITIES: &[Capability] = &[
     ),
     cap(
         "DC supply",
-        "TPS55289 · output meter still missing",
+        "TPS55289, INA226",
         &["PSU-SET", "PSU-METER"],
         true,
     ),
     cap("Signal generator", "AD9833", &["GEN-WAVE"], true),
-    cap("Multimeter", "ADS1115, INA226", &["DMM-DCV"], true),
+    cap("Multimeter", "ADS1115, INA226", &["DMM-APP"], true),
+    cap(
+        "RF generator, sweep and component tester",
+        "ADF4351, RTL-SDR",
+        &["RFB-GEN", "RFB-SWEEP", "RFB-PART"],
+        true,
+    ),
     cap(
         "Distance, temperature and humidity",
         "VL53L0X, TH06",

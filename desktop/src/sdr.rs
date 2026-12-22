@@ -18,6 +18,10 @@ pub const AVERAGE: usize = 16;
 pub trait IqReader: Send {
     fn read(&mut self, buf: &mut [u8]) -> Result<usize, String>;
     fn tune(&mut self, hz: u32) -> Result<(), String>;
+    /// Hold the gain still, or return it to automatic.
+    fn fix_gain(&mut self, _fixed: bool) -> Result<(), String> {
+        Err("this source has no gain to fix".into())
+    }
 }
 
 impl IqReader for mv_deck_sdr::RtlSdr {
@@ -28,10 +32,22 @@ impl IqReader for mv_deck_sdr::RtlSdr {
     fn tune(&mut self, hz: u32) -> Result<(), String> {
         self.set_center_freq(hz).map_err(|e| e.to_string())
     }
+
+    fn fix_gain(&mut self, fixed: bool) -> Result<(), String> {
+        // The middle of what the tuner offers: neither deaf nor overloaded.
+        let gains = self.gains();
+        let gain = match gains.get(gains.len() / 2) {
+            _ if !fixed => None,
+            Some(g) => Some(*g),
+            None => return Err("the tuner lists no gains".into()),
+        };
+        self.set_gain(gain).map_err(|e| e.to_string())
+    }
 }
 
 enum Cmd {
     Tune(u32, Sender<Result<(), String>>),
+    FixGain(bool, Sender<Result<(), String>>),
 }
 
 pub struct ReceiverSpectrum {
@@ -96,6 +112,9 @@ fn run(
                 Ok(Cmd::Tune(hz, reply)) => {
                     let _ = reply.send(reader.tune(hz));
                 }
+                Ok(Cmd::FixGain(on, reply)) => {
+                    let _ = reply.send(reader.fix_gain(on));
+                }
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => return,
             }
@@ -145,6 +164,16 @@ impl SpectrumSource for ReceiverSpectrum {
             )),
             Err(_) => Err("the receiver did not answer".into()),
         }
+    }
+
+    fn fix_gain(&mut self, fixed: bool) -> Result<(), String> {
+        let (reply, answer) = channel();
+        self.cmd
+            .send(Cmd::FixGain(fixed, reply))
+            .map_err(|_| "the receiver thread stopped".to_owned())?;
+        answer
+            .recv_timeout(Duration::from_secs(2))
+            .map_err(|_| "the receiver did not answer".to_owned())?
     }
 
     fn center_hz(&self) -> u64 {
@@ -240,6 +269,7 @@ mod tests {
             "a refused tune keeps the old frequency"
         );
         assert!(s.error().is_none());
+        assert!(s.fix_gain(true).is_err(), "the test tone has no gain");
     }
 
     #[test]

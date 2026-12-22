@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.7, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.8, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -97,7 +97,7 @@ RF transmission, RS485 transmit and any other output stay undefined. A controlle
 
 ### Subsystems and STATE fields
 
-A subsystem is something the host can read and, where the controller allows, set: today a DC power supply (subsystem 1) and a waveform generator (subsystem 2). **The controller describes itself.** It reports every field it supports with GET_STATE and whenever a value changes. Each STATE frame carries `flags` bit 0, **writable**. The host:
+A subsystem is something the host can read and, where the controller allows, set: today a DC power supply (subsystem 1), a waveform generator (2), an RF generator (3) and a multimeter (4). **The controller describes itself.** It reports every field it supports with GET_STATE and whenever a value changes. Each STATE frame carries `flags` bit 0, **writable**. The host:
 - offers a control only for a field the controller reports as writable;
 - accepts a value only inside the minimum and maximum the controller reports, and on its reported step;
 - offers nothing where nothing is reported.
@@ -119,8 +119,16 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x05 AMPLITUDE | nominal output amplitude, read-only; −1 when not characterised for the waveform | µV peak to peak |
 | | 0x06 OFFSET | nominal DC offset, read-only; −1 when not characterised | µV |
 | | 0x10–0x13 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP (0.01 Hz), WAVEFORMS (bit n set when waveform n is offered) | |
+| 3 RF generator | 0x01 OUTPUT | 0 off, 1 on. Off at boot and after 1 s without a host frame (P-07) | |
+| | 0x02 FREQUENCY | output frequency; in kHz because 4.4 GHz in Hz does not fit | kHz |
+| | 0x03 LEVEL | level code | |
+| | 0x04 LOCKED | 1 while the synthesiser reports lock (status) | |
+| | 0x10–0x13 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP, LEVELS (bit n set when code n is offered) | kHz |
+| | 0x20–0x27 | LEVEL_POWER, nominal power of codes 0 to 7, never a measurement | 0.01 dBm |
+| 4 multimeter | 0x01 FUNCTION | 0 off, 1 DC voltage, 2 AC voltage RMS, 3 DC current, 4 resistance, 5 continuity, 6 diode, 7 capacitance, 8 power | |
+| | 0x13 FUNCTIONS | bit n set when function n is offered | |
 
-Measured DC supply output arrives as SAMPLE channels 8 and 9, not as STATE, so it carries quality and calibration like every other measurement.
+Measured DC supply output arrives as SAMPLE channels 8 and 9, and the multimeter's reading as channel 10, not as STATE, so they carry quality and calibration like every other measurement. Channel 10 uses the unit of the selected function: µV, µA, mΩ (unit 6), pF (7) or µW (8). Quality 1, out of range, means an open circuit or an overload. Capability bits 6 and 7 announce the two subsystems.
 
 ## Error handling
 
@@ -198,6 +206,7 @@ These were reviewed in the software session from the P03 pin map, the design not
 | P-04 | **No input events on CDC.** The panel's inputs use the HID mapping in the table under *Scope*. | A detent or click must arrive exactly once. Linux treats HID input natively, so it also works outside MV-DECK ZERO. | The EC11 type: 20 detents with 20 pulses, or 30 detents with 15 pulses. The firmware divides quadrature edges by 4 or 2 per detent, set after counting 100 known detents. |
 | P-05 | The panel's **FN key (F13) opens the launcher** from anywhere. Esc goes back one level, and from an application to the launcher. | FN had no action. A dedicated home key keeps the five-way pad free for moving between tiles. | None beyond B2 (each key once). |
 | P-06 | **DC output link watchdog.** While a DC supply output is on, the host sends a frame (a PING) at least every **250 ms**. The controller switches the output off (TPS55289 MODE register, OE = 0) when no valid host frame arrives for **1 000 ms**, latches PROTECTION bit 5 (link lost) and reports it. A reconnect leaves the output off; the person clears protection and switches on again with the two-step confirmation. The output is off at boot and after any reset. If the off cannot be read back from the converter, FAULT is latched and the host shows the output state as unknown. | Codex's HW-08 answer. The firmware rules live in `firmware/drivers/src/outputs.rs` and are tested on the host; the simulator follows the same rule. | Revision A1 cannot guarantee the off if the ESP32 hangs or the I²C bus fails: the converter keeps its last setting. An independent hardware shutdown is planned for A2. Until then the firmware is built with the output locked (`dc-output-unlocked` off). |
+| P-07 | **RF output link watchdog.** The same rule as P-06 for the RF generator's output: a host frame at least every 250 ms, off after 1 000 ms without one. Nothing latches; the output stays off until it is asked for again. | An unattended transmitter must stop by itself. The host sends the keepalive for either output. | Same limit as P-06: firmware cannot act if the controller hangs, so the synthesiser's enable line should default to off in hardware (HW-30). |
 
 ## Change log
 
@@ -210,3 +219,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.5, wire 1 | 21 Dec 2026 | Channel 3, shunt voltage in µV. A new channel number only: older receivers ignore it. |
 | draft 0.6, wire 1 | 21 Dec 2026 | STATE message (0x12), SET and GET_STATE commands, DC supply and generator subsystems described by the device, capability bits 4 and 5, channels 4, 5, 8 and 9, unit 5, the error-handling table, FN as home (P-05). Additive: older receivers count STATE as an unknown type and ignore it. |
 | draft 0.7, wire 1 | 21 Dec 2026 | Generator fields PHASE, AMPLITUDE and OFFSET (HW-07), PROTECTION bit 5 link lost, and the DC output link watchdog P-06 (HW-08). Additive. |
+| draft 0.8, wire 1 | 22 Dec 2026 | RF generator (subsystem 3, capability bit 6, watchdog P-07) and multimeter (subsystem 4, bit 7, channel 10, units 6 to 8). Additive. |

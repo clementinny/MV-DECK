@@ -47,6 +47,10 @@ pub mod subsystem {
     pub const DC_SUPPLY: u8 = 1;
     /// A waveform generator such as the AD9833.
     pub const GENERATOR: u8 = 2;
+    /// RF signal generator (ADF4351).
+    pub const RF_GENERATOR: u8 = 3;
+    /// Isolated multimeter.
+    pub const MULTIMETER: u8 = 4;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -106,6 +110,47 @@ pub mod field {
         /// Bit n set when waveform n is supported.
         pub const WAVEFORMS: u8 = 0x13;
     }
+    /// RF generator fields. Frequencies are in kHz, because 4.4 GHz in Hz
+    /// does not fit an i32.
+    pub mod rf {
+        /// 0 off, 1 on. Off at boot, and off again after 1 s without a host
+        /// frame.
+        pub const OUTPUT: u8 = 0x01;
+        pub const FREQUENCY: u8 = 0x02;
+        /// Level code; its nominal power is in `LEVEL_POWER + code`.
+        pub const LEVEL: u8 = 0x03;
+        /// 1 while the synthesiser reports lock.
+        pub const LOCKED: u8 = 0x04;
+        pub const FREQUENCY_MIN: u8 = 0x10;
+        pub const FREQUENCY_MAX: u8 = 0x11;
+        pub const FREQUENCY_STEP: u8 = 0x12;
+        /// Bit n set when level code n is offered.
+        pub const LEVELS: u8 = 0x13;
+        /// Nominal output power of level code 0, in 0.01 dBm; codes 1 to 7
+        /// follow. A nominal figure, never a measurement.
+        pub const LEVEL_POWER: u8 = 0x20;
+    }
+    /// Multimeter fields. The reading arrives as SAMPLE channel
+    /// [`super::channel::METER`]; its unit follows the function.
+    pub mod meter {
+        /// One of [`super::meter_function`].
+        pub const FUNCTION: u8 = 0x01;
+        /// Bit n set when function n is offered.
+        pub const FUNCTIONS: u8 = 0x13;
+    }
+    /// Multimeter function codes.
+    pub mod meter_function {
+        pub const OFF: i32 = 0;
+        pub const DC_VOLTAGE: i32 = 1;
+        /// RMS value.
+        pub const AC_VOLTAGE: i32 = 2;
+        pub const DC_CURRENT: i32 = 3;
+        pub const RESISTANCE: i32 = 4;
+        pub const CONTINUITY: i32 = 5;
+        pub const DIODE: i32 = 6;
+        pub const CAPACITANCE: i32 = 7;
+        pub const POWER: i32 = 8;
+    }
     /// Waveform codes.
     pub mod waveform {
         pub const SINE: i32 = 0;
@@ -134,6 +179,10 @@ pub mod capability {
     pub const DC_SUPPLY: u32 = 1 << 4;
     /// Has a waveform generator subsystem (STATE subsystem 2).
     pub const GENERATOR: u32 = 1 << 5;
+    /// Has an RF generator subsystem (STATE subsystem 3).
+    pub const RF_GENERATOR: u32 = 1 << 6;
+    /// Has a multimeter subsystem (STATE subsystem 4).
+    pub const MULTIMETER: u32 = 1 << 7;
 }
 
 /// SAMPLE channel numbers used by MV-DECK ZERO controllers. Receivers
@@ -156,6 +205,9 @@ pub mod channel {
     pub const DC_VOLTAGE: u8 = 8;
     /// DC supply output current, µA.
     pub const DC_CURRENT: u8 = 9;
+    /// Multimeter reading, in the unit of the selected function. Quality
+    /// OutOfRange is an open circuit or an overload.
+    pub const METER: u8 = 10;
 }
 
 /// HEARTBEAT flag bits.
@@ -295,8 +347,11 @@ code_enum!(
     Device { Panel = 1, RadioSensor = 2, Simulator = 0x7F }
 );
 code_enum!(
-    /// Physical unit of a SAMPLE value. Values are integers in micro-units.
-    Unit { Microvolt = 1, Microamp = 2, Micrometre = 3, MilliCelsius = 4, MilliPercentRh = 5 }
+    /// Physical unit of a SAMPLE value. Values are integers.
+    Unit {
+        Microvolt = 1, Microamp = 2, Micrometre = 3, MilliCelsius = 4, MilliPercentRh = 5,
+        Milliohm = 6, Picofarad = 7, Microwatt = 8
+    }
 );
 code_enum!(
     Quality { Valid = 0, OutOfRange = 1, SensorError = 2, NotReady = 3 }

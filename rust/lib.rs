@@ -14,11 +14,13 @@ pub mod dsp;
 pub mod hal;
 pub mod hostcheck;
 pub mod link;
+pub mod meter;
 pub mod pages;
 pub mod plot;
 pub mod protocol;
 pub mod rawlog;
 pub mod record;
+pub mod rf;
 pub mod sim;
 
 pub use capture::{

@@ -783,12 +783,13 @@ fn launcher_opens_every_application_by_touch_and_pad() {
         "Bench tests",
         "Power monitor",
         "DC supply",
+        "Multimeter",
+        "RF bench",
         "Sensors",
         "Generator",
         "Spectrum",
         "Diagnostics",
         "Sources",
-        "Settings",
     ] {
         let r = h
             .get_all_by_label(label)
@@ -798,6 +799,8 @@ fn launcher_opens_every_application_by_touch_and_pad() {
         assert!(SCREEN.contains_rect(r), "{label} tile off screen");
         assert!(r.height() >= 46.0, "{label} entry too low for touch");
     }
+    // Settings has the gear instead of an entry.
+    assert!(on_screen(&h, "Settings").height() >= 46.0);
     // The five-way pad: right twice, OK opens the power monitor.
     h.key_press(Key::ArrowRight);
     h.key_press(Key::ArrowRight);
@@ -1346,7 +1349,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
         .click();
     h.run_steps(2);
     assert_eq!(h.state().app.view, View::Bench);
-    for id in ["B1", "B13"] {
+    for id in ["B1", "B14"] {
         let r = h.get_by_label_contains(&format!("{id} ")).rect();
         assert!(SCREEN.contains_rect(r), "{id} row off screen");
     }
@@ -1375,7 +1378,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 11 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 12 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -1460,5 +1463,144 @@ fn holding_a_supply_key_raises_the_draft_and_sends_nothing() {
     h.run_steps(5);
     assert_eq!(h.state().drafts.dc_current, Some(held), "release stops it");
     assert_eq!(h.state().live.devices.requests.sent, sent);
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn multimeter_measures_holds_and_exports() {
+    use mv_deck::protocol::field::meter_function as mf;
+    let dir = std::env::temp_dir().join(format!("mv-meter-ui-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut h = home_harness();
+    h.state_mut().prefs.settings.captures_dir = Some(dir.clone());
+    h.key_press(Key::M);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Meter);
+    start_simulator_here(&mut h);
+    let read = |s: &Shell| s.live.devices.value(4, 1);
+    assert_eq!(read(h.state()), Some(mf::OFF), "off until asked");
+    for name in [
+        "V DC",
+        "V AC",
+        "A DC",
+        "Continuity",
+        "Diode",
+        "Capacitance",
+        "Power, W",
+    ] {
+        assert!(on_screen(&h, name).height() >= 46.0);
+    }
+    h.get_by_label("Resistance").click();
+    wait_for(&mut h, 3_000, |s| s.meter.stats.count >= 3);
+    assert_eq!(read(h.state()), Some(mf::RESISTANCE));
+    let v = h.state().meter.stats.last.unwrap().value;
+    assert!((4_690_000..4_715_000).contains(&v), "{v}");
+    h.get_by_label("Hold").click();
+    h.run_steps(2);
+    let held = h.state().meter.stats.held.unwrap();
+    let n = h.state().meter.stats.count;
+    wait_for(&mut h, 3_000, |s| s.meter.stats.count > n + 2);
+    assert_eq!(h.state().meter.stats.shown(), Some(held));
+    h.get_by_label("Release").click();
+    h.run_steps(2);
+    h.get_by_label("Save CSV").click();
+    h.run_steps(2);
+    let file = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap();
+    assert!(file
+        .file_name()
+        .to_string_lossy()
+        .starts_with("multimeter-simulated-"));
+    let text = std::fs::read_to_string(file.path()).unwrap();
+    assert!(
+        text.starts_with("seconds,milliohm,valid\n0.000,47"),
+        "{text}"
+    );
+    // Another function starts its own statistics.
+    h.get_by_label("Diode").click();
+    wait_for(&mut h, 3_000, |s| {
+        s.live.devices.value(4, 1) == Some(mf::DIODE) && s.meter.stats.count >= 1
+    });
+    assert!(h.state().meter.stats.max.unwrap() < 700_000);
+    h.state_mut().live.stop();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn rf_bench_guards_its_output_and_measures_a_filter() {
+    use mv_deck::protocol::field::rf;
+    use mv_deck::protocol::subsystem::RF_GENERATOR as RF;
+    let mut h = home_harness();
+    h.key_press(Key::R);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Rf);
+    start_simulator_here(&mut h);
+    let out = |s: &Shell| s.live.devices.value(RF, rf::OUTPUT);
+    assert_eq!(out(h.state()), Some(0), "off at the start");
+    let locked = |h: &Harness<'_, Shell>, l: &str| h.get_by_label(l).accesskit_node().is_disabled();
+    assert!(locked(&h, "Switch RF on…"));
+    h.get_by_label("Joined by cable, no antenna").click();
+    h.run_steps(2);
+    assert!(locked(&h, "Switch RF on…"), "still too strong");
+    let plus = on_screen(&h, "+").center();
+    for _ in 0..2 {
+        click_at(&mut h, plus);
+    }
+    assert_eq!(h.state().rf.path.attenuation_db, 20);
+    // Two presses, then it is on; leaving the bench switches it off.
+    h.get_by_label("Switch RF on…").click();
+    h.run_steps(2);
+    assert_eq!(out(h.state()), Some(0), "arming sends nothing");
+    h.get_by_label("Confirm: RF on").click();
+    wait_for(&mut h, 2_000, |s| s.live.devices.value(3, 1) == Some(1));
+    h.key_press(Key::Escape);
+    wait_for(&mut h, 2_000, |s| s.live.devices.value(3, 1) == Some(0));
+    assert_eq!(h.state().app.view, View::Home);
+    assert!(!h.state().rf.cable_only, "asked again next time");
+
+    // The component tester: the cable first, then the part.
+    h.key_press(Key::R);
+    h.run_steps(2);
+    h.get_by_label("Joined by cable, no antenna").click();
+    h.run_steps(2);
+    h.get_by_label("Component tester").click();
+    h.run_steps(2);
+    h.get_by_label("51").click();
+    h.run_steps(2);
+    assert!(locked(&h, "2 · Measure part"), "needs the cable first");
+    for (label, done) in [
+        (
+            "1 · Measure cable",
+            (|s: &Shell| s.rf.cable.is_some()) as fn(&Shell) -> bool,
+        ),
+        ("2 · Measure part", |s: &Shell| s.rf.part.is_some()),
+    ] {
+        h.get_by_label(label).click();
+        h.run_steps(2);
+        wait_for(&mut h, 20_000, |s| s.rf.running.is_none());
+        assert_eq!(h.state().rf.message, None);
+        assert!(done(h.state()), "{label}");
+    }
+    wait_for(&mut h, 2_000, |s| s.live.devices.value(3, 1) == Some(0));
+    let s = &h.state().rf;
+    let r =
+        mv_deck::rf::Response::new(s.cable.as_ref().unwrap(), s.part.as_ref().unwrap()).unwrap();
+    let f = r.figures().unwrap();
+    assert!((f.best_db + 2.0).abs() < 0.5, "{f:?}");
+    assert!(
+        (f.bandwidth_khz().unwrap() - 20_000.0).abs() < 2_500.0,
+        "{f:?}"
+    );
+    assert!(r.setup.simulated);
+    // Changing the path makes the old reference useless, and says so.
+    click_at(&mut h, plus);
+    h.get_by_label("2 · Measure part").click();
+    h.run_steps(2);
+    wait_for(&mut h, 20_000, |s| s.rf.running.is_none());
+    let s = &h.state().rf;
+    assert!(
+        mv_deck::rf::Response::new(s.cable.as_ref().unwrap(), s.part.as_ref().unwrap()).is_err()
+    );
+    let r = h.state().live.devices.requests;
+    assert_eq!(r.refused + r.timeouts, 0, "{r:?}");
     h.state_mut().live.stop();
 }

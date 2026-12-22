@@ -9,8 +9,10 @@ pub mod diagnostics;
 pub mod generator;
 pub mod home;
 pub mod live_view;
+pub mod meter;
 pub mod plate;
 pub mod replay;
+pub mod rf;
 pub mod sensors;
 pub mod settings;
 pub mod sources;
@@ -60,6 +62,8 @@ pub struct Shell {
     pub diag: apps::DiagState,
     /// The bench checklist and its verdicts.
     pub bench: crate::bench::Bench,
+    pub meter: meter::MeterState,
+    pub rf: crate::rfbench::RfState,
     frame_ms: f32,
     /// The view on screen and when it appeared, for the entrance animation.
     shown: (View, f64),
@@ -100,6 +104,8 @@ impl Shell {
             spectrum: apps::SpectrumState::default(),
             diag: apps::DiagState::default(),
             bench: crate::bench::Bench::default(),
+            meter: meter::MeterState::default(),
+            rf: crate::rfbench::RfState::default(),
             frame_ms: 0.0,
             shown: (View::Home, 0.0),
             picked: (0, 0.0),
@@ -157,6 +163,8 @@ impl Shell {
             Effect::Settings(c) => self.settings_command(c),
             Effect::Device(c) => self.device_command(c),
             Effect::Bench(c) => self.bench_command(c),
+            Effect::Meter(c) => self.meter_command(c),
+            Effect::Rf(c) => self.rf_command(c),
             Effect::None => {}
         }
         if a == Action::LoadDemo {
@@ -570,12 +578,19 @@ impl Shell {
             // Rolling charts move at 20 Hz; elsewhere four updates a second
             // are enough to show values and the stale transition.
             let ms = match self.app.view {
-                View::Live | View::Supply | View::Sensors => 50,
+                View::Live | View::Supply | View::Sensors | View::Meter => 50,
                 _ => 250,
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
         }
         self.frame_ms = self.frame_ms * 0.9 + (dt as f32 * 1000.0) * 0.1;
+        // Minimum and maximum keep counting whatever is on screen.
+        let link = match self.link_index(mv_deck::protocol::subsystem::MULTIMETER) {
+            Some(i) => &self.extra[i],
+            None => &self.live,
+        };
+        self.meter.update(link);
+        self.rf_frame(&ctx);
         // Work only for what is on screen.
         match self.app.view {
             View::Spectrum => {
@@ -617,7 +632,9 @@ impl Shell {
                     self.spectrum.update();
                     ctx.request_repaint_after(apps::SWEEP_EVERY);
                 }
-                View::Live | View::Supply | View::Sensors if self.links().any(Live::running) => {
+                View::Live | View::Supply | View::Sensors | View::Meter
+                    if self.links().any(Live::running) =>
+                {
                     ctx.request_repaint_after(std::time::Duration::from_millis(50));
                 }
                 View::Diagnostics => self.diag.refresh_if_old(),
@@ -665,6 +682,18 @@ impl Shell {
                 content,
                 self.link_for(mv_deck::protocol::capability::DC_SUPPLY),
                 &self.drafts,
+            ),
+            View::Meter => meter::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::MULTIMETER),
+                &self.meter,
+            ),
+            View::Rf => rf::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::RF_GENERATOR),
+                &self.rf,
             ),
             View::Generator => generator::show(
                 ui,
@@ -1029,6 +1058,63 @@ impl Shell {
                         .filter(|p| p.valid)
                         .map(|p| format!("{:.3} V", f64::from(p.value) / 1e6));
                     st(origin, if sim { AMBER } else { MINT }, v)
+                }
+                View::Meter => {
+                    let link = self.link_for(capability::MULTIMETER);
+                    if !self.links().any(Live::running) {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    if !link.devices.has(capability::MULTIMETER) {
+                        return st("NOT REPORTED", FAINT, None);
+                    }
+                    let f = link
+                        .devices
+                        .value(subsystem::MULTIMETER, field::meter::FUNCTION)
+                        .unwrap_or(0);
+                    let value = match (mv_deck::meter::unit(f), self.meter.stats.shown()) {
+                        (None, _) => Some(tr("OFF").to_owned()),
+                        (Some(u), Some(r)) if r.quality == mv_deck::protocol::Quality::Valid => {
+                            let (v, n) = mv_deck::meter::format(u, r.value);
+                            Some(format!("{v} {n}"))
+                        }
+                        _ => Some(tr("OPEN").to_owned()),
+                    };
+                    st(
+                        tr(link.source.origin_tag()),
+                        if link.source.is_hardware() {
+                            MINT
+                        } else {
+                            AMBER
+                        },
+                        value,
+                    )
+                }
+                View::Rf => {
+                    let link = self.link_for(capability::RF_GENERATOR);
+                    if !self.links().any(Live::running) {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    if !link.devices.has(capability::RF_GENERATOR) {
+                        return st("NOT REPORTED", FAINT, None);
+                    }
+                    let get = |f| link.devices.value(subsystem::RF_GENERATOR, f);
+                    let on = get(field::rf::OUTPUT) == Some(1);
+                    let value = get(field::rf::FREQUENCY).map(|k| {
+                        format!(
+                            "{} MHz · {}",
+                            rf::mhz(k),
+                            if on { tr("ON") } else { tr("OFF") }
+                        )
+                    });
+                    st(
+                        tr(link.source.origin_tag()),
+                        if link.source.is_hardware() {
+                            MINT
+                        } else {
+                            AMBER
+                        },
+                        value,
+                    )
                 }
                 View::Supply | View::Generator => {
                     let (cap, sub, out_f) = if *v == View::Supply {

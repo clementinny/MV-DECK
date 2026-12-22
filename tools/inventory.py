@@ -69,6 +69,30 @@ def verify(rows, root=ROOT):
     return len(rows)
 
 
+def addresses(rows):
+    """No two devices may answer at one address at the same time.
+
+    The main bus and the isolated segment behind the ISO1640 are always
+    visible, together with at most one multiplexer channel. The panel's bus
+    is separate.
+    """
+    always, others = {}, {}
+    for row in rows:
+        where, device = row["segment"], row["device"]
+        require(re.fullmatch(r"main|isolated|panel|channel [0-7]", where), f"Bad segment {where!r}")
+        require(row["basis"] in {"drawn", "decided"}, f"{device}: unknown basis")
+        address = int(row["address"], 16)
+        require(0x08 <= address <= 0x77, f"{device}: address {row['address']} is reserved")
+        group = always if where in {"main", "isolated"} else others.setdefault(where, {})
+        require(address not in group, f"{device} and {group.get(address)} share {row['address']}")
+        group[address] = device
+    for where, group in others.items():
+        for address in always.keys() & group.keys():
+            require(where == "panel",
+                    f"{always[address]} and {group[address]} share {address:#04x} on {where}")
+    return len(rows)
+
+
 def link(path):
     return f"[{Path(path).name}](../{path})"
 
@@ -102,6 +126,8 @@ def render(rows):
 def main():
     rows = read(ROOT / "docs/inventory.csv")
     count = verify(rows)
+    with (ROOT / "docs/addresses.csv").open(encoding="utf-8", newline="") as stream:
+        parts = addresses(list(csv.DictReader(stream)))
     page = ROOT / "docs/inventory.md"
     text = render(rows)
     if "--check" in sys.argv[1:]:
@@ -109,7 +135,7 @@ def main():
                 "docs/inventory.md is out of date; run python3 tools/inventory.py")
     else:
         page.write_text(text, encoding="utf-8")
-    print(f"Inventory OK | {count} features")
+    print(f"Inventory OK | {count} features | {parts} I2C addresses")
 
 
 if __name__ == "__main__":

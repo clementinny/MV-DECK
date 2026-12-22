@@ -4,26 +4,34 @@ PLT-DOCTOR,Platform,"Computer checks: system, GPU, ports, groups, touch, tempera
 PLT-UART6,Platform,UART6 link between the NanoPi and the ESP32,IMPLEMENTED,M4,,B6 B7,desktop/src/live.rs,Tested through a pseudo-terminal
 PLT-DISPLAY,Platform,"1024 × 600 interface by touch, pad, dial and keyboard",IMPLEMENTED,M10,HW-02,,desktop/src/ui/mod.rs,Panel brightness and daylight legibility unknown
 PLT-BACKLIGHT,Platform,Screen brightness and sleep,PLANNED,M23,HW-23,,,HDMI alone gives no brightness control
-PLT-CAMERA,Platform,Camera preview from the ESP32-S3-CAM over USB video,OPTIONAL,later,HW-24,,,Uses the last free hub port
+PLT-CAMERA,Platform,Camera preview from the ESP32-S3-CAM over USB video,OPTIONAL,later,,,,Moved to a later revision; frees one hub port
 PSU-SET,DC supply,Voltage and current-limit setpoints on the TPS55289,IMPLEMENTED,M13,HW-08,B13,firmware/drivers/src/tps55289.rs desktop/src/ui/supply.rs,Output locked in the default firmware
-PSU-METER,DC supply,"Measured output voltage, current and power with graphs",SIMULATED,M18,HW-11,,desktop/src/ui/supply.rs,The converter cannot measure its own output; needs the INA226 R010
+PSU-METER,DC supply,"Measured output voltage, current and power with graphs",IMPLEMENTED,M18,HW-11,B14,firmware/drivers/src/ina226.rs firmware/sensor-esp32/src/main.rs desktop/src/ui/supply.rs,Read only when an INA226 identifies itself at 0x41
 PSU-OFF,DC supply,"Output off at boot, on only after two confirmations",IMPLEMENTED,M13,,B13,firmware/drivers/src/outputs.rs,
 PSU-LINK,DC supply,"Output off after 1 s without the host, latched",IMPLEMENTED,M13,,,firmware/drivers/src/outputs.rs,Firmware only: does not cover a hung ESP32
-PSU-CUTOFF,DC supply,Independent hardware watchdog and physical disconnect,PLANNED,M18,HW-12 HW-13,,,
+PSU-CUTOFF,DC supply,Independent hardware watchdog and physical disconnect,PLANNED,M18,HW-12 HW-13,,,Decided in principle; parts and pins still open
 PSU-FAULT,DC supply,"Converter faults detected, latched and shown",IMPLEMENTED,M13,,B13,firmware/drivers/src/outputs.rs,
 PSU-FAULTLOG,DC supply,Fault history kept on disk with the readings around each fault,PLANNED,M16,,,,
 PSU-SWEEP,DC supply,Voltage sweep with an I–V curve of the load,PLANNED,M18,HW-11,,,Idea: needs only the supply and its meter
-DMM-APP,Multimeter,"Multimeter application, protocol and simulator",PLANNED,M17,,,,Can be built before the board exists
-DMM-DCV,Multimeter,DC voltage,PLANNED,M17,HW-14 HW-15 HW-16,,,
-DMM-ACV,Multimeter,"Low AC voltage, RMS",PLANNED,M17,HW-14 HW-15,,,An ADS1115 samples at most 860 times a second; decides bandwidth
-DMM-DCI,Multimeter,DC current,PLANNED,M17,HW-14 HW-15 HW-16,,,
-DMM-RES,Multimeter,Resistance,PLANNED,M17,HW-14 HW-15,,,
-DMM-CONT,Multimeter,Continuity with sound,PLANNED,M17,HW-14 HW-15,,,No buzzer in the drawings; the speaker is on the other controller
-DMM-DIODE,Multimeter,Diode test,PLANNED,M17,HW-14 HW-15,,,
-DMM-CAP,Multimeter,Capacitance,PLANNED,M17,HW-14 HW-15,,,
-DMM-STAT,Multimeter,"Power, energy, minimum, maximum and hold",PLANNED,M17,,,,Software over the same readings
+DMM-APP,Multimeter,"Multimeter application, protocol and simulator",SIMULATED,M17,,,desktop/src/ui/meter.rs rust/meter.rs rust/sim.rs,Every function on made-up readings
+DMM-DCV,Multimeter,DC voltage,PLANNED,M17,HW-14 HW-16,,,
+DMM-ACV,Multimeter,"Low AC voltage, RMS",PLANNED,M17,HW-14,,,An ADS1115 samples at most 860 times a second; decides bandwidth
+DMM-DCI,Multimeter,DC current,PLANNED,M17,HW-14 HW-16,,,R100 shunt: less than 0.82 A
+DMM-RES,Multimeter,Resistance,PLANNED,M17,HW-14,,,
+DMM-CONT,Multimeter,Continuity with sound,PLANNED,M17,HW-14,,,The app shows contact; no buzzer is drawn
+DMM-DIODE,Multimeter,Diode test,PLANNED,M17,HW-14,,,
+DMM-CAP,Multimeter,Capacitance,PLANNED,M17,HW-14,,,
+DMM-STAT,Multimeter,"Minimum, maximum, average, hold and CSV export",IMPLEMENTED,M17,,,rust/meter.rs desktop/src/ui/meter.rs,Works on whatever readings arrive
 GEN-WAVE,Generator,"Sine, triangle and square with frequency and phase",IMPLEMENTED,M13,HW-07,B12,firmware/drivers/src/ad9833.rs desktop/src/ui/generator.rs,Clock of the module assumed 25 MHz
 GEN-LEVEL,Generator,Amplitude and offset control,OPTIONAL,later,HW-17,,,Only if the final output stage allows it
+DMM-PWR,Generator,Power from voltage and current,PLANNED,M17,HW-14 HW-16,,,
+DMM-ISO,Generator,Galvanic isolation with an ISO1640 and an isolated supply,PLANNED,M17,HW-15,,,Decided; insulation still to be designed and tested
+RFB-GEN,RF bench,"RF signal generator, 35 to 4400 MHz",SIMULATED,M24,HW-30,,desktop/src/ui/rf.rs firmware/drivers/src/adf4351.rs,ADF4351 driver tested off the board; no firmware uses it until it is wired
+RFB-GUARD,RF bench,"Output off by default, cable confirmed, level at the receiver limited",IMPLEMENTED,M24,HW-31,,rust/rf.rs desktop/src/rfbench.rs,Relies on the attenuation the person states
+RFB-SWEEP,RF bench,Stepped sweep between generator and receiver,SIMULATED,M24,HW-30 HW-31,,rust/rf.rs desktop/src/rfbench.rs,Real path written for the RTL-SDR; never run
+RFB-PART,RF bench,"Component tester: loss, bandwidth and response against a cable",SIMULATED,M24,HW-30 HW-31,,rust/rf.rs desktop/src/ui/rf.rs,Scalar and relative; not a network analyser
+RFB-AMP,RF bench,20 dB amplifier with bypass,OPTIONAL,M24,HW-31,,,The app already counts its gain
+RFB-RL,RF bench,Return loss and antenna matching,OPTIONAL,later,HW-32,,,Needs a directional bridge
 RF-SDR,Radio,Spectrum and waterfall from an RTL-SDR receiver,IMPLEMENTED,M11,HW-10,,sdr/src/lib.rs desktop/src/sdr.rs,Never run with a receiver; receive only
 RF-LORA,Radio,"LoRa: activity, RSSI, SNR and link tests",PLANNED,M20,HW-21,,,
 RF-CC1101,Radio,"CC1101: sub-GHz reception, RSSI and link tests",PLANNED,M20,HW-21,,,
@@ -49,7 +57,7 @@ SEN-RTC,Sensors,Time from the DS3231 when there is no network,PLANNED,M19,,,,
 SEN-GPS,Sensors,Position and speed from the MAX-M10S,PLANNED,M19,HW-26,,,Only the GPS transmit line is drawn
 SEN-AUDIO,Sensors,Speaker and microphone,PLANNED,M19,,,,
 SEN-HAPTIC,Sensors,Haptic feedback with the DRV2605L,OPTIONAL,M19,HW-27,,,
-PWR-BATTERY,Battery and power,"Battery voltage, current, charge and temperature",PLANNED,M23,HW-18,,,No battery measurement in the drawings
+PWR-BATTERY,Battery and power,"Battery voltage, current, charge and temperature",PLANNED,M23,HW-18,,,2S2P pack chosen; no gauge decided
 PWR-CHARGE,Battery and power,USB-C charging and BMS state,PLANNED,M23,HW-18,,,
 PWR-RUNTIME,Battery and power,Remaining time from measured consumption,PLANNED,M23,HW-18,,tools/power.py,Only a calculator with assumed values exists
 PWR-SAVE,Battery and power,Unused modules and radios switched off,PLANNED,M23,HW-18,,,
@@ -74,10 +82,11 @@ SW-RECONNECT,Software,"Lost ports reopened, stale values dimmed",IMPLEMENTED,M4,
 SW-CI,Software,"Automated tests, ARM64, Windows and firmware builds",IMPLEMENTED,M9,,,.github/workflows/design.yml,
 SW-DEVMAN,Software,"Device Manager: every module found, missing or failing, with its identity",PLANNED,M14,,,,
 SW-SELFTEST,Software,Automatic module check at start-up,PLANNED,M14,,,,
+SW-ADDRESSES,Software,I²C address map checked for clashes in CI,IMPLEMENTED,M14,,,docs/addresses.csv tools/inventory.py,
 SW-INVENTORY,Software,"This inventory, checked in CI and read by the app",IMPLEMENTED,M14,,,docs/inventory.csv tools/inventory.py,
 SW-TIMELINE,Software,"One timeline for power, radio, serial messages and position",PLANNED,M16,,,,The question the project started from
 SW-TRIGGER,Software,Triggers: save the seconds around an event,PLANNED,M16,,,,Idea
-SW-FILES,Software,"File Manager: open, rename, copy and delete captures, with free space shown",PLANNED,M16,HW-24,,,No spare USB port for a memory stick
+SW-FILES,Software,"File Manager: open, rename, copy and delete captures, with free space shown",PLANNED,M16,,,,A hub port is free for a memory stick without the camera
 SW-JOBS,Software,"Jobs: captures, notes and settings of one repair kept together",PLANNED,M16,,,,Idea
 SW-MAP,Software,Signal strength along a walked route,PLANNED,M20,HW-26,,,Idea: works offline
 SW-CALBOOK,Software,Calibration history with date and reference instrument,PLANNED,M17,,,,Idea

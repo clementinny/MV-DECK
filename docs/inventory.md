@@ -7,10 +7,10 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 32 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
-| SIMULATED | 1 | Works in the app, but only the simulator can feed it today. |
+| IMPLEMENTED | 36 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
 | PLANNED | 48 | Agreed, not built. |
-| OPTIONAL | 5 | Only if the final hardware includes it. Not built. |
+| OPTIONAL | 7 | Only if the final hardware includes it. Not built. |
 
 ## Platform
 
@@ -21,17 +21,17 @@ The one list of what the project does and will do. [Architecture, milestones and
 | PLT-UART6 | UART6 link between the NanoPi and the ESP32 | IMPLEMENTED | M4 |  | B6, B7 | [live.rs](../desktop/src/live.rs) | Tested through a pseudo-terminal |
 | PLT-DISPLAY | 1024 × 600 interface by touch, pad, dial and keyboard | IMPLEMENTED | M10 | HW-02 |  | [mod.rs](../desktop/src/ui/mod.rs) | Panel brightness and daylight legibility unknown |
 | PLT-BACKLIGHT | Screen brightness and sleep | PLANNED | M23 | HW-23 |  |  | HDMI alone gives no brightness control |
-| PLT-CAMERA | Camera preview from the ESP32-S3-CAM over USB video | OPTIONAL | later | HW-24 |  |  | Uses the last free hub port |
+| PLT-CAMERA | Camera preview from the ESP32-S3-CAM over USB video | OPTIONAL | later |  |  |  | Moved to a later revision; frees one hub port |
 
 ## DC supply
 
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | PSU-SET | Voltage and current-limit setpoints on the TPS55289 | IMPLEMENTED | M13 | HW-08 | B13 | [tps55289.rs](../firmware/drivers/src/tps55289.rs), [supply.rs](../desktop/src/ui/supply.rs) | Output locked in the default firmware |
-| PSU-METER | Measured output voltage, current and power with graphs | SIMULATED | M18 | HW-11 |  | [supply.rs](../desktop/src/ui/supply.rs) | The converter cannot measure its own output; needs the INA226 R010 |
+| PSU-METER | Measured output voltage, current and power with graphs | IMPLEMENTED | M18 | HW-11 | B14 | [ina226.rs](../firmware/drivers/src/ina226.rs), [main.rs](../firmware/sensor-esp32/src/main.rs), [supply.rs](../desktop/src/ui/supply.rs) | Read only when an INA226 identifies itself at 0x41 |
 | PSU-OFF | Output off at boot, on only after two confirmations | IMPLEMENTED | M13 |  | B13 | [outputs.rs](../firmware/drivers/src/outputs.rs) |  |
 | PSU-LINK | Output off after 1 s without the host, latched | IMPLEMENTED | M13 |  |  | [outputs.rs](../firmware/drivers/src/outputs.rs) | Firmware only: does not cover a hung ESP32 |
-| PSU-CUTOFF | Independent hardware watchdog and physical disconnect | PLANNED | M18 | HW-12, HW-13 |  |  |  |
+| PSU-CUTOFF | Independent hardware watchdog and physical disconnect | PLANNED | M18 | HW-12, HW-13 |  |  | Decided in principle; parts and pins still open |
 | PSU-FAULT | Converter faults detected, latched and shown | IMPLEMENTED | M13 |  | B13 | [outputs.rs](../firmware/drivers/src/outputs.rs) |  |
 | PSU-FAULTLOG | Fault history kept on disk with the readings around each fault | PLANNED | M16 |  |  |  |  |
 | PSU-SWEEP | Voltage sweep with an I–V curve of the load | PLANNED | M18 | HW-11 |  |  | Idea: needs only the supply and its meter |
@@ -40,15 +40,15 @@ The one list of what the project does and will do. [Architecture, milestones and
 
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| DMM-APP | Multimeter application, protocol and simulator | PLANNED | M17 |  |  |  | Can be built before the board exists |
-| DMM-DCV | DC voltage | PLANNED | M17 | HW-14, HW-15, HW-16 |  |  |  |
-| DMM-ACV | Low AC voltage, RMS | PLANNED | M17 | HW-14, HW-15 |  |  | An ADS1115 samples at most 860 times a second; decides bandwidth |
-| DMM-DCI | DC current | PLANNED | M17 | HW-14, HW-15, HW-16 |  |  |  |
-| DMM-RES | Resistance | PLANNED | M17 | HW-14, HW-15 |  |  |  |
-| DMM-CONT | Continuity with sound | PLANNED | M17 | HW-14, HW-15 |  |  | No buzzer in the drawings; the speaker is on the other controller |
-| DMM-DIODE | Diode test | PLANNED | M17 | HW-14, HW-15 |  |  |  |
-| DMM-CAP | Capacitance | PLANNED | M17 | HW-14, HW-15 |  |  |  |
-| DMM-STAT | Power, energy, minimum, maximum and hold | PLANNED | M17 |  |  |  | Software over the same readings |
+| DMM-APP | Multimeter application, protocol and simulator | SIMULATED | M17 |  |  | [meter.rs](../desktop/src/ui/meter.rs), [meter.rs](../rust/meter.rs), [sim.rs](../rust/sim.rs) | Every function on made-up readings |
+| DMM-DCV | DC voltage | PLANNED | M17 | HW-14, HW-16 |  |  |  |
+| DMM-ACV | Low AC voltage, RMS | PLANNED | M17 | HW-14 |  |  | An ADS1115 samples at most 860 times a second; decides bandwidth |
+| DMM-DCI | DC current | PLANNED | M17 | HW-14, HW-16 |  |  | R100 shunt: less than 0.82 A |
+| DMM-RES | Resistance | PLANNED | M17 | HW-14 |  |  |  |
+| DMM-CONT | Continuity with sound | PLANNED | M17 | HW-14 |  |  | The app shows contact; no buzzer is drawn |
+| DMM-DIODE | Diode test | PLANNED | M17 | HW-14 |  |  |  |
+| DMM-CAP | Capacitance | PLANNED | M17 | HW-14 |  |  |  |
+| DMM-STAT | Minimum, maximum, average, hold and CSV export | IMPLEMENTED | M17 |  |  | [meter.rs](../rust/meter.rs), [meter.rs](../desktop/src/ui/meter.rs) | Works on whatever readings arrive |
 
 ## Generator
 
@@ -56,6 +56,19 @@ The one list of what the project does and will do. [Architecture, milestones and
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | GEN-WAVE | Sine, triangle and square with frequency and phase | IMPLEMENTED | M13 | HW-07 | B12 | [ad9833.rs](../firmware/drivers/src/ad9833.rs), [generator.rs](../desktop/src/ui/generator.rs) | Clock of the module assumed 25 MHz |
 | GEN-LEVEL | Amplitude and offset control | OPTIONAL | later | HW-17 |  |  | Only if the final output stage allows it |
+| DMM-PWR | Power from voltage and current | PLANNED | M17 | HW-14, HW-16 |  |  |  |
+| DMM-ISO | Galvanic isolation with an ISO1640 and an isolated supply | PLANNED | M17 | HW-15 |  |  | Decided; insulation still to be designed and tested |
+
+## RF bench
+
+| ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RFB-GEN | RF signal generator, 35 to 4400 MHz | SIMULATED | M24 | HW-30 |  | [rf.rs](../desktop/src/ui/rf.rs), [adf4351.rs](../firmware/drivers/src/adf4351.rs) | ADF4351 driver tested off the board; no firmware uses it until it is wired |
+| RFB-GUARD | Output off by default, cable confirmed, level at the receiver limited | IMPLEMENTED | M24 | HW-31 |  | [rf.rs](../rust/rf.rs), [rfbench.rs](../desktop/src/rfbench.rs) | Relies on the attenuation the person states |
+| RFB-SWEEP | Stepped sweep between generator and receiver | SIMULATED | M24 | HW-30, HW-31 |  | [rf.rs](../rust/rf.rs), [rfbench.rs](../desktop/src/rfbench.rs) | Real path written for the RTL-SDR; never run |
+| RFB-PART | Component tester: loss, bandwidth and response against a cable | SIMULATED | M24 | HW-30, HW-31 |  | [rf.rs](../rust/rf.rs), [rf.rs](../desktop/src/ui/rf.rs) | Scalar and relative; not a network analyser |
+| RFB-AMP | 20 dB amplifier with bypass | OPTIONAL | M24 | HW-31 |  |  | The app already counts its gain |
+| RFB-RL | Return loss and antenna matching | OPTIONAL | later | HW-32 |  |  | Needs a directional bridge |
 
 ## Radio
 
@@ -101,7 +114,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PWR-BATTERY | Battery voltage, current, charge and temperature | PLANNED | M23 | HW-18 |  |  | No battery measurement in the drawings |
+| PWR-BATTERY | Battery voltage, current, charge and temperature | PLANNED | M23 | HW-18 |  |  | 2S2P pack chosen; no gauge decided |
 | PWR-CHARGE | USB-C charging and BMS state | PLANNED | M23 | HW-18 |  |  |  |
 | PWR-RUNTIME | Remaining time from measured consumption | PLANNED | M23 | HW-18 |  | [power.py](../tools/power.py) | Only a calculator with assumed values exists |
 | PWR-SAVE | Unused modules and radios switched off | PLANNED | M23 | HW-18 |  |  |  |
@@ -136,10 +149,11 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SW-CI | Automated tests, ARM64, Windows and firmware builds | IMPLEMENTED | M9 |  |  | [design.yml](../.github/workflows/design.yml) |  |
 | SW-DEVMAN | Device Manager: every module found, missing or failing, with its identity | PLANNED | M14 |  |  |  |  |
 | SW-SELFTEST | Automatic module check at start-up | PLANNED | M14 |  |  |  |  |
+| SW-ADDRESSES | I²C address map checked for clashes in CI | IMPLEMENTED | M14 |  |  | [addresses.csv](../docs/addresses.csv), [inventory.py](../tools/inventory.py) |  |
 | SW-INVENTORY | This inventory, checked in CI and read by the app | IMPLEMENTED | M14 |  |  | [inventory.csv](../docs/inventory.csv), [inventory.py](../tools/inventory.py) |  |
 | SW-TIMELINE | One timeline for power, radio, serial messages and position | PLANNED | M16 |  |  |  | The question the project started from |
 | SW-TRIGGER | Triggers: save the seconds around an event | PLANNED | M16 |  |  |  | Idea |
-| SW-FILES | File Manager: open, rename, copy and delete captures, with free space shown | PLANNED | M16 | HW-24 |  |  | No spare USB port for a memory stick |
+| SW-FILES | File Manager: open, rename, copy and delete captures, with free space shown | PLANNED | M16 |  |  |  | A hub port is free for a memory stick without the camera |
 | SW-JOBS | Jobs: captures, notes and settings of one repair kept together | PLANNED | M16 |  |  |  | Idea |
 | SW-MAP | Signal strength along a walked route | PLANNED | M20 | HW-26 |  |  | Idea: works offline |
 | SW-CALBOOK | Calibration history with date and reference instrument | PLANNED | M17 |  |  |  | Idea |

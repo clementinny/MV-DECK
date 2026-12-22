@@ -270,6 +270,68 @@ impl Shell {
                     },
                 }
             }
+            View::Meter => {
+                let link = self.link_for(capability::MULTIMETER);
+                if !any {
+                    return empty(none);
+                }
+                if !link.devices.has(capability::MULTIMETER) {
+                    return empty(tr("The connected controller does not report a multimeter."));
+                }
+                let f = link
+                    .devices
+                    .value(subsystem::MULTIMETER, field::meter::FUNCTION)
+                    .unwrap_or(0);
+                let Some(unit) = mv_deck::meter::unit(f) else {
+                    return empty(tr("The multimeter is off. Open it and choose a function."));
+                };
+                let value = self.meter.stats.shown().map(|r| {
+                    if r.quality == mv_deck::protocol::Quality::Valid {
+                        let (v, u) = mv_deck::meter::format(unit, r.value);
+                        (v, u.to_owned())
+                    } else {
+                        (tr("OPEN").to_owned(), String::new())
+                    }
+                });
+                Stage {
+                    seam: String::new(),
+                    value,
+                    color: TEXT,
+                    art: sensor(link, channel::METER, unit, 1.0, MINT)
+                        .unwrap_or_else(|| Art::Rows(Vec::new())),
+                }
+            }
+            View::Rf => {
+                let link = self.link_for(capability::RF_GENERATOR);
+                if !any {
+                    return empty(none);
+                }
+                let get = |f| link.devices.value(subsystem::RF_GENERATOR, f);
+                let Some(khz) = get(field::rf::FREQUENCY) else {
+                    return empty(tr(
+                        "The connected controller does not report an RF generator.",
+                    ));
+                };
+                let on = get(field::rf::OUTPUT) == Some(1);
+                let state = |b: bool| if b { tr("ON") } else { tr("OFF") }.to_owned();
+                let mut rows = vec![(tr("RF output").to_owned(), state(on))];
+                if let Some(l) = crate::rfbench::level_cdbm(link) {
+                    rows.push((
+                        tr("Nominal level").into(),
+                        format!("{:+.0} dBm", f64::from(l) / 100.0).replace('-', "−"),
+                    ));
+                }
+                rows.push((
+                    tr("Attenuator").into(),
+                    format!("{} dB", self.rf.path.attenuation_db),
+                ));
+                Stage {
+                    seam: String::new(),
+                    value: Some((super::rf::mhz(khz), "MHz".into())),
+                    color: if on { TEXT } else { MUTED },
+                    art: Art::Rows(rows),
+                }
+            }
             View::Spectrum => match &self.spectrum.latest {
                 Some(s) => Stage {
                     seam: String::new(),

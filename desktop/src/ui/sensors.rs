@@ -12,7 +12,8 @@ use mv_deck::hal::Sensor;
 use mv_deck::protocol::{channel, Quality, Unit};
 
 /// Channels shown elsewhere.
-const ELSEWHERE: [u8; 5] = [
+const ELSEWHERE: [u8; 6] = [
+    channel::METER,
     channel::SUPPLY,
     channel::CURRENT,
     channel::SHUNT,
@@ -37,6 +38,10 @@ pub fn describe(s: &Sensor, value: i32) -> (String, String) {
         Unit::MilliPercentRh => format!("{:.1} %RH", v / 1000.0),
         Unit::Microvolt => format!("{:.4} V", v / 1e6),
         Unit::Microamp => format!("{:.4} A", v / 1e6),
+        Unit::Milliohm | Unit::Picofarad | Unit::Microwatt => {
+            let (v, u) = mv_deck::meter::format(s.unit, value);
+            format!("{v} {u}")
+        }
         Unit::Other(u) => format!("{value} (unit {u})"),
     };
     (name, shown)

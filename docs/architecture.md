@@ -15,7 +15,9 @@ The central page for the whole device. Start here, then follow the links.
 | NanoPi R76S, Linux | Screen, applications, recording, spectrum processing, Wi-Fi | everything below |
 | ESP32-WROOM-32U (U20) | I²C sensors through the TCA9548A, DC supply converter, generator, SPI radios, CAN | NanoPi over UART6 |
 | RP2040-Zero (U14) | Keys, dial, joystick, RS232, RS485, GPS, RFID, infrared, audio | NanoPi over USB |
-| USB hub (U11) | Touchscreen, RP2040, RTL-SDR, camera | NanoPi's USB-A port |
+| USB hub (U11) | Touchscreen, RP2040, RTL-SDR, one free port | NanoPi's USB-A port |
+| Multimeter board, isolated | INA226 R100, ADS1115 and its own control lines, behind an ISO1640 and an isolated supply | ESP32 over I²C |
+| RF bench, external boards | ADF4351 generator, optional amplifier, attenuators, RTL-SDR as the receiver | ESP32 for control, USB for the receiver |
 
 Rules every feature follows:
 
@@ -26,98 +28,114 @@ Rules every feature follows:
 5. **No invented values.** Missing data is shown as missing.
 6. **Order of work:** hardware decision, message format, simulator and application, driver tested off the board, bench check, and only then *hardware validated*.
 
-## Where the specification and the drawings disagree
+## Hardware decisions for the next revision
 
-Found by comparing the project specification with revision P03. Each one needs a decision before a driver is written.
+Taken on 22 December 2026. They settle the direction. **None of the figures below has been measured**, and none counts as validated until its bench check has run.
 
-| Subject | Specification | Drawings today | Consequence |
-| --- | --- | --- | --- |
-| Current measurement | One INA226 for the supply output, one for the multimeter | A single INA226 (U32) on channel 1 | Up to three are needed, counting the deck's own supply. All use 0x40 by default |
-| Free ESP32 pins | Watchdog, disconnect, multimeter ranges, buzzer | 20 of 26 pins assigned. The other six are IO0, IO2, IO12, IO15 (sampled at boot) and IO1, IO3 (programming port) | **No safe free pin.** An I/O expander, or IO4 and IO26 if the LoRa module does not need them |
-| Multimeter ground | Measures external circuits | INA226 and ADS1115 share the deck's ground, and so does the DC supply | Connecting the probes could short a circuit through the deck, its charger or USB. A safety decision |
-| ADS1115 | Used by the multimeter | U35 already sits on channel 4 with the MCP4725 | Same part or a second one |
-| Buzzer | Continuity and alerts | Not drawn. The speaker is on the RP2040, the multimeter would be on the ESP32 | A beep would cross both controllers and Linux |
-| Battery | Monitoring, BMS, charging | Not drawn | No data exists to show |
-| Wi-Fi module | M.2 Wi-Fi | "AC200" (U13) | Exact module and Bluetooth support unknown |
-| GPS | Position and speed | Only the GPS transmit line is connected | Works with the receiver's defaults; it cannot be configured |
-| USB ports | Memory stick, serial adapters | All four hub ports are taken | Nowhere to plug one in while the camera is fitted |
-| DC supply and multimeter boards | MVZ-PSU-A1, MVZ-DMM-A1 | Not in this repository | Their schematics cannot be checked against the firmware |
+| ID | Decision | Still to settle |
+| --- | --- | --- |
+| HW-06 | U32 measures the deck's own supply, at 0x40 | Its shunt value; see below |
+| HW-11 | DC supply output: INA226 R010 at 0x41 | Bus, and before or after the disconnect |
+| HW-12 | Independent hardware watchdog, physical disconnect, reverse-current and over-voltage protection, off by default | Parts, thresholds, and how a trip is reported and cleared |
+| HW-13 | MCP23017 at 0x21 for slow control lines, a second one at 0x22 on the multimeter's side. GPIO26 is a candidate for the watchdog pulse | GPIO26 is drawn as the LoRa module's RXEN; free only once HW-21 shows it is not needed |
+| HW-14 | Multimeter functions: DC and AC voltage, DC current, resistance, capacitance, diode, continuity, power. Its own ADS1115 at 0x49 and INA226 R100 at 0x44 | Ranges, input circuits, AC method, buzzer |
+| HW-15 | The multimeter is galvanically isolated: ISO1640 and an isolated DC/DC supply. Low-voltage, low-energy circuits only, never 230 V | Creepage, clearance and an insulation test |
+| HW-18 | Battery: Great Power ICR18650, 2S2P, 7.4 V, 3600 mAh, 26.64 Wh, made on 20 July 2023 | Cell and BMS ratings, charger, gauge |
+| HW-24 | The camera moves to a later revision, so one USB port is free | |
+| HW-30 | RF generator: ADF4351 EVAL Board V1.5, 35 to 4400 MHz | Wiring; see below |
+| HW-31 | RF amplifier, 5 to 6000 MHz, nominal 20 dB, 5 V: optional, with a bypass and protection for the receiver | Attenuators, bypass, and the receiver's real limit |
+
+### Risks these decisions leave open
+
+1. **U32 may have the wrong shunt.** With R100, the usual one, it stops at 0.82 A. The loads assumed in [power.md](power.md), 8 to 16 W, are 1.1 to 2.2 A from a 7.4 V pack. It needs R010 or similar.
+2. **The RF generator needs lines the ESP32 does not have.** It shares SPI clock and data, but needs a latch line and an enable line of its own. Both are slow enough for the expander at 0x21. The enable line needs a resistor that keeps the generator off without firmware.
+3. **The amplifier can destroy the receiver.** The generator's highest nominal level, +5 dBm, becomes +25 dBm. The app refuses to switch on above **−20 dBm** at the receiver. That is a cautious choice for this project, not the receiver's rating, and it relies on the attenuation the person enters.
+4. **The generator is not a clean sine.** Below 2200 MHz its output comes from a divider and has strong harmonics. Into an antenna it would transmit on several bands at once. It is for cables only.
+5. **The multimeter reads less than 0.82 A** with R100. A 1 A range needs another shunt.
+6. **The battery is over three years old.** Its capacity and internal resistance have to be measured before any runtime is quoted. At 6 V, 12 W from the DC supply alone draws more than 2 A from the pack.
+7. **I²C through the isolator.** One side of an ISO1640 does not pull fully to ground. Check its low level against the ESP32 and the TCA9548A, and keep the bus short.
 
 ### I²C addresses
 
-The TPS55289 sits on the main bus, so it is visible together with whichever channel is selected. A device added to the main bus must not repeat any address below. Addresses are the parts' usual defaults; the strapping of each module still has to be read.
-
-| Bus | Devices |
-| --- | --- |
-| ESP32 main | TCA9548A 0x70, TPS55289 0x75 |
-| Channel 0 / 1 | TH06 0x40 / INA226 0x40 |
-| Channel 2 / 3 | DS3231 0x68 / MPU6500 0x68 |
-| Channel 4 | ADS1115 0x48, MCP4725 (0x60 to 0x67, depends on the variant) |
-| Channel 5 / 6 / 7 | DRV2605L 0x5A / PN532 0x24 / VL53L0X 0x29 |
-| RP2040 | MCP23017, five free contacts: GPB3 to GPB7 |
-
-**Proposal:** the DC supply's INA226 at **0x41** and the multimeter's at **0x44**. Neither address is used on any channel. An INA226 can take 16 addresses, 0x40 to 0x4F; avoid 0x48 to 0x4B because of the ADS1115.
+The map is [`addresses.csv`](addresses.csv). CI checks that no two devices can answer at one address at the same time: the main bus and the isolated segment are always visible, together with one multiplexer channel. The chosen addresses pass. They still have to be read on the assembled modules, because several arrive set to 0x40.
 
 ### What the two shunts give
 
 Calculated from the INA226's 2.5 µV step and ±81.92 mV range. These are resolutions, not accuracies.
 
-| Shunt | Step | Range | Fits |
+| Shunt | Step | Range | Used for |
 | --- | ---: | ---: | --- |
-| R010, 10 mΩ | 0.25 mA | ±8.19 A | DC supply output up to 1 A |
-| R100, 100 mΩ | 0.025 mA | ±0.819 A | Multimeter prototype; **less than 1 A** |
+| R010, 10 mΩ | 0.25 mA | ±8.19 A | DC supply output |
+| R100, 100 mΩ | 0.025 mA | ±0.819 A | Multimeter |
 
-The INA226 reads its bus voltage in 1.25 mV steps and only above ground, so it cannot measure negative or AC voltage. Those need the ADS1115 and an analogue front end.
+The INA226 reads its bus voltage in 1.25 mV steps and only above ground. Negative and AC voltages need the ADS1115 and an analogue front end.
+
+### Remaining differences from the drawings
+
+Revision P03 shows none of the parts above. Also still open: the exact Wi-Fi module (drawn as "AC200", to be confirmed with FriendlyElec), battery monitoring, a buzzer, and the GPS, whose receive line is not connected. The MVZ-PSU and MVZ-DMM files are not in this repository, so their schematics cannot be checked against the firmware.
+
+## What can be done before the parts arrive
+
+| Work | State |
+| --- | --- |
+| RF bench: generator, sweep, component tester, with a simulated receiver and parts | done |
+| Multimeter application on simulated readings | done |
+| Drivers for ADF4351, INA226 at any address, MCP23017 and ADS1115, tested off the board | done |
+| Reading the DC supply's output meter when one is found at 0x41 | done |
+| Fixed gain on the RTL-SDR, needed to compare two sweeps | written; never run with a receiver |
+| Device Manager, which will also confirm every I²C address (M14) | can start |
+| Serial terminal, Modbus and NMEA decoders (M15) | can start |
+| Field timeline, triggers and File Manager (M16) | can start |
+| Multimeter driver; RF generator in the ESP32 firmware | waits for HW-14 and HW-30 |
 
 ## Milestones
 
-M1 to M13 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B13) goes ahead of everything below.
+M1 to M13 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B14) goes ahead of everything below.
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
 | **M14** | **Device Manager**: every module is reported as found, missing or failing, with a check at start-up. Pad navigation inside every application | none |
 | **M15** | **Wired interfaces**: serial terminal, RS232, RS485, CAN listening, Modbus and NMEA decoders | none for the software; HW-22 for the bench |
 | **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, triggers, fault history, File Manager, jobs | none |
-| **M17** | **Multimeter**: message format, simulator and application first, then the driver | HW-14, HW-15, HW-16 for the driver |
-| **M18** | **DC supply, revision A2**: measured output, independent cut-off, I–V sweep | HW-11, HW-12, HW-13 |
+| **M17** | **Multimeter**: message format, simulator and application are done; the driver follows the board | HW-14, HW-16 for the driver |
+| **M18** | **DC supply, revision A2**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-11, HW-12, HW-13 |
 | **M19** | **Field sensors**: motion, clock, GPS, audio, haptics | HW-26, HW-27 |
 | **M20** | **Radio**: transmit guard, then LoRa, CC1101 and nRF24 reception and link tests, signal map | HW-21 |
 | **M21** | **Tags and infrared**: NFC, 125 kHz, infrared | none |
 | **M22** | **Wireless diagnostics**: Wi-Fi and Bluetooth on Linux | HW-19 |
 | **M23** | **Battery and power**: battery state, remaining time, power saving, safe shutdown | HW-18, HW-23 |
+| **M24** | **RF bench**: generator, sweep and component tester are done on the simulator; the firmware follows the wiring | HW-30, HW-31 |
 
-M14 to M16 need no decision and can start now. M17 can start with its application.
+M14 to M16 need no decision and can start now.
 
-## Decisions needed from Codex
+## Decisions still needed from Codex
 
-HW-01 to HW-10 and their answers are in [software-status.md](software-status.md#for-codex).
+HW-01 to HW-10 are in [software-status.md](software-status.md#for-codex).
 
 | ID | Decision | Blocks | Proposal |
 | --- | --- | --- | --- |
-| HW-11 | INA226 R010 on the DC supply output: address, bus, and whether it sits before or after the disconnect | M18 | 0x41 on the ESP32 main bus, after the disconnect so it shows what reaches the terminals |
-| HW-12 | Independent cut-off: watchdog part, what it switches, the state at power-up, how a trip is reported and cleared | M18 | Off without power; a missed pulse opens the disconnect with no firmware involved |
-| HW-13 | ESP32 pins for cut-off pulse, fault, alert, multimeter ranges and status light | M17, M18 | An I/O expander for slow lines. Keep IO4 or IO26 for the watchdog pulse if HW-21 frees one |
-| HW-14 | MVZ-DMM-A1 front end: ranges, input impedance, how ranges are switched, which ADS1115, AC method, buzzer | M17 | Publish the range table with the schematic; put the buzzer on the multimeter board |
-| HW-15 | Multimeter isolation from the deck, the DC supply, USB and the charger | M17 | Isolated supply and isolated I²C. If not isolated, the limits must be printed on the case and shown in the app. **No mains voltage in either case** |
-| HW-16 | Connectors for measurement leads, with maximum voltage and current, fuse and input protection. What U32 measures (completes HW-06) | M17 | U32 stays on the deck's own supply; external leads go only to the multimeter |
+| HW-16 | Connectors for measurement leads, with maximum voltage and current, fuse and input protection | M17 | External leads go only to the isolated multimeter |
 | HW-17 | What the MCP4725 drives | generator level | Leave it unused until the analogue stage is drawn |
-| HW-18 | Battery: cells, BMS, charger, fuel gauge and its bus, temperature sensor, shutdown line | M23 | A gauge readable over I²C |
-| HW-19 | Exact M.2 Wi-Fi module, its Linux driver, and whether it has Bluetooth | M22 | |
+| HW-19 | Exact M.2 Wi-Fi module, its Linux driver, and whether it has Bluetooth. Being asked at FriendlyElec | M22 | |
 | HW-20 | NanoPi variant actually bought: memory and eMMC. The specification says 4 GB and 64 GB | installation guide | Vasi confirms from the order |
-| HW-21 | Core1262 wiring: are RXEN and TXEN needed, oscillator type, antennas per radio, permitted bands | M20 | |
+| HW-21 | Core1262 wiring: are RXEN and TXEN needed, oscillator type, antennas per radio, permitted bands. Decides whether GPIO26 is free | M18, M20 | |
 | HW-22 | External connectors, protection and termination for RS232, RS485 and CAN | M15 bench | Switchable 120 Ω on RS485 and CAN |
 | HW-23 | Screen brightness control and power button | M23 | |
-| HW-24 | A spare USB port, or the camera's port shared | memory stick, adapters | Leave the camera out of the first build |
 | HW-25 | Lines that let the NanoPi reprogram the ESP32 and RP2040 | reflashing | |
 | HW-26 | Whether the NanoPi or a controller must send settings to the GPS | M19 | Not needed for the first version |
 | HW-27 | Haptic actuator type for the DRV2605L | M19 | |
 | HW-28 | Enclosure revision with every connector above, and whether it has a status light | enclosure | |
-| HW-29 | Publish the missing files: MVZ-PSU-A1, MVZ-DMM-A1, power tree, parts list and `docs/hardware-status.md` | review of every driver | |
+| HW-29 | Publish the missing files: MVZ-PSU, MVZ-DMM, power tree, parts list and `docs/hardware-status.md` | review of every driver | |
+| HW-32 | A directional bridge, for return loss and antenna matching | RF reflections | Optional; not for the first version |
 
-**The most urgent are HW-15, HW-12 and HW-13.** Isolation and the cut-off are safety decisions, and the pin shortage affects both boards. They should be settled before either board is ordered.
+For **HW-30**, please give: which expander contacts drive the latch and enable lines, the resistor that keeps the generator off, the reference oscillator's marking (25 MHz is assumed), the supply, and whether lock detect is read. For **HW-31**: the attenuators to buy (at least 20 and 30 dB, rated to 4.4 GHz), how the amplifier is bypassed, and the receiver's highest safe input.
+
+**The most urgent are HW-12, HW-14 and HW-21**: the cut-off is a safety part, and the other two hold back both new boards.
 
 ## Considered and left out
 
 - **Frequency response plots with the generator.** The ADS1115 takes at most 860 samples a second, too slow for anything beyond a few hundred hertz.
-- **Mains measurement.** The design has no isolation or protection for it.
+- **Mains measurement.** The multimeter's isolation protects the deck, not the person, and is not rated for it.
+- **Full network analysis.** Generator and receiver share no reference, so there is no phase. The component tester gives loss against frequency only.
+- **Transmitting with the RF generator.** It has no filter, no licence and no reason to.
 - **Writing 125 kHz tags.** The RDM6300 only reads.

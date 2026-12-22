@@ -15,6 +15,7 @@ mod inventory;
 mod live;
 mod loader;
 mod model;
+mod rfbench;
 mod sdr;
 mod settings;
 mod theme;
@@ -33,7 +34,8 @@ Opens the bundled synthetic demo, or the given capture.
   --fullscreen   start full screen (Esc on the dashboard or F11 leaves it)
   --size WxH     window size in logical pixels, default 1024x600
   --view NAME    first view: home, dashboard, replay, compare, power, supply,
-                 sensors, generator, spectrum, diagnostics, bench, sources or
+                 sensors, generator, multimeter, rf, spectrum,
+                 diagnostics, bench, sources or
                  settings
                  (default: the start view chosen in Settings, normally home)
   --simulate     start the simulated controller stream and open Live
