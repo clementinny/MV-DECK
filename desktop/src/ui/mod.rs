@@ -636,8 +636,9 @@ impl Shell {
             if since < 0.6 || picked < 0.4 || torn < plate::TEAR {
                 ctx.request_repaint();
             } else if self.app.view == View::Home {
-                // The rain: 30 frames a second, on the launcher only.
-                ctx.request_repaint_after(std::time::Duration::from_millis(33));
+                // The dust drifts slowly: 24 frames a second, on the
+                // launcher only.
+                ctx.request_repaint_after(std::time::Duration::from_millis(42));
             }
         }
         actions.extend(self.top_bar(ui, Rect::from_min_size(full.min, vec2(full.width(), TOP_H))));

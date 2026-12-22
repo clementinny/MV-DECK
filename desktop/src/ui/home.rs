@@ -53,7 +53,7 @@ pub struct Motion {
     pub shown: f32,
     /// Since the selection last moved.
     pub picked: f32,
-    /// Since the program started, for the rain.
+    /// Since the program started, for the dust in the beam.
     pub clock: f64,
 }
 
@@ -136,8 +136,32 @@ pub fn show(
             fog,
         );
     }
+    let list = Rect::from_min_max(
+        full.min + vec2(0.0, 8.0),
+        pos2(full.left() + LIST_W, full.bottom() - 8.0),
+    );
+    let h = list.height() / TILES.len() as f32;
+    let at = if motion.is_some() {
+        ui.ctx()
+            .animate_value_with_time(egui::Id::unique("launcher-slab"), app.tile as f32, 0.11)
+    } else {
+        app.tile as f32
+    };
+    // The selected entry projects the stage: a beam from its opening into the
+    // fog, with dust drifting through it.
+    let y = list.top() + (at + 0.5) * h;
+    let beam = plate::Beam {
+        from: (edge(y), y, h * 0.5),
+        to: (
+            full.right() + 60.0,
+            y + (full.center().y - y) * 0.75,
+            full.height() * 0.46,
+        ),
+    };
+    let stage_clip = p.with_clip_rect(full);
+    beam.paint(&stage_clip, fog, TEXT, 0.22);
     if let Some(m) = motion {
-        plate::rain(&p, full, &edge, m.clock, TEXT.gamma_multiply(0.07));
+        beam.dust(&stage_clip, full, m.clock, TEXT.gamma_multiply(0.75));
     }
     // The link's own counters, set along the seam.
     let g = p.layout_no_wrap(stage.seam.clone(), strong(10.5), FAINT);
@@ -150,17 +174,6 @@ pub fn show(
 
     // The list. The selected entry opens into the stage: the same fog runs
     // behind both, and that opening slides from entry to entry.
-    let list = Rect::from_min_max(
-        full.min + vec2(0.0, 8.0),
-        pos2(full.left() + LIST_W, full.bottom() - 8.0),
-    );
-    let h = list.height() / TILES.len() as f32;
-    let at = if motion.is_some() {
-        ui.ctx()
-            .animate_value_with_time(egui::Id::unique("launcher-slab"), app.tile as f32, 0.11)
-    } else {
-        app.tile as f32
-    };
     let opening = |at: f32, alpha: f32| {
         let (a, b) = (list.top() + at * h, list.top() + (at + 1.0) * h);
         plate::fog(
