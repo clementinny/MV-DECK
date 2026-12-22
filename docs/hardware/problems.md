@@ -18,15 +18,17 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 
 | ID | Board | Problem | State |
 | --- | --- | --- | --- |
-| I1 | PSU | A reversed or too high outside source went through D2 without a fuse | Fixed. D2 sits behind F2, and a replaceable 1.6 A fuse is on the back wall |
+| I1 | PSU | A reversed or too high outside source went through D2 without a fuse | Fixed. D2 sits behind F2, and a replaceable 1.6 A fuse is on the right wall |
 | I2 | PSU | Between the setting and 12.4 V, only firmware reacted to an output that was too high | Fixed. The alert of the output meter trips the latch directly |
 | I3 | PSU | The meter's voltage input was exposed to a reversed source | Fixed. R28 limits the current to about 5 mA at −12 V |
 | I4 | DMM | At −500 mA the INA226 inputs went below its ground. The data sheet gives no accuracy there | Fixed. Its ground is now the −0.23 V rail |
 | I5 | DMM | 100 Ω in front of the INA226. The data sheet asks for 10 Ω or less | Fixed |
-| I6 | DMM | Blown input fuse meant soldering | Fixed. A replaceable 630 mA fuse is on the back wall, the soldered one is a backup |
+| I6 | DMM | Blown input fuse meant soldering | Fixed. A replaceable 630 mA fuse is on the right wall, the soldered one is a backup |
 | I7 | PWR | 3.5 A limit from an untested battery | Fixed. 2.4 A, and 3.5 A by changing R24 after the test |
 | I8 | PWR | A battery connected the wrong way round while USB power is present is stopped only by the fuse F1 | Open. Use a connector that fits one way, and check the polarity with a meter before the first connection |
 | I9 | PWR | After U5 opens at 6.2 V, the battery recovers and the deck may start again and again. The gap between off and on is 0.44 V | Open. Linux has to shut down at about 6.6 V, and the latch then stays off |
+| I15 | PWR | If the pack disappears while USB power charges it, the charger's output may swing up and down, by its data sheet | Open. Bench test. Do not run the deck without a pack |
+| I16 | PWR | With the 2.4 A limit, 12 W from the DC supply does not fit beside normal use, and the NanoPi at full load fits only above 7.5 V | Open. [Numbers](power.md). The software must limit both |
 | I10 | MAIN | Lines of expander U26 keep their state when only the program of the ESP32 restarts, including the RF generator and the amplifier | Firmware must release the expander first at every start. The driver has this function. The DC supply is covered by its watchdog |
 | I11 | MAIN | MLX90614 and DRV2605L both answer at 0x5A | Fixed on paper. The MLX90614 goes on channel 7 with the VL53L0X, through a Y cable at J139 |
 | I12 | MAIN | Channel 1 of the I²C multiplexer runs over cables to two boards. With 10 kΩ, about 120 pF is enough to miss the 1 µs rise time | Fixed. R61 and R71 are 4.7 kΩ, good for about 250 pF |

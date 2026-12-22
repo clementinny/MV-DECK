@@ -8,9 +8,9 @@ CELL_AH, CHARGE = 3.6, 1.0                   # battery capacity, charger's defau
 SHUNT = 0.010
 
 
-def load_limit():
+def load_limit(r=R_ILIM):
     """Total current for all loads in A, TPS1663: 18 / R(kohm), with the 7 % tolerance of the 4.02 k row."""
-    i = 18 / R_ILIM
+    i = 18 / r
     return i * .93, i, i * 1.07
 
 
