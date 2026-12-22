@@ -56,4 +56,4 @@ A closed plastic case loses heat at roughly 8 to 10 W per square metre and degre
 | --- | ---: | ---: | ---: |
 | 190 × 120 × 40 mm, an example size | 0.070 m² | 17 to 21 °C warmer inside | 64 to 80 °C warmer inside |
 
-So the case needs vents, or metal plates against the NanoPi and the converters. Running everything at its largest is not a continuous mode. The board temperature should limit the load. The final numbers depend on the enclosure, which is stage 6.
+So the case needs vents, or metal plates against the NanoPi and the converters. Running everything at its largest is not a continuous mode. The board temperature should limit the load. [Case and cables](mechanics.md) has the numbers for the proposed case.

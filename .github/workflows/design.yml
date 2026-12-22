@@ -35,6 +35,7 @@ jobs:
       - run: tools/kicad/check.sh rf hardware/rf mvz-rf
       - run: tools/kicad/pcb.sh rf hardware/rf mvz-rf
       - run: python3 tools/kicad/boards.py
+      - run: python3 tools/kicad/cables.py --check
 
   rust:
     runs-on: ubuntu-latest
