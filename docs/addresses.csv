@@ -1,7 +1,7 @@
 segment,address,device,ref,basis
 main,0x70,TCA9548A multiplexer,U30,drawn
 main,0x75,TPS55289 DC supply converter,MVZ-PSU,decided
-main,0x21,MCP23017 control lines,U26,drawn
+main,0x21,MCP23017 control lines,U26,decided
 isolated,0x22,TCA9535 (or MCP23017) multimeter control lines,MVZ-DMM,decided
 isolated,0x44,INA226 R100 multimeter,MVZ-DMM,decided
 isolated,0x49,ADS1115 multimeter,MVZ-DMM,decided
