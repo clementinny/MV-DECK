@@ -28,6 +28,8 @@ The launcher keeps the rain moving at 30 frames per second. **Settings → Anima
 
 ## Run it
 
+On Windows, without installing Rust: open the latest [CI run on `main`](https://github.com/clementinny/MV-DECK-ZERO/actions?query=branch%3Amain), sign in to GitHub, download **MV-DECK-ZERO-windows** under *Artifacts*, unzip it and double-click `MV-DECK-ZERO.exe`. It is not signed, so Windows may ask first. Release builds on Windows have no console, so command-line messages are not shown there.
+
 From this directory, with a recent stable Rust toolchain:
 
 ```sh
