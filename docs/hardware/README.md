@@ -11,7 +11,9 @@ KiCad 9 projects for MV-DECK ZERO. They start from the P03 drawings and the deci
 | 3 | [MVZ-DMM, A1](dmm.md) | Isolated low-voltage multimeter | schematic and board drawn, ERC and DRC clean, for review |
 | 4 | [MVZ-PWR, A1](pwr.md) | Battery, charging over USB-C, 5 V rails | schematic and board drawn, no ERC or DRC errors, for review |
 | 5 | [MVZ-RF, A1](rf.md) | Bypass for the RF amplifier, attenuation, SDR guard, shielding | schematic and board drawn, ERC and DRC clean, for review |
-| 6 | Mechanics | Outlines, connectors, internal layout, complete parts list | to do |
+| 6 | [Case and cables](mechanics.md) | Internal layout, wall connectors, cables, parts of all boards | proposal, most sizes are estimates |
+
+Start an independent review with [review.md](review.md).
 
 ## Working with the files
 

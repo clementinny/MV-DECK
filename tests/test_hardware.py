@@ -3,7 +3,7 @@ import csv
 import unittest
 from pathlib import Path
 
-from tools import pwr_design, rf_design
+from tools import bom, enclosure, pwr_design, rf_design
 from tools.dmm_design import SHUNT, capacitor, divider, diode_current, ohms, shunt_rail, source_fault, voltage_limits
 from tools.hw_budget import DOC, fill, read, render, totals
 from tools.psu_design import inductor_peak, loop, over_voltage, undervoltage, watchdog
@@ -104,6 +104,22 @@ class MeterTests(unittest.TestCase):
             self.assertLess(milliamps, 20)
             self.assertLess(watts, 0.25)  # 1206 rating
         self.assertTrue(3.3 * 1.02 < shunt_rail() < 3.6)
+
+
+class CaseTests(unittest.TestCase):
+    def test_everything_fits_and_matches_the_boards(self):
+        self.assertEqual(enclosure.problems(enclosure.items()), [])
+
+    def test_overlap_is_found(self):
+        rows = enclosure.items()
+        rows[1]["at"] = rows[0]["at"]
+        self.assertTrue(any("closer" in p for p in enclosure.problems(rows)))
+
+    def test_written_files_are_current(self):
+        rows = enclosure.items()
+        self.assertEqual(enclosure.SVG.read_text(encoding="utf-8"), enclosure.draw(rows))
+        self.assertIn(enclosure.table(rows), enclosure.DOC.read_text(encoding="utf-8"))
+        self.assertEqual(bom.OUT.read_text(encoding="utf-8"), bom.text())
 
 
 class RadioTests(unittest.TestCase):
