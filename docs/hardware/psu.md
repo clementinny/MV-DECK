@@ -1,8 +1,8 @@
 # MVZ-PSU, revision A2
 
-[Drawings](../../hardware/psu/mvz-psu.pdf) · KiCad project in `hardware/psu` · calculations in `tools/psu_design.py`
+[Schematic](../../hardware/psu/mvz-psu.pdf) · [board](../../hardware/psu/mvz-psu-board.pdf) · [parts list](../../hardware/psu/bom.csv) · KiCad project in `hardware/psu` · calculations in `tools/psu_design.py`
 
-A 1 to 12 V, 1 A supply with a cut-off that does not depend on the firmware, the I²C bus or the converter. 74 parts on three sheets. **Schematic only. Nothing has been built or measured**, and the ranges are design targets.
+A 1 to 12 V, 1 A supply with a cut-off that does not depend on the firmware, the I²C bus or the converter. 70 parts to fit, on a 92 × 50 mm board. **Nothing has been built or measured**, and the ranges are design targets.
 
 ## How the output is protected
 
@@ -29,6 +29,26 @@ flowchart LR
 
 **Why two different MOSFET drivers.** At an output of 1 V, no ordinary high-side driver has enough voltage for a gate. The TPSI3050 makes its own 10 V, relative to Q2's source, at any output voltage. The LM5050-1 takes its supply from the battery and works from 1 V at its input.
 
+## The board
+
+92 × 50 mm with 3 mm corners, four copper layers, all parts on top. M3 holes at 4 mm from each edge, on an 84 × 42 mm rectangle.
+
+| Layer | Use |
+| --- | --- |
+| Top | Parts, power paths, most signals |
+| Inner 1 | Ground, without cuts |
+| Inner 2 | 3.3 V, with an island of analogue ground under the converter |
+| Bottom | Ground, battery and converter copper, some signals |
+
+The converter follows the layout example in TI's data sheet:
+
+- The input and output capacitors sit straight below pins 7, 9 and 11, with ground vias between them.
+- The switching nodes stay on the top layer, between the inductor and the pins.
+- Analogue ground meets power ground at one point, NT1, beside the VCC capacitor.
+- Both shunts are measured from the inner edges of their pads. The track from U1 pin 12 stays apart from the output copper until it reaches R6.
+
+`tools/kicad/psu_pcb.py` holds the placement, copper areas and critical tracks. Freerouting 1.9 connected the rest.
+
 ## Calculated values
 
 Run `python3 tools/psu_design.py`. The formulas come from the data sheets.
@@ -42,13 +62,16 @@ Run `python3 tools/psu_design.py`. The formulas come from the data sheets.
 | Over-voltage trip | 12.29 / 12.44 / 12.59 V |
 | Input switches on and off | 6.05 / 5.55 V |
 | Loss in the two shunts at 1 A | 60 mW |
+| U1 temperature rise at 12 W out | about 45 to 70 °C. This assumes 88 % efficiency, all of the 1.6 W loss in U1, and TI's 27.5 to 43.4 °C/W. The inductor takes a share, so the real value should be lower |
 
 ## Checks
 
 | Check | Result |
 | --- | --- |
-| Connections read by KiCad against the intended ones | equal: 44 nets, 214 pins |
+| Connections read by KiCad against the intended ones | equal: 45 nets, 218 pins |
 | ERC, KiCad 9.0.8, all severities | 0 errors, 0 warnings |
+| DRC, KiCad 9.0.8, all severities, with the comparison against the schematic | 0 errors, 0 warnings, 0 open connections. Minimum clearance 0.125 mm |
+| The DRC itself | finds a short and a missing track that were put in on purpose |
 | Cable from MVZ-MAIN J150 to J3 | the same 12 signals in the same order (`tools/kicad/boards.py`) |
 
 The project library holds four symbols that KiCad lacks, drawn from TI's pin tables, and the TPS55289 footprint from TI drawing 4226658/A. **Compare these with the data sheets first in a review.**
@@ -68,4 +91,6 @@ The project library holds four symbols that KiCad lacks, drawn from TI's pin tab
 5. **An outside source on the output** above about 13 V makes D2 conduct. F2 sits between the source and the board, but not between the source and D2. A strong source would destroy D2.
 6. **Not isolated.** The output's negative terminal is the deck's ground.
 7. The codes of Coilcraft, Littelfuse, Vishay, Samsung, Murata, Yageo and Würth parts were not checked against their makers' documents.
-8. The PCB has not been drawn. The switching loop, the Kelvin connections of both shunts and the ground joint under U1 decide whether this circuit works as calculated.
+8. **C16 is a place without a part.** TI shows a filter capacitor on the current measurement but gives no value.
+9. **Copper at pin 7.** About 2.3 A reaches it through a short 0.25 mm neck on top and three 0.3 mm vias from below. Measure its temperature at full load.
+10. No simulation of the layout was run, and EMI is not estimated.

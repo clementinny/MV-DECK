@@ -34,22 +34,22 @@ def converter(p):
         s.part("Device:C", f"C{i + 1}", "22u 25V X7R", (x, 58), {"1": "VBAT_F", "2": "GND"},
                fp="Capacitor_SMD:C_1210_3225Metric", mpn="CL32B226KAJNNNE", maker="Samsung Electro-Mechanics")
     k.c("C4", "100n", 240, 58, "VBAT_F")
-    s.flag("VBAT_F", (275, 50)), s.flag("GND", (300, 50)), s.flag("VBAT", (325, 50))
+    s.flag("VBAT_F", (275, 50)), s.flag("GND", (300, 50)), s.flag("VBAT", (325, 50)), s.flag("AGND", (350, 50))
 
     s.box(15, 103, 385, 172, "BUCK-BOOST CONVERTER, I2C ADDRESS 0x75",
           "400 kHz. Undervoltage: on at 1.23 V x (1 + 100k / 25.5k) = 6.05 V, off 0.5 V lower. Current limit 50 mV / 50 mOhm = 1 A")
     s.part("mvdeck:TPS55289", "U1", "TPS55289RYQR", (120, 160), {
-        "VIN": "VBAT_F", "EN/UVLO": "UVLO", "SCL": "SCL", "SDA": "SDA", "MODE": "GND", "DITH/SYNC": "GND", "FSW": "FSW",
-        "EXTVCC": "VCC", "VCC": "VCC", "AGND": "GND", "PGND": "GND", "BOOT1": "BOOT1", "SW1": "SW1", "SW2": "SW2",
+        "VIN": "VBAT_F", "EN/UVLO": "UVLO", "SCL": "SCL", "SDA": "SDA", "MODE": "AGND", "DITH/SYNC": "AGND", "FSW": "FSW",
+        "EXTVCC": "VCC", "VCC": "VCC", "AGND": "AGND", "PGND": "GND", "BOOT1": "BOOT1", "SW1": "SW1", "SW2": "SW2",
         "BOOT2": "BOOT2", "VOUT": "VPOW", "ISP": "VPOW", "ISN": "VCONV", "FB/~{INT}": "BOARD_INT_N", "COMP": "COMP",
         "CDC": "CDC"}, fp="mvdeck:Texas_RYQ0021A", mpn="TPS55289RYQR", maker=TI,
-        note="MODE low selects 0x75. AGND and PGND meet at one point under the part")
-    k.r("R1", "100k", 50, 220, "VBAT_F", "UVLO"), k.r("R2", "25k5", 50, 237, "UVLO", "GND")
-    k.r("R3", "49k9", 105, 220, "FSW", "GND"), k.r("R4", "20k", 105, 237, "CDC", "GND")
+        note="MODE low selects 0x75. AGND and GND meet only at NT1, beside C7")
+    k.r("R1", "100k", 50, 220, "VBAT_F", "UVLO"), k.r("R2", "25k5", 50, 237, "UVLO", "AGND")
+    k.r("R3", "49k9", 105, 220, "FSW", "AGND"), k.r("R4", "20k", 105, 237, "CDC", "AGND")
     k.r("R5", "24k9", 160, 220, "COMP", "COMP_Z")
-    s.part("Device:C", "C5", "10n 50V X7R", (185, 240), {"1": "COMP_Z", "2": "GND"}, fp="Capacitor_SMD:C_0603_1608Metric",
+    s.part("Device:C", "C5", "10n 50V X7R", (185, 240), {"1": "COMP_Z", "2": "AGND"}, fp="Capacitor_SMD:C_0603_1608Metric",
            mpn="CL10B103KB8NNNC", maker="Samsung Electro-Mechanics")
-    s.part("Device:C", "C6", "100p 50V C0G", (145, 250), {"1": "COMP", "2": "GND"}, fp="Capacitor_SMD:C_0603_1608Metric",
+    s.part("Device:C", "C6", "100p 50V C0G", (145, 250), {"1": "COMP", "2": "AGND"}, fp="Capacitor_SMD:C_0603_1608Metric",
            mpn="CL10C101JB8NNNC", maker="Samsung Electro-Mechanics")
     k.c("C7", "10u", 60, 260, "VCC", note="More than 4.7 uF, close to pins 18 and 17")
     k.c("C8", "100n", 215, 145, "BOOT1", "SW1"), k.c("C9", "100n", 235, 145, "BOOT2", "SW2")
@@ -62,6 +62,10 @@ def converter(p):
     s.part("Device:R", "R6", "50m 1W 1%", (290, 245), {"1": "VPOW", "2": "VCONV"}, 90, fp=R2512, mpn="WSL2512R0500FEA",
            maker="Vishay", note="Kelvin connection to pins 12 and 13")
     k.c("C15", "10u", 340, 245, "VCONV")
+    s.part("Device:C", "C16", "TBD", (365, 200), {"1": "VPOW", "2": "VCONV"}, fp="Capacitor_SMD:C_0603_1608Metric", dnp=True,
+           note="Current sense filter. TI shows it in the layout but gives no value: fit only after measuring")
+    s.part("Device:NetTie_2", "NT1", "AGND", (60, 180), {"1": "AGND", "2": "GND"}, bom=False,
+           fp="NetTie:NetTie-2_SMD_Pad0.5mm")
 
 
 def cutoff(p):
