@@ -1,4 +1,4 @@
-"""MVZ-DMM A1 board: 100 x 50 mm, four layers (parts, ground, 3.3 V, signals and ground).
+"""MVZ-DMM A2 board: 100 x 50 mm, four layers (parts, ground, 3.3 V, signals and ground).
 
 The main board's side is on the left. A 7.2 mm strip without copper, crossed only by U1 and U2, separates it from the
 measuring circuit. `mvz-dmm.kicad_dru` makes the rule check enforce at least 7 mm between the two sides.
@@ -33,8 +33,8 @@ PLACE = {
     "R25": (57.3, 26), "R26": (65.5, 27.4), "R18": (70.2, 12.6), "R19": (76, 12.6), "D5": (67.2, 16.6), "R20": (76.9, 15.6, 180),
     "C21": (73.4, 15.6, 180), "D6": (73.6, 18.4), "K1": (84.5, 21.5), "Q1": (82.8, 29.6), "D4": (87.2, 29.4), "R17": (83, 32.1, 180),
     # Terminals and current
-    "J2": (95, 21, 270), "D1": (86, 11.8, 180), "F1": (87, 35, 180), "R14": (78, 35, 180), "D2": (78, 39.6), "D3": (78, 44.4, 180),
-    "R15": (79, 31.2, 180), "R16": (75.4, 31.2), "C40": (77.2, 29, 180), "U11": (77, 24.5, 270), "C41": (73.4, 27.6, 180),
+    "J2": (95, 21, 270), "F1": (87, 35, 180), "R14": (78, 35, 180), "D2": (78, 39.6), "D3": (78, 44.4, 180),
+    "R15": (79, 31.2, 180), "R16": (75.4, 31.2), "C40": (77.2, 29, 180), "U11": (77, 24.5, 270), "C41": (73.4, 27.6, 180), "C43": (73.2, 29.1, 180),
     "R37": (73.12, 21.4, 180),
     # Control
     "U12": (42, 34), "C42": (42, 28.6), "TP1": (38, 45), "TP2": (45, 45), "TP3": (52, 45), "TP4": (59, 45),
@@ -44,7 +44,7 @@ PLACE = {
 
 def build():
     w, h = SIZE
-    b = Board(DIR, NAME, "MVZ-DMM", "A1", "2026-12-22", SIZE,
+    b = Board(DIR, NAME, "MVZ-DMM", "A2", "2026-12-22", SIZE,
               ("Not ready for manufacture: independent review and bench checks are pending", "LOW VOLTAGE ONLY. Never connect to the mains"))
     b.outline()
     b.place(PLACE)
@@ -65,7 +65,7 @@ def build():
     b.track("SHP", .2, (80.5, 34), (80.5, 32), (79.78, 31.2))
     b.track("INP", .2, (78.21, 31.2), (78, 30.6), (78, 26.65)), b.track("INN", .2, (76.19, 31.2), (76.425, 30.6), (76.425, 29), (77.5, 27.8), (77.5, 26.65))
 
-    b.text("MVZ-DMM A1", 38, 3.4, 1.8), b.text("MV-DECK ZERO", 53.5, 3.4), b.text("For review, not for manufacture", 40, 48.2, .8)
+    b.text("MVZ-DMM A2", 38, 3.4, 1.8), b.text("MV-DECK ZERO", 53.5, 3.4), b.text("For review, not for manufacture", 40, 48.2, .8)
     b.text("LOW VOLTAGE ONLY: 12 V DC, 6 V AC, 500 mA", 77, 48.2, .9), b.text("ISOLATION", 22, 26, .9, angle=90)
     b.text("V", 98.6, 18.2, 1.4), b.text("COM", 88.2, 41.5, 1.2), b.text("mA", 93, 41.5, 1.2)
     b.fanout({"GND": "1", "+3V3": "2", "GNDA": "1", "AVDD": "2"})

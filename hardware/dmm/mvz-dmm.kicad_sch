@@ -7,13 +7,13 @@
 	(title_block
 		(title "MVZ-DMM · Index")
 		(date "2026-12-22")
-		(rev "A1")
+		(rev "A2")
 		(company "MV-DECK ZERO")
 		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
 		(comment 2 "LOW VOLTAGE ONLY: +-12 V DC, 6 V AC, 500 mA. Never connect to the mains")
 	)
 	(lib_symbols)
-	(text "MVZ-DMM\nRevision A1, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\nLOW VOLTAGE ONLY: +-12 V DC, 6 V AC, 500 mA. Never connect to the mains"
+	(text "MVZ-DMM\nRevision A2, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\nLOW VOLTAGE ONLY: +-12 V DC, 6 V AC, 500 mA. Never connect to the mains"
 		(exclude_from_sim no)
 		(at 20 20 0)
 		(effects

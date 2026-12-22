@@ -5061,7 +5061,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "4k7"
 			(at 223.52 104.55 90)
 			(effects
 				(font
@@ -5096,7 +5096,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "RC0603FR-0710KL"
+		(property "MPN" "RC0603FR-074K7L"
 			(at 223.52 107.95 90)
 			(effects
 				(font
@@ -5168,7 +5168,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "4k7"
 			(at 223.52 115.98 90)
 			(effects
 				(font
@@ -5203,7 +5203,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "RC0603FR-0710KL"
+		(property "MPN" "RC0603FR-074K7L"
 			(at 223.52 119.38 90)
 			(effects
 				(font

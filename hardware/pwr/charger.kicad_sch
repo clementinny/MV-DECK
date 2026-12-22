@@ -7,7 +7,7 @@
 	(title_block
 		(title "MVZ-PWR · USB-C input and charger")
 		(date "2026-12-22")
-		(rev "A1")
+		(rev "A2")
 		(company "MV-DECK ZERO")
 		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
 		(comment 2 "The battery's cell, protection board and connector are not identified yet")
@@ -7317,7 +7317,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Inductor_SMD:L_Coilcraft_XAL6030-XXX"
+		(property "Footprint" "Inductor_SMD:L_Sunlord_MWSA0603S"
 			(at 214.63 170.18 90)
 			(effects
 				(font
@@ -7344,7 +7344,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "XAL6030-102MEC"
+		(property "MPN" "MWSA0603S-1R0MT"
 			(at 214.63 170.18 90)
 			(effects
 				(font
@@ -7353,7 +7353,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Coilcraft"
+		(property "Manufacturer" "Sunlord"
 			(at 214.63 170.18 90)
 			(effects
 				(font

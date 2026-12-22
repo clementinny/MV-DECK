@@ -3615,7 +3615,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "PH1-06-UA"
+		(property "MPN" "PZ254V-11-06P"
 			(at 345.44 49.53 0)
 			(effects
 				(font
@@ -3624,7 +3624,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Adam Tech"
+		(property "Manufacturer" "XFCN"
 			(at 345.44 49.53 0)
 			(effects
 				(font

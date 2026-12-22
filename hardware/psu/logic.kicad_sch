@@ -7,7 +7,7 @@
 	(title_block
 		(title "MVZ-PSU · Watchdog, over-voltage and latch")
 		(date "2026-12-22")
-		(rev "A2")
+		(rev "A3")
 		(company "MV-DECK ZERO")
 		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
 		(comment 2 "1-12 V and 1 A are design targets. Not isolated: the output shares the deck's ground")
@@ -1223,235 +1223,6 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "mvdeck:TPS3431"
-			(pin_names
-				(offset 1.016)
-			)
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(property "Reference" "U"
-				(at 0 10.82 0)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Value" "TPS3431"
-				(at 0 8.82 0)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Footprint" "Package_DFN_QFN:Texas_DRB0008A"
-				(at 0 0 0)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(hide yes)
-				)
-			)
-			(property "Datasheet" "https://www.ti.com/lit/ds/symlink/tps3431.pdf"
-				(at 0 0 0)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(hide yes)
-				)
-			)
-			(property "Description" "Watchdog timer, window set by a capacitor"
-				(at 0 0 0)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-					(hide yes)
-				)
-			)
-			(symbol "TPS3431_0_1"
-				(rectangle
-					(start -12.7 7.62)
-					(end 12.7 -7.62)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type background)
-					)
-				)
-			)
-			(symbol "TPS3431_1_1"
-				(pin power_in line
-					(at -15.24 5.08 0)
-					(length 2.54)
-					(name "VDD"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin input line
-					(at -15.24 2.54 0)
-					(length 2.54)
-					(name "EN"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "3"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin input line
-					(at -15.24 0 0)
-					(length 2.54)
-					(name "SET1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "5"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin input line
-					(at -15.24 -2.54 0)
-					(length 2.54)
-					(name "WDI"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "6"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at -15.24 -5.08 0)
-					(length 2.54)
-					(name "CWD"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin open_collector line
-					(at 15.24 5.08 180)
-					(length 2.54)
-					(name "~{WDO}"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "7"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin open_collector line
-					(at 15.24 2.54 180)
-					(length 2.54)
-					(name "ENOUT"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "8"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin power_in line
-					(at 15.24 -2.54 180)
-					(length 2.54)
-					(name "GND"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "4"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin passive line
-					(at 15.24 -5.08 180)
-					(length 2.54)
-					(name "PAD"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "9"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
 		(symbol "mvdeck:TPS3700"
 			(pin_names
 				(offset 1.016)
@@ -1617,6 +1388,235 @@
 						)
 					)
 					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+		(symbol "mvdeck:TPS3851"
+			(pin_names
+				(offset 1.016)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(property "Reference" "U"
+				(at 0 10.82 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "TPS3851"
+				(at 0 8.82 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" "Package_DFN_QFN:Texas_DRB0008A"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Datasheet" "https://www.ti.com/lit/ds/symlink/tps3851.pdf"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(property "Description" "Supply supervisor and watchdog, time set by a capacitor"
+				(at 0 0 0)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+					(hide yes)
+				)
+			)
+			(symbol "TPS3851_0_1"
+				(rectangle
+					(start -12.7 7.62)
+					(end 12.7 -7.62)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+			)
+			(symbol "TPS3851_1_1"
+				(pin power_in line
+					(at -15.24 5.08 0)
+					(length 2.54)
+					(name "VDD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 2.54 0)
+					(length 2.54)
+					(name "~{MR}"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 0 0)
+					(length 2.54)
+					(name "SET1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -15.24 -2.54 0)
+					(length 2.54)
+					(name "WDI"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -15.24 -5.08 0)
+					(length 2.54)
+					(name "CWD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin open_collector line
+					(at 15.24 5.08 180)
+					(length 2.54)
+					(name "~{WDO}"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "7"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin open_collector line
+					(at 15.24 2.54 180)
+					(length 2.54)
+					(name "~{RESET}"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "8"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 15.24 -2.54 180)
+					(length 2.54)
+					(name "GND"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 15.24 -5.08 180)
+					(length 2.54)
+					(name "PAD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "9"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1992,7 +1992,7 @@
 		)
 		(uuid "6ac233db-d9e9-5698-b421-47c991b16205")
 	)
-	(text "5.6 nF: 488 ms nominal, about 420 to 561 ms. A falling edge on WDI every 100 ms keeps the output allowed"
+	(text "5.6 nF: 488 ms nominal, 422 to 559 ms. A falling edge on WDI every 100 ms keeps the output allowed"
 		(exclude_from_sim no)
 		(at 17 21.5 0)
 		(effects
@@ -2069,9 +2069,16 @@
 		)
 		(uuid "e9eea06e-9969-5163-b059-e7f887bf6fb7")
 	)
-	(no_connect
-		(at 105.41 57.15)
-		(uuid "3b03678d-7245-52b9-8aff-505cc61c9f4f")
+	(wire
+		(pts
+			(xy 105.41 57.15)
+			(xy 107.95 57.15)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a919e696-e256-5b7e-888d-4456f8bed108")
 	)
 	(wire
 		(pts
@@ -2082,7 +2089,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a919e696-e256-5b7e-888d-4456f8bed108")
+		(uuid "2af0353d-db29-5b50-a219-9e7e9fb440d8")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2160,7 +2167,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2af0353d-db29-5b50-a219-9e7e9fb440d8")
+		(uuid "321867b7-2bb3-557c-8266-e8890be590d3")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2230,7 +2237,7 @@
 		)
 	)
 	(symbol
-		(lib_id "mvdeck:TPS3431")
+		(lib_id "mvdeck:TPS3851")
 		(at 90.17 59.69 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2247,7 +2254,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "TPS3431SDRBR"
+		(property "Value" "TPS3851H33EDRBR"
 			(at 75.93 50.21 0)
 			(effects
 				(font
@@ -2265,7 +2272,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/tps3431.pdf"
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/tps3851.pdf"
 			(at 90.17 59.69 0)
 			(effects
 				(font
@@ -2274,7 +2281,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Watchdog timer, window set by a capacitor"
+		(property "Description" "Supply supervisor and watchdog, time set by a capacitor"
 			(at 90.17 59.69 0)
 			(effects
 				(font
@@ -2283,7 +2290,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "TPS3431SDRBR"
+		(property "MPN" "TPS3851H33EDRBR"
 			(at 90.17 59.69 0)
 			(effects
 				(font
@@ -2301,7 +2308,7 @@
 				(hide yes)
 			)
 		)
-		(property "Note" "WDO stays low for 200 ms after power-up, which starts the latch in the tripped state"
+		(property "Note" "RESET is low from 0.8 V until 200 ms after 3.3 V is good, and below 3.07 V. This starts the latch tripped"
 			(at 90.17 59.69 0)
 			(effects
 				(font
@@ -2355,7 +2362,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "321867b7-2bb3-557c-8266-e8890be590d3")
+		(uuid "014c37be-5119-59f9-86b6-3560b08fb036")
 	)
 	(wire
 		(pts
@@ -2366,7 +2373,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "014c37be-5119-59f9-86b6-3560b08fb036")
+		(uuid "a32cb9cc-f02f-5dd7-a453-886d540e42f0")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2530,7 +2537,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a32cb9cc-f02f-5dd7-a453-886d540e42f0")
+		(uuid "397fea5e-c453-57b8-a358-012ae3e0cb82")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -2606,7 +2613,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "397fea5e-c453-57b8-a358-012ae3e0cb82")
+		(uuid "1ee9daff-1a9b-59c7-90c6-b810bf1304a9")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -2770,7 +2777,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1ee9daff-1a9b-59c7-90c6-b810bf1304a9")
+		(uuid "539d7828-95ed-58f4-b6cc-6cda798674b4")
 	)
 	(wire
 		(pts
@@ -2781,7 +2788,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "539d7828-95ed-58f4-b6cc-6cda798674b4")
+		(uuid "137f1f84-24d5-5fed-9b65-f60626a0779a")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -2877,7 +2884,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "137f1f84-24d5-5fed-9b65-f60626a0779a")
+		(uuid "9d9199f6-5fcc-5526-9023-9356ce5d5d72")
 	)
 	(wire
 		(pts
@@ -2888,7 +2895,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9d9199f6-5fcc-5526-9023-9356ce5d5d72")
+		(uuid "1fd4ed00-711c-5df2-afe9-c9ddbe6b9133")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3066,7 +3073,7 @@
 		)
 		(uuid "5d396e37-6217-540f-9bef-25b765d6d4b9")
 	)
-	(text "Trips at 0.4 V x (1 + 301k / 10k) = 12.44 V, 12.29 to 12.59 V with the tolerances. Measures before the disconnect"
+	(text "Trips at 0.4 V x (1 + 309k / 10k) = 12.76 V, 12.61 to 12.91 V with the tolerances. Measures before the disconnect"
 		(exclude_from_sim no)
 		(at 17 114.5 0)
 		(effects
@@ -3086,7 +3093,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1fd4ed00-711c-5df2-afe9-c9ddbe6b9133")
+		(uuid "858f3c87-6c3f-5e69-aa85-a0bbc000dc0b")
 	)
 	(wire
 		(pts
@@ -3097,7 +3104,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "858f3c87-6c3f-5e69-aa85-a0bbc000dc0b")
+		(uuid "b1c2aa8e-8300-5cf9-88e6-217dc20bb1b8")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3175,11 +3182,11 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b1c2aa8e-8300-5cf9-88e6-217dc20bb1b8")
+		(uuid "ecd6a06f-b3cf-59e1-b78e-6bdfaea03c26")
 	)
 	(no_connect
 		(at 104.14 147.32)
-		(uuid "a812adc9-b2fc-5aa0-b457-e37f458afe3b")
+		(uuid "3b03678d-7245-52b9-8aff-505cc61c9f4f")
 	)
 	(wire
 		(pts
@@ -3190,7 +3197,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ecd6a06f-b3cf-59e1-b78e-6bdfaea03c26")
+		(uuid "f8d03684-9a69-5088-b212-1f2fd9ee5637")
 	)
 	(wire
 		(pts
@@ -3201,7 +3208,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f8d03684-9a69-5088-b212-1f2fd9ee5637")
+		(uuid "f0f663fe-cee2-5a90-8508-3e788ecac30c")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3378,7 +3385,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f0f663fe-cee2-5a90-8508-3e788ecac30c")
+		(uuid "3bb9fb92-7cc1-5841-8657-f7d4f4ef3e76")
 	)
 	(wire
 		(pts
@@ -3389,7 +3396,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3bb9fb92-7cc1-5841-8657-f7d4f4ef3e76")
+		(uuid "7cd5e09d-4806-5bfd-aadb-5223f6932fa7")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -3408,7 +3415,7 @@
 				)
 			)
 		)
-		(property "Value" "301k 0.1%"
+		(property "Value" "309k 0.1%"
 			(at 180.34 136.3 90)
 			(effects
 				(font
@@ -3443,7 +3450,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "RT0603BRD07301KL"
+		(property "MPN" "RT0603BRD07309KL"
 			(at 180.34 139.7 90)
 			(effects
 				(font
@@ -3485,7 +3492,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7cd5e09d-4806-5bfd-aadb-5223f6932fa7")
+		(uuid "ac065ea9-449c-5ea1-be43-9ebf22501689")
 	)
 	(wire
 		(pts
@@ -3496,7 +3503,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ac065ea9-449c-5ea1-be43-9ebf22501689")
+		(uuid "ed7b7ffd-9b53-5a21-8adf-ed7d6d0a44e6")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3659,7 +3666,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ed7b7ffd-9b53-5a21-8adf-ed7d6d0a44e6")
+		(uuid "99d8adce-b23a-51a0-a4a4-bbf68fc97dde")
 	)
 	(wire
 		(pts
@@ -3670,7 +3677,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "99d8adce-b23a-51a0-a4a4-bbf68fc97dde")
+		(uuid "bcc541b2-db08-5683-add7-bbdd685dec11")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3843,7 +3850,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "bcc541b2-db08-5683-add7-bbdd685dec11")
+		(uuid "72fb8bac-9943-5f09-9d3e-cf542894658a")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -3919,7 +3926,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "72fb8bac-9943-5f09-9d3e-cf542894658a")
+		(uuid "63d31218-6c59-503f-ae57-c9b1c87b3a99")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -4118,7 +4125,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "63d31218-6c59-503f-ae57-c9b1c87b3a99")
+		(uuid "b4abba24-01ef-5fe2-a71c-2d3261805210")
 	)
 	(wire
 		(pts
@@ -4129,7 +4136,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b4abba24-01ef-5fe2-a71c-2d3261805210")
+		(uuid "331b74ad-7470-50b9-aaa5-d009186bf6e6")
 	)
 	(wire
 		(pts
@@ -4140,7 +4147,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "331b74ad-7470-50b9-aaa5-d009186bf6e6")
+		(uuid "030c54cc-3bc4-5ddc-9353-806ad2690ea7")
 	)
 	(wire
 		(pts
@@ -4151,7 +4158,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "030c54cc-3bc4-5ddc-9353-806ad2690ea7")
+		(uuid "0efc386b-7741-5039-b48e-3440bf33b7e2")
 	)
 	(wire
 		(pts
@@ -4162,7 +4169,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0efc386b-7741-5039-b48e-3440bf33b7e2")
+		(uuid "9588f7e9-fa7f-55ae-a69b-3d8e3c56e467")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -4238,7 +4245,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9588f7e9-fa7f-55ae-a69b-3d8e3c56e467")
+		(uuid "69e25f3a-9998-5e33-a08d-79764e00b16e")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -4315,7 +4322,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "69e25f3a-9998-5e33-a08d-79764e00b16e")
+		(uuid "7827bb43-273d-54d6-946b-700271570acb")
 	)
 	(wire
 		(pts
@@ -4326,7 +4333,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7827bb43-273d-54d6-946b-700271570acb")
+		(uuid "33fb178a-f28b-53f0-b77b-52f666492352")
 	)
 	(symbol
 		(lib_id "74xGxx:74LVC2G74")
@@ -4442,7 +4449,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "33fb178a-f28b-53f0-b77b-52f666492352")
+		(uuid "8e2afb73-7d5e-58ec-8d6b-86ad0449085c")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -4518,7 +4525,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8e2afb73-7d5e-58ec-8d6b-86ad0449085c")
+		(uuid "f86d8540-137b-5d08-9a17-94df6f7ca293")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -4682,7 +4689,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f86d8540-137b-5d08-9a17-94df6f7ca293")
+		(uuid "65ec494a-7b24-549a-8e3d-9b60364b43ac")
 	)
 	(wire
 		(pts
@@ -4693,7 +4700,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "65ec494a-7b24-549a-8e3d-9b60364b43ac")
+		(uuid "2ed4a8dd-3f4e-56b9-936a-006b66c8eb33")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -4856,7 +4863,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2ed4a8dd-3f4e-56b9-936a-006b66c8eb33")
+		(uuid "7a43a818-a527-591f-a5e2-89f1667382ae")
 	)
 	(wire
 		(pts
@@ -4867,7 +4874,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7a43a818-a527-591f-a5e2-89f1667382ae")
+		(uuid "cb0061cd-17db-59ec-9939-1afe069176ed")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5030,7 +5037,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cb0061cd-17db-59ec-9939-1afe069176ed")
+		(uuid "658fc75a-b66f-58a5-b59c-a86b022a5f6b")
 	)
 	(wire
 		(pts
@@ -5041,7 +5048,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "658fc75a-b66f-58a5-b59c-a86b022a5f6b")
+		(uuid "16e331a0-3cb3-5dcf-926f-892535861d8b")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -5137,7 +5144,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "16e331a0-3cb3-5dcf-926f-892535861d8b")
+		(uuid "be69dc46-580b-5923-922f-91325649c039")
 	)
 	(wire
 		(pts
@@ -5148,7 +5155,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "be69dc46-580b-5923-922f-91325649c039")
+		(uuid "bb04e9a9-96ab-5ffe-bf71-f5ee784e2f6f")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -5224,7 +5231,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "bb04e9a9-96ab-5ffe-bf71-f5ee784e2f6f")
+		(uuid "21f51609-c4f6-5c64-acee-6609edc09c8f")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5294,7 +5301,7 @@
 	)
 	(no_connect
 		(at 187.96 232.41)
-		(uuid "2b786ae9-21e0-51d6-9caa-810f9db3176e")
+		(uuid "a812adc9-b2fc-5aa0-b457-e37f458afe3b")
 	)
 	(wire
 		(pts
@@ -5305,7 +5312,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "21f51609-c4f6-5c64-acee-6609edc09c8f")
+		(uuid "2dec5fb1-de1e-5528-a854-3721473d7abe")
 	)
 	(symbol
 		(lib_id "74xGxx:74LVC1G04")
@@ -5412,7 +5419,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2dec5fb1-de1e-5528-a854-3721473d7abe")
+		(uuid "017c96d2-2ac0-518d-8905-1a5bd2578781")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -5488,7 +5495,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "017c96d2-2ac0-518d-8905-1a5bd2578781")
+		(uuid "3098ee7e-1793-5f15-934b-39ef138c82af")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5652,7 +5659,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3098ee7e-1793-5f15-934b-39ef138c82af")
+		(uuid "8e50966c-e9b8-5288-be8f-84af2a9ee8aa")
 	)
 	(wire
 		(pts
@@ -5663,7 +5670,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8e50966c-e9b8-5288-be8f-84af2a9ee8aa")
+		(uuid "84b06f4f-a0df-55ff-8bda-8473473d2e24")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -5794,7 +5801,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "84b06f4f-a0df-55ff-8bda-8473473d2e24")
+		(uuid "aa7ae2fd-b954-525e-b6b4-f392c4a331ee")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5872,7 +5879,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "aa7ae2fd-b954-525e-b6b4-f392c4a331ee")
+		(uuid "14958341-a1f9-5163-aaa3-babc14914ca7")
 	)
 	(wire
 		(pts
@@ -5883,7 +5890,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "14958341-a1f9-5163-aaa3-babc14914ca7")
+		(uuid "f76ffb4d-4727-5c94-922e-684fb5215484")
 	)
 	(wire
 		(pts
@@ -5894,7 +5901,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f76ffb4d-4727-5c94-922e-684fb5215484")
+		(uuid "489d6ce4-da9f-54ad-97b1-4dda741a4681")
 	)
 	(wire
 		(pts
@@ -5905,7 +5912,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "489d6ce4-da9f-54ad-97b1-4dda741a4681")
+		(uuid "12e4a549-68c7-55ed-8fcc-a3022bbc61db")
 	)
 	(wire
 		(pts
@@ -5916,7 +5923,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "12e4a549-68c7-55ed-8fcc-a3022bbc61db")
+		(uuid "171f6092-097e-5e07-a842-9c9d16463488")
 	)
 	(wire
 		(pts
@@ -5927,7 +5934,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "171f6092-097e-5e07-a842-9c9d16463488")
+		(uuid "6819b41c-e633-5cf0-b9c6-0dc54954980f")
 	)
 	(wire
 		(pts
@@ -5938,7 +5945,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6819b41c-e633-5cf0-b9c6-0dc54954980f")
+		(uuid "c5814534-ece2-56f6-b26a-2fd9dc4c6c2e")
 	)
 	(wire
 		(pts
@@ -5949,7 +5956,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c5814534-ece2-56f6-b26a-2fd9dc4c6c2e")
+		(uuid "90868891-6984-57d5-9d02-54c8bd37a658")
 	)
 	(wire
 		(pts
@@ -5960,7 +5967,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "90868891-6984-57d5-9d02-54c8bd37a658")
+		(uuid "dd8c7aaf-d38b-5be8-aad0-fecb61072ded")
 	)
 	(wire
 		(pts
@@ -5971,7 +5978,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "dd8c7aaf-d38b-5be8-aad0-fecb61072ded")
+		(uuid "3649f806-c858-5e47-8ff9-d6f1ef4f5a83")
 	)
 	(wire
 		(pts
@@ -5982,7 +5989,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3649f806-c858-5e47-8ff9-d6f1ef4f5a83")
+		(uuid "0d93e846-b099-5ba0-ad85-847bd9a11384")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6243,7 +6250,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0d93e846-b099-5ba0-ad85-847bd9a11384")
+		(uuid "c95b9f81-54a5-55fa-bd3e-45547d600e7a")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -6319,7 +6326,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c95b9f81-54a5-55fa-bd3e-45547d600e7a")
+		(uuid "401a136b-d037-567a-956c-fef62658be49")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6462,7 +6469,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "401a136b-d037-567a-956c-fef62658be49")
+		(uuid "c5e7e576-8f80-549e-9b04-3165577317bb")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6605,7 +6612,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c5e7e576-8f80-549e-9b04-3165577317bb")
+		(uuid "997fa63e-6713-5304-8589-4c0319aeded1")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6748,7 +6755,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "997fa63e-6713-5304-8589-4c0319aeded1")
+		(uuid "06d0351f-000f-5f5e-a3b7-77511084518d")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6954,6 +6961,18 @@
 		)
 		(uuid "737e3421-d4e7-5e4e-affd-6629b534a904")
 	)
+	(global_label "TRIP_N"
+		(shape bidirectional)
+		(at 107.95 57.15 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "7c503094-49ed-52e5-83c6-d41ad554aba3")
+	)
 	(global_label "CWD"
 		(shape bidirectional)
 		(at 175.26 53.34 90)
@@ -6964,7 +6983,7 @@
 			)
 			(justify left)
 		)
-		(uuid "7c503094-49ed-52e5-83c6-d41ad554aba3")
+		(uuid "e404f77b-1b19-5e9c-922b-de0fa451726c")
 	)
 	(global_label "+3V3"
 		(shape bidirectional)
@@ -6976,7 +6995,7 @@
 			)
 			(justify right)
 		)
-		(uuid "e404f77b-1b19-5e9c-922b-de0fa451726c")
+		(uuid "25dc8c6a-1478-547a-9099-c19506f0cacc")
 	)
 	(global_label "TRIP_N"
 		(shape bidirectional)
@@ -6988,7 +7007,7 @@
 			)
 			(justify left)
 		)
-		(uuid "25dc8c6a-1478-547a-9099-c19506f0cacc")
+		(uuid "bf3fe953-ce82-5084-a344-ba5524a3c79e")
 	)
 	(global_label "WDI"
 		(shape bidirectional)
@@ -7000,7 +7019,7 @@
 			)
 			(justify right)
 		)
-		(uuid "bf3fe953-ce82-5084-a344-ba5524a3c79e")
+		(uuid "80258eda-0ce5-50e3-bb01-ca94a8fd038b")
 	)
 	(global_label "+3V3"
 		(shape bidirectional)
@@ -7012,7 +7031,7 @@
 			)
 			(justify right)
 		)
-		(uuid "80258eda-0ce5-50e3-bb01-ca94a8fd038b")
+		(uuid "b9d5aa19-76f3-5875-a613-8d023be223a9")
 	)
 	(global_label "OV_S"
 		(shape bidirectional)
@@ -7024,7 +7043,7 @@
 			)
 			(justify right)
 		)
-		(uuid "b9d5aa19-76f3-5875-a613-8d023be223a9")
+		(uuid "f56b1c4e-7fa3-5b40-ab76-38c5c4ca0cf0")
 	)
 	(global_label "TRIP_N"
 		(shape bidirectional)
@@ -7036,7 +7055,7 @@
 			)
 			(justify left)
 		)
-		(uuid "f56b1c4e-7fa3-5b40-ab76-38c5c4ca0cf0")
+		(uuid "41d14dc5-595f-57b3-9c51-661efe1044af")
 	)
 	(global_label "VCONV"
 		(shape bidirectional)
@@ -7048,7 +7067,7 @@
 			)
 			(justify right)
 		)
-		(uuid "41d14dc5-595f-57b3-9c51-661efe1044af")
+		(uuid "239ef279-e0bf-51e3-8bc4-d4ede43feb11")
 	)
 	(global_label "OV_S"
 		(shape bidirectional)
@@ -7060,7 +7079,7 @@
 			)
 			(justify left)
 		)
-		(uuid "239ef279-e0bf-51e3-8bc4-d4ede43feb11")
+		(uuid "e6f303aa-910c-5b75-a402-192813aef3ff")
 	)
 	(global_label "OV_S"
 		(shape bidirectional)
@@ -7072,7 +7091,7 @@
 			)
 			(justify right)
 		)
-		(uuid "e6f303aa-910c-5b75-a402-192813aef3ff")
+		(uuid "dbf28f71-8e83-544f-8593-669204da6fc3")
 	)
 	(global_label "OV_S"
 		(shape bidirectional)
@@ -7084,7 +7103,7 @@
 			)
 			(justify left)
 		)
-		(uuid "dbf28f71-8e83-544f-8593-669204da6fc3")
+		(uuid "6c5788c9-ad13-5c54-bb6f-3d7b97810252")
 	)
 	(global_label "+3V3"
 		(shape bidirectional)
@@ -7096,7 +7115,7 @@
 			)
 			(justify right)
 		)
-		(uuid "6c5788c9-ad13-5c54-bb6f-3d7b97810252")
+		(uuid "784da0c1-1782-5459-be4f-365a416a26df")
 	)
 	(global_label "+3V3"
 		(shape bidirectional)
@@ -7108,7 +7127,7 @@
 			)
 			(justify right)
 		)
-		(uuid "784da0c1-1782-5459-be4f-365a416a26df")
+		(uuid "72929101-b95c-52ca-b30c-ccae540c9dd7")
 	)
 	(global_label "LATCH_RST"
 		(shape bidirectional)
@@ -7120,7 +7139,7 @@
 			)
 			(justify right)
 		)
-		(uuid "72929101-b95c-52ca-b30c-ccae540c9dd7")
+		(uuid "41ae6282-f14c-539b-8070-9dfa642f06ef")
 	)
 	(global_label "TRIP_N"
 		(shape bidirectional)
@@ -7132,7 +7151,7 @@
 			)
 			(justify right)
 		)
-		(uuid "41ae6282-f14c-539b-8070-9dfa642f06ef")
+		(uuid "7c1fb153-8365-5577-9259-75918ed74d1a")
 	)
 	(global_label "ARMED"
 		(shape bidirectional)
@@ -7144,7 +7163,7 @@
 			)
 			(justify left)
 		)
-		(uuid "7c1fb153-8365-5577-9259-75918ed74d1a")
+		(uuid "4ab8c13e-8a18-57d5-aff1-ed436b620df3")
 	)
 	(global_label "TRIPPED"
 		(shape bidirectional)
@@ -7156,7 +7175,7 @@
 			)
 			(justify left)
 		)
-		(uuid "4ab8c13e-8a18-57d5-aff1-ed436b620df3")
+		(uuid "a74eea37-a450-516c-9455-56fdbbdacee3")
 	)
 	(global_label "LATCH_RST"
 		(shape bidirectional)
@@ -7168,7 +7187,7 @@
 			)
 			(justify right)
 		)
-		(uuid "a74eea37-a450-516c-9455-56fdbbdacee3")
+		(uuid "ee7e243a-3df9-5ebf-8a91-f42d4fd9a86e")
 	)
 	(global_label "ARMED"
 		(shape bidirectional)
@@ -7180,7 +7199,7 @@
 			)
 			(justify right)
 		)
-		(uuid "ee7e243a-3df9-5ebf-8a91-f42d4fd9a86e")
+		(uuid "2fa52e6b-cffb-5688-a7a8-5ad6b0563dad")
 	)
 	(global_label "TRIPPED"
 		(shape bidirectional)
@@ -7192,7 +7211,7 @@
 			)
 			(justify right)
 		)
-		(uuid "2fa52e6b-cffb-5688-a7a8-5ad6b0563dad")
+		(uuid "eb843a34-1c13-55d4-af3a-a0787062ede1")
 	)
 	(global_label "LATCH_STAT"
 		(shape bidirectional)
@@ -7204,7 +7223,7 @@
 			)
 			(justify left)
 		)
-		(uuid "eb843a34-1c13-55d4-af3a-a0787062ede1")
+		(uuid "542880fc-d587-5007-90c7-6f666ce9155b")
 	)
 	(global_label "TRIP_N"
 		(shape bidirectional)
@@ -7216,7 +7235,7 @@
 			)
 			(justify right)
 		)
-		(uuid "542880fc-d587-5007-90c7-6f666ce9155b")
+		(uuid "31e54744-3586-5f85-a664-2896874cb20e")
 	)
 	(global_label "CAUSE"
 		(shape bidirectional)
@@ -7228,7 +7247,7 @@
 			)
 			(justify left)
 		)
-		(uuid "31e54744-3586-5f85-a664-2896874cb20e")
+		(uuid "47a4b0d5-a0f2-56ae-8bc2-ff142c7c7c1a")
 	)
 	(global_label "CAUSE"
 		(shape bidirectional)
@@ -7240,7 +7259,7 @@
 			)
 			(justify right)
 		)
-		(uuid "47a4b0d5-a0f2-56ae-8bc2-ff142c7c7c1a")
+		(uuid "67502f44-66de-5f6d-88a7-9f169a65148a")
 	)
 	(global_label "LATCH_CAUSE"
 		(shape bidirectional)
@@ -7252,7 +7271,7 @@
 			)
 			(justify left)
 		)
-		(uuid "67502f44-66de-5f6d-88a7-9f169a65148a")
+		(uuid "1225e085-9762-5584-888d-c16f9f691101")
 	)
 	(global_label "+3V3"
 		(shape bidirectional)
@@ -7264,7 +7283,7 @@
 			)
 			(justify right)
 		)
-		(uuid "1225e085-9762-5584-888d-c16f9f691101")
+		(uuid "a89bba80-8401-53d3-8f76-650e0ce56c60")
 	)
 	(global_label "SDA"
 		(shape bidirectional)
@@ -7276,7 +7295,7 @@
 			)
 			(justify right)
 		)
-		(uuid "a89bba80-8401-53d3-8f76-650e0ce56c60")
+		(uuid "f0536add-11ed-5c07-b56b-24a4729142ee")
 	)
 	(global_label "SCL"
 		(shape bidirectional)
@@ -7288,7 +7307,7 @@
 			)
 			(justify right)
 		)
-		(uuid "f0536add-11ed-5c07-b56b-24a4729142ee")
+		(uuid "4cac855a-6c76-56b8-a842-7f1bf505ae05")
 	)
 	(global_label "SD1"
 		(shape bidirectional)
@@ -7300,7 +7319,7 @@
 			)
 			(justify right)
 		)
-		(uuid "4cac855a-6c76-56b8-a842-7f1bf505ae05")
+		(uuid "400a4e47-983b-54cf-8c43-9af929cb76e2")
 	)
 	(global_label "SC1"
 		(shape bidirectional)
@@ -7312,7 +7331,7 @@
 			)
 			(justify right)
 		)
-		(uuid "400a4e47-983b-54cf-8c43-9af929cb76e2")
+		(uuid "e6452a58-f050-5b6d-a545-c648e61f72b8")
 	)
 	(global_label "WDI"
 		(shape bidirectional)
@@ -7324,7 +7343,7 @@
 			)
 			(justify right)
 		)
-		(uuid "e6452a58-f050-5b6d-a545-c648e61f72b8")
+		(uuid "7a8b854c-deca-5554-88fa-46f0ad65da98")
 	)
 	(global_label "LATCH_RST"
 		(shape bidirectional)
@@ -7336,7 +7355,7 @@
 			)
 			(justify right)
 		)
-		(uuid "7a8b854c-deca-5554-88fa-46f0ad65da98")
+		(uuid "71a72d12-5dbe-52d3-a8c5-be243aa81c25")
 	)
 	(global_label "LATCH_STAT"
 		(shape bidirectional)
@@ -7348,7 +7367,7 @@
 			)
 			(justify right)
 		)
-		(uuid "71a72d12-5dbe-52d3-a8c5-be243aa81c25")
+		(uuid "d2597683-e334-5e7e-a206-764f724a9c75")
 	)
 	(global_label "LATCH_CAUSE"
 		(shape bidirectional)
@@ -7360,7 +7379,7 @@
 			)
 			(justify right)
 		)
-		(uuid "d2597683-e334-5e7e-a206-764f724a9c75")
+		(uuid "882dfe4f-aa12-5884-8f81-4b4a6d8b6d92")
 	)
 	(global_label "BOARD_INT_N"
 		(shape bidirectional)
@@ -7372,7 +7391,7 @@
 			)
 			(justify right)
 		)
-		(uuid "882dfe4f-aa12-5884-8f81-4b4a6d8b6d92")
+		(uuid "9ac21fb9-f225-51a0-94ac-d5a03b2338d6")
 	)
 	(embedded_fonts no)
 )

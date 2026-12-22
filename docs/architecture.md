@@ -36,7 +36,7 @@ Taken on 22 December 2026, in two rounds. They settle the direction. **Nothing b
 | --- | --- | --- |
 | HW-06 | U32 measures the deck's own supply: INA226 with **R010**, 0x40, channel 1 | |
 | HW-11 | DC supply output: INA226 R010, 0x41, **after the physical disconnect**, on channel 1 beside U32 | |
-| HW-12 | Watchdog **TPS3431**, pulse every 100 ms, nominal timeout 500 ms. Its WDO output, active low, sets a hardware latch that drives the disconnect: back-to-back MOSFETs. Over-voltage trips at 12.5 V. The latch holds until an explicit reset with every safety condition met | Power parts, the latch, its reset and status lines: schematic P04. See the timing below |
+| HW-12 | Watchdog **TPS3851H33**, which replaced the TPS3431 in the review and also supervises 3.3 V. Pulse every 100 ms, nominal timeout 500 ms. Its two outputs, active low, set a hardware latch that drives the disconnect: back-to-back MOSFETs. Over-voltage trips at 12.76 V. The latch holds until an explicit reset with every safety condition met | Power parts, the latch, its reset and status lines: schematic P04. See the timing below |
 | HW-13 | MCP23017 at 0x21 for slow control lines; a **TCA9535** at 0x22 behind the isolator | Contacts: proposed below |
 | HW-14 | Multimeter ranges: ±12 V DC; 6 V RMS AC, sine, 50/60 Hz; 500 mA DC; up to 1 MΩ; 100 nF to 1000 µF; diode test at 1 mA; continuity below 30 Ω. AC through the ADS1115 with RMS in software. Never 230 V | The analogue circuits |
 | HW-15 | Isolated multimeter: ISO1640 and an isolated DC/DC supply. Side 1 on the multimeter, side 2 towards the TCA9548A, both at 3.3 V, 100 kHz at first | Pull-ups, creepage and an insulation test |
@@ -54,7 +54,7 @@ The software side settled these from data sheets and published working examples.
 
 1. **An MCP23017 does not fit on side 1 of the ISO1640.** At 3.3 V it needs a low level below 0.2 × VDD = **0.66 V**, and side 1 gives up to **0.71 V**. It may work on the bench and fail with temperature. *Settled:* a TCA9535 there, which accepts 0.3 × VCC = 0.99 V, as the ADS1115 and INA226 do. It sits at the same address, and the driver supports both parts.
 2. **All eight TCA9548A channels are taken.** *Settled:* side 2 of the isolator joins the main bus, before the multiplexer. The addresses pass the check.
-3. **12.5 V over-voltage protects a 12 V load only.** At a setting of 3.3 V, a fault can still put 12.5 V on the load. *Settled:* 12.5 V stays as the last, independent limit. The firmware also compares the output's own meter with the setting: two readings in a row above it by 5 % or 0.3 V, whichever is more, switch the output off. It allows 2 s to settle after a change. The margin is provisional until the converter is measured.
+3. **12.5 V over-voltage protects a 12 V load only.** At a setting of 3.3 V, a fault can still put 12.5 V on the load. *Settled:* a fixed limit stays as the last, independent one, now 12.76 V. From PSU revision A3 on, the output meter's alert also trips the latch at a limit that follows the setting. The firmware also compares the output's own meter with the setting: two readings in a row above it by 5 % or 0.3 V, whichever is more, switch the output off. It allows 2 s to settle after a change. The margin is provisional until the converter is measured.
 4. **"The existing buzzer" is not in revision P03.** *Settled:* no buzzer is needed. The panel's MAX98357A amplifier is drawn, and the continuity tone will use it (M19).
 5. **1000 µF and 1 MΩ need very different test currents.** The front end needs switched ranges, with control lines from the isolated expander. This one is for the circuit.
 6. **No published input limit for the RTL-SDR V4.** Third parties give +10 dBm as the level that damages this family. The application's limit of −20 dBm leaves 30 dB below that.
@@ -65,7 +65,7 @@ Drawn in [revision P04](hardware/p04.md), which adds the remaining contacts. The
 
 | Contact | Direction | Line | At rest |
 | --- | --- | --- | --- |
-| GPA0 | output | Watchdog pulse, to WDI of the TPS3431 | pull-down |
+| GPA0 | output | Watchdog pulse, to WDI of the TPS3851 | pull-down |
 | GPA1 | output | Latch reset | pull-down |
 | GPA2 | input | Latch status, high when tripped | |
 | GPA3 | input | Cause still present | |
@@ -76,12 +76,12 @@ Drawn in [revision P04](hardware/p04.md), which adds the remaining contacts. The
 
 ### Watchdog timing
 
-From the TPS3431 data sheet, calculated and not measured. With a capacitor on CWD the timeout is 77.4 ms per nF plus 55 ms.
+From the TPS3851 data sheet, calculated and not measured. With a capacitor on CWD the timeout is 77.4 ms per nF plus 55 ms.
 
 | Item | Value |
 | --- | --- |
 | Capacitor for 500 ms | 5.75 nF; the standard 5.6 nF gives 488 ms |
-| Spread of the part, then with a 5 % capacitor | 442 to 535 ms, then about 420 to 561 ms |
+| Spread of the part, then with a 5 % capacitor | 442 to 535 ms, then about 422 to 559 ms |
 | Missed pulses before a trip, at 100 ms | at least 4 |
 | WDO stays low | 170 to 230 ms only, so the latch is required |
 
@@ -113,7 +113,7 @@ The INA226 reads its bus voltage in 1.25 mV steps and only above ground. Negativ
 
 ### Remaining differences from the drawings
 
-Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main board with them, [MVZ-PSU A2](hardware/psu.md) the supply and [MVZ-DMM A1](hardware/dmm.md) the multimeter. [MVZ-PWR A1](hardware/pwr.md) draws the battery, the charger and the 5 V rails. All of them wait for review, and their functions stay in the simulator.
+Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main board with them, [MVZ-PSU A3](hardware/psu.md) the supply and [MVZ-DMM A2](hardware/dmm.md) the multimeter. [MVZ-PWR A2](hardware/pwr.md) draws the battery, the charger and the 5 V rails. All of them wait for review, and their functions stay in the simulator.
 
 ## What can be done before the parts arrive
 

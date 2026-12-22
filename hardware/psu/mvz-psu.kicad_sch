@@ -7,13 +7,13 @@
 	(title_block
 		(title "MVZ-PSU · Index")
 		(date "2026-12-22")
-		(rev "A2")
+		(rev "A3")
 		(company "MV-DECK ZERO")
 		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
 		(comment 2 "1-12 V and 1 A are design targets. Not isolated: the output shares the deck's ground")
 	)
 	(lib_symbols)
-	(text "MVZ-PSU\nRevision A2, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\n1-12 V and 1 A are design targets. Not isolated: the output shares the deck's ground"
+	(text "MVZ-PSU\nRevision A3, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\n1-12 V and 1 A are design targets. Not isolated: the output shares the deck's ground"
 		(exclude_from_sim no)
 		(at 20 20 0)
 		(effects

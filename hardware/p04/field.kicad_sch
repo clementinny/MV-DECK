@@ -5409,7 +5409,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "PH1-02-UA"
+		(property "MPN" "PZ254V-11-02P"
 			(at 214.63 170.18 0)
 			(effects
 				(font
@@ -5418,7 +5418,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Adam Tech"
+		(property "Manufacturer" "XFCN"
 			(at 214.63 170.18 0)
 			(effects
 				(font
@@ -6712,7 +6712,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "PH1-02-UA"
+		(property "MPN" "PZ254V-11-02P"
 			(at 214.63 260.35 0)
 			(effects
 				(font
@@ -6721,7 +6721,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Adam Tech"
+		(property "Manufacturer" "XFCN"
 			(at 214.63 260.35 0)
 			(effects
 				(font

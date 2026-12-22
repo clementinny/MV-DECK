@@ -7,7 +7,7 @@
 	(title_block
 		(title "MVZ-PSU · Input and converter")
 		(date "2026-12-22")
-		(rev "A2")
+		(rev "A3")
 		(company "MV-DECK ZERO")
 		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
 		(comment 2 "1-12 V and 1 A are design targets. Not isolated: the output shares the deck's ground")
@@ -5441,7 +5441,7 @@
 				)
 			)
 		)
-		(property "Value" "4.7u 15A"
+		(property "Value" "4.7u 7A"
 			(at 275.59 141.38 90)
 			(effects
 				(font
@@ -5449,7 +5449,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Inductor_SMD:L_Coilcraft_XAL7070-XXX"
+		(property "Footprint" "Inductor_SMD:L_Sunlord_MWSA0604S"
 			(at 275.59 144.78 90)
 			(effects
 				(font
@@ -5476,7 +5476,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "XAL7070-472MEC"
+		(property "MPN" "MWSA0604S-4R7MT"
 			(at 275.59 144.78 90)
 			(effects
 				(font
@@ -5485,7 +5485,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Coilcraft"
+		(property "Manufacturer" "Sunlord"
 			(at 275.59 144.78 90)
 			(effects
 				(font
@@ -5494,7 +5494,7 @@
 				(hide yes)
 			)
 		)
-		(property "Note" "From the table of recommended parts in the TPS55289 data sheet"
+		(property "Note" "30 mOhm. Highest calculated peak 3.1 A"
 			(at 275.59 144.78 90)
 			(effects
 				(font

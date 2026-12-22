@@ -7,7 +7,7 @@
 	(title_block
 		(title "MVZ-PSU · Disconnect, reverse current and measurement")
 		(date "2026-12-22")
-		(rev "A2")
+		(rev "A3")
 		(company "MV-DECK ZERO")
 		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
 		(comment 2 "1-12 V and 1 A are design targets. Not isolated: the output shares the deck's ground")
@@ -4436,7 +4436,7 @@
 				)
 			)
 		)
-		(property "Value" "2A fast"
+		(property "Value" "5A fast"
 			(at 110.49 182.02 90)
 			(effects
 				(font
@@ -4471,7 +4471,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "0451002.MRL"
+		(property "MPN" "0451005.MRL"
 			(at 110.49 185.42 90)
 			(effects
 				(font
@@ -4489,7 +4489,7 @@
 				(hide yes)
 			)
 		)
-		(property "Note" "Opens when an outside source drives D2 or a fault exceeds the converter's limit"
+		(property "Note" "Backup only. The replaceable 1.6 A fuse sits in the output cable, on the back wall"
 			(at 110.49 185.42 90)
 			(effects
 				(font
@@ -5216,7 +5216,7 @@
 				(hide yes)
 			)
 		)
-		(property "Note" "A0 to VS gives 0x41"
+		(property "Note" "A0 to VS gives 0x41. Its alert trips the latch when the output rises above the limit set by firmware"
 			(at 160.02 224.79 0)
 			(effects
 				(font
@@ -5506,6 +5506,122 @@
 	)
 	(wire
 		(pts
+			(xy 205.74 261.62)
+			(xy 203.2 261.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "02c44f8a-6930-5bd6-80fe-db02b2bf24e6")
+	)
+	(wire
+		(pts
+			(xy 213.36 261.62)
+			(xy 215.9 261.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5e4301cc-958c-5996-96fa-62a0740c5793")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 209.55 261.62 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "5dc0b9a6-96eb-5844-ac13-ea3e3834589f")
+		(property "Reference" "R28"
+			(at 209.55 256.22 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "2k2"
+			(at 209.55 258.22 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 209.55 261.62 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 209.55 261.62 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Resistor"
+			(at 209.55 261.62 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" "RC0603FR-072K2L"
+			(at 209.55 261.62 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Manufacturer" "Yageo"
+			(at 209.55 261.62 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Note" "Limits the current into U4 with a reversed source. Reads 0.27 % low"
+			(at 209.55 261.62 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "5d5e9898-fc43-5b79-968c-487d7a7dd95a")
+		)
+		(pin "2"
+			(uuid "574ae9e3-3ddd-5327-b2f7-dc12b4c21186")
+		)
+		(instances
+			(project "mvz-psu"
+				(path "/05e6d8f2-a90e-5d11-b146-590ccfef564d/2e5053d4-ac38-5814-acf0-d54e3ec1ac26"
+					(reference "R28")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
 			(xy 250.19 186.69)
 			(xy 250.19 184.15)
 		)
@@ -5513,7 +5629,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "02c44f8a-6930-5bd6-80fe-db02b2bf24e6")
+		(uuid "7f0bd1ae-8500-5717-a982-be7d2be67ead")
 	)
 	(wire
 		(pts
@@ -5524,7 +5640,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5e4301cc-958c-5996-96fa-62a0740c5793")
+		(uuid "76b36860-93ae-5baf-a95b-e3b40b954643")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5662,6 +5778,15 @@
 				(hide yes)
 			)
 		)
+		(property "Note" "Behind F2, so that a reversed or too high outside source opens the fuse"
+			(at 250.19 190.5 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
 		(pin "1"
 			(uuid "fa520f5b-faf0-5605-883c-5ca65dfd02b2")
 		)
@@ -5686,7 +5811,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7f0bd1ae-8500-5717-a982-be7d2be67ead")
+		(uuid "e2530241-304e-5d71-b32c-cbf5e296ef77")
 	)
 	(wire
 		(pts
@@ -5697,7 +5822,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "76b36860-93ae-5baf-a95b-e3b40b954643")
+		(uuid "5280f0fb-d438-5b65-845e-926e45a42fd1")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5861,7 +5986,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "e2530241-304e-5d71-b32c-cbf5e296ef77")
+		(uuid "8acaa4a8-247f-5ab6-b0ea-2ecbcb004e2a")
 	)
 	(wire
 		(pts
@@ -5872,7 +5997,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5280f0fb-d438-5b65-845e-926e45a42fd1")
+		(uuid "1d5b3211-b4a5-5a5f-af30-754adc4e4c9e")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6044,7 +6169,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8acaa4a8-247f-5ab6-b0ea-2ecbcb004e2a")
+		(uuid "8b7460af-4b88-5f44-8da8-c985bdbf5c27")
 	)
 	(wire
 		(pts
@@ -6055,7 +6180,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1d5b3211-b4a5-5a5f-af30-754adc4e4c9e")
+		(uuid "f3093dba-1149-5306-b84f-3a6d5db90d05")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6229,7 +6354,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8b7460af-4b88-5f44-8da8-c985bdbf5c27")
+		(uuid "562e7128-2340-5ea7-b310-40f18a3b2d7c")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6307,7 +6432,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f3093dba-1149-5306-b84f-3a6d5db90d05")
+		(uuid "431c9a35-f806-5b47-a908-04b8a7aa22c7")
 	)
 	(symbol
 		(lib_id "Device:LED")
@@ -6405,7 +6530,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "562e7128-2340-5ea7-b310-40f18a3b2d7c")
+		(uuid "82db6a97-51b3-5b6f-b8e1-ae097852c8ee")
 	)
 	(wire
 		(pts
@@ -6416,7 +6541,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "431c9a35-f806-5b47-a908-04b8a7aa22c7")
+		(uuid "3d5f1939-f6de-5775-a07f-e350337450a2")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -6959,7 +7084,7 @@
 		)
 		(uuid "07cec17d-c240-53bd-9b45-83ecfc10f6ac")
 	)
-	(global_label "VOUT"
+	(global_label "VSNS"
 		(shape bidirectional)
 		(at 147.32 217.17 180)
 		(fields_autoplaced yes)
@@ -7031,7 +7156,7 @@
 		)
 		(uuid "2348c63b-dd36-5c21-a95d-2d5ee8c72b5c")
 	)
-	(global_label "BOARD_INT_N"
+	(global_label "TRIP_N"
 		(shape bidirectional)
 		(at 172.72 232.41 0)
 		(fields_autoplaced yes)
@@ -7045,6 +7170,30 @@
 	)
 	(global_label "VOUT"
 		(shape bidirectional)
+		(at 203.2 261.62 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "0362955c-9b1b-571e-bba1-a0f4e9b5d688")
+	)
+	(global_label "VSNS"
+		(shape bidirectional)
+		(at 215.9 261.62 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "6b50cb6b-19d4-587f-88dc-12405d00c8c2")
+	)
+	(global_label "VSH"
+		(shape bidirectional)
 		(at 250.19 184.15 90)
 		(fields_autoplaced yes)
 		(effects
@@ -7053,7 +7202,7 @@
 			)
 			(justify left)
 		)
-		(uuid "0362955c-9b1b-571e-bba1-a0f4e9b5d688")
+		(uuid "0816299e-9cfd-573b-9078-58da1a0768fb")
 	)
 	(global_label "VOUT"
 		(shape bidirectional)
@@ -7065,7 +7214,7 @@
 			)
 			(justify left)
 		)
-		(uuid "6b50cb6b-19d4-587f-88dc-12405d00c8c2")
+		(uuid "83027b92-8415-5f84-8857-ffd480935b87")
 	)
 	(global_label "VOUT"
 		(shape bidirectional)
@@ -7077,7 +7226,7 @@
 			)
 			(justify right)
 		)
-		(uuid "0816299e-9cfd-573b-9078-58da1a0768fb")
+		(uuid "617f6ad6-4af2-5fb3-bdd0-b118cdd05a17")
 	)
 	(global_label "VOUT"
 		(shape bidirectional)
@@ -7089,7 +7238,7 @@
 			)
 			(justify right)
 		)
-		(uuid "83027b92-8415-5f84-8857-ffd480935b87")
+		(uuid "2e9a3ef1-66b6-5ea1-a1da-e436011d82a0")
 	)
 	(global_label "LED_A"
 		(shape bidirectional)
@@ -7101,7 +7250,7 @@
 			)
 			(justify right)
 		)
-		(uuid "617f6ad6-4af2-5fb3-bdd0-b118cdd05a17")
+		(uuid "04e592d2-694d-53ba-bdac-68facd49242b")
 	)
 	(global_label "ARMED"
 		(shape bidirectional)
@@ -7113,7 +7262,7 @@
 			)
 			(justify right)
 		)
-		(uuid "2e9a3ef1-66b6-5ea1-a1da-e436011d82a0")
+		(uuid "147c3c54-c204-5185-b376-f4011ddee12d")
 	)
 	(global_label "LED_A"
 		(shape bidirectional)
@@ -7125,7 +7274,7 @@
 			)
 			(justify left)
 		)
-		(uuid "04e592d2-694d-53ba-bdac-68facd49242b")
+		(uuid "099eca5e-7d7a-5971-8084-27dbecc6a447")
 	)
 	(embedded_fonts no)
 )

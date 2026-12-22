@@ -1,4 +1,4 @@
-"""MVZ-PWR, revision A1: battery, USB-C charging and the 5 V rails."""
+"""MVZ-PWR, revision A2: battery, USB-C charging and the 5 V rails."""
 from pathlib import Path
 
 from parts import SAMSUNG, Kit, library, write_library, write_rpa, write_ryq
@@ -15,7 +15,7 @@ VH2 = "Connector_JST:JST_VH_B2P-VH_1x02_P3.96mm_Vertical"
 
 
 def build():
-    p = Project("mvz-pwr", "MVZ-PWR", "A1", "2026-12-22", {"+3V3", "SYS", "VSW", "+5V_NP", "+5V_MAIN", "VAON", "VBAT", "REGN"}, [LIB], NOTES)
+    p = Project("mvz-pwr", "MVZ-PWR", "A2", "2026-12-22", {"+3V3", "SYS", "VSW", "+5V_NP", "+5V_MAIN", "VAON", "VBAT", "REGN"}, [LIB], NOTES)
     charger(p), battery(p), rails(p)
     return p
 
@@ -51,8 +51,8 @@ def charger(p):
         "SCL": "SC1", "SDA": "SD1", "~{INT}": "BOARD_INT_N", "~{CE}": "CHG_OFF", "~{QON}": NC, "ILIM_HIZ": "ILIM", "PROG": "PROG",
         "TS": "TS", "GND": "GND", "PMID": "PMID", "BTST1": "BT1", "SW1": "SW1", "SW2": "SW2", "BTST2": "BT2", "STAT": "STAT",
         "REGN": "REGN", "SYS": "SYS", "BAT": "VBAT", "SDRV": "SDRV", "BATP": "BATP"}, mpn="BQ25798RQMR", maker=TI)
-    s.part("Device:L", "L1", "1.0u", (215, 170), {"1": "SW1", "2": "SW2"}, 90, fp="Inductor_SMD:L_Coilcraft_XAL6030-XXX",
-           mpn="XAL6030-102MEC", maker="Coilcraft", note="For 1.5 MHz, as set by R3")
+    s.part("Device:L", "L1", "1.0u", (215, 170), {"1": "SW1", "2": "SW2"}, 90, fp="Inductor_SMD:L_Sunlord_MWSA0603S",
+           mpn="MWSA0603S-1R0MT", maker="Sunlord", note="For 1.5 MHz, as set by R3")
     cap(s, "C10", "47n 50V X7R", "CL10B473KB8NNNC", 215, 190, "BT1", "SW1", rot=90), cap(s, "C11", "47n 50V X7R", "CL10B473KB8NNNC", 215, 207, "BT2", "SW2", rot=90)
     for i in range(3):
         k.c(f"C{12 + i}", "10u", 260 + i * 18, 170, "PMID")
@@ -108,13 +108,13 @@ def battery(p):
         "Connector_Generic:Conn_01x02", "J4", "MIDDLE TAP", (140, 165), {"1": "TAP", "2": "GND"},
         fp="Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical", mpn="B2B-XH-A(LF)(SN)", maker="JST", dnp=True)
 
-    s.box(173, 123, 227, 152, "MAIN SWITCH", "U5 limits all loads together to 3.5 A, about 1 C, and disconnects below 6.2 V")
-    s.part("mvdeck:TPS16630", "U5", "TPS16630RGER", (235, 175), {
+    s.box(173, 123, 227, 152, "MAIN SWITCH", "U5 limits all loads together to 2.4 A, 0.67 C, and disconnects below 6.2 V. R24 = 5k1 gives 3.5 A, only after the battery has been tested")
+    s.part("mvdeck:TPS16630", "U5", "TPS16630PWPR", (235, 175), {
         "IN": "SYS", "P_IN": "SYS", "UVLO": "UV", "OVP": "OV", "~{SHDN}": "RUN", "MODE": "GND", "dVdT": "DVDT", "GND": "GND", "PAD": "GND",
-        "OUT": "VSW", "~{FLT}": "BOARD_INT_N", "PGOOD": NC, "IMON": NC, "ILIM": "ILIMF", "NC": NC}, mpn="TPS16630RGER", maker=TI,
+        "OUT": "VSW", "~{FLT}": "BOARD_INT_N", "PGOOD": NC, "IMON": NC, "ILIM": "ILIMF", "NC": NC}, mpn="TPS16630PWPR", maker=TI,
         note="MODE to GND: tries again after a fault")
     k.r("R20", "45k3", 200, 225, "SYS", "UV"), k.r("R21", "10k", 200, 240, "UV", "GND")
-    k.r("R22", "73k2", 240, 225, "SYS", "OV"), k.r("R23", "10k", 240, 240, "OV", "GND"), k.r("R24", "5k1", 200, 258, "ILIMF", "GND")
+    k.r("R22", "73k2", 240, 225, "SYS", "OV"), k.r("R23", "10k", 240, 240, "OV", "GND"), k.r("R24", "7k5", 200, 258, "ILIMF", "GND")
     cap(s, "C36", "22n 50V X7R", "CL10B223KB8NNNC", 240, 260, "DVDT"), k.c("C37", "1u", 283, 190, "SYS")
     s.part("74xGxx:74LVC2G74", "U6", "SN74LVC2G74DCUR", (335, 165), {
         "~{PRE}": "ON_N", "D": "GND", "C": "GND", "~{CLR}": "OFF_N", "VCC": "VAON", "GND": "GND", "Q": "RUN", "~{Q}": NC},
@@ -144,8 +144,8 @@ def rails(p):
             cap(s, f"C{b + i}", "22u 25V X7R", "CL32B226KAJNNNE", 35 + i * 22, y + 40, "VSW", fp=C1210)
         k.c(f"C{b + 2}", "100n", 79, y + 40, "VSW")
         k.c(f"C{b + 3}", "100n", 175, y + 30, bt, sw, rot=90)
-        s.part("Device:L", f"L{2 + n}", "3.3u", (215, y + 30), {"1": sw, "2": net}, 90, fp="Inductor_SMD:L_Coilcraft_XAL7030-332",
-               mpn="XAL7030-332MEC", maker="Coilcraft")
+        s.part("Device:L", f"L{2 + n}", "3.3u", (215, y + 30), {"1": sw, "2": net}, 90, fp="Inductor_SMD:L_Sunlord_MWSA0603S",
+               mpn="MWSA0603S-3R3MT", maker="Sunlord")
         for i in range(3):
             cap(s, f"C{b + 4 + i}", "22u 25V X7R", "CL32B226KAJNNNE", 250 + i * 22, y + 40, net, fp=C1210)
         k.r(f"R{r}", "75k", 175, y + 50, net, fb), k.r(f"R{r + 1}", "10k", 175, y + 67, fb, "GND"), k.r(f"R{r + 2}", "20k", 215, y + 50, net, ff)

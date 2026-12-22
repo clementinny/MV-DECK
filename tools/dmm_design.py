@@ -1,4 +1,4 @@
-"""Design calculations for MVZ-DMM A1. Voltages are relative to COM, the isolated ground."""
+"""Design calculations for MVZ-DMM A2. Voltages are relative to COM, the isolated ground."""
 import math
 
 VREF, AVDD, VNEG = 3.0, 3.3, -0.23

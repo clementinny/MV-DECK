@@ -69,7 +69,7 @@ def esp32(p):
     k.r("R21", "10k", 230, 60, "+3V3", "ESP_IO0")
     s.part("Connector_Generic:Conn_01x06", "J120", "PROG", (345, 50),
            {"1": "GND", "2": "+3V3", "3": "ESP_EN", "4": "ESP_IO0", "5": "ESP_TX0", "6": "ESP_RX0"},
-           fp="Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical", mpn="PH1-06-UA", maker="Adam Tech")
+           fp="Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical", mpn="PZ254V-11-06P", maker="XFCN")
     k.tp("TP20", "ESP_IO2", (285, 80)), k.tp("TP21", "ESP_IO12", (315, 80))
     s.box(200, 105, 200, 55, "HOST LINK, UART6 OF THE NANOPI",
           "CON7: pin 4 is the host's TX, pin 6 its RX, pin 8 GND. 1k limits current while one side is off")
@@ -107,8 +107,9 @@ def i2c(p):
     for i, (ref, name, ch) in enumerate(mods):
         k.xh(ref, name, (165 + (i % 4) * 63, 55 + (i // 4) * 30), ["GND", "+3V3", f"SD{ch}", f"SC{ch}"])
     for i in range(8):
-        k.r(f"R{60 + i}", "10k", 160 + (i % 4) * 63, 108 + (i // 4) * 26, "+3V3", f"SD{i}")
-        k.r(f"R{70 + i}", "10k", 160 + (i % 4) * 63, 120 + (i // 4) * 26, "+3V3", f"SC{i}")
+        pull = "4k7" if i == 1 else "10k"  # channel 1 runs over cables to two boards
+        k.r(f"R{60 + i}", pull, 160 + (i % 4) * 63, 108 + (i // 4) * 26, "+3V3", f"SD{i}")
+        k.r(f"R{70 + i}", pull, 160 + (i % 4) * 63, 120 + (i // 4) * 26, "+3V3", f"SC{i}")
     s.part("Interface_Expansion:MCP23017_SO", "U26", "MCP23017-E/SO", (70, 215), {
         "SDA": "SDA", "SCK": "SCL", "INTA": NC, "INTB": NC, "~{RESET}": "ESP_EN", "A0": "+3V3", "A1": "GND", "A2": "GND",
         "VDD": "+3V3", "VSS": "GND", "GPA0": "WDI", "GPA1": "LATCH_RST", "GPA2": "LATCH_STAT", "GPA3": "LATCH_CAUSE",
@@ -221,7 +222,7 @@ def field(p):
         s.part("Device:R", ref, "120R 0.25W", (x, y), {"1": a, "2": mid}, 90, fp="Resistor_SMD:R_1206_3216Metric",
                mpn="RC1206FR-07120RL", maker="Yageo")
         s.part("Jumper:Jumper_2_Open", jp, "TERM", (x + 45, y), {"1": mid, "2": b},
-               fp="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", mpn="PH1-02-UA", maker="Adam Tech",
+               fp="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", mpn="PZ254V-11-02P", maker="XFCN",
                note="Fit the jumper only at the end of a cable")
 
     s.box(15, 15, 385, 85, "RS232", "3.3 V transceiver, second channel unused")

@@ -1,4 +1,4 @@
-# MVZ-PWR, revision A1
+# MVZ-PWR, revision A2
 
 [Schematic](../../hardware/pwr/mvz-pwr.pdf) · [board](../../hardware/pwr/mvz-pwr-board.pdf) · [parts list](../../hardware/pwr/bom.csv) · KiCad project in `hardware/pwr` · calculations in `tools/pwr_design.py`
 
@@ -18,12 +18,12 @@ The battery joins at U2, through F1, Q1 and the shunt of U3. The deck runs from 
 | U2 BQ25798 | Charges two cells in series | 8.4 V, 1 A (0.28 C), 1.5 A from USB at most |
 | F1, Q1, D3 | Fuse, protection against a reversed battery, surge clamp | 5 A slow |
 | U3 INA226 | Battery voltage and current. Replaces U32 of P03 | 10 mΩ, address 0x40. Discharging reads positive |
-| U5 TPS16630 | Main switch and limit for all loads together | 3.53 A nominal, 3.28 to 3.78 A. On above 6.64 V, off below 6.20 V |
+| U5 TPS16630 | Main switch and limit for all loads together | 2.40 A nominal, 2.23 to 2.57 A, for the first tests. On above 6.64 V, off below 6.20 V |
 | U6, U7 | Power latch and its 3.3 V supply, always on | Starts off |
 | U8, U9 TPS56637 | One 5 V converter each for the NanoPi and MVZ-MAIN | 5.1 V, up to 6 A each, but U5 limits the sum |
 | U4 BQ29209 | Second check of each cell, **not fitted** | Needs the pack's middle tap |
 
-**The 3.5 A limit is deliberate.** It keeps the battery near 1 C until the cell's data sheet is found. The loads then get about 24 W at 7.4 V, and 21 W when nearly empty. The largest load in the [budget](power.md) is 57 W, so not everything can run at once. If the loads ask for more, U5 limits the current, and the deck may restart.
+**The 2.4 A limit is deliberate.** Nobody knows yet what this battery and its protection board can give. The loads then get about 16 W at 7.4 V, and 14 W when nearly empty. After a passed battery test, R24 = 5.1 kΩ raises the limit to 3.5 A. The largest load in the [budget](power.md) is 57 W, so not everything can run at once. If the loads ask for more, U5 limits the current, and the deck may restart.
 
 | USB charger | Power into the deck |
 | --- | ---: |
@@ -81,7 +81,7 @@ U2, U3 and U5 share the interrupt line. An interrupt with nothing to report from
 
 | Unknown | Effect | How to settle it |
 | --- | --- | --- |
-| Cell data, protection board limit, connector | Charging current, 3.5 A limit, J3 | Photos of the pack's label and board, then a capacity and resistance test |
+| Cell data, protection board limit, connector | Charging current, R24, J3 | Photos of the pack's label and board, then a capacity and resistance test |
 | Middle tap | Whether U4 can be fitted | Same photos |
 | Cell balance | Two groups in series can drift apart. The pack's board may not balance them | Measure both groups after a full charge |
 | Heat of U2, U8 and U9 | Largest continuous power | Thermal test in the case |

@@ -3472,7 +3472,7 @@
 				)
 			)
 		)
-		(property "MPN" "PH1-02-UA"
+		(property "MPN" "PZ254V-11-02P"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -3484,7 +3484,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Adam Tech"
+		(property "Manufacturer" "XFCN"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -6064,7 +6064,7 @@
 				)
 			)
 		)
-		(property "MPN" "PH1-02-UA"
+		(property "MPN" "PZ254V-11-02P"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -6076,7 +6076,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Adam Tech"
+		(property "Manufacturer" "XFCN"
 			(at 0 0 90)
 			(layer "F.SilkS")
 			(hide yes)
@@ -10147,7 +10147,7 @@
 				)
 			)
 		)
-		(property "MPN" "PH1-06-UA"
+		(property "MPN" "PZ254V-11-06P"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -10159,7 +10159,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Adam Tech"
+		(property "Manufacturer" "XFCN"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -22200,7 +22200,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "4k7"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -22236,7 +22236,7 @@
 				)
 			)
 		)
-		(property "MPN" "RC0603FR-0710KL"
+		(property "MPN" "RC0603FR-074K7L"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -30834,7 +30834,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "4k7"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -30870,7 +30870,7 @@
 				)
 			)
 		)
-		(property "MPN" "RC0603FR-0710KL"
+		(property "MPN" "RC0603FR-074K7L"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)

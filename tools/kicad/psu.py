@@ -1,4 +1,4 @@
-"""MVZ-PSU, revision A2: 1 to 12 V, 1 A supply with an independent cut-off."""
+"""MVZ-PSU, revision A3: 1 to 12 V, 1 A supply with an independent cut-off."""
 from pathlib import Path
 
 from parts import Kit, library, write_library, write_ryq
@@ -13,7 +13,7 @@ R1206, R2512 = "Resistor_SMD:R_1206_3216Metric", "Resistor_SMD:R_2512_6332Metric
 
 
 def build():
-    p = Project("mvz-psu", "MVZ-PSU", "A2", "2026-12-22", {"+3V3", "VBAT_F"}, [LIB], NOTES)
+    p = Project("mvz-psu", "MVZ-PSU", "A3", "2026-12-22", {"+3V3", "VBAT_F"}, [LIB], NOTES)
     converter(p), cutoff(p), logic(p)
     return p
 
@@ -53,8 +53,8 @@ def converter(p):
            mpn="CL10C101JB8NNNC", maker="Samsung Electro-Mechanics")
     k.c("C7", "10u", 60, 260, "VCC", note="More than 4.7 uF, close to pins 18 and 17")
     k.c("C8", "100n", 215, 145, "BOOT1", "SW1"), k.c("C9", "100n", 235, 145, "BOOT2", "SW2")
-    s.part("Device:L", "L1", "4.7u 15A", (275, 145), {"1": "SW1", "2": "SW2"}, 90, fp="Inductor_SMD:L_Coilcraft_XAL7070-XXX",
-           mpn="XAL7070-472MEC", maker="Coilcraft", note="From the table of recommended parts in the TPS55289 data sheet")
+    s.part("Device:L", "L1", "4.7u 7A", (275, 145), {"1": "SW1", "2": "SW2"}, 90, fp="Inductor_SMD:L_Sunlord_MWSA0604S",
+           mpn="MWSA0604S-4R7MT", maker="Sunlord", note="30 mOhm. Highest calculated peak 3.1 A")
     for i in range(4):
         s.part("Device:C", f"C{10 + i}", "22u 25V X7R", (215 + i * 25, 200), {"1": "VPOW", "2": "GND"},
                fp="Capacitor_SMD:C_1210_3225Metric", mpn="CL32B226KAJNNNE", maker="Samsung Electro-Mechanics")
@@ -98,15 +98,16 @@ def cutoff(p):
           "After the disconnect, so it reads what the load gets. 0.25 mA per step")
     s.part("Device:R", "R23", "10m 1W 1%", (55, 185), {"1": "VSW", "2": "VSH"}, 90, fp=R2512, mpn="WSL2512R0100FEA",
            maker="Vishay", note="Kelvin connection to R24 and R25")
-    s.part("Device:Fuse", "F2", "2A fast", (110, 185), {"1": "VSH", "2": "VOUT"}, 90,
-           fp="Fuse:Fuse_Littelfuse-NANO2-451_453", mpn="0451002.MRL", maker="Littelfuse",
-           note="Opens when an outside source drives D2 or a fault exceeds the converter's limit")
+    s.part("Device:Fuse", "F2", "5A fast", (110, 185), {"1": "VSH", "2": "VOUT"}, 90,
+           fp="Fuse:Fuse_Littelfuse-NANO2-451_453", mpn="0451005.MRL", maker="Littelfuse",
+           note="Backup only. The replaceable 1.6 A fuse sits in the output cable, on the back wall")
     k.r("R24", "10R", 55, 215, "VSW", "INP"), k.r("R25", "10R", 55, 232, "VSH", "INN"), k.c("C25", "100n", 95, 225, "INP", "INN")
     s.part("Sensor_Energy:INA226", "U4", "INA226AIDGSR", (160, 225), {
-        "Vbus": "VOUT", "Vin+": "INP", "Vin-": "INN", "VS": "+3V3", "GND": "GND", "A1": "GND", "A0": "+3V3",
-        "SDA": "SD1", "SCL": "SC1", "~{Alert}": "BOARD_INT_N"}, mpn="INA226AIDGSR", maker=TI, note="A0 to VS gives 0x41")
-    k.c("C26", "100n", 210, 225, "+3V3")
-    s.part("Device:D_Zener", "D2", "SMBJ12A", (250, 190), {"1": "VOUT", "2": "GND"}, 270, fp="Diode_SMD:D_SMB", mpn="SMBJ12A", maker="Littelfuse")
+        "Vbus": "VSNS", "Vin+": "INP", "Vin-": "INN", "VS": "+3V3", "GND": "GND", "A1": "GND", "A0": "+3V3",
+        "SDA": "SD1", "SCL": "SC1", "~{Alert}": "TRIP_N"}, mpn="INA226AIDGSR", maker=TI, note="A0 to VS gives 0x41. Its alert trips the latch when the output rises above the limit set by firmware")
+    k.c("C26", "100n", 210, 225, "+3V3"), k.r("R28", "2k2", 210, 262, "VOUT", "VSNS", note="Limits the current into U4 with a reversed source. Reads 0.27 % low")
+    s.part("Device:D_Zener", "D2", "SMBJ12A", (250, 190), {"1": "VSH", "2": "GND"}, 270, fp="Diode_SMD:D_SMB", mpn="SMBJ12A", maker="Littelfuse",
+           note="Behind F2, so that a reversed or too high outside source opens the fuse")
     k.c("C27", "1u", 280, 188, "VOUT"), k.r("R26", "10k", 265, 225, "VOUT", "GND", note="Discharges an open output")
     s.part("Connector_Generic:Conn_01x02", "J2", "OUTPUT", (350, 190), {"1": "VOUT", "2": "GND"},
            fp="Connector_JST:JST_VH_B2P-VH_1x02_P3.96mm_Vertical", mpn="B2P-VH(LF)(SN)", maker="JST",
@@ -120,20 +121,20 @@ def logic(p):
     s = p.sheet("logic", "Watchdog, over-voltage and latch")
     k = Kit(s)
     s.box(15, 15, 385, 85, "WATCHDOG",
-          "5.6 nF: 488 ms nominal, about 420 to 561 ms. A falling edge on WDI every 100 ms keeps the output allowed")
-    s.part("mvdeck:TPS3431", "U5", "TPS3431SDRBR", (90, 60), {
-        "VDD": "+3V3", "EN": "+3V3", "SET1": "+3V3", "WDI": "WDI", "CWD": "CWD", "~{WDO}": "TRIP_N", "ENOUT": NC,
-        "GND": "GND", "PAD": "GND"}, fp="Package_DFN_QFN:Texas_DRB0008A", mpn="TPS3431SDRBR", maker=TI,
-        note="WDO stays low for 200 ms after power-up, which starts the latch in the tripped state")
+          "5.6 nF: 488 ms nominal, 422 to 559 ms. A falling edge on WDI every 100 ms keeps the output allowed")
+    s.part("mvdeck:TPS3851", "U5", "TPS3851H33EDRBR", (90, 60), {
+        "VDD": "+3V3", "~{MR}": "+3V3", "SET1": "+3V3", "WDI": "WDI", "CWD": "CWD", "~{WDO}": "TRIP_N", "~{RESET}": "TRIP_N",
+        "GND": "GND", "PAD": "GND"}, fp="Package_DFN_QFN:Texas_DRB0008A", mpn="TPS3851H33EDRBR", maker=TI,
+        note="RESET is low from 0.8 V until 200 ms after 3.3 V is good, and below 3.07 V. This starts the latch tripped")
     s.part("Device:C", "C30", "5n6 50V C0G 5%", (175, 60), {"1": "CWD", "2": "GND"}, fp="Capacitor_SMD:C_0603_1608Metric",
            mpn="GRM1885C1H562JA01D", maker="Murata")
     k.c("C31", "100n", 205, 60, "+3V3"), k.r("R30", "10k", 260, 45, "+3V3", "TRIP_N"), k.r("R31", "100k", 260, 65, "WDI", "GND")
 
     s.box(15, 108, 385, 75, "OVER-VOLTAGE, INDEPENDENT OF THE CONVERTER",
-          "Trips at 0.4 V x (1 + 301k / 10k) = 12.44 V, 12.29 to 12.59 V with the tolerances. Measures before the disconnect")
+          "Trips at 0.4 V x (1 + 309k / 10k) = 12.76 V, 12.61 to 12.91 V with the tolerances. Measures before the disconnect")
     s.part("mvdeck:TPS3700", "U6", "TPS3700DDCR", (90, 150), {
         "VDD": "+3V3", "INA+": "GND", "INB-": "OV_S", "OUTA": NC, "OUTB": "TRIP_N", "GND": "GND"}, mpn="TPS3700DDCR", maker=TI)
-    for ref, val, code, y, a, b in (("R32", "301k 0.1%", "RT0603BRD07301KL", 140, "VCONV", "OV_S"),
+    for ref, val, code, y, a, b in (("R32", "309k 0.1%", "RT0603BRD07309KL", 140, "VCONV", "OV_S"),
                                     ("R33", "10k 0.1%", "RT0603BRD0710KL", 157, "OV_S", "GND")):
         s.part("Device:R", ref, val, (180, y), {"1": a, "2": b}, 90, fp="Resistor_SMD:R_0603_1608Metric", mpn=code, maker="Yageo")
     s.part("Device:C", "C32", "1n 50V C0G", (230, 150), {"1": "OV_S", "2": "GND"}, fp="Capacitor_SMD:C_0603_1608Metric",
