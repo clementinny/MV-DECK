@@ -36,7 +36,7 @@ The warnings are explained in each document. These checks compare the drawing wi
 
 ## First power-on
 
-One board at a time, from a bench supply limited to 0.1 A at first, without the battery and without modules. Stop at the first value that differs from the drawing.
+One board at a time, from a bench supply limited to 0.1 A at first, without the battery and without modules. Stop at the first value that differs from the drawing. [bring-up.md](bring-up.md) has every step with its limits.
 
 1. MVZ-PWR: a bench supply in place of the battery. Both 5 V outputs, the button, then the switch-off at 6.2 V.
 2. MVZ-MAIN: 3.3 V, then the resting level of every control line, then the RP2040-Zero and the first module.
