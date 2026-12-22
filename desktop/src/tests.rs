@@ -1224,7 +1224,7 @@ fn sessions_log_what_was_sent_and_play_back_read_only() {
     }
     let dir = h.state().live.log_status().unwrap().0;
     h.state_mut().live.stop();
-    std::thread::sleep(std::time::Duration::from_millis(300));
+    wait_for(&mut h, 10_000, |s| s.live.log_finished());
     // What the host sent is on disk and decodes to the SET.
     let sent = mv_deck::rawlog::read_named(&dir, mv_deck::rawlog::TX).unwrap();
     let mut d = Deframer::default();
