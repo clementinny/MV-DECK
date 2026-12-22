@@ -9,12 +9,13 @@ pub mod diagnostics;
 pub mod generator;
 pub mod home;
 pub mod live_view;
-pub mod neon;
+pub mod plate;
 pub mod replay;
 pub mod sensors;
 pub mod settings;
 pub mod sources;
 pub mod spectrum;
+mod stage;
 pub mod supply;
 pub mod trend;
 pub mod widgets;
@@ -62,6 +63,12 @@ pub struct Shell {
     frame_ms: f32,
     /// The view on screen and when it appeared, for the entrance animation.
     shown: (View, f64),
+    /// The launcher entry selected and when it was picked.
+    picked: (usize, f64),
+    /// Link errors counted so far and when the last one arrived.
+    faults: (u64, f64),
+    /// Show the start-up plate; holds its first frame's time once drawn.
+    pub boot: Option<Option<f64>>,
 }
 
 impl Shell {
@@ -95,6 +102,9 @@ impl Shell {
             bench: crate::bench::Bench::default(),
             frame_ms: 0.0,
             shown: (View::Home, 0.0),
+            picked: (0, 0.0),
+            faults: (0, -1.0),
+            boot: None,
         };
         if let Some(path) = initial {
             shell.load(path);
@@ -594,17 +604,40 @@ impl Shell {
         if self.shown.0 != self.app.view {
             self.shown = (self.app.view, now);
         }
-        let since = now - self.shown.1;
-        neon::backdrop(ui.painter(), full, now, motion);
-        if motion {
-            // The sweep moves slowly: 20 frames a second is plenty, and only
-            // the launcher keeps it running; entrances need a few frames.
-            if self.app.view == View::Home {
-                ui.ctx()
-                    .request_repaint_after(std::time::Duration::from_millis(50));
+        if self.picked.0 != self.app.tile {
+            self.picked = (self.app.tile, now);
+        }
+        let since = (now - self.shown.1) as f32;
+        let picked = (now - self.picked.1) as f32;
+        ui.painter().rect_filled(full, 0, BG);
+        if self.app.view == View::Home {
+            // Only the stage on screen is kept moving.
+            match crate::model::TILES[self.app.tile] {
+                View::Spectrum => {
+                    self.spectrum.update();
+                    ctx.request_repaint_after(apps::SWEEP_EVERY);
+                }
+                View::Live | View::Supply | View::Sensors if self.links().any(Live::running) => {
+                    ctx.request_repaint_after(std::time::Duration::from_millis(50));
+                }
+                View::Diagnostics => self.diag.refresh_if_old(),
+                _ => {}
             }
-            if since < 0.6 {
-                ui.ctx().request_repaint();
+        }
+        // A new link error tears the header once.
+        let s = &self.live.session.stats;
+        let faults = s.crc_errors + s.framing_errors + s.lost_frames;
+        if faults > self.faults.0 {
+            self.faults.1 = now;
+        }
+        self.faults.0 = faults;
+        let torn = (now - self.faults.1) as f32;
+        if motion {
+            if since < 0.6 || picked < 0.4 || torn < plate::TEAR {
+                ctx.request_repaint();
+            } else if self.app.view == View::Home {
+                // The rain: 30 frames a second, on the launcher only.
+                ctx.request_repaint_after(std::time::Duration::from_millis(33));
             }
         }
         actions.extend(self.top_bar(ui, Rect::from_min_size(full.min, vec2(full.width(), TOP_H))));
@@ -618,13 +651,13 @@ impl Shell {
         actions.extend(match self.app.view {
             View::Home => {
                 let status = self.tile_status();
-                home::show(
-                    ui,
-                    content,
-                    &self.app,
-                    &status,
-                    motion.then_some(since as f32),
-                )
+                let stage = self.stage(crate::model::TILES[self.app.tile]);
+                let m = motion.then_some(home::Motion {
+                    shown: since,
+                    picked,
+                    clock: now,
+                });
+                home::show(ui, content, &self.app, &status, &stage, m)
             }
             View::Supply => supply::show(
                 ui,
@@ -680,10 +713,10 @@ impl Shell {
             }
             View::Settings => settings::show(ui, content, &mut self.prefs, &self.live),
         });
-        if motion && self.app.view != View::Home && since < 0.2 {
-            let a = 1.0 - neon::ease(since as f32 / 0.2);
-            ui.painter()
-                .rect_filled(content.expand(4.0), 0, BG.gamma_multiply(a));
+        if motion && self.app.view != View::Home {
+            let below = Rect::from_min_max(pos2(full.left(), full.top() + TOP_H), full.max);
+            let p = ui.painter().with_clip_rect(below);
+            plate::shutter(&p, below, since, SODIUM);
         }
         self.notice(ui, full);
         if self.browser.is_some() {
@@ -692,49 +725,95 @@ impl Shell {
         if self.app.help_open {
             actions.extend(help_overlay(ui, full));
         }
+        if motion {
+            let bar = Rect::from_min_size(full.min, vec2(full.width(), TOP_H));
+            plate::tear(ui.painter(), bar, torn);
+        }
+        self.boot_plate(ui, full, now);
         for a in actions {
             self.act(&ctx, a);
         }
         self.had_focus = ctx.memory(|m| m.focused().is_some());
     }
 
+    /// The plate shown for a moment when the program starts: what it is and
+    /// what it found. It takes no input and any key or touch ends it.
+    fn boot_plate(&mut self, ui: &Ui, full: Rect, now: f64) {
+        const HOLD: f32 = 1.1;
+        let Some(start) = &mut self.boot else { return };
+        let t = (now - *start.get_or_insert(now)) as f32;
+        let touched = ui.input(|i| {
+            i.pointer.any_pressed()
+                || i.events
+                    .iter()
+                    .any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))
+        });
+        if touched || t > HOLD + plate::SHUTTER || !self.prefs.settings.motion {
+            self.boot = None;
+            return;
+        }
+        ui.ctx().request_repaint();
+        let p = ui.painter();
+        if t > HOLD {
+            plate::shutter(p, full, t - HOLD, SODIUM);
+            return;
+        }
+        p.rect_filled(full, 0, SODIUM);
+        let size = plate::fit(p, crate::PRODUCT, 330.0, full.width() - 60.0);
+        p.text(
+            pos2(full.left() + 26.0, full.center().y - 30.0),
+            Align2::LEFT_CENTER,
+            plate::decode(crate::PRODUCT, t * 1.2),
+            display(size),
+            BG,
+        );
+        let ports = self.ports.len();
+        let lines = [
+            format!("{} {}", env!("CARGO_PKG_VERSION"), std::env::consts::ARCH),
+            if ports == 1 {
+                crate::tf!("{} SERIAL PORT", ports)
+            } else {
+                crate::tf!("{} SERIAL PORTS", ports)
+            },
+            if self.live.running() {
+                tr(self.live.source.origin_tag()).to_owned()
+            } else {
+                tr("NO CONTROLLER").to_owned()
+            },
+        ];
+        let mut x = full.left() + 32.0;
+        for (i, l) in lines.iter().enumerate() {
+            if t > 0.25 + i as f32 * 0.12 {
+                let r = p.text(
+                    pos2(x, full.bottom() - 34.0),
+                    Align2::LEFT_BOTTOM,
+                    l,
+                    strong(18.0),
+                    BG,
+                );
+                x = r.right() + 44.0;
+            }
+        }
+    }
+
     fn top_bar(&mut self, ui: &mut Ui, bar: Rect) -> Vec<Action> {
         let mut actions = Vec::new();
         let p = ui.painter();
-        neon::gradient(p, bar, PANEL, PANEL.gamma_multiply(0.6));
-        p.line_segment(
-            [bar.left_bottom(), bar.right_bottom()],
-            egui::Stroke::new(1.0, BORDER),
-        );
-        // Neon accents on the bar's lower edge.
-        p.line_segment(
-            [bar.left_bottom(), bar.left_bottom() + vec2(200.0, 0.0)],
-            egui::Stroke::new(2.0, MINT),
-        );
-        p.line_segment(
-            [bar.right_bottom() - vec2(90.0, 0.0), bar.right_bottom()],
-            egui::Stroke::new(2.0, MAGENTA),
-        );
-        widgets::logo(ui, pos2(bar.left() + 16.0, bar.center().y - 8.0), MINT);
-        let name = neon::glitch_text(
-            p,
-            pos2(bar.left() + 54.0, bar.center().y),
+        // The maker's plate: solid, bleeding off the corner.
+        let mark = Rect::from_min_max(bar.min, pos2(bar.left() + 218.0, bar.bottom()));
+        plate::slab(p, mark, false, true, SODIUM);
+        widgets::logo(ui, pos2(bar.left() + 14.0, bar.center().y - 8.0), BG);
+        let name = p.text(
+            pos2(bar.left() + 52.0, bar.center().y),
             Align2::LEFT_CENTER,
-            tr("MV-DECK"),
-            strong(18.0),
-            TEXT,
-        );
-        p.text(
-            pos2(name.right() + 6.0, bar.center().y),
-            Align2::LEFT_CENTER,
-            tr("ZERO"),
-            strong(18.0),
-            MINT,
+            crate::PRODUCT,
+            display(33.0),
+            BG,
         );
         widgets::announce(ui, name, "product-name", crate::PRODUCT);
 
         let tabs = Rect::from_min_max(
-            pos2(name.right() + 66.0, bar.top() + 5.0),
+            pos2(mark.right() + 4.0, bar.top() + 5.0),
             pos2(bar.left() + 640.0, bar.bottom() - 5.0),
         );
         let mut tu = ui.new_child(
@@ -753,9 +832,6 @@ impl Shell {
             vec2(TOUCH, TOUCH),
         )
         .on_hover_text("All applications (Esc, or FN on the panel)");
-        if home {
-            underline(&tu, r.rect);
-        }
         if r.clicked() {
             actions.push(Action::Home);
         }
@@ -773,8 +849,16 @@ impl Shell {
             tu.painter().text(
                 r.left_center(),
                 Align2::LEFT_CENTER,
-                self.app.view.title(),
-                strong(17.0),
+                {
+                    let title = self.app.view.title().to_uppercase();
+                    let t = (tu.input(|i| i.time) - self.shown.1) as f32;
+                    if self.prefs.settings.motion && t < 0.5 {
+                        plate::decode(&title, t)
+                    } else {
+                        title
+                    }
+                },
+                display(33.0),
                 TEXT,
             );
         }
@@ -818,9 +902,6 @@ impl Shell {
             vec2(TOUCH, TOUCH),
         )
         .on_hover_text("Settings (key 6)");
-        if on {
-            underline(&ru, r.rect);
-        }
         if r.clicked() {
             actions.push(Action::Show(View::Settings));
         }
@@ -834,12 +915,7 @@ impl Shell {
         // Shorten the file name until the badge fits beside the tabs; at
         // worst show only the kind of source, which must always be visible.
         let fits = |l: &str| {
-            let w = ui
-                .painter()
-                .layout_no_wrap(l.to_owned(), strong(12.0), AMBER)
-                .size()
-                .x
-                + 20.0;
+            let w = widgets::chip_width(ui, l, filled);
             anchor.x - w >= tabs_end
         };
         let full = format!("{prefix}{name}");
@@ -1192,20 +1268,14 @@ impl Shell {
             .request_repaint_after(std::time::Duration::from_millis(200));
         let g = ui
             .painter()
-            .layout_no_wrap(n.text.clone(), strong(14.0), TEXT);
+            .layout_no_wrap(n.text.clone(), strong(14.0), BG);
         let size = g.size() + vec2(28.0, 16.0);
         let r = Rect::from_center_size(
             pos2(full.center().x, full.bottom() - replay::TRANSPORT_H - 46.0),
             size,
         );
-        ui.painter().rect(
-            r,
-            99,
-            CARD_HI,
-            egui::Stroke::new(1.0, AMBER),
-            egui::StrokeKind::Inside,
-        );
-        ui.painter().galley(r.min + vec2(14.0, 8.0), g, TEXT);
+        plate::slab(ui.painter(), r.expand2(vec2(10.0, 0.0)), true, true, TEXT);
+        ui.painter().galley(r.min + vec2(14.0, 8.0), g, BG);
     }
 
     fn browser_keys(&mut self, ctx: &egui::Context) -> Vec<Action> {
@@ -1292,16 +1362,15 @@ impl Shell {
                     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TOUCH), Sense::click());
                     let on = k == selected;
                     if on || resp.hovered() {
-                        ui.painter().rect_filled(r, 8, if on { CARD_HI } else { PANEL });
+                        ui.painter().rect_filled(r, 0, if on { SODIUM } else { PANEL });
                     }
                     if on {
-                        ui.painter().rect_filled(Rect::from_min_size(r.min, vec2(3.0, r.height())), 2, MINT);
-                        resp.scroll_to_me(None);
+                                                resp.scroll_to_me(None);
                     }
                     file_icon(ui, pos2(r.left() + 22.0, r.center().y), e.is_dir);
-                    ui.painter().text(pos2(r.left() + 40.0, r.center().y), Align2::LEFT_CENTER, &e.name, body(15.0), TEXT);
+                    ui.painter().text(pos2(r.left() + 40.0, r.center().y), Align2::LEFT_CENTER, &e.name, if on { strong(15.0) } else { body(15.0) }, if on { BG } else { TEXT });
                     let meta = if e.is_dir { "folder".to_owned() } else { human_bytes(e.bytes) };
-                    ui.painter().text(pos2(r.right() - 12.0, r.center().y), Align2::RIGHT_CENTER, meta, body(13.0), MUTED);
+                    ui.painter().text(pos2(r.right() - 12.0, r.center().y), Align2::RIGHT_CENTER, meta, body(13.0), if on { BG } else { MUTED });
                     if resp.clicked() {
                         clicked = Some(k);
                     }
@@ -1385,13 +1454,13 @@ fn file_icon(ui: &Ui, c: egui::Pos2, folder: bool) {
         let body = Rect::from_center_size(c + vec2(0.0, 1.5), vec2(20.0, 14.0));
         p.rect_filled(
             Rect::from_min_size(body.min - vec2(0.0, 3.0), vec2(9.0, 5.0)),
-            1,
+            0,
             AMBER,
         );
-        p.rect_filled(body, 2, AMBER);
+        p.rect_filled(body, 0, AMBER);
     } else {
         let r = Rect::from_center_size(c, vec2(15.0, 19.0));
-        p.rect_stroke(r, 2, egui::Stroke::new(1.5, MINT), egui::StrokeKind::Inside);
+        p.rect_stroke(r, 0, egui::Stroke::new(1.5, MINT), egui::StrokeKind::Inside);
         for k in 0..3 {
             let y = r.top() + 6.0 + k as f32 * 4.0;
             p.line_segment(
@@ -1400,15 +1469,6 @@ fn file_icon(ui: &Ui, c: egui::Pos2, folder: bool) {
             );
         }
     }
-}
-
-/// The mint bar under the selected tab or button.
-fn underline(ui: &Ui, r: Rect) {
-    let y = r.bottom() - 3.0;
-    ui.painter().line_segment(
-        [pos2(r.left() + 12.0, y), pos2(r.right() - 12.0, y)],
-        egui::Stroke::new(2.5, MINT),
-    );
 }
 
 pub(crate) fn truncate(s: &str, n: usize) -> String {

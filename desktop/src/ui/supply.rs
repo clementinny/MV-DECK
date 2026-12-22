@@ -145,17 +145,17 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     let ii = i.and_then(|s| s.last_valid()).map(|q| q.value);
     let p = ui.painter();
     let big = p.text(
-        a.left_top() + vec2(0.0, 22.0),
+        a.left_top() + vec2(0.0, 16.0),
         Align2::LEFT_TOP,
         vv.map_or_else(|| "—".into(), |x| format!("{:.3}", f64::from(x) / 1e6)),
-        strong(50.0),
+        display(70.0),
         MINT.gamma_multiply(dim),
     );
     p.text(
-        big.right_bottom() + vec2(6.0, -10.0),
+        big.right_bottom() + vec2(6.0, -9.0),
         Align2::LEFT_BOTTOM,
         "V",
-        strong(22.0),
+        display(30.0),
         MINT.gamma_multiply(dim),
     );
     let line = match (vv, ii) {
@@ -168,7 +168,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         _ => tr("no current reading").into(),
     };
     p.text(
-        a.left_top() + vec2(0.0, 88.0),
+        a.left_top() + vec2(0.0, 94.0),
         Align2::LEFT_TOP,
         line,
         strong(22.0),
@@ -243,7 +243,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     let ip: Vec<_> = i.map_or_else(|| empty.clone(), |s| s.points.iter().copied().collect());
     trend::draw(
         ui,
-        Rect::from_min_max(b.min + vec2(0.0, 22.0), b.max),
+        Rect::from_min_max(b.min + vec2(0.0, 34.0), b.max),
         &[
             Series {
                 points: &vp,
@@ -610,13 +610,7 @@ fn setpoint(
         }
     }
     let r = slot(2.0, vw);
-    ui.painter().rect(
-        r,
-        RADIUS,
-        BG,
-        egui::Stroke::new(1.0, BORDER),
-        egui::StrokeKind::Inside,
-    );
+    ui.painter().rect_filled(r, 0, BG);
     let changed = draft != reported;
     let shown = draft.map_or_else(|| "—".into(), fmt);
     ui.painter().text(

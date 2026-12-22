@@ -19,6 +19,7 @@ const ELSEWHERE: [u8; 5] = [
     channel::DC_VOLTAGE,
     channel::DC_CURRENT,
 ];
+/// Least height of a sensor row; rows grow to share a taller view.
 const ROW_H: f32 = 86.0;
 
 /// Name, shown value and unit for a sensor reading.
@@ -86,8 +87,9 @@ pub fn show(ui: &mut Ui, area: Rect, _main: &Live, links: &[&Live]) -> Vec<Actio
     }
     let mut y = a.top() + 26.0;
     let shown = list.len().min(((a.bottom() - y) / ROW_H) as usize);
+    let row_h = ((a.bottom() - y) / shown.max(1) as f32).clamp(ROW_H, 170.0);
     for &(now, link, s) in list.iter().take(shown) {
-        let row = Rect::from_min_size(pos2(a.left(), y), vec2(a.width(), ROW_H - 8.0));
+        let row = Rect::from_min_size(pos2(a.left(), y), vec2(a.width(), row_h - 8.0));
         ui.painter().rect_filled(row, RADIUS, BG);
         let inner = row.shrink2(vec2(14.0, 10.0));
         let last = s.last();
@@ -107,7 +109,7 @@ pub fn show(ui: &mut Ui, area: Rect, _main: &Live, links: &[&Live]) -> Vec<Actio
             inner.left_bottom(),
             Align2::LEFT_BOTTOM,
             &value,
-            strong(28.0),
+            display((row_h * 0.5).min(76.0)),
             if fresh {
                 MINT
             } else {
@@ -155,13 +157,13 @@ pub fn show(ui: &mut Ui, area: Rect, _main: &Live, links: &[&Live]) -> Vec<Actio
         let pts: Vec<_> = s.points.iter().copied().collect();
         trend::spark(
             ui,
-            Rect::from_min_max(pos2(inner.left() + 470.0, inner.top() + 4.0), inner.max),
+            Rect::from_min_max(pos2(inner.left() + 430.0, inner.top() + 4.0), inner.max),
             &pts,
             CYAN,
             now,
             60_000_000,
         );
-        y += ROW_H;
+        y += row_h;
     }
     if list.len() > shown {
         ui.painter().text(

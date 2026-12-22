@@ -4,7 +4,7 @@ The handheld's software: a native Rust program for its 1024 × 600 touch display
 
 ![The launcher at 1024 × 600 with the simulated controller streaming](screenshots/home-1024x600.png)
 
-Each tile says where its data comes from: **SIMULATED**, **DEMO**, **SYNTHETIC**, **NO CONTROLLER** or **HARDWARE**. A tile shows a value only while a source is really streaming it. Move with the arrows, the dial or touch, open with OK, come back with Esc or the panel's FN key.
+Each entry says where its data comes from: **SIMULATED**, **DEMO**, **SYNTHETIC**, **NO CONTROLLER** or **HARDWARE**. An entry shows a value only while a source is really streaming it. Move with the arrows, the dial or touch, open with OK, come back with Esc or the panel's FN key.
 
 The Replay application opens on a **synthetic** capture, always labelled DEMO, in which four expected wireless reports go missing. Turn the dial or scrub back and the supply voltage can be seen falling 100 ms before the first miss. The records show timing. They do not prove that power caused the fault.
 
@@ -14,7 +14,17 @@ The Replay application opens on a **synthetic** capture, always labelled DEMO, i
 
 ## Look
 
-A neon instrument look: near-black blue glass panels with cut corners and a soft glow, a faint grid with scanlines behind every screen, aqua for good and received, electric blue for current, warm yellow for simulated data and attention, pink-red for misses and alarms, magenta and violet as accents. Selected launcher tiles get a glowing edge and corner brackets, and tiles slide in when the launcher opens. **Settings → Animations → None** stops the backdrop sweep and the entrance animations to save CPU; the rest of the look stays. All of it is drawn with plain shapes, with no shader or image assets.
+Warm oil-black metal, one flood colour, and heavy condensed type. The rules, so new screens stay in character:
+
+- **Sodium orange is the machine**: the name plate, the selection, the main action. It is always a solid block with black type on it. There are no outlines, glows or rounded corners.
+- **Data has its own colours**, never used for chrome: acid for supply and received, ice for load current, lemon for synthetic data and attention, pink-red for misses and alarms. Alarms and synthetic data also carry two hazard slashes, so the meaning does not rest on colour.
+- **One slant** is shared by every key, chip, tape label and by the seam that splits the launcher.
+- **Decoration is data.** The text along the launcher's seam is the link's boot id and counters, the bars under a trace are the trace, and the letter on each entry is its key. With no source the stage says NO SIGNAL and why.
+- **Motion never touches a measurement.** Names decode and surfaces slide; values appear exactly as reported. The header tears for 0.3 s only when the link counts a new error.
+
+The launcher keeps a light rain moving at 30 frames per second. **Settings → Animations → None** stops the rain and every transition to save CPU. Everything is flat painter geometry, with no shaders or images. The vocabulary is in [`plate.rs`](src/ui/plate.rs) and the palette in [`theme.rs`](src/theme.rs).
+
+![The launcher on Spectrum](screenshots/home-spectrum-1024x600.png)
 
 ## Run it
 
@@ -44,7 +54,7 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 
 | Application | Purpose |
 | --- | --- |
-| Launcher | Every application as a touch tile with its honest status. Home screen, key FN (F13) or the grid button. |
+| Launcher | One list of applications, each with its honest status or live figure, and a stage that shows what the selected one is doing right now. Tap an entry to open it; the pad or dial moves the selection and OK opens. Home screen, key FN (F13) or the grid button. |
 | Dashboard | Replay's first tab. The headline fault, three key numbers, the active source and honest link status. No device readings are shown until a controller is connected. |
 | Replay | Supply trace, one mark per expected report, the dip limit, the dip that leads the first miss, the selected record and window versus whole-file statistics. |
 | Compare | Capture A (before) against capture B (after): reports, misses, delivery, longest episode, lowest and median supply, dips and misses after a dip, with the change for each, both traces on one scale, and a careful verdict that never claims a cause from one pair. **Export report** saves a shareable SVG of A with no file names in it. |
@@ -141,8 +151,8 @@ The hardware abstraction layer behind these applications, and how a real backend
 | Key | Action |
 | --- | --- |
 | Space or Enter | On the launcher: open the selected application. In Replay: play or pause (from the end, replays from the start). In the power monitor: start or stop the stream. |
-| ← → ↑ ↓ | On the launcher: move between tiles. In Replay: ← → step one report |
-| `[` `]`, `,` `.` or mouse wheel over the chart | Dial: on the launcher, the next or previous tile; in Replay, scrub one report per detent; in the generator, step the frequency. Never a DC supply setpoint. |
+| ← → ↑ ↓ | On the launcher: previous or next application. In Replay: ← → step one report |
+| `[` `]`, `,` `.` or mouse wheel over the chart | Dial: on the launcher, the next or previous application; in Replay, scrub one report per detent; in the generator, step the frequency. Never a DC supply setpoint. |
 | C or F14 | Dial: ×1 or ×10 reports per detent. The panel controller sends the encoder push as F14. |
 | N, P | Next or previous miss episode |
 | Home, End | Start, end |
@@ -150,6 +160,7 @@ The hardware abstraction layer behind these applications, and how a real backend
 | O | Open CSV |
 | 1 2 3 4 5 6 | Dashboard, Replay, Compare, Power monitor, Sources, Settings |
 | 7 8 9 0 | DC supply, Sensors, Generator, Spectrum |
+| B D | Bench tests, Diagnostics |
 | F13 (panel FN) | Home: the launcher, from anywhere |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
 | H | Help. Also **Keys and controls** in Settings. |
@@ -206,7 +217,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 
 | File | Role |
 | --- | --- |
-| `src/model.rs` | Application state, views, launcher tiles, actions and playback clock. No GUI types. |
+| `src/model.rs` | Application state, views, launcher entries, actions and playback clock. No GUI types. |
 | `src/loader.rs` | Worker-thread CSV loading with progress and cancellation |
 | `src/live.rs` | One worker loop for every `Transport` (simulator, `SerialTransport` or a recording), bounded queue, deframer, session, recorder, `Devices`, and the session log in both directions |
 | `src/sdr.rs` | RTL-SDR spectrum source on a worker thread, through the `mv-deck-sdr` crate in [`../sdr`](../sdr/) |
@@ -215,6 +226,6 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/browser.rs` | File picker listing, capped at 500 entries |
 | `src/ui/` | Shell and top bar, launcher (`home.rs`), the applications (`dashboard`, `replay`, `compare`, `live_view`, `supply`, `sensors`, `generator`, `spectrum`, `diagnostics`, `sources`, `settings`), their shared drafts and states (`apps.rs`), charts and drawing helpers |
 | `src/theme.rs` | Palette and type scale |
-| `assets/fonts/` | Inter subset with tabular digits, [SIL OFL 1.1](assets/fonts/LICENSE-OFL.md) |
+| `assets/fonts/` | Chakra Petch and a condensed display font, Latin subsets with tabular digits, [SIL OFL 1.1](assets/fonts/LICENSE-OFL.md) |
 
 Parsing and analysis come from the dependency-free `mv-deck` library in [`../rust`](../rust/). The GUI dependencies stay in this package, so the CLI keeps building offline with the standard library only.

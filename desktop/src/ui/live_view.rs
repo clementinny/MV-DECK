@@ -126,7 +126,7 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
         ui,
         inner.left_top(),
         tr("SUPPLY AND LOAD · LAST 30 s"),
-        MINT,
+        MUTED,
     );
     p.text(
         inner.right_top(),
@@ -256,7 +256,7 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
         if r.received {
             p.rect_filled(
                 Rect::from_center_size(pos2(cx, lane.center().y), vec2(2.0, lane_h * 0.5)),
-                1,
+                0,
                 MINT,
             );
         } else {
@@ -267,7 +267,7 @@ fn plots(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
             );
             p.rect_filled(
                 Rect::from_center_size(pos2(cx, lane.center().y), vec2(3.0, lane_h)),
-                1,
+                0,
                 ORANGE,
             );
         }
@@ -376,17 +376,17 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
         Some(v) => {
             let volts = f64::from(v.value) / 1e6;
             let t = p.text(
-                a.left_top() + vec2(0.0, 22.0),
+                a.left_top() + vec2(0.0, 18.0),
                 Align2::LEFT_TOP,
                 format!("{volts:.3}"),
-                strong(38.0),
+                display(54.0),
                 MINT.gamma_multiply(dim),
             );
             p.text(
-                t.right_bottom() + vec2(6.0, -8.0),
+                t.right_bottom() + vec2(5.0, -6.5),
                 Align2::LEFT_BOTTOM,
                 "V",
-                strong(19.0),
+                display(24.0),
                 MINT.gamma_multiply(dim),
             );
             chips.push((
@@ -402,7 +402,7 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
                 ));
                 let amps = f64::from(i.value) / 1e6;
                 p.text(
-                    a.left_top() + vec2(0.0, 70.0),
+                    a.left_top() + vec2(0.0, 73.0),
                     Align2::LEFT_TOP,
                     format!("{amps:.3} A   ·   {:.3} W", volts * amps),
                     strong(17.0),
@@ -418,7 +418,7 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
                     tr("distance out of range").to_owned()
                 };
                 p.text(
-                    a.left_top() + vec2(0.0, 70.0),
+                    a.left_top() + vec2(0.0, 73.0),
                     Align2::LEFT_TOP,
                     text,
                     strong(17.0),
@@ -431,7 +431,7 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
                 a.left_top() + vec2(0.0, 26.0),
                 Align2::LEFT_TOP,
                 "—",
-                strong(38.0),
+                display(54.0),
                 MUTED,
             );
         }
@@ -641,13 +641,7 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
 
 fn controls(ui: &mut Ui, bar: Rect, live: &Live) -> Vec<Action> {
     let mut actions = Vec::new();
-    ui.painter().rect(
-        bar,
-        RADIUS,
-        PANEL,
-        Stroke::new(1.0, BORDER),
-        StrokeKind::Inside,
-    );
+    ui.painter().rect_filled(bar, 0, CARD);
     let inner = bar.shrink2(vec2(8.0, 8.0));
     let h = inner.height();
     let mut child = ui.new_child(

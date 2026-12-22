@@ -125,7 +125,7 @@ pub fn replay_chart(
     let p = ui.painter().clone();
 
     // Header and legend.
-    widgets::eyebrow(ui, inner.left_top(), tr("SUPPLY VOLTAGE"), MINT);
+    widgets::eyebrow(ui, inner.left_top(), tr("SUPPLY VOLTAGE"), MUTED);
     let mut lx = inner.right();
     for (label, kind) in [
         (tr("no record"), 3),
@@ -333,14 +333,14 @@ pub fn replay_chart(
         } else if smp.received {
             p.rect_filled(
                 Rect::from_center_size(pos2(x, lane.center().y), vec2(w, lane_h * 0.55)),
-                1,
+                0,
                 MINT,
             );
         } else {
             // Taller and orange: misses stand out by shape at any density.
             p.rect_filled(
                 Rect::from_center_size(pos2(x, lane.center().y), vec2(w.max(2.0), lane_h)),
-                1,
+                0,
                 ORANGE,
             );
         }
@@ -392,7 +392,7 @@ pub fn replay_chart(
     );
     let cp = pts[cursor];
     p.circle(cp, 7.5, Color32::TRANSPARENT, Stroke::new(2.0, TEXT));
-    p.rect_filled(tag, 6, TEXT);
+    p.rect_filled(tag, 0, TEXT);
     p.galley(tag.min + vec2(7.0, 3.0), g, BG);
 
     if c.source.is_synthetic() {
@@ -435,7 +435,8 @@ pub fn sparkline(ui: &Ui, rect: Rect, c: &Capture) {
         .iter()
         .map(|x| pos2(s.x(x.ms), s.y(x.mv as f64)))
         .collect();
-    p.add(Shape::line(pts.clone(), Stroke::new(2.4, MINT)));
+    super::plate::bars_under(p, &pts, rect.bottom(), 5.0, 1.5, MINT.gamma_multiply(0.28));
+    p.add(Shape::line(pts.clone(), Stroke::new(2.8, MINT)));
     for (pt, smp) in pts.iter().zip(&c.samples) {
         if !smp.received {
             p.circle(*pt, 4.0, ORANGE, Stroke::new(1.5, CARD));
@@ -490,7 +491,7 @@ pub fn overview(
     let p = ui.painter();
     p.rect(
         rect,
-        8,
+        0,
         BG,
         Stroke::new(1.0, if r.has_focus() { AMBER } else { BORDER }),
         StrokeKind::Inside,
@@ -500,7 +501,7 @@ pub fn overview(
     let cursor_x = s.x(c.samples[app.playback.cursor].ms);
     p.rect_filled(
         Rect::from_min_max(track.left_top(), pos2(cursor_x, track.bottom())),
-        4,
+        0,
         TEAL.gamma_multiply(0.35),
     );
     for g in &c.analysis.gaps {
@@ -516,7 +517,7 @@ pub fn overview(
                 pos2(s.x(d.start_ms) - 1.0, track.bottom() - 3.0),
                 pos2(s.x(d.end_ms) + 1.0, track.bottom()),
             ),
-            1,
+            0,
             AMBER,
         );
     }
@@ -527,7 +528,7 @@ pub fn overview(
                 pos2(x - 1.5, track.top()),
                 pos2(x + 1.5, track.bottom() - 5.0),
             ),
-            1,
+            0,
             ORANGE,
         );
     }
@@ -535,7 +536,7 @@ pub fn overview(
         pos2(cursor_x, rect.center().y),
         vec2(6.0, rect.height() - 6.0),
     );
-    p.rect_filled(knob, 3, TEXT);
+    p.rect_filled(knob, 0, TEXT);
     if let Some(pos) = r.interact_pointer_pos() {
         if r.clicked() || r.dragged() {
             actions.push(Action::SeekMs(s.ms_at(pos.x)));

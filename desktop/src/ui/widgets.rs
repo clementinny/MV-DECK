@@ -1,4 +1,5 @@
 //! Shared drawing helpers: cards, buttons, chips and status marks.
+use super::plate;
 use crate::i18n::t as tr;
 use crate::theme::{self, *};
 use egui::{
@@ -41,11 +42,7 @@ pub fn button_text(ui: &mut Ui, text: &str, font: f32, tone: Tone, size: Vec2) -
     {
         font -= 0.5;
     }
-    let color = if enabled {
-        color
-    } else {
-        color.gamma_multiply(0.45)
-    };
+    let color = if enabled { color } else { FAINT };
     ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,
@@ -57,42 +54,28 @@ pub fn button_text(ui: &mut Ui, text: &str, font: f32, tone: Tone, size: Vec2) -
     r
 }
 
-/// The chamfered neon body shared by every button.
+/// The slanted key shared by every button: a solid block, inverted to bone
+/// while pressed.
 fn paint_button(ui: &Ui, rect: Rect, r: &Response, tone: Tone) {
     let enabled = ui.is_enabled();
-    let down = r.is_pointer_button_down_on();
+    let down = r.is_pointer_button_down_on() && enabled;
     let hover = r.hovered() && enabled;
-    let cut = (rect.height() / 4.0).min(10.0);
-    let p = ui.painter();
-    match tone {
-        Tone::Primary => {
-            let fill = if !enabled {
-                MINT.gamma_multiply(0.35)
-            } else if down {
-                MINT.gamma_multiply(0.75)
-            } else {
-                MINT
-            };
-            super::neon::frame(p, rect, cut, fill, MINT, if hover { 0.9 } else { 0.4 });
-        }
-        Tone::Normal => {
-            let fill = if down { TEAL } else { CARD_HI };
-            let edge = if hover { MINT } else { BORDER };
-            super::neon::frame(p, rect, cut, fill, edge, if hover { 0.6 } else { 0.0 });
-        }
-        Tone::Quiet => {
-            if hover || down {
-                super::neon::frame(
-                    p,
-                    rect,
-                    cut,
-                    if down { TEAL } else { Color32::TRANSPARENT },
-                    BORDER,
-                    0.0,
-                );
-            }
-        }
-    }
+    let fill = match tone {
+        Tone::Primary if !enabled => CARD_HI,
+        Tone::Primary if down => TEXT,
+        Tone::Primary => SODIUM,
+        _ if down => BORDER,
+        Tone::Normal if hover => BORDER,
+        Tone::Normal if !enabled => CARD_HI.gamma_multiply(0.5),
+        Tone::Normal => CARD_HI,
+        Tone::Quiet if hover => CARD_HI,
+        Tone::Quiet => return,
+    };
+    ui.painter().add(Shape::convex_polygon(
+        plate::key_points(rect),
+        fill,
+        Stroke::NONE,
+    ));
 }
 
 /// Vector icons, so controls never depend on a font having a glyph.
@@ -128,11 +111,11 @@ fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
             p.add(tri(c.x, 1.0, 16.0));
         }
         Icon::Pause => {
-            p.rect_filled(bar(c.x - 4.0, 15.0), 1, color);
-            p.rect_filled(bar(c.x + 4.0, 15.0), 1, color);
+            p.rect_filled(bar(c.x - 4.0, 15.0), 0, color);
+            p.rect_filled(bar(c.x + 4.0, 15.0), 0, color);
         }
         Icon::Start => {
-            p.rect_filled(bar(c.x - 7.0, 14.0), 1, color);
+            p.rect_filled(bar(c.x - 7.0, 14.0), 0, color);
             p.add(tri(c.x + 2.0, -1.0, 14.0));
         }
         Icon::Back => {
@@ -143,7 +126,7 @@ fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
         }
         Icon::NextMiss => {
             p.add(tri(c.x - 2.0, 1.0, 14.0));
-            p.rect_filled(bar(c.x + 7.0, 14.0), 1, color);
+            p.rect_filled(bar(c.x + 7.0, 14.0), 0, color);
         }
         Icon::Gear => {
             for k in 0..8 {
@@ -157,7 +140,7 @@ fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
             for i in 0..3 {
                 for j in 0..3 {
                     let o = vec2(i as f32 - 1.0, j as f32 - 1.0) * 7.0;
-                    p.rect_filled(Rect::from_center_size(c + o, vec2(4.5, 4.5)), 1, color);
+                    p.rect_filled(Rect::from_center_size(c + o, vec2(4.5, 4.5)), 0, color);
                 }
             }
         }
@@ -222,29 +205,28 @@ pub fn toggle(ui: &mut Ui, text: &str, on: bool, size: Vec2) -> Response {
     {
         font -= 0.5;
     }
-    let hover = r.hovered() && enabled;
-    let cut = (rect.height() / 4.0).min(10.0);
-    if on {
-        super::neon::frame(ui.painter(), rect, cut, CARD_HI, MINT, 0.35);
-        let y = rect.bottom() - 4.0;
-        ui.painter().line_segment(
-            [pos2(rect.left() + 14.0, y), pos2(rect.right() - 14.0, y)],
-            Stroke::new(2.5, MINT),
-        );
-    } else if hover || r.is_pointer_button_down_on() {
-        super::neon::frame(ui.painter(), rect, cut, Color32::TRANSPARENT, BORDER, 0.0);
+    // The active choice is a bone block with black type.
+    let fill = if on {
+        Some(if enabled { TEXT } else { FAINT })
+    } else if (r.hovered() || r.is_pointer_button_down_on()) && enabled {
+        Some(CARD_HI)
+    } else {
+        None
+    };
+    if let Some(fill) = fill {
+        ui.painter().add(Shape::convex_polygon(
+            plate::key_points(rect),
+            fill,
+            Stroke::NONE,
+        ));
     }
-    let color = if on { TEXT } else { MUTED };
+    let color = if on { BG } else { MUTED };
     ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,
         text,
         strong(font),
-        if enabled {
-            color
-        } else {
-            color.gamma_multiply(0.45)
-        },
+        if enabled { color } else { FAINT },
     );
     focus_ring(ui, &r);
     r
@@ -252,36 +234,41 @@ pub fn toggle(ui: &mut Ui, text: &str, on: bool, size: Vec2) -> Response {
 
 pub fn focus_ring(ui: &Ui, r: &Response) {
     if r.has_focus() {
-        let rect = r.rect.expand(3.0);
         ui.painter().add(egui::epaint::PathShape::closed_line(
-            super::neon::chamfer(rect, (rect.height() / 4.0).min(12.0)),
+            plate::key_points(r.rect.expand(4.0)),
             egui::epaint::PathStroke::new(2.0, AMBER),
         ));
     }
 }
 
-/// Paint a card background and return its inner rect.
+/// Paint a flat plate and return its inner rect.
 pub fn card(ui: &Ui, rect: Rect) -> Rect {
-    let p = ui.painter();
-    super::neon::frame(p, rect, CUT, CARD, BORDER, 0.0);
-    // A bright tick along the cut corner.
-    p.line_segment(
-        [
-            pos2(rect.left(), rect.top() + CUT),
-            pos2(rect.left() + CUT, rect.top()),
-        ],
-        Stroke::new(2.0, MINT.gamma_multiply(0.8)),
-    );
+    ui.painter().rect_filled(rect, 0, CARD);
     rect.shrink2(vec2(16.0, 14.0))
 }
 
-/// Small uppercase section label.
+/// Section label on a strip of tape. Muted labels are dark tape; a colour
+/// makes the tape that colour with black type.
 pub fn eyebrow(ui: &Ui, pos: egui::Pos2, text: &str, color: Color32) -> Rect {
-    ui.painter()
-        .text(pos, Align2::LEFT_TOP, text, strong(11.5), color)
+    let (ink, fill) = if color == MUTED || color == FAINT {
+        (TEXT, BORDER)
+    } else {
+        (BG, color)
+    };
+    plate::tape(ui.painter(), pos, text, ink, fill)
 }
 
-/// A rounded status chip. `filled` chips are reserved for alarms.
+/// Width of a [`chip`] for `text`.
+pub fn chip_width(ui: &Ui, text: &str, filled: bool) -> f32 {
+    ui.painter()
+        .layout_no_wrap(text.to_owned(), strong(12.0), TEXT)
+        .size()
+        .x
+        + if filled { 38.0 } else { 20.0 }
+}
+
+/// A status chip. `filled` chips are for alarms and synthetic data: a solid
+/// slab with two hazard slashes cut into it.
 pub fn chip(
     ui: &Ui,
     pos: egui::Pos2,
@@ -290,44 +277,56 @@ pub fn chip(
     color: Color32,
     filled: bool,
 ) -> Rect {
-    let galley = ui.painter().layout_no_wrap(
-        text.to_owned(),
-        strong(12.0),
-        if filled { BG } else { color },
-    );
-    let size = galley.size() + vec2(22.0, 10.0);
+    let p = ui.painter();
+    let ink = if filled { BG } else { color };
+    let galley = p.layout_no_wrap(text.to_owned(), strong(12.0), ink);
+    let size = vec2(chip_width(ui, text, filled), galley.size().y + 9.0);
     let rect = anchor.anchor_size(pos, size);
-    let k = 5.0;
-    let pts = vec![
-        pos2(rect.left() + k, rect.top()),
-        rect.right_top(),
-        pos2(rect.right() - k, rect.bottom()),
-        rect.left_bottom(),
-    ];
-    if filled {
-        ui.painter()
-            .add(Shape::convex_polygon(pts, color, Stroke::NONE));
+    let fill = if filled {
+        color
     } else {
-        ui.painter().add(Shape::convex_polygon(
-            pts,
-            color.gamma_multiply(0.12),
-            Stroke::new(1.0, color.gamma_multiply(0.75)),
-        ));
+        color.gamma_multiply(0.17)
+    };
+    p.add(Shape::convex_polygon(
+        plate::key_points(rect),
+        fill,
+        Stroke::NONE,
+    ));
+    let mut x = rect.left() + 10.0;
+    if filled {
+        let run = rect.height() * plate::SLANT;
+        for k in 0..2 {
+            let x0 = rect.left() + 9.0 + k as f32 * 8.0;
+            p.add(Shape::convex_polygon(
+                vec![
+                    pos2(x0 + run, rect.top()),
+                    pos2(x0 + run + 4.0, rect.top()),
+                    pos2(x0 + 4.0, rect.bottom()),
+                    pos2(x0, rect.bottom()),
+                ],
+                BG,
+                Stroke::NONE,
+            ));
+        }
+        x += 18.0;
     }
-    ui.painter()
-        .galley(rect.center() - galley.size() / 2.0, galley, color);
+    p.galley(
+        pos2(x, rect.center().y - galley.size().y / 2.0),
+        galley,
+        ink,
+    );
     rect
 }
 
-/// Received: filled rounded square. Missed: hollow square with a cross.
+/// Received: filled square. Missed: hollow square with a cross.
 /// Shape, not only colour, carries the meaning.
 pub fn report_mark(ui: &Ui, center: egui::Pos2, size: f32, received: bool) {
     let r = Rect::from_center_size(center, vec2(size, size));
     if received {
-        ui.painter().rect_filled(r, 3, MINT);
+        ui.painter().rect_filled(r, 0, MINT);
     } else {
         ui.painter()
-            .rect_stroke(r, 3, Stroke::new(2.0, ORANGE), StrokeKind::Inside);
+            .rect_stroke(r, 0, Stroke::new(2.0, ORANGE), StrokeKind::Inside);
         let k = size * 0.28;
         let s = Stroke::new(2.0, ORANGE);
         ui.painter()
@@ -337,13 +336,14 @@ pub fn report_mark(ui: &Ui, center: egui::Pos2, size: f32, received: bool) {
     }
 }
 
-/// A hollow ring for "not connected", a filled dot for "available".
+/// A hollow square for "not connected", a solid one for "available".
 pub fn status_dot(ui: &Ui, center: egui::Pos2, available: bool) {
+    let r = Rect::from_center_size(center, vec2(9.0, 9.0));
     if available {
-        ui.painter().circle_filled(center, 5.0, MINT);
+        ui.painter().rect_filled(r, 0, MINT);
     } else {
         ui.painter()
-            .circle_stroke(center, 4.5, Stroke::new(1.5, FAINT));
+            .rect_stroke(r, 0, Stroke::new(1.5, FAINT), StrokeKind::Inside);
     }
 }
 
@@ -393,15 +393,19 @@ pub fn missing(ui: &mut Ui, rect: Rect, title: &str, text: &str) -> Vec<crate::m
     use crate::model::{Action, LiveCommand, View};
     let mut out = Vec::new();
     let a = card(ui, rect);
+    if rect.height() > 260.0 {
+        let gap = Rect::from_min_max(pos2(rect.left(), rect.top() + 230.0), rect.max);
+        plate::hatch(ui.painter(), gap, 26.0, 9.0, CARD_HI.gamma_multiply(0.7));
+    }
     let mut y = a.top() + 6.0;
     ui.painter().text(
         pos2(a.left(), y),
         Align2::LEFT_TOP,
         title,
-        strong(20.0),
+        display(34.0),
         TEXT,
     );
-    y += 34.0;
+    y += 48.0;
     y += paragraph(
         ui,
         pos2(a.left(), y),

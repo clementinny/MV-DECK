@@ -73,10 +73,10 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
     );
     let p = ui.painter();
     let tr_rect = p.text(
-        a.left_top() + vec2(0.0, 20.0),
+        a.left_top() + vec2(0.0, 18.0),
         Align2::LEFT_TOP,
         format!("{}", s.ms),
-        strong(26.0),
+        display(32.0),
         TEXT,
     );
     p.text(
@@ -89,17 +89,17 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
     let in_dip = c.analysis.in_dip(i);
     let vcol = if in_dip { AMBER } else { MINT };
     let vt = p.text(
-        a.left_top() + vec2(0.0, 50.0),
+        a.left_top() + vec2(0.0, 46.0),
         Align2::LEFT_TOP,
         format!("{}.{:03}", s.mv / 1000, s.mv % 1000),
-        strong(40.0),
+        display(45.0),
         vcol,
     );
     p.text(
-        vt.right_bottom() + vec2(6.0, -8.0),
+        vt.right_bottom() + vec2(5.0, -6.5),
         Align2::LEFT_BOTTOM,
         "V",
-        strong(20.0),
+        display(21.0),
         vcol,
     );
     let cr = if s.received {
@@ -303,13 +303,7 @@ fn inspector(ui: &mut Ui, rect: Rect, app: &App) {
 
 fn transport(ui: &mut Ui, bar: Rect, app: &App, detents: &mut Detents) -> Vec<Action> {
     let mut actions = Vec::new();
-    ui.painter().rect(
-        bar,
-        RADIUS,
-        PANEL,
-        egui::Stroke::new(1.0, BORDER),
-        egui::StrokeKind::Inside,
-    );
+    ui.painter().rect_filled(bar, 0, CARD);
     let inner = bar.shrink2(vec2(8.0, 8.0));
     let h = inner.height();
     let sq = vec2(h, h);
@@ -444,13 +438,7 @@ fn pager(ui: &mut Ui, rect: Rect, app: &App) -> Vec<Action> {
     let Some(index) = &c.pages else {
         return actions;
     };
-    ui.painter().rect(
-        rect,
-        RADIUS,
-        PANEL,
-        egui::Stroke::new(1.0, BORDER),
-        egui::StrokeKind::Inside,
-    );
+    ui.painter().rect_filled(rect, 0, CARD);
     let inner = rect.shrink2(vec2(4.0, 2.0));
     let h = inner.height();
     let mut child = ui.new_child(
@@ -521,7 +509,7 @@ fn pager(ui: &mut Ui, rect: Rect, app: &App) -> Vec<Action> {
         egui::Sense::click_and_drag(),
     );
     let p = u.painter();
-    p.rect_filled(map, 4, BG);
+    p.rect_filled(map, 0, BG);
     let n = index.len();
     // One column per page, or per group of pages when there are more
     // pages than pixels; a column shows the most misses in its group.

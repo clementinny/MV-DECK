@@ -6,7 +6,7 @@ use crate::bench::{Bench, Evidence, Verdict, CHECKS};
 use crate::i18n::t as tr;
 use crate::model::{Action, BenchCommand};
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder};
+use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Ui, UiBuilder};
 
 pub fn verdict_label(v: Verdict) -> &'static str {
     match v {
@@ -55,12 +55,12 @@ pub fn show(
         });
         let selected = bench.selected == i;
         if selected || resp.hovered() {
-            ui.painter().rect(
+            super::plate::slab(
+                ui.painter(),
                 r,
-                RADIUS,
-                CARD_HI,
-                Stroke::new(if selected { 1.5 } else { 0.0 }, MINT),
-                StrokeKind::Inside,
+                false,
+                true,
+                if selected { SODIUM } else { CARD_HI },
             );
         }
         widgets::focus_ring(ui, &resp);
@@ -70,23 +70,27 @@ pub fn show(
             Align2::LEFT_CENTER,
             c.id,
             strong(14.0),
-            if selected { MINT } else { MUTED },
+            if selected { BG } else { MUTED },
         );
         let chip_rect = chip(
             ui,
             pos2(r.right() - 8.0, cy),
             Align2::RIGHT_CENTER,
             verdict_label(e.verdict),
-            verdict_color(e.verdict),
-            e.verdict == Verdict::Fail,
+            if selected {
+                BG
+            } else {
+                verdict_color(e.verdict)
+            },
+            !selected && e.verdict == Verdict::Fail,
         );
         let room = ((chip_rect.left() - r.left() - 62.0) / 7.2) as usize;
         ui.painter().text(
             pos2(r.left() + 50.0, cy),
             Align2::LEFT_CENTER,
             super::truncate(title, room.max(8)),
-            body(13.5),
-            TEXT,
+            if selected { strong(13.5) } else { body(13.5) },
+            if selected { BG } else { TEXT },
         );
         if resp.clicked() {
             out.push(Action::Bench(BenchCommand::Select(i)));
@@ -101,7 +105,7 @@ pub fn show(
         ui,
         b.left_top(),
         &format!("{} · {}", c.id, tr("BENCH TEST")),
-        MINT,
+        SODIUM,
     );
     chip(
         ui,
