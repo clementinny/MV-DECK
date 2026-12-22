@@ -4,7 +4,7 @@ The handheld's software: a native Rust program for its 1024 × 600 touch display
 
 ![The launcher at 1024 × 600 with the simulated controller streaming](screenshots/home-1024x600.png)
 
-Each tile says where its data comes from: **SIMULATED**, **DEMO**, **SYNTHETIC**, **NO CONTROLLER** or **HARDWARE**. A tile shows a value only while a source is really streaming it. Move with the arrows, the dial or touch, open with OK, come back with Esc or the panel's FN key.
+Each entry says where its data comes from: **SIMULATED**, **DEMO**, **SYNTHETIC**, **NO CONTROLLER** or **HARDWARE**. An entry shows a value only while a source is really streaming it. Move with the arrows, the dial or touch, open with OK, come back with Esc or the panel's FN key.
 
 The Replay application opens on a **synthetic** capture, always labelled DEMO, in which four expected wireless reports go missing. Turn the dial or scrub back and the supply voltage can be seen falling 100 ms before the first miss. The records show timing. They do not prove that power caused the fault.
 
@@ -14,7 +14,17 @@ The Replay application opens on a **synthetic** capture, always labelled DEMO, i
 
 ## Look
 
-A neon instrument look: near-black blue glass panels with cut corners and a soft glow, a faint grid with scanlines behind every screen, aqua for good and received, electric blue for current, warm yellow for simulated data and attention, pink-red for misses and alarms, magenta and violet as accents. Selected launcher tiles get a glowing edge and corner brackets, and tiles slide in when the launcher opens. **Settings → Animations → None** stops the backdrop sweep and the entrance animations to save CPU; the rest of the look stays. All of it is drawn with plain shapes, with no shader or image assets.
+Graphite and bone, close to monochrome, with light condensed type. The rules, so new screens stay in character:
+
+- **The interface has no colour.** Selection and the main action are told apart by light: bone on graphite.
+- **Colour carries meaning only**: verdigris for supply and received, steel blue for load current, ochre for synthetic data and attention, cinnabar for misses and alarms. An active alarm is the only solid block of colour. Shape and text always say the same thing as the colour.
+- **Atmosphere stays on the launcher**: fog behind the stage and a light rain. The selected entry opens into the stage, so the same fog runs behind both.
+- **Decoration is data.** The text along the launcher's seam is the link's boot id and counters, the bars under a trace are the trace, and the character on each entry is its key. With no source the stage says NO SIGNAL and why.
+- **Motion never touches a measurement.** Names decode and surfaces slide; values appear exactly as reported. The header tears for 0.3 s only when the link counts a new error.
+
+The launcher keeps the rain moving at 30 frames per second. **Settings → Animations → None** stops the rain and every transition to save CPU. Everything is flat painter geometry, with no shaders or images. The vocabulary is in [`plate.rs`](src/ui/plate.rs) and the palette in [`theme.rs`](src/theme.rs).
+
+![The launcher on Spectrum](screenshots/home-spectrum-1024x600.png)
 
 ## Run it
 
@@ -44,7 +54,7 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 
 | Application | Purpose |
 | --- | --- |
-| Launcher | Every application as a touch tile with its honest status. Home screen, key FN (F13) or the grid button. |
+| Launcher | One list of applications, each with its honest status or live figure, and a stage that shows what the selected one is doing right now. Tap an entry to open it; the pad or dial moves the selection and OK opens. Home screen, key FN (F13) or the grid button. |
 | Dashboard | Replay's first tab. The headline fault, three key numbers, the active source and honest link status. No device readings are shown until a controller is connected. |
 | Replay | Supply trace, one mark per expected report, the dip limit, the dip that leads the first miss, the selected record and window versus whole-file statistics. |
 | Compare | Capture A (before) against capture B (after): reports, misses, delivery, longest episode, lowest and median supply, dips and misses after a dip, with the change for each, both traces on one scale, and a careful verdict that never claims a cause from one pair. **Export report** saves a shareable SVG of A with no file names in it. |
@@ -58,7 +68,7 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 | Bench tests | The bench checklist B1–B13 from `docs/firmware.md`: what to do, when it passes, and Pass, Fail, Skip or Clear for each. The person decides every verdict. Evidence is shown only from links on a real serial port (controller, firmware, boot id, time open, frames, CRC and framing errors, lost frames, epochs) and is kept with the verdict; simulated and recorded links are left out and counted. Verdicts survive a restart in `bench.conf`; **Save report** writes a Markdown report with the `mv-deck-doctor` checks to `bench/` in the captures folder. Up, down and the dial move through the list. |
 | Settings | Gear button or key 6. Supply calibration against a multimeter, shunt resistance for load current, serial speed, captures folder, start view and full screen at login. |
 
-Recorded misses are pink-red crossed squares and shaded bands. Intervals with no record at all are hatched and labelled *no record*. Shape and text carry the meaning, not colour alone.
+Recorded misses are red crossed squares and shaded bands. Intervals with no record at all are hatched and labelled *no record*. Shape and text carry the meaning, not colour alone.
 
 **Dip detection.** The dip limit is the median supply voltage of the loaded window minus 150 mV. A dip leads a miss episode if it started at or before the first miss and was still below the limit on the record before it. The rule lives in [`rust/analysis.rs`](../rust/analysis.rs) and is not tuned to the demo.
 
@@ -106,7 +116,7 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 **DC supply.** The application assumes nothing about the supply board. Its limits and features are not specified yet (question HW-08 for Codex).
 - **Only what is reported.** A setpoint can be changed only if the controller reports it as writable, along with its minimum, maximum and step. The ± buttons move by 10 and 100 reported steps, and **Apply** sends the value. A refusal (invalid, unsafe, unsupported) or a missing answer is shown under the setting, and the controller's own value stays on screen.
 - **Two presses to switch on.** **Switch output on…** arms the switch for 5 s and shows the setpoint and current limit; **Confirm: switch on** sends it. Switching off is one press. The encoder dial never changes a supply setpoint.
-- **Protection** appears as pink-red chips for each active flag. **Clear protection** is offered only if the controller allows it.
+- **Protection** appears as red chips for each active flag. **Clear protection** is offered only if the controller allows it.
 - **Simulator.** Its limits (0–15 V in 10 mV, 0–2 A in 1 mA) are illustrative and labelled as the simulator's. Its load switches between 10 Ω and 4 Ω every 8 s, so both constant-voltage and constant-current operation appear. **Trip over-current (simulated)** tests the protection path.
 - **No supply reported:** a controller without one (today's ESP32 firmware) gets an explanation and no controls.
 
@@ -141,8 +151,8 @@ The hardware abstraction layer behind these applications, and how a real backend
 | Key | Action |
 | --- | --- |
 | Space or Enter | On the launcher: open the selected application. In Replay: play or pause (from the end, replays from the start). In the power monitor: start or stop the stream. |
-| ← → ↑ ↓ | On the launcher: move between tiles. In Replay: ← → step one report |
-| `[` `]`, `,` `.` or mouse wheel over the chart | Dial: on the launcher, the next or previous tile; in Replay, scrub one report per detent; in the generator, step the frequency. Never a DC supply setpoint. |
+| ← → ↑ ↓ | On the launcher: previous or next application. In Replay: ← → step one report |
+| `[` `]`, `,` `.` or mouse wheel over the chart | Dial: on the launcher, the next or previous application; in Replay, scrub one report per detent; in the generator, step the frequency. Never a DC supply setpoint. |
 | C or F14 | Dial: ×1 or ×10 reports per detent. The panel controller sends the encoder push as F14. |
 | N, P | Next or previous miss episode |
 | Home, End | Start, end |
@@ -150,6 +160,7 @@ The hardware abstraction layer behind these applications, and how a real backend
 | O | Open CSV |
 | 1 2 3 4 5 6 | Dashboard, Replay, Compare, Power monitor, Sources, Settings |
 | 7 8 9 0 | DC supply, Sensors, Generator, Spectrum |
+| B D | Bench tests, Diagnostics |
 | F13 (panel FN) | Home: the launcher, from anywhere |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
 | H | Help. Also **Keys and controls** in Settings. |
@@ -206,7 +217,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 
 | File | Role |
 | --- | --- |
-| `src/model.rs` | Application state, views, launcher tiles, actions and playback clock. No GUI types. |
+| `src/model.rs` | Application state, views, launcher entries, actions and playback clock. No GUI types. |
 | `src/loader.rs` | Worker-thread CSV loading with progress and cancellation |
 | `src/live.rs` | One worker loop for every `Transport` (simulator, `SerialTransport` or a recording), bounded queue, deframer, session, recorder, `Devices`, and the session log in both directions |
 | `src/sdr.rs` | RTL-SDR spectrum source on a worker thread, through the `mv-deck-sdr` crate in [`../sdr`](../sdr/) |
@@ -215,6 +226,6 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/browser.rs` | File picker listing, capped at 500 entries |
 | `src/ui/` | Shell and top bar, launcher (`home.rs`), the applications (`dashboard`, `replay`, `compare`, `live_view`, `supply`, `sensors`, `generator`, `spectrum`, `diagnostics`, `sources`, `settings`), their shared drafts and states (`apps.rs`), charts and drawing helpers |
 | `src/theme.rs` | Palette and type scale |
-| `assets/fonts/` | Inter subset with tabular digits, [SIL OFL 1.1](assets/fonts/LICENSE-OFL.md) |
+| `assets/fonts/` | One condensed technical family in three cuts, Latin subsets with tabular digits, [SIL OFL 1.1](assets/fonts/LICENSE-OFL.md) |
 
 Parsing and analysis come from the dependency-free `mv-deck` library in [`../rust`](../rust/). The GUI dependencies stay in this package, so the CLI keeps building offline with the standard library only.

@@ -1,17 +1,60 @@
-//! The launcher: every application as a touch tile. The five-way pad moves
-//! the selection, OK opens, the dial steps through tiles, FN returns here.
-use super::widgets::{self, chip, eyebrow};
+//! The launcher: one list of applications on a slant, and a stage that shows
+//! what the selected one is doing right now. The pad and the dial move the
+//! selection through the list, OK opens, FN returns here.
+//!
+//! The stage only draws data the application already has. With no source it
+//! says so on fine hatching instead of drawing a placeholder.
+use super::plate;
+use super::widgets::{self, chip};
 use crate::i18n::t as tr;
-use crate::model::{Action, App, View, TILES, TILE_COLUMNS};
+use crate::model::{Action, App, View, TILES};
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui};
+use egui::{pos2, vec2, Align2, Color32, Pos2, Rect, Sense, Shape, Stroke, Ui};
 
-/// What a tile says about its application right now.
+/// What an entry says about its application right now.
 pub struct TileStatus {
     pub chip: String,
     pub color: Color32,
     /// A live figure, only when there is a real one to show.
     pub value: Option<String>,
+}
+
+/// The picture on the stage. Coordinates run from 0 to 1, y upwards.
+pub enum Art {
+    /// A trace, with x spans where reports were missed.
+    Trace {
+        pts: Vec<Pos2>,
+        missed: Vec<(f32, f32)>,
+        color: Color32,
+    },
+    /// Spectrum levels in dB, low frequency first.
+    Levels(Vec<f32>),
+    /// One block per item: label and colour, `None` for not done.
+    Blocks(Vec<(String, Option<Color32>)>),
+    /// Name and value lines.
+    Rows(Vec<(String, String)>),
+    /// Nothing to draw, and why.
+    NoSignal(String),
+}
+
+pub struct Stage {
+    /// Headline value and its unit.
+    pub value: Option<(String, String)>,
+    pub color: Color32,
+    pub art: Art,
+    /// Link counters printed along the seam between list and stage.
+    pub seam: String,
+}
+
+/// Times that drive the motion, in seconds; `None` with animations off.
+#[derive(Clone, Copy)]
+pub struct Motion {
+    /// Since the launcher appeared.
+    pub shown: f32,
+    /// Since the selection last moved.
+    pub picked: f32,
+    /// Since the program started, for the rain.
+    pub clock: f64,
 }
 
 pub fn subtitle(v: View) -> &'static str {
@@ -39,43 +82,117 @@ fn tile_title(v: View) -> &'static str {
     }
 }
 
-/// `enter` is the time in seconds since the launcher appeared, when motion
-/// is on: tiles slide in one after another.
+/// The key that opens an application directly.
+fn shortcut(v: View) -> &'static str {
+    match v {
+        View::Dashboard => "1",
+        View::Bench => "B",
+        View::Live => "4",
+        View::Supply => "7",
+        View::Sensors => "8",
+        View::Generator => "9",
+        View::Spectrum => "0",
+        View::Diagnostics => "D",
+        View::Sources => "5",
+        View::Settings => "6",
+        _ => "",
+    }
+}
+
+/// Width of the list column, and how far its top leans right of its foot.
+const LIST_W: f32 = 372.0;
+const LEAN: f32 = 44.0;
+
 pub fn show(
     ui: &mut Ui,
     area: Rect,
     app: &App,
     status: &[TileStatus],
-    enter: Option<f32>,
+    stage: &Stage,
+    motion: Option<Motion>,
 ) -> Vec<Action> {
     let mut out = Vec::new();
-    eyebrow(
-        ui,
-        area.left_top() + vec2(4.0, 2.0),
-        tr("APPLICATIONS"),
-        MUTED,
+    // The launcher bleeds to the screen edges.
+    let full = Rect::from_min_max(
+        pos2(area.left() - 12.0, area.top()),
+        area.max + vec2(12.0, 12.0),
     );
-    ui.painter().text(
-        area.right_top() + vec2(-4.0, 2.0),
-        Align2::RIGHT_TOP,
-        tr("Arrows or dial to choose · OK to open · ESC or FN for home"),
-        body(12.0),
-        FAINT,
-    );
-    let grid = Rect::from_min_max(area.min + vec2(0.0, 24.0), area.max);
-    let gap = 12.0;
-    let rows = TILES.len().div_ceil(TILE_COLUMNS);
-    let w = (grid.width() - gap * (TILE_COLUMNS as f32 - 1.0)) / TILE_COLUMNS as f32;
-    let h = (grid.height() - gap * (rows as f32 - 1.0)) / rows as f32;
-    for (i, v) in TILES.iter().enumerate() {
-        let (c, r) = (i % TILE_COLUMNS, i / TILE_COLUMNS);
-        let lift = enter.map_or(0.0, |t| {
-            (1.0 - super::neon::ease((t - i as f32 * 0.035) / 0.35)) * 18.0
-        });
-        let rect = Rect::from_min_size(
-            grid.min + vec2(c as f32 * (w + gap), r as f32 * (h + gap) + lift),
-            vec2(w, h),
+    // The slanted edge between list and stage, by height.
+    let edge = |y: f32| full.left() + LIST_W + LEAN * (1.0 - (y - full.top()) / full.height());
+
+    let p = ui.painter().clone();
+    // Fog: lightest at the top of the stage, gone two thirds down.
+    let fog = |y: f32| plate::mix(FOG, FOG_LOW, (y - full.top()) / (full.height() * 0.66));
+    let knee = full.top() + full.height() * 0.66;
+    for (a, b) in [(full.top(), knee), (knee, full.bottom())] {
+        plate::fog(
+            &p,
+            &[
+                pos2(edge(a), a),
+                pos2(full.right(), a),
+                pos2(full.right(), b),
+                pos2(edge(b), b),
+            ],
+            fog,
         );
+    }
+    if let Some(m) = motion {
+        plate::rain(&p, full, &edge, m.clock, TEXT.gamma_multiply(0.07));
+    }
+    // The link's own counters, set along the seam.
+    let g = p.layout_no_wrap(stage.seam.clone(), strong(10.5), FAINT);
+    let foot = full.bottom() - 10.0;
+    p.add(
+        egui::epaint::TextShape::new(pos2(edge(foot) + 6.0, foot), g, FAINT)
+            .with_angle(-(full.height() / LEAN).atan()),
+    );
+    paint_stage(ui, full, &edge, app, status, stage, &mut out);
+
+    // The list. The selected entry opens into the stage: the same fog runs
+    // behind both, and that opening slides from entry to entry.
+    let list = Rect::from_min_max(
+        full.min + vec2(0.0, 8.0),
+        pos2(full.left() + LIST_W, full.bottom() - 8.0),
+    );
+    let h = list.height() / TILES.len() as f32;
+    let at = if motion.is_some() {
+        ui.ctx()
+            .animate_value_with_time(egui::Id::unique("launcher-slab"), app.tile as f32, 0.11)
+    } else {
+        app.tile as f32
+    };
+    let opening = |at: f32, alpha: f32| {
+        let (a, b) = (list.top() + at * h, list.top() + (at + 1.0) * h);
+        plate::fog(
+            &p,
+            &[
+                pos2(full.left(), a),
+                pos2(edge(a) + 0.5, a),
+                pos2(edge(b) + 0.5, b),
+                pos2(full.left(), b),
+            ],
+            |y| fog(y).gamma_multiply(alpha),
+        );
+    };
+    // While it moves it leaves one fading trail.
+    if motion.is_some() {
+        let ghost =
+            ui.ctx()
+                .animate_value_with_time(egui::Id::unique("slab-trail"), app.tile as f32, 0.26);
+        if (ghost - at).abs() > 0.02 {
+            opening(ghost, 0.5);
+        }
+    }
+    opening(at, 1.0);
+    for (i, v) in TILES.iter().enumerate() {
+        let top = list.top() + i as f32 * h;
+        let cy = top + h / 2.0;
+        let right = edge(cy);
+        // Entries arrive from the left, one after another.
+        let slide = motion.map_or(0.0, |m| {
+            (1.0 - plate::ease((m.shown - i as f32 * 0.022) / 0.3)) * -260.0
+        });
+        let rect = Rect::from_min_max(pos2(full.left(), top), pos2(right, top + h));
         let resp = ui.interact(
             rect,
             ui.scope_id().with(("launcher-tile", i)),
@@ -83,79 +200,50 @@ pub fn show(
         );
         let label = tile_title(*v);
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
-        let selected = app.tile == i;
-        let p = ui.painter();
-        let fill = if resp.is_pointer_button_down_on() {
-            TEAL
-        } else if resp.hovered() || selected {
-            CARD_HI
-        } else {
-            CARD
-        };
-        let (edge, glow) = if selected {
-            (MINT, 1.0)
-        } else if resp.hovered() {
-            (VIOLET, 0.5)
-        } else {
-            (BORDER, 0.0)
-        };
-        super::neon::frame(p, rect, 16.0, fill, edge, glow);
-        if selected {
-            super::neon::brackets(p, rect.expand(5.0), 14.0, MAGENTA);
-        }
-        p.text(
-            rect.right_top() + vec2(-12.0, 10.0),
-            Align2::RIGHT_TOP,
-            format!("{:02}", i + 1),
-            egui::FontId::monospace(11.0),
-            if selected { MINT } else { FAINT },
-        );
-        widgets::focus_ring(ui, &resp);
-        let inner = rect.shrink(16.0);
-        let icon = Rect::from_min_size(inner.min, vec2(48.0, 48.0));
-        super::neon::frame(
-            ui.painter(),
-            icon,
-            8.0,
-            BG,
-            if selected { MINT } else { BORDER },
-            0.0,
-        );
-        app_icon(ui, *v, icon.center(), if selected { MINT } else { TEXT });
-        ui.painter().text(
-            pos2(inner.left(), icon.bottom() + 14.0),
-            Align2::LEFT_TOP,
-            label,
-            strong(18.0),
-            TEXT,
-        );
-        widgets::paragraph(
-            ui,
-            pos2(inner.left(), icon.bottom() + 40.0),
-            inner.width(),
-            subtitle(*v),
-            12.5,
-            MUTED,
-        );
-        if let Some(s) = status.get(i) {
-            if let Some(value) = &s.value {
-                ui.painter().text(
-                    pos2(inner.left(), inner.bottom() - 34.0),
-                    Align2::LEFT_BOTTOM,
-                    value,
-                    strong(17.0),
-                    TEXT,
-                );
-            }
-            chip(
-                ui,
-                inner.left_bottom(),
-                Align2::LEFT_BOTTOM,
-                &s.chip,
-                s.color,
-                false,
+        let under = (at - i as f32).abs() < 0.5;
+        if resp.is_pointer_button_down_on() || (resp.hovered() && !under) {
+            p.rect_filled(
+                Rect::from_min_max(rect.min, pos2(right - 8.0, rect.bottom())),
+                0,
+                CARD_HI,
             );
         }
+        let ink = if under { TEXT } else { MUTED };
+        let x = right - LIST_W + 20.0 + slide;
+        p.text(
+            pos2(x + 9.0, cy),
+            Align2::CENTER_CENTER,
+            shortcut(*v),
+            body(12.0),
+            FAINT,
+        );
+        let name = label.to_uppercase();
+        let size = plate::fit(&p, &name, 25.0, 196.0);
+        let shown = match motion {
+            Some(m) if i == app.tile && m.picked < 0.4 => plate::decode(&name, m.picked),
+            _ => name,
+        };
+        p.text(
+            pos2(x + 30.0, cy),
+            Align2::LEFT_CENTER,
+            shown,
+            display(size),
+            ink,
+        );
+        if let Some(s) = status.get(i) {
+            let (text, color) = match &s.value {
+                Some(value) => (value.as_str(), if under { TEXT } else { s.color }),
+                None => (s.chip.as_str(), if under { MUTED } else { FAINT }),
+            };
+            p.text(
+                pos2(right - 16.0 + slide, cy),
+                Align2::RIGHT_CENTER,
+                text,
+                body(if s.value.is_some() { 14.0 } else { 11.5 }),
+                color,
+            );
+        }
+        widgets::focus_ring(ui, &resp);
         if resp.clicked() {
             out.push(Action::SelectTile(i));
             out.push(Action::Show(*v));
@@ -164,142 +252,208 @@ pub fn show(
     out
 }
 
-/// A small line drawing for each application.
-pub fn app_icon(ui: &Ui, v: View, c: Pos2, color: Color32) {
-    let p = ui.painter();
-    let s = Stroke::new(2.4, color);
-    match v {
-        View::Dashboard => {
-            p.circle_stroke(c, 14.0, s);
-            p.add(Shape::convex_polygon(
-                vec![
-                    c + vec2(-4.0, -7.0),
-                    c + vec2(7.0, 0.0),
-                    c + vec2(-4.0, 7.0),
-                ],
-                color,
-                Stroke::NONE,
-            ));
+fn paint_stage(
+    ui: &mut Ui,
+    full: Rect,
+    edge: &dyn Fn(f32) -> f32,
+    app: &App,
+    status: &[TileStatus],
+    stage: &Stage,
+    out: &mut Vec<Action>,
+) {
+    let view = TILES[app.tile];
+    let p = ui.painter().clone();
+    let left = edge(full.top()) + 26.0;
+    let right = full.right() - 20.0;
+    p.text(
+        pos2(left, full.top() + 18.0),
+        Align2::LEFT_TOP,
+        subtitle(view),
+        body(15.0),
+        MUTED,
+    );
+    if let Some(s) = status.get(app.tile) {
+        chip(
+            ui,
+            pos2(right, full.top() + 14.0),
+            Align2::RIGHT_TOP,
+            &s.chip,
+            s.color,
+            s.color == AMBER || s.color == ORANGE,
+        );
+    }
+
+    let mut art_top = full.top() + 58.0;
+    if let Some((value, unit)) = &stage.value {
+        // Leave room for the unit beside the value.
+        let unit_w = 26.0 * unit.chars().count().min(4) as f32 + 20.0;
+        let size = plate::fit(&p, value, 148.0, right - left - unit_w);
+        plate::headline(
+            &p,
+            pos2(left - 4.0, full.top() + 38.0 + size * 1.14),
+            value,
+            unit,
+            size,
+            stage.color,
+        );
+        art_top = full.top() + 60.0 + size * 0.98;
+    }
+    // The picture bleeds off the right and bottom and follows the slant.
+    let foot = full.bottom();
+    match &stage.art {
+        Art::Trace { pts, missed, color } => {
+            let r = Rect::from_min_max(pos2(edge(foot), art_top), pos2(full.right(), foot));
+            let map = |q: &Pos2| {
+                pos2(
+                    r.left() + q.x * r.width(),
+                    r.bottom() - 74.0 - q.y * (r.height() - 90.0),
+                )
+            };
+            // Keep the picture inside the slanted plate.
+            let inside = |q: &Pos2| q.x > edge(q.y) + 26.0;
+            let line: Vec<Pos2> = pts.iter().map(map).filter(inside).collect();
+            for (a, b) in missed {
+                let (x0, x1) = (r.left() + a * r.width(), r.left() + b * r.width());
+                p.rect_filled(
+                    Rect::from_min_max(pos2(x0, r.top()), pos2(x1.max(x0 + 3.0), foot)),
+                    0,
+                    ORANGE.gamma_multiply(0.32),
+                );
+            }
+            plate::bars_under(&p, &line, foot, 5.0, 1.0, color.gamma_multiply(0.22));
+            p.add(Shape::line(line, Stroke::new(1.8, *color)));
         }
-        View::Compare => {
-            p.rect_stroke(
-                Rect::from_center_size(c + vec2(-6.0, 0.0), vec2(10.0, 26.0)),
-                2,
-                s,
-                StrokeKind::Middle,
-            );
-            p.rect_filled(
-                Rect::from_center_size(c + vec2(7.0, 4.0), vec2(10.0, 18.0)),
-                2,
-                color,
-            );
-        }
-        View::Live => {
-            p.add(Shape::convex_polygon(
-                vec![
-                    c + vec2(3.0, -15.0),
-                    c + vec2(-8.0, 2.0),
-                    c + vec2(0.0, 2.0),
-                ],
-                color,
-                Stroke::NONE,
-            ));
-            p.add(Shape::convex_polygon(
-                vec![
-                    c + vec2(0.0, -2.0),
-                    c + vec2(8.0, -2.0),
-                    c + vec2(-3.0, 15.0),
-                ],
-                color,
-                Stroke::NONE,
-            ));
-        }
-        View::Supply => {
-            p.rect_stroke(
-                Rect::from_center_size(c, vec2(30.0, 22.0)),
-                3,
-                s,
-                StrokeKind::Middle,
-            );
-            p.line_segment([c + vec2(-10.0, 0.0), c + vec2(-3.0, 0.0)], s);
-            p.line_segment([c + vec2(-6.5, -3.5), c + vec2(-6.5, 3.5)], s);
-            p.line_segment([c + vec2(4.0, 0.0), c + vec2(11.0, 0.0)], s);
-        }
-        View::Sensors => {
-            p.circle_stroke(c + vec2(0.0, 8.0), 6.0, s);
-            p.rect_stroke(
-                Rect::from_min_max(c + vec2(-3.0, -15.0), c + vec2(3.0, 3.0)),
-                3,
-                s,
-                StrokeKind::Middle,
-            );
-            p.circle_filled(c + vec2(0.0, 8.0), 3.0, color);
-        }
-        View::Generator => {
-            let pts: Vec<Pos2> = (0..=28)
-                .map(|i| {
-                    let x = i as f32 / 28.0;
-                    c + vec2(-15.0 + 30.0 * x, -9.0 * (x * std::f32::consts::TAU).sin())
-                })
-                .collect();
-            p.add(Shape::line(pts, s));
-        }
-        View::Spectrum => {
-            for (k, hgt) in [8.0, 16.0, 26.0, 12.0, 20.0, 6.0].iter().enumerate() {
-                let x = c.x - 13.0 + k as f32 * 5.2;
-                p.line_segment([pos2(x, c.y + 13.0), pos2(x, c.y + 13.0 - hgt)], s);
+        Art::Levels(db) => {
+            let r = Rect::from_min_max(pos2(edge(foot) + 26.0, art_top), pos2(full.right(), foot));
+            let n = (r.width() / 5.0) as usize;
+            for k in 0..n {
+                let a = k * db.len() / n;
+                let b = ((k + 1) * db.len() / n).max(a + 1).min(db.len());
+                let v = db[a..b].iter().copied().fold(f32::MIN, f32::max);
+                // No scale is shown here, so the noise floor may stand taller.
+                let t = ((v + 104.0) / 60.0).clamp(0.02, 1.0);
+                let x = r.left() + k as f32 * 5.0;
+                let y = foot - 20.0 - t * (r.height() - 40.0);
+                if x > edge(y) + 20.0 {
+                    p.rect_filled(
+                        Rect::from_min_max(pos2(x, y), pos2(x + 3.0, foot)),
+                        0,
+                        super::spectrum::heat(v + 12.0),
+                    );
+                }
             }
         }
-        View::Diagnostics => {
-            let pts = vec![
-                c + vec2(-15.0, 2.0),
-                c + vec2(-7.0, 2.0),
-                c + vec2(-3.0, -10.0),
-                c + vec2(3.0, 12.0),
-                c + vec2(7.0, 2.0),
-                c + vec2(15.0, 2.0),
-            ];
-            p.add(Shape::line(pts, s));
-        }
-        View::Bench => {
-            p.rect_stroke(
-                Rect::from_center_size(c + vec2(0.0, 1.0), vec2(22.0, 28.0)),
-                3,
-                s,
-                StrokeKind::Middle,
+        Art::Blocks(items) => {
+            let x0 = left;
+            let cols = 5;
+            let rows = items.len().div_ceil(cols).max(1);
+            let bottom = foot - 86.0;
+            let (w, h) = (
+                (right - x0) / cols as f32,
+                ((bottom - art_top) / rows as f32).min(74.0),
             );
-            p.line_segment(
-                [c + vec2(-5.0, -13.0), c + vec2(5.0, -13.0)],
-                Stroke::new(4.0, color),
-            );
-            p.add(Shape::line(
-                vec![
-                    c + vec2(-6.0, 2.0),
-                    c + vec2(-1.5, 7.0),
-                    c + vec2(7.0, -4.0),
-                ],
-                s,
-            ));
-        }
-        View::Sources => {
-            p.rect_stroke(
-                Rect::from_center_size(c + vec2(0.0, 3.0), vec2(18.0, 14.0)),
-                3,
-                s,
-                StrokeKind::Middle,
-            );
-            p.line_segment([c + vec2(-4.0, -4.0), c + vec2(-4.0, -12.0)], s);
-            p.line_segment([c + vec2(4.0, -4.0), c + vec2(4.0, -12.0)], s);
-            p.line_segment([c + vec2(0.0, 10.0), c + vec2(0.0, 15.0)], s);
-        }
-        View::Settings => {
-            for k in 0..8 {
-                let a = k as f32 * std::f32::consts::FRAC_PI_4;
-                let d = vec2(a.cos(), a.sin());
-                p.line_segment([c + d * 8.0, c + d * 14.0], Stroke::new(3.6, color));
+            for (k, (label, color)) in items.iter().enumerate() {
+                let (c, r) = (k % cols, k / cols);
+                let rect = Rect::from_min_size(
+                    pos2(x0 + c as f32 * w, art_top + r as f32 * h),
+                    vec2(w - 4.0, h - 4.0),
+                );
+                p.rect_filled(rect, 2, BG.gamma_multiply(0.45));
+                let c = color.unwrap_or(FAINT);
+                p.rect_filled(
+                    Rect::from_min_max(pos2(rect.left(), rect.bottom() - 2.0), rect.max),
+                    0,
+                    color.unwrap_or(BORDER),
+                );
+                p.text(
+                    rect.center(),
+                    Align2::CENTER_CENTER,
+                    label,
+                    display(plate::fit(&p, label, 21.0, rect.width() - 14.0)),
+                    c,
+                );
             }
-            p.circle_stroke(c, 9.0, Stroke::new(3.0, color));
         }
-        _ => {}
+        Art::Rows(rows) => {
+            let mut y = art_top + 6.0;
+            for (k, v) in rows {
+                let x = edge(y) + 26.0;
+                p.text(
+                    pos2(x, y + 24.0),
+                    Align2::LEFT_BOTTOM,
+                    k,
+                    strong(14.0),
+                    MUTED,
+                );
+                let size = plate::fit(&p, v, 26.0, right - x - 130.0);
+                p.text(
+                    pos2(right, y + 34.0),
+                    Align2::RIGHT_BOTTOM,
+                    v,
+                    display(size),
+                    TEXT,
+                );
+                p.line_segment(
+                    [pos2(x, y + 36.0), pos2(right, y + 36.0)],
+                    Stroke::new(1.0, BORDER),
+                );
+                y += 47.0;
+            }
+        }
+        Art::NoSignal(why) => {
+            let top = full.top() + 58.0;
+            let r = Rect::from_min_max(pos2(edge(foot), top), pos2(full.right(), foot));
+            // Hatching clipped to the slanted plate.
+            let mut x = r.left() - r.height();
+            while x < r.right() {
+                let (a, b) = (pos2(x, foot), pos2(x + r.height() * 0.7, top));
+                let cut = |t: f32| a + (b - a) * t;
+                let start = (0..=40)
+                    .map(|k| k as f32 / 40.0)
+                    .find(|t| cut(*t).x > edge(cut(*t).y) + 6.0);
+                if let Some(t) = start {
+                    p.line_segment([cut(t), b], Stroke::new(1.0, TEXT.gamma_multiply(0.06)));
+                }
+                x += 16.0;
+            }
+            let title = tr("NO SIGNAL");
+            let size = plate::fit(&p, title, 84.0, right - left);
+            let t = p.text(
+                pos2(left - 2.0, full.top() + 90.0),
+                Align2::LEFT_TOP,
+                title,
+                display(size),
+                TEXT,
+            );
+            widgets::paragraph(
+                ui,
+                pos2(left - 14.0, t.bottom() + 6.0),
+                right - left,
+                why,
+                16.0,
+                MUTED,
+            );
+        }
+    }
+
+    // Open: the same action as OK.
+    let r = Rect::from_min_max(
+        pos2(full.right() - 172.0, foot - 66.0),
+        pos2(full.right() - 20.0, foot - 18.0),
+    );
+    let resp = ui.interact(r, ui.scope_id().with("launcher-open"), Sense::click());
+    let label = crate::tf!("Open {}", tile_title(view));
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
+    let down = resp.is_pointer_button_down_on();
+    p.rect_filled(r, 2, if down { MUTED } else { TEXT });
+    p.text(
+        pos2(r.center().x - 2.0, r.center().y),
+        Align2::CENTER_CENTER,
+        tr("OPEN"),
+        strong(16.0),
+        BG,
+    );
+    if resp.clicked() {
+        out.push(Action::Show(view));
     }
 }

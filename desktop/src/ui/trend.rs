@@ -150,5 +150,13 @@ pub fn spark(
             )
         })
         .collect();
-    ui.painter().add(Shape::line(pts, Stroke::new(1.8, color)));
+    super::plate::bars_under(
+        ui.painter(),
+        &pts,
+        rect.bottom() + 4.0,
+        5.0,
+        1.5,
+        color.gamma_multiply(0.3),
+    );
+    ui.painter().add(Shape::line(pts, Stroke::new(2.2, color)));
 }

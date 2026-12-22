@@ -270,7 +270,7 @@ fn metrics_table(ui: &Ui, rect: Rect, a: Option<&Metrics>, b: Option<&Metrics>) 
                     pos2(inner.left() - 6.0, y - 4.0),
                     vec2(inner.width() + 12.0, row_h),
                 ),
-                4,
+                0,
                 CARD_HI,
             );
         }
@@ -369,20 +369,20 @@ fn overlay(ui: &Ui, rect: Rect, a: &Capture, b: Option<&Capture>) {
         );
         p.rect_filled(
             Rect::from_min_size(pos2(plot.left(), y), vec2(plot.width(), lane_h)),
-            2,
+            0,
             BG,
         );
         for smp in c.samples.iter().filter(|s| !s.received) {
             let x = s.x(smp.ms);
             p.rect_filled(
                 Rect::from_min_size(pos2(x - 1.5, y), vec2(3.0, lane_h)),
-                1,
+                0,
                 ORANGE,
             );
         }
         p.rect_filled(
             Rect::from_min_size(pos2(plot.left() - 6.0, y), vec2(3.0, lane_h)),
-            1,
+            0,
             color,
         );
     };

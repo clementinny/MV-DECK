@@ -66,7 +66,7 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
     // Tiles sit above the call to action; the trace takes the space between.
     let tiles_top = a.bottom() - TOUCH - 14.0 - 96.0;
     let spark = Rect::from_min_max(pos2(a.left(), y), pos2(a.right(), tiles_top - 14.0));
-    ui.painter().rect_filled(spark, 8, BG);
+    ui.painter().rect_filled(spark, 0, BG);
     chart::sparkline(ui, spark.shrink2(vec2(12.0, 12.0)), c);
     let y = tiles_top;
 
@@ -109,23 +109,12 @@ pub fn show(ui: &mut Ui, area: Rect, app: &App) -> Vec<Action> {
     let tw = (a.width() - 20.0) / 3.0;
     for (k, (value, unit, label, detail, color)) in tiles.iter().enumerate() {
         let r = Rect::from_min_size(pos2(a.left() + k as f32 * (tw + 10.0), y), vec2(tw, 96.0));
-        ui.painter().rect(
-            r,
-            8,
-            CARD_HI,
-            egui::Stroke::new(1.0, BORDER),
-            egui::StrokeKind::Inside,
-        );
-        ui.painter().rect_filled(
-            Rect::from_min_size(r.min + vec2(0.0, 12.0), vec2(3.0, 30.0)),
-            2,
-            *color,
-        );
+        ui.painter().rect_filled(r, 0, CARD_HI);
         let v = ui.painter().text(
-            r.min + vec2(14.0, 8.0),
+            r.min + vec2(14.0, 4.0),
             Align2::LEFT_TOP,
             value,
-            strong(34.0),
+            display(46.0),
             *color,
         );
         ui.painter().text(

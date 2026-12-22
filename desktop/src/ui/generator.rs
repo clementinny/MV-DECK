@@ -204,19 +204,13 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         );
     } else {
         let big = Rect::from_min_size(pos2(a.left(), y), vec2(a.width(), 64.0));
-        ui.painter().rect(
-            big,
-            RADIUS,
-            BG,
-            Stroke::new(1.0, BORDER),
-            egui::StrokeKind::Inside,
-        );
+        ui.painter().rect_filled(big, 0, BG);
         let shown = draft.map_or_else(|| "—".into(), freq);
         ui.painter().text(
             big.center(),
             Align2::CENTER_CENTER,
             &shown,
-            strong(34.0),
+            display(48.0),
             if changed { AMBER } else { TEXT },
         );
         widgets::announce(ui, big, "frequency", &format!("Frequency {shown}"));
@@ -398,6 +392,21 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
 }
 
 /// The calculated shape of the reported settings. Not a measurement.
+/// One period of a waveform, phase 0..1, as -1..1. Drawn, never measured.
+pub fn shape(w: i32, ph: f32) -> f32 {
+    match w {
+        waveform::TRIANGLE => 1.0 - 4.0 * (ph - 0.5).abs(),
+        waveform::SQUARE => {
+            if ph < 0.5 {
+                1.0
+            } else {
+                -1.0
+            }
+        }
+        _ => (ph * std::f32::consts::TAU).sin(),
+    }
+}
+
 fn preview(
     ui: &mut Ui,
     right: Rect,
@@ -425,17 +434,7 @@ fn preview(
             .map(|i| {
                 let x = i as f32 / n as f32;
                 let ph = (x * 2.0).fract();
-                let yv = match w {
-                    waveform::TRIANGLE => 1.0 - 4.0 * (ph - 0.5).abs(),
-                    waveform::SQUARE => {
-                        if ph < 0.5 {
-                            1.0
-                        } else {
-                            -1.0
-                        }
-                    }
-                    _ => (ph * std::f32::consts::TAU).sin(),
-                };
+                let yv = shape(w, ph);
                 pos2(
                     plot.left() + 12.0 + (plot.width() - 24.0) * x,
                     plot.center().y - yv * plot.height() * 0.38,
@@ -443,7 +442,15 @@ fn preview(
             })
             .collect();
         let col = if on { MINT } else { FAINT };
-        ui.painter().add(Shape::line(pts, Stroke::new(2.5, col)));
+        super::plate::bars_under(
+            ui.painter(),
+            &pts,
+            plot.bottom(),
+            5.0,
+            1.5,
+            col.gamma_multiply(0.3),
+        );
+        ui.painter().add(Shape::line(pts, Stroke::new(3.0, col)));
         ui.painter().text(
             plot.left_bottom() + vec2(10.0, -8.0),
             Align2::LEFT_BOTTOM,

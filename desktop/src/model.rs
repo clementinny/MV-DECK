@@ -397,7 +397,7 @@ impl View {
     }
 }
 
-/// Launcher tiles, in order: five per row. Compare opens from Replay.
+/// Launcher entries, top to bottom. Compare opens from Replay.
 pub const TILES: [View; 10] = [
     View::Dashboard,
     View::Bench,
@@ -410,7 +410,8 @@ pub const TILES: [View; 10] = [
     View::Sources,
     View::Settings,
 ];
-pub const TILE_COLUMNS: usize = 5;
+/// The launcher is one list, so every direction moves by one entry.
+pub const TILE_COLUMNS: usize = 1;
 
 /// Replay speeds relative to the capture's own clock.
 pub const SPEEDS: [f64; 6] = [0.25, 0.5, 1.0, 2.0, 4.0, 10.0];

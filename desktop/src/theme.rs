@@ -1,35 +1,42 @@
-//! Neon instrument palette, type scale and egui style: near-black blue
-//! glass, aqua for good, blue for current, yellow for attention, pink-red
-//! for alarms, magenta and violet as frame accents.
+//! Palette, type and egui style.
+//!
+//! Graphite and bone, close to monochrome. Colour is kept for meaning:
+//! - `MINT` (verdigris) is the supply trace, a received report, a good state;
+//! - `CYAN` (steel) is load current;
+//! - `AMBER` (ochre) is attention or synthetic data;
+//! - `ORANGE` (cinnabar) is a miss or an alarm, the only colour ever used as
+//!   a solid block.
+//!
+//! The interface itself has no colour. Selection and the main action are
+//! told apart by light: bone on graphite.
 use egui::{Color32, FontData, FontDefinitions, FontFamily, FontId, Stroke, Visuals};
 use std::sync::Arc;
 
-pub const BG: Color32 = Color32::from_rgb(0x04, 0x05, 0x0d);
-pub const PANEL: Color32 = Color32::from_rgb(0x07, 0x09, 0x16);
-pub const CARD: Color32 = Color32::from_rgb(0x0a, 0x0e, 0x20);
-pub const CARD_HI: Color32 = Color32::from_rgb(0x12, 0x18, 0x34);
-pub const BORDER: Color32 = Color32::from_rgb(0x22, 0x2e, 0x5c);
-pub const GRID: Color32 = Color32::from_rgb(0x15, 0x1d, 0x3d);
-pub const TEXT: Color32 = Color32::from_rgb(0xe9, 0xf4, 0xff);
-pub const MUTED: Color32 = Color32::from_rgb(0x8c, 0xa2, 0xcc);
-pub const FAINT: Color32 = Color32::from_rgb(0x52, 0x62, 0x8c);
-/// Supply trace, received reports and "good": neon aqua.
-pub const MINT: Color32 = Color32::from_rgb(0x2b, 0xff, 0xd0);
-/// Recorded misses and alarms: hot pink-red.
-pub const ORANGE: Color32 = Color32::from_rgb(0xff, 0x3b, 0x7a);
-/// Dip threshold, simulated data and attention: warm signal yellow.
-pub const AMBER: Color32 = Color32::from_rgb(0xff, 0xc8, 0x3d);
-/// Load current trace: electric blue.
-pub const CYAN: Color32 = Color32::from_rgb(0x3d, 0xb8, 0xff);
-/// Pressed state: deep violet.
-pub const TEAL: Color32 = Color32::from_rgb(0x3a, 0x1f, 0x7a);
-/// Second neon accent for frames, glitch shadows and highlights.
-pub const MAGENTA: Color32 = Color32::from_rgb(0xff, 0x3d, 0xf0);
-pub const VIOLET: Color32 = Color32::from_rgb(0x8a, 0x5c, 0xff);
+pub const BG: Color32 = Color32::from_rgb(0x0b, 0x0d, 0x0e);
+pub const PANEL: Color32 = Color32::from_rgb(0x10, 0x13, 0x14);
+pub const CARD: Color32 = Color32::from_rgb(0x13, 0x17, 0x18);
+pub const CARD_HI: Color32 = Color32::from_rgb(0x20, 0x26, 0x28);
+pub const BORDER: Color32 = Color32::from_rgb(0x2e, 0x36, 0x39);
+pub const GRID: Color32 = Color32::from_rgb(0x1f, 0x25, 0x27);
+/// Fog on the launcher's stage: at the top, and where it has thinned out.
+pub const FOG: Color32 = Color32::from_rgb(0x2b, 0x35, 0x39);
+pub const FOG_LOW: Color32 = Color32::from_rgb(0x1b, 0x21, 0x23);
+/// Bone: text, and the block behind the main action.
+pub const TEXT: Color32 = Color32::from_rgb(0xdf, 0xe1, 0xdb);
+pub const MUTED: Color32 = Color32::from_rgb(0x9a, 0xa3, 0xa3);
+pub const FAINT: Color32 = Color32::from_rgb(0x74, 0x7e, 0x80);
+/// Verdigris: supply trace, received reports, good.
+pub const MINT: Color32 = Color32::from_rgb(0x9f, 0xc4, 0xb4);
+/// Cinnabar: recorded misses and alarms.
+pub const ORANGE: Color32 = Color32::from_rgb(0xd6, 0x54, 0x42);
+/// Ochre: dip threshold, synthetic data and attention.
+pub const AMBER: Color32 = Color32::from_rgb(0xc9, 0xa8, 0x62);
+/// Steel: load current trace.
+pub const CYAN: Color32 = Color32::from_rgb(0x82, 0xa6, 0xbf);
+/// Text selection and the low end of the heat scale.
+pub const TEAL: Color32 = Color32::from_rgb(0x24, 0x38, 0x3f);
 
-pub const RADIUS: u8 = 3;
-/// Corner cut of neon frames, in points.
-pub const CUT: f32 = 12.0;
+pub const RADIUS: u8 = 0;
 /// Minimum touch target edge in points.
 pub const TOUCH: f32 = 46.0;
 
@@ -45,32 +52,45 @@ pub fn strong(size: f32) -> FontId {
     FontId::new(size, semibold())
 }
 
+/// Light condensed type for names and headline values.
+pub fn display(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("display".into()))
+}
+
 pub fn fonts() -> FontDefinitions {
     let mut f = FontDefinitions::default();
-    f.font_data.insert(
-        "inter".into(),
-        Arc::new(FontData::from_static(include_bytes!(
-            "../assets/fonts/Inter-Regular.ttf"
-        ))),
-    );
-    f.font_data.insert(
-        "inter-semibold".into(),
-        Arc::new(FontData::from_static(include_bytes!(
-            "../assets/fonts/Inter-SemiBold.ttf"
-        ))),
-    );
-    // Keep egui's bundled fonts as fallbacks for symbols such as ▶ and ⏸.
+    for (name, bytes) in [
+        (
+            "body",
+            &include_bytes!("../assets/fonts/MVDeckText-Medium.ttf")[..],
+        ),
+        (
+            "bold",
+            &include_bytes!("../assets/fonts/MVDeckText-SemiBold.ttf")[..],
+        ),
+        (
+            "display",
+            &include_bytes!("../assets/fonts/MVDeckDisplay.ttf")[..],
+        ),
+    ] {
+        f.font_data
+            .insert(name.into(), Arc::new(FontData::from_static(bytes)));
+    }
+    // Keep egui's bundled fonts as fallbacks for symbols such as µ and ✓.
     let fallback = f
         .families
         .get(&FontFamily::Proportional)
         .cloned()
         .unwrap_or_default();
-    let mut proportional = vec!["inter".to_owned()];
-    proportional.extend(fallback.iter().cloned());
-    let mut bold = vec!["inter-semibold".to_owned()];
-    bold.extend(fallback);
-    f.families.insert(FontFamily::Proportional, proportional);
-    f.families.insert(semibold(), bold);
+    for (family, first) in [
+        (FontFamily::Proportional, "body"),
+        (semibold(), "bold"),
+        (FontFamily::Name("display".into()), "display"),
+    ] {
+        let mut list = vec![first.to_owned()];
+        list.extend(fallback.iter().cloned());
+        f.families.insert(family, list);
+    }
     f
 }
 
@@ -84,8 +104,8 @@ pub fn apply(ctx: &egui::Context) {
         v.faint_bg_color = CARD;
         v.override_text_color = Some(TEXT);
         v.selection.bg_fill = TEAL;
-        v.selection.stroke = Stroke::new(1.5, MINT);
-        v.hyperlink_color = MINT;
+        v.selection.stroke = Stroke::new(1.5, TEXT);
+        v.hyperlink_color = TEXT;
         let w = &mut v.widgets;
         w.noninteractive.bg_fill = CARD;
         w.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
@@ -94,13 +114,13 @@ pub fn apply(ctx: &egui::Context) {
         w.inactive.weak_bg_fill = CARD_HI;
         w.inactive.bg_stroke = Stroke::new(1.0, BORDER);
         w.inactive.fg_stroke = Stroke::new(1.0, TEXT);
-        w.hovered.bg_fill = Color32::from_rgb(0x1a, 0x22, 0x4a);
-        w.hovered.weak_bg_fill = Color32::from_rgb(0x1a, 0x22, 0x4a);
-        w.hovered.bg_stroke = Stroke::new(1.0, MINT.gamma_multiply(0.6));
+        w.hovered.bg_fill = BORDER;
+        w.hovered.weak_bg_fill = BORDER;
+        w.hovered.bg_stroke = Stroke::new(1.0, MUTED);
         w.hovered.fg_stroke = Stroke::new(1.0, TEXT);
         w.active.bg_fill = TEAL;
         w.active.weak_bg_fill = TEAL;
-        w.active.bg_stroke = Stroke::new(1.0, MINT);
+        w.active.bg_stroke = Stroke::new(1.0, TEXT);
         w.active.fg_stroke = Stroke::new(1.0, TEXT);
         for s in [
             &mut w.noninteractive,

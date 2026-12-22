@@ -11,10 +11,16 @@ use mv_deck::hal::{Origin, SYNTHETIC_PRESETS};
 pub const DB_LO: f32 = -100.0;
 pub const DB_HI: f32 = -30.0;
 
-/// Colour for a level: dark, teal, mint, amber.
+/// Colour for a level: graphite, deep steel, steel, bone, then ochre.
 pub fn heat(db: f32) -> Color32 {
     let t = ((db - DB_LO) / (DB_HI - DB_LO)).clamp(0.0, 1.0);
-    let stops = [(0.0, BG), (0.35, TEAL), (0.7, MINT), (1.0, AMBER)];
+    let stops = [
+        (0.0, BG),
+        (0.3, TEAL),
+        (0.6, CYAN),
+        (0.85, TEXT),
+        (1.0, AMBER),
+    ];
     for w in stops.windows(2) {
         let ((a, ca), (b, cb)) = (w[0], w[1]);
         if t <= b {
@@ -94,7 +100,7 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
         pos2(a.right(), a.bottom() - 18.0),
     );
     let p = ui.painter();
-    p.rect_filled(plot, 4, BG);
+    p.rect_filled(plot, 0, BG);
     let y =
         |db: f32| plot.bottom() - plot.height() * ((db - DB_LO) / (DB_HI - DB_LO)).clamp(0.0, 1.0);
     for db in [-100.0, -80.0, -60.0, -40.0] {
@@ -116,7 +122,7 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
             plot.center(),
             Align2::CENTER_CENTER,
             tr("SYNTHETIC DATA · NO RECEIVER"),
-            strong(26.0),
+            display(40.0),
             AMBER.gamma_multiply(0.18),
         );
     }
@@ -134,7 +140,16 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
         ));
     }
     if let Some(sw) = &s.latest {
-        p.add(Shape::line(line(&sw.db), Stroke::new(1.6, MINT)));
+        let trace = line(&sw.db);
+        super::plate::bars_under(
+            p,
+            &trace,
+            plot.bottom(),
+            3.0,
+            1.0,
+            MINT.gamma_multiply(0.35),
+        );
+        p.add(Shape::line(trace, Stroke::new(1.8, MINT)));
         let span = f64::from(sw.span_hz);
         for (k, label) in [(0.0, "−1.024"), (0.5, "centre"), (1.0, "+1.024")] {
             let x = plot.left() + plot.width() * k as f32;

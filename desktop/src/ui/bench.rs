@@ -6,7 +6,7 @@ use crate::bench::{Bench, Evidence, Verdict, CHECKS};
 use crate::i18n::t as tr;
 use crate::model::{Action, BenchCommand};
 use crate::theme::*;
-use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder};
+use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Ui, UiBuilder};
 
 pub fn verdict_label(v: Verdict) -> &'static str {
     match v {
@@ -55,13 +55,8 @@ pub fn show(
         });
         let selected = bench.selected == i;
         if selected || resp.hovered() {
-            ui.painter().rect(
-                r,
-                RADIUS,
-                CARD_HI,
-                Stroke::new(if selected { 1.5 } else { 0.0 }, MINT),
-                StrokeKind::Inside,
-            );
+            ui.painter()
+                .rect_filled(r, 2, if selected { BORDER } else { CARD_HI });
         }
         widgets::focus_ring(ui, &resp);
         let cy = r.center().y;
@@ -70,7 +65,7 @@ pub fn show(
             Align2::LEFT_CENTER,
             c.id,
             strong(14.0),
-            if selected { MINT } else { MUTED },
+            if selected { TEXT } else { MUTED },
         );
         let chip_rect = chip(
             ui,
@@ -85,7 +80,7 @@ pub fn show(
             pos2(r.left() + 50.0, cy),
             Align2::LEFT_CENTER,
             super::truncate(title, room.max(8)),
-            body(13.5),
+            if selected { strong(13.5) } else { body(13.5) },
             TEXT,
         );
         if resp.clicked() {
@@ -101,7 +96,7 @@ pub fn show(
         ui,
         b.left_top(),
         &format!("{} · {}", c.id, tr("BENCH TEST")),
-        MINT,
+        TEXT,
     );
     chip(
         ui,

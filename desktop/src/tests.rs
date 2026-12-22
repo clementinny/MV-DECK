@@ -793,10 +793,10 @@ fn launcher_opens_every_application_by_touch_and_pad() {
         let r = h
             .get_all_by_label(label)
             .map(|n| n.rect())
-            .find(|r| r.height() > 150.0)
+            .find(|r| r.width() > 300.0)
             .unwrap_or_else(|| panic!("no tile for {label}"));
         assert!(SCREEN.contains_rect(r), "{label} tile off screen");
-        assert!(r.width() >= 150.0, "{label} tile too narrow for touch");
+        assert!(r.height() >= 46.0, "{label} entry too low for touch");
     }
     // The five-way pad: right twice, OK opens the power monitor.
     h.key_press(Key::ArrowRight);
@@ -816,7 +816,7 @@ fn launcher_opens_every_application_by_touch_and_pad() {
     assert_eq!(h.state().app.view, View::Home);
     // Touch: a tile opens its application; the Home button comes back.
     h.get_all_by_label("DC supply")
-        .find(|n| n.rect().height() > 150.0)
+        .find(|n| n.rect().width() > 300.0)
         .unwrap()
         .click();
     h.run_steps(2);
@@ -1341,7 +1341,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     let mut h = home_harness();
     h.state_mut().prefs.settings.captures_dir = Some(dir.clone());
     h.get_all_by_label("Bench tests")
-        .find(|n| n.rect().height() > 150.0)
+        .find(|n| n.rect().width() > 300.0)
         .unwrap()
         .click();
     h.run_steps(2);
@@ -1397,4 +1397,36 @@ fn output_state_is_unknown_once_the_link_is_gone() {
     assert!(link_confirms(&live));
     live.stop();
     assert!(!link_confirms(&live));
+}
+
+#[test]
+fn launcher_stage_opens_the_selected_application_and_never_invents_a_signal() {
+    let mut h = home_harness();
+    // Down the list to the power monitor: nothing streams, so no figure.
+    h.key_press(Key::ArrowDown);
+    h.key_press(Key::ArrowDown);
+    h.run_steps(2);
+    let s = h.state().stage(View::Live);
+    assert!(s.value.is_none());
+    assert!(matches!(s.art, crate::ui::home::Art::NoSignal(_)));
+    assert_eq!(s.seam, "NO LINK");
+    let open = on_screen_width(&h, "Open Power monitor");
+    assert!(open >= 100.0);
+    h.get_by_label("Open Power monitor").click();
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Live);
+    // With the simulator running the stage carries its reading and counters.
+    h.state_mut().live.start(|| {});
+    wait_for(&mut h, 3_000, |s| s.live.recorder.supply.last().is_some());
+    h.key_press(Key::Escape);
+    h.run_steps(2);
+    let s = h.state().stage(View::Live);
+    assert_eq!(s.value.as_ref().unwrap().1, "V");
+    assert!(s.seam.starts_with("BOOT "), "{}", s.seam);
+    h.state_mut().live.stop();
+}
+
+/// Width of a control that may bleed off the right edge.
+fn on_screen_width(h: &Harness<'_, Shell>, label: &str) -> f32 {
+    h.get_by_label(label).rect().intersect(SCREEN).width()
 }

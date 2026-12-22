@@ -1,14 +1,16 @@
-# Bundled font
+# Bundled fonts
 
-Subsets of Inter are embedded in the desktop application so the interface
-looks the same on every Linux image. Tabular and open digit forms (`tnum`,
-`ss01`) were made the default with `pyftfeatfreeze`, then the files were reduced
-to Latin characters with `pyftsubset`. They remain under the SIL Open Font
+Three fonts are embedded in the desktop application so the interface looks the
+same on every Linux image. They derive from one condensed technical family by
+Omnibus-Type and were modified with fontTools: the digits were given one common
+width so live values do not shift, kerning was dropped, the line box was
+tightened, and the files were reduced to Latin characters. They are renamed
+because the original name is reserved, and remain under the SIL Open Font
 License 1.1 reproduced below.
 
-| File | Source | Copyright |
-| --- | --- | --- |
-| Inter-Regular.ttf, Inter-SemiBold.ttf | Inter 4.0, https://github.com/rsms/inter | Copyright 2016 The Inter Project Authors |
+| File | Copyright |
+| --- | --- |
+| MVDeckText-Medium.ttf, MVDeckText-SemiBold.ttf, MVDeckDisplay.ttf | Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira" |
 
 ---
 

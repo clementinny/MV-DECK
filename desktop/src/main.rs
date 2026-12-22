@@ -153,6 +153,7 @@ fn main() -> ExitCode {
         options,
         Box::new(move |cc| {
             let mut shell = ui::Shell::new(&cc.egui_ctx, path, fullscreen);
+            shell.boot = Some(None);
             shell.use_settings_file(settings::default_path(), settings::autostart_path());
             if let Some(file) = bench::Bench::default_file() {
                 shell.bench = bench::Bench::open(file);

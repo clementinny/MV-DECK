@@ -1,0 +1,389 @@
+//! What the launcher's stage shows for each application: figures and traces
+//! the shell already holds, or the reason there are none.
+use super::{generator, home::Art, home::Stage, Shell};
+use crate::i18n::t as tr;
+use crate::live::Live;
+use crate::model::View;
+use crate::theme::*;
+use egui::{pos2, Pos2};
+use mv_deck::protocol::{capability, channel, field, subsystem, Unit};
+
+/// Time shown by a live trace.
+const SPAN_US: u64 = 20_000_000;
+
+/// Scale `(time, value)` points of the last [`SPAN_US`] before `now` into the
+/// unit square. A flat trace is drawn at mid height, unless `from_zero` puts
+/// 0 at the foot, for an output that can be off.
+fn scale(
+    points: impl Iterator<Item = (u64, i32)>,
+    now: u64,
+    floor_span: f64,
+    from_zero: bool,
+) -> Vec<Pos2> {
+    let start = now.saturating_sub(SPAN_US);
+    let pts: Vec<(u64, f64)> = points
+        .filter(|(t, _)| *t >= start && *t <= now)
+        .map(|(t, v)| (t, f64::from(v)))
+        .collect();
+    let lo = pts.iter().map(|p| p.1).fold(f64::INFINITY, f64::min);
+    let hi = pts.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max);
+    let lo = if from_zero { lo.min(0.0) } else { lo };
+    let mid = if from_zero {
+        lo + (hi - lo).max(floor_span) / 2.0
+    } else {
+        (lo + hi) / 2.0
+    };
+    let span = (hi - lo).max(floor_span);
+    // The window always ends at `now`, even before it has filled.
+    let origin = now as f64 - SPAN_US as f64;
+    pts.iter()
+        .map(|(t, v)| {
+            pos2(
+                ((*t as f64 - origin) / SPAN_US as f64) as f32,
+                (0.5 + (v - mid) / span * 0.9) as f32,
+            )
+        })
+        .collect()
+}
+
+fn empty(why: &str) -> Stage {
+    Stage {
+        seam: String::new(),
+        value: None,
+        color: TEXT,
+        art: Art::NoSignal(why.to_owned()),
+    }
+}
+
+impl Shell {
+    pub(crate) fn stage(&self, view: View) -> Stage {
+        Stage {
+            seam: self.seam(),
+            ..self.stage_art(view)
+        }
+    }
+
+    /// The main link's identity and counters, or that there is none.
+    fn seam(&self) -> String {
+        let l = &self.live;
+        let Some(e) = l.session.epoch().filter(|_| l.running()) else {
+            return tr("NO LINK").to_owned();
+        };
+        let s = &l.session.stats;
+        crate::tf!(
+            "BOOT {}  /  {} FRAMES  /  CRC {}  /  FRAMING {}  /  LOST {}  /  {} KB",
+            format!("{:08X}", e.boot_id),
+            s.frames,
+            s.crc_errors,
+            s.framing_errors,
+            s.lost_frames,
+            l.bytes / 1024
+        )
+    }
+
+    fn stage_art(&self, view: View) -> Stage {
+        let any = self.links().any(Live::running);
+        let none =
+            tr("No controller is streaming. Open Sources to connect one or start the simulator.");
+        let sensor = |link: &Live, ch: u8, unit: Unit, floor: f64, color| {
+            let now = link.now_us();
+            link.devices.sensor(ch, unit).map(|s| Art::Trace {
+                pts: scale(
+                    s.points
+                        .iter()
+                        .filter(|p| p.valid)
+                        .map(|p| (p.t_us, p.value)),
+                    now,
+                    floor,
+                    ch == channel::DC_VOLTAGE,
+                ),
+                missed: Vec::new(),
+                color,
+            })
+        };
+        match view {
+            View::Dashboard => {
+                let c = &self.app.capture;
+                let (Some(a), Some(b)) = (c.samples.first(), c.samples.last()) else {
+                    return empty(tr("No capture is loaded."));
+                };
+                let (t0, span) = (f64::from(a.ms), f64::from((b.ms - a.ms).max(1)));
+                let lo = c.samples.iter().map(|s| s.mv).min().unwrap_or(0);
+                let hi = c.samples.iter().map(|s| s.mv).max().unwrap_or(1);
+                let x = |ms: u32| ((f64::from(ms) - t0) / span) as f32;
+                Stage {
+                    seam: String::new(),
+                    value: Some((c.total.missed.to_string(), tr("missed").into())),
+                    color: if c.total.missed > 0 { ORANGE } else { MINT },
+                    art: Art::Trace {
+                        pts: c
+                            .samples
+                            .iter()
+                            .map(|s| {
+                                pos2(
+                                    x(s.ms),
+                                    f32::from(s.mv - lo) / f32::from((hi - lo).max(1)) * 0.95,
+                                )
+                            })
+                            .collect(),
+                        missed: c
+                            .analysis
+                            .runs
+                            .iter()
+                            .map(|r| (x(r.start_ms), x(r.end_ms)))
+                            .collect(),
+                        color: MINT,
+                    },
+                }
+            }
+            View::Bench => {
+                use crate::bench::{Verdict, CHECKS};
+                let b = &self.bench;
+                Stage {
+                    seam: String::new(),
+                    value: Some((
+                        b.count(Verdict::Pass).to_string(),
+                        crate::tf!("of {} passed", CHECKS.len()),
+                    )),
+                    color: TEXT,
+                    art: Art::Blocks(
+                        CHECKS
+                            .iter()
+                            .zip(&b.entries)
+                            .map(|(c, e)| {
+                                let color = match e.verdict {
+                                    Verdict::Untested => None,
+                                    v => Some(super::bench::verdict_color(v)),
+                                };
+                                (c.id.to_owned(), color)
+                            })
+                            .collect(),
+                    ),
+                }
+            }
+            View::Live => {
+                if !self.live.running() {
+                    return empty(none);
+                }
+                let r = &self.live.recorder;
+                let now = self.live.now_us();
+                Stage {
+                    seam: String::new(),
+                    value: r
+                        .supply
+                        .last()
+                        .filter(|p| p.valid)
+                        .map(|p| (format!("{:.3}", f64::from(p.value) / 1e6), "V".into())),
+                    color: TEXT,
+                    art: Art::Trace {
+                        pts: scale(
+                            r.supply
+                                .iter()
+                                .filter(|p| p.valid)
+                                .map(|p| (p.t_us, p.value)),
+                            now,
+                            60_000.0,
+                            false,
+                        ),
+                        missed: Vec::new(),
+                        color: MINT,
+                    },
+                }
+            }
+            View::Supply => {
+                let link = self.link_for(capability::DC_SUPPLY);
+                if !any {
+                    return empty(none);
+                }
+                let Some(art) = sensor(
+                    link,
+                    channel::DC_VOLTAGE,
+                    Unit::Microvolt,
+                    1_000_000.0,
+                    MINT,
+                ) else {
+                    return empty(tr("The connected controller does not report a DC supply."));
+                };
+                let value = link
+                    .devices
+                    .sensor(channel::DC_VOLTAGE, Unit::Microvolt)
+                    .and_then(|s| s.last_valid())
+                    .map(|p| (format!("{:.2}", f64::from(p.value) / 1e6), "V".into()));
+                Stage {
+                    seam: String::new(),
+                    value,
+                    color: TEXT,
+                    art,
+                }
+            }
+            View::Sensors => {
+                if !any {
+                    return empty(none);
+                }
+                let link = &self.live;
+                let Some(art) = sensor(link, channel::TEMPERATURE, Unit::MilliCelsius, 500.0, CYAN)
+                else {
+                    return empty(tr("The connected controller reports no temperature."));
+                };
+                let value = link
+                    .devices
+                    .sensor(channel::TEMPERATURE, Unit::MilliCelsius)
+                    .and_then(|s| s.last_valid())
+                    .map(|p| (format!("{:.1}", f64::from(p.value) / 1000.0), "°C".into()));
+                Stage {
+                    seam: String::new(),
+                    value,
+                    color: TEXT,
+                    art,
+                }
+            }
+            View::Generator => {
+                let link = self.link_for(capability::GENERATOR);
+                if !any {
+                    return empty(none);
+                }
+                let get = |f| link.devices.value(subsystem::GENERATOR, f);
+                let (Some(w), Some(f)) = (
+                    get(field::generator::WAVEFORM),
+                    get(field::generator::FREQUENCY),
+                ) else {
+                    return empty(tr("The connected controller does not report a generator."));
+                };
+                let on = get(field::generator::OUTPUT) == Some(1);
+                let text = generator::freq(f);
+                let (value, unit) = text.split_once(' ').unwrap_or((&text, ""));
+                let n = 240;
+                Stage {
+                    seam: String::new(),
+                    value: Some((value.to_owned(), unit.to_owned())),
+                    color: if on { MINT } else { MUTED },
+                    art: Art::Trace {
+                        pts: (0..=n)
+                            .map(|i| {
+                                let x = i as f32 / n as f32;
+                                let y = generator::shape(w, (x * 3.0).fract());
+                                pos2(x, 0.5 + y * 0.45)
+                            })
+                            .collect(),
+                        missed: Vec::new(),
+                        color: if on { MINT } else { FAINT },
+                    },
+                }
+            }
+            View::Spectrum => match &self.spectrum.latest {
+                Some(s) => Stage {
+                    seam: String::new(),
+                    value: Some((format!("{:.2}", s.center_hz as f64 / 1e6), "MHz".into())),
+                    color: TEXT,
+                    art: Art::Levels(s.db.clone()),
+                },
+                None => empty(tr("No sweep has been received yet.")),
+            },
+            View::Diagnostics => {
+                let f = &self.diag.findings;
+                if f.is_empty() {
+                    return empty(tr(
+                        "The checks have not run yet. Open Diagnostics to run them.",
+                    ));
+                }
+                use mv_deck::hostcheck::Level;
+                let ok = f.iter().filter(|x| x.level == Level::Ok).count();
+                Stage {
+                    seam: String::new(),
+                    value: Some((ok.to_string(), crate::tf!("of {} OK", f.len()))),
+                    color: TEXT,
+                    art: Art::Blocks(
+                        f.iter()
+                            .take(20)
+                            .map(|x| {
+                                let c = (x.level != Level::Info)
+                                    .then(|| super::diagnostics::level_color(x.level));
+                                (x.topic.to_uppercase(), c)
+                            })
+                            .collect(),
+                    ),
+                }
+            }
+            View::Sources => {
+                let mut rows: Vec<(String, String)> = self
+                    .links()
+                    .filter(|l| l.running())
+                    .map(|l| (tr("Link").into(), l.source.label()))
+                    .collect();
+                rows.extend(
+                    self.ports
+                        .iter()
+                        .take(5)
+                        .map(|p| (tr("Port").into(), p.clone())),
+                );
+                rows.push((tr("Capture").into(), self.app.capture.source.label()));
+                Stage {
+                    seam: String::new(),
+                    value: Some((
+                        self.links().filter(|l| l.running()).count().to_string(),
+                        tr("streaming").into(),
+                    )),
+                    color: TEXT,
+                    art: Art::Rows(rows),
+                }
+            }
+            View::Settings => {
+                let s = &self.prefs.settings;
+                Stage {
+                    seam: String::new(),
+                    value: None,
+                    color: TEXT,
+                    art: Art::Rows(vec![
+                        (tr("Language").into(), s.language.name().into()),
+                        (tr("Serial speed").into(), format!("{} baud", s.baud)),
+                        (tr("Opens on").into(), s.start_view.title().into()),
+                        (
+                            tr("Supply correction").into(),
+                            s.correction
+                                .supply_gain
+                                .map_or_else(|| tr("none").into(), |g| format!("×{g:.4}")),
+                        ),
+                        (
+                            tr("Shunt").into(),
+                            s.correction
+                                .shunt_milliohm
+                                .map_or_else(|| tr("not set").into(), |r| format!("{r} mΩ")),
+                        ),
+                        (
+                            tr("Animations").into(),
+                            if s.motion { tr("Full") } else { tr("None") }.into(),
+                        ),
+                    ]),
+                }
+            }
+            _ => empty(""),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn traces_scale_into_the_unit_square() {
+        let now = 30_000_000;
+        let pts = scale(
+            [(1, 9), (12_000_000, 0), (20_000_000, 100), (now, 50)].into_iter(),
+            now,
+            10.0,
+            false,
+        );
+        assert_eq!(pts.len(), 3, "points before the window are left out");
+        assert!(pts
+            .iter()
+            .all(|p| (0.0..=1.0).contains(&p.x) && (0.0..=1.0).contains(&p.y)));
+        assert_eq!(pts[2].x, 1.0);
+        // Noise far below the floor stays a nearly flat line.
+        let flat = scale([(now - 5, 1), (now, 2)].into_iter(), now, 1000.0, false);
+        assert!((flat[0].y - flat[1].y).abs() < 0.01);
+        // An output that is off lies on the foot.
+        let off = scale([(now - 5, 0), (now, 0)].into_iter(), now, 1e6, true);
+        assert!(off[1].y < 0.1);
+    }
+}
