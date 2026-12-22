@@ -8,6 +8,10 @@
 #![no_std]
 
 pub mod ad9833;
+pub mod adf4351;
+pub mod ads1115;
+pub mod ina226;
+pub mod mcp23017;
 pub mod outputs;
 pub mod tca9548a;
 pub mod th06;

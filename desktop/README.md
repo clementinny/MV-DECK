@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Desktop application
 
-The handheld's software: a native Rust program for its 1024 × 600 touch display, with no browser or Electron underneath. It also runs as an ordinary Linux window and needs no hardware. It opens on a **launcher** with ten applications: Replay (with its Compare tab), Bench tests, Power monitor, DC supply, Sensors, Generator, Spectrum, Diagnostics, Sources and Settings.
+The handheld's software: a native Rust program for its 1024 × 600 touch display, with no browser or Electron underneath. It also runs as an ordinary Linux window and needs no hardware. It opens on a **launcher** with eleven applications: Replay (with its Compare tab), Bench tests, Power monitor, DC supply, Multimeter, Generator, RF bench, Spectrum, Sensors, Diagnostics and Sources. Settings opens from the gear.
 
 ![The launcher at 1024 × 600 with the simulated controller streaming](screenshots/home-1024x600.png)
 
@@ -67,7 +67,9 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 | Generator | Key 9. The AD9833 waveform generator, separate from the DC supply: waveform, frequency, step and output switch, with a calculated preview of the shape. |
 | Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source until an RTL-SDR backend exists. |
 | Diagnostics | This computer (the same checks as `mv-deck-doctor`), the controller link with request outcomes and log, and this application's memory and frame interval. |
-| Bench tests | The bench checklist B1–B13 from `docs/firmware.md`: what to do, when it passes, and Pass, Fail, Skip or Clear for each. The person decides every verdict. Evidence is shown only from links on a real serial port (controller, firmware, boot id, time open, frames, CRC and framing errors, lost frames, epochs) and is kept with the verdict; simulated and recorded links are left out and counted. Verdicts survive a restart in `bench.conf`; **Save report** writes a Markdown report with the `mv-deck-doctor` checks to `bench/` in the captures folder. Up, down and the dial move through the list. |
+| Multimeter | Key M. Large reading with minimum, average, maximum and hold, a 60 s trend and CSV export, for the functions the controller offers: DC and AC voltage, DC current, resistance, continuity, diode, capacitance and power. Only the simulator has a multimeter today. Low-voltage circuits only, never the mains. |
+| RF bench | Key R. **Generator**: 35 to 4400 MHz as the controller reports it, four nominal levels. **Sweep**: steps the generator and records the receiver, on the receiver's own scale. **Component tester**: measures a cable, then the part in its place, and shows the difference: loss, −3 dB width and response, with CSV export. The output needs the statement "joined by cable, no antenna" and enough attenuation to keep the receiver at or below −20 dBm nominal; a 20 dB amplifier is counted. It is off at the start, needs two presses, stops after 1 s without the host, and goes off when the bench is left. |
+| Bench tests | The bench checklist B1–B14 from `docs/firmware.md`: what to do, when it passes, and Pass, Fail, Skip or Clear for each. The person decides every verdict. Evidence is shown only from links on a real serial port (controller, firmware, boot id, time open, frames, CRC and framing errors, lost frames, epochs) and is kept with the verdict; simulated and recorded links are left out and counted. Verdicts survive a restart in `bench.conf`; **Save report** writes a Markdown report with the `mv-deck-doctor` checks to `bench/` in the captures folder. Up, down and the dial move through the list. |
 | Settings | Gear button or key 6. Supply calibration against a multimeter, shunt resistance for load current, serial speed, captures folder, start view and full screen at login. |
 
 Recorded misses are red crossed squares and shaded bands. Intervals with no record at all are hatched and labelled *no record*. Shape and text carry the meaning, not colour alone.
@@ -90,6 +92,10 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 ![Live view with the simulated controller](screenshots/live-1024x600.png)
 
 ![Compare view: the synthetic demo against a steady repeat](screenshots/compare-1024x600.png)
+
+![RF bench: a simulated band-pass filter compared with its reference cable](screenshots/rf-part-1024x600.png)
+
+![Multimeter with simulated readings](screenshots/meter-1024x600.png)
 
 ![Bench tests with the simulator running: no evidence, because a simulated link never counts](screenshots/bench-1024x600.png)
 
@@ -163,7 +169,7 @@ The hardware abstraction layer behind these applications, and how a real backend
 | O | Open CSV |
 | 1 2 3 4 5 6 | Dashboard, Replay, Compare, Power monitor, Sources, Settings |
 | 7 8 9 0 | DC supply, Sensors, Generator, Spectrum |
-| B D | Bench tests, Diagnostics |
+| B D M R | Bench tests, Diagnostics, Multimeter, RF bench |
 | F13 (panel FN) | Home: the launcher, from anywhere |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
 | H | Help. Also **Keys and controls** in Settings. |

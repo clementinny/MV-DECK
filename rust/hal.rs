@@ -361,7 +361,7 @@ impl std::fmt::Display for SetError {
 
 /// Fields that need a reported range before a SET, and where the range is.
 fn range_fields(sub: u8, f: u8) -> Option<(u8, u8, Option<u8>)> {
-    use field::{dc, generator as g};
+    use field::{dc, generator as g, rf};
     match (sub, f) {
         (subsystem::DC_SUPPLY, dc::VOLTAGE_SET) => {
             Some((dc::VOLTAGE_MIN, dc::VOLTAGE_MAX, Some(dc::VOLTAGE_STEP)))
@@ -372,8 +372,35 @@ fn range_fields(sub: u8, f: u8) -> Option<(u8, u8, Option<u8>)> {
         (subsystem::GENERATOR, g::FREQUENCY) => {
             Some((g::FREQUENCY_MIN, g::FREQUENCY_MAX, Some(g::FREQUENCY_STEP)))
         }
+        (subsystem::RF_GENERATOR, rf::FREQUENCY) => Some((
+            rf::FREQUENCY_MIN,
+            rf::FREQUENCY_MAX,
+            Some(rf::FREQUENCY_STEP),
+        )),
         _ => None,
     }
+}
+
+/// Fields that take one of a set of codes, and the field that lists the
+/// codes on offer as a bit set.
+fn choice_field(sub: u8, f: u8) -> Option<u8> {
+    use field::{generator as g, meter, rf};
+    match (sub, f) {
+        (subsystem::GENERATOR, g::WAVEFORM) => Some(g::WAVEFORMS),
+        (subsystem::RF_GENERATOR, rf::LEVEL) => Some(rf::LEVELS),
+        (subsystem::MULTIMETER, meter::FUNCTION) => Some(meter::FUNCTIONS),
+        _ => None,
+    }
+}
+
+/// Is this the on/off switch of an output?
+fn is_output(sub: u8, f: u8) -> bool {
+    matches!(
+        (sub, f),
+        (subsystem::DC_SUPPLY, field::dc::OUTPUT)
+            | (subsystem::GENERATOR, field::generator::OUTPUT)
+            | (subsystem::RF_GENERATOR, field::rf::OUTPUT)
+    )
 }
 
 /// What the host knows about the connected controller.
@@ -454,6 +481,8 @@ impl Devices {
                 for (cap, sub) in [
                     (capability::DC_SUPPLY, subsystem::DC_SUPPLY),
                     (capability::GENERATOR, subsystem::GENERATOR),
+                    (capability::RF_GENERATOR, subsystem::RF_GENERATOR),
+                    (capability::MULTIMETER, subsystem::MULTIMETER),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.request(now_us, command::GET_STATE, &[sub], None, "read state");
@@ -544,10 +573,11 @@ impl Devices {
         }
     }
 
-    /// Expire requests that got no answer, and keep a powered DC output
+    /// Expire requests that got no answer, and keep a DC or RF output
     /// alive with a PING every [`KEEPALIVE_US`].
     pub fn tick(&mut self, now_us: u64) {
-        let output_on = self.value(subsystem::DC_SUPPLY, field::dc::OUTPUT) == Some(1);
+        let output_on = self.value(subsystem::DC_SUPPLY, field::dc::OUTPUT) == Some(1)
+            || self.value(subsystem::RF_GENERATOR, field::rf::OUTPUT) == Some(1);
         if output_on && !self.passive {
             let due = self
                 .last_keepalive_us
@@ -657,20 +687,13 @@ impl Devices {
                 }
             }
         }
-        if (sub, f) == (subsystem::GENERATOR, field::generator::WAVEFORM) {
-            let offered = self
-                .value(sub, field::generator::WAVEFORMS)
-                .ok_or(SetError::NoLimits)?;
+        if let Some(offered) = choice_field(sub, f) {
+            let offered = self.value(sub, offered).ok_or(SetError::NoLimits)?;
             if !(0..31).contains(&value) || offered & (1 << value) == 0 {
                 return Err(SetError::NotOffered);
             }
         }
-        if matches!(
-            (sub, f),
-            (subsystem::DC_SUPPLY, field::dc::OUTPUT)
-                | (subsystem::GENERATOR, field::generator::OUTPUT)
-        ) && !(0..=1).contains(&value)
-        {
+        if is_output(sub, f) && !(0..=1).contains(&value) {
             return Err(SetError::NotOffered);
         }
         Ok(())
@@ -720,6 +743,11 @@ pub trait SpectrumSource: Send {
     /// The newest sweep, `dt_us` after the previous call. A receiver that
     /// has nothing new yet returns `None`.
     fn sweep(&mut self, dt_us: u64) -> Option<Sweep>;
+    /// Fix the receiver's gain so levels can be compared between tunings, or
+    /// return it to automatic. Refused by sources that have no gain.
+    fn fix_gain(&mut self, _fixed: bool) -> Result<(), String> {
+        Err("this source has no gain to fix".into())
+    }
     /// A problem the source ran into since it started, if any.
     fn error(&self) -> Option<String> {
         None
@@ -907,7 +935,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 2, "both GET_STATE answered");
+        assert_eq!(d.requests.accepted, 4, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(
@@ -999,6 +1027,54 @@ mod tests {
             Some(crate::protocol::field::protection::LINK_LOST)
         );
         assert!(d.logs.iter().any(|l| l.2.contains("no host frame")));
+    }
+
+    #[test]
+    fn rf_and_multimeter_follow_the_same_rules() {
+        use crate::protocol::field::{meter, meter_function as mf, rf};
+        const RF: u8 = subsystem::RF_GENERATOR;
+        const METER: u8 = subsystem::MULTIMETER;
+        let mut r = Rig::new();
+        r.run(600_000);
+        let d = &r.devices;
+        assert_eq!(d.value(RF, rf::OUTPUT), Some(0), "off at boot");
+        assert_eq!(d.value(RF, rf::LEVEL_POWER + 3), Some(500));
+        assert!(matches!(
+            d.check_set(RF, rf::FREQUENCY, 34_999),
+            Err(SetError::OutOfRange { .. })
+        ));
+        assert_eq!(d.check_set(RF, rf::LEVEL, 4), Err(SetError::NotOffered));
+        assert_eq!(d.check_set(RF, rf::OUTPUT, 2), Err(SetError::NotOffered));
+        assert_eq!(d.check_set(RF, rf::LOCKED, 1), Err(SetError::ReadOnly));
+        assert_eq!(
+            d.check_set(METER, meter::FUNCTION, 9),
+            Err(SetError::NotOffered)
+        );
+        // No reading before a function is chosen; the right unit after.
+        assert!(d
+            .sensor(crate::protocol::channel::METER, Unit::Milliohm)
+            .is_none());
+        for (sub, f, v) in [
+            (METER, meter::FUNCTION, mf::RESISTANCE),
+            (RF, rf::FREQUENCY, 868_300),
+            (RF, rf::OUTPUT, 1),
+        ] {
+            r.devices.set(r.now, sub, f, v, "x").unwrap();
+        }
+        r.run(2_500_000);
+        let d = &r.devices;
+        assert!(d
+            .sensor(crate::protocol::channel::METER, Unit::Milliohm)
+            .and_then(|s| s.last_valid())
+            .is_some());
+        assert_eq!(d.value(RF, rf::FREQUENCY), Some(868_300));
+        assert_eq!(d.value(RF, rf::OUTPUT), Some(1), "keepalives hold it");
+        assert_eq!(d.value(RF, rf::LOCKED), Some(1));
+        // The host goes quiet: the transmitter stops by itself.
+        r.devices.passive = true;
+        r.run(1_600_000);
+        assert_eq!(r.devices.value(RF, rf::OUTPUT), Some(0));
+        assert!(r.devices.logs.iter().any(|l| l.2.contains("RF output off")));
     }
 
     #[test]

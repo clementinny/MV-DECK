@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B13, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B14, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 13] = [
+pub const CHECKS: [Check; 14] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -147,6 +147,13 @@ pub const CHECKS: [Check; 13] = [
         title: "TPS55289 registers, output locked",
         steps: "Only after the MVZ-PSU-A1 design checks. Flash the build with dc-supply, set a voltage and a limit, then try to switch the output on.",
         pass: "Converter found and output confirmed off. Setpoints accepted, OUTPUT on refused as unsafe, terminals at 0 V.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B14",
+        title: "DC supply output meter",
+        steps: "Before the R010 module is joined to the converter: pass current from an external current-limited source through it into a load, and read both values in DC supply.",
+        pass: "INA226 found at 0x41. Both readings agree with a trusted meter; errors and shunt resistance recorded.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -468,13 +475,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 11);
+        assert_eq!(again.count(Verdict::Untested), 12);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 12);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 13);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -492,7 +499,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 12 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 13 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

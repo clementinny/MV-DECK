@@ -24,9 +24,8 @@ pub const STATE_PERIOD_US: u64 = 1_000_000;
 /// Distance period.
 pub const RANGE_PERIOD_US: u64 = 200_000;
 
-/// Limits the simulated DC supply reports about itself. They describe the
-/// simulator only and say nothing about the MV-DECK ZERO supply board,
-/// whose limits are not specified yet.
+/// Limits the simulated controller reports about itself. They follow the
+/// design targets where there are any, and describe only the simulator.
 pub mod sim_limits {
     pub const DC_VOLTAGE_MIN_UV: i32 = 0;
     /// Maxima and steps follow the MVZ-PSU-A1 design targets (HW-08), so the
@@ -45,6 +44,14 @@ pub mod sim_limits {
     /// Nominal sine and triangle level, as the AD9833 module reports it.
     pub const GEN_AMPLITUDE_UVPP: i32 = 612_000;
     pub const GEN_OFFSET_UV: i32 = 344_000;
+    /// RF generator range in kHz and nominal levels in 0.01 dBm, as the
+    /// ADF4351 data sheet gives them. Not measured.
+    pub const RF_MIN_KHZ: i32 = 35_000;
+    pub const RF_MAX_KHZ: i32 = 4_400_000;
+    pub const RF_STEP_KHZ: i32 = 1;
+    pub const RF_LEVELS_CDBM: [i32; 4] = [-400, -100, 200, 500];
+    /// Every multimeter function in the specification, and off.
+    pub const METER_FUNCTIONS: i32 = 0b1_1111_1111;
 }
 
 /// The simulated DC supply: a regulator into a load that switches between
@@ -69,6 +76,13 @@ struct Gen {
     phase: i32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Rf {
+    output: bool,
+    khz: i32,
+    level: i32,
+}
+
 /// Transport faults applied to the next frames the device emits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Faults {
@@ -83,7 +97,9 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::SAMPLES
     | capability::REPORTS
     | capability::DC_SUPPLY
-    | capability::GENERATOR;
+    | capability::GENERATOR
+    | capability::RF_GENERATOR
+    | capability::MULTIMETER;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
@@ -106,6 +122,9 @@ pub struct SimDevice {
     requests: Vec<(u16, u8, Vec<u8>)>,
     psu: Psu,
     gen: Gen,
+    rf: Rf,
+    /// Selected multimeter function.
+    meter: i32,
     /// Device time of the last valid frame from the host.
     last_host_us: u64,
 }
@@ -126,8 +145,14 @@ const GEN_OFF: Gen = Gen {
     phase: 0,
 };
 
-/// While the DC output is on, the controller switches it off when no host
-/// frame has arrived for this long (protocol P-06).
+const RF_OFF: Rf = Rf {
+    output: false,
+    khz: 433_920,
+    level: 0,
+};
+
+/// While the DC or RF output is on, the controller switches it off when no
+/// host frame has arrived for this long (protocol P-06).
 pub const LINK_TIMEOUT_US: u64 = 1_000_000;
 
 impl SimDevice {
@@ -148,6 +173,8 @@ impl SimDevice {
             requests: Vec::new(),
             psu: PSU_OFF,
             gen: GEN_OFF,
+            rf: RF_OFF,
+            meter: field::meter_function::OFF,
             last_host_us: 0,
         };
         d.boot_id = d.random() as u32;
@@ -188,6 +215,8 @@ impl SimDevice {
         self.requests.clear();
         self.psu = PSU_OFF;
         self.gen = GEN_OFF;
+        self.rf = RF_OFF;
+        self.meter = field::meter_function::OFF;
     }
 
     /// Bytes from the host. REQUEST frames are answered on the next
@@ -261,12 +290,70 @@ impl SimDevice {
         ]
     }
 
-    fn state(&mut self, sub: u8, f: u8, out: &mut Vec<u8>) {
-        let all: Vec<(u8, i32, bool)> = if sub == subsystem::DC_SUPPLY {
-            self.dc_fields().to_vec()
-        } else {
-            self.gen_fields().to_vec()
+    fn rf_fields(&self) -> Vec<(u8, i32, bool)> {
+        use field::rf;
+        use sim_limits::*;
+        let mut v = vec![
+            (rf::OUTPUT, i32::from(self.rf.output), true),
+            (rf::FREQUENCY, self.rf.khz, true),
+            (rf::LEVEL, self.rf.level, true),
+            (rf::LOCKED, i32::from(self.rf.output), false),
+            (rf::FREQUENCY_MIN, RF_MIN_KHZ, false),
+            (rf::FREQUENCY_MAX, RF_MAX_KHZ, false),
+            (rf::FREQUENCY_STEP, RF_STEP_KHZ, false),
+            (rf::LEVELS, (1 << RF_LEVELS_CDBM.len()) - 1, false),
+        ];
+        for (k, p) in RF_LEVELS_CDBM.iter().enumerate() {
+            v.push((rf::LEVEL_POWER + k as u8, *p, false));
+        }
+        v
+    }
+
+    /// Every field of a subsystem; empty when there is no such subsystem.
+    fn fields_of(&self, sub: u8) -> Vec<(u8, i32, bool)> {
+        use field::meter;
+        match sub {
+            subsystem::DC_SUPPLY => self.dc_fields().to_vec(),
+            subsystem::GENERATOR => self.gen_fields().to_vec(),
+            subsystem::RF_GENERATOR => self.rf_fields(),
+            subsystem::MULTIMETER => vec![
+                (meter::FUNCTION, self.meter, true),
+                (meter::FUNCTIONS, sim_limits::METER_FUNCTIONS, false),
+            ],
+            _ => Vec::new(),
+        }
+    }
+
+    /// A made-up reading for the selected function: value and quality.
+    fn meter_reading(&mut self, t_us: u64) -> Option<(Unit, i32, Quality)> {
+        use field::meter_function as mf;
+        let unit = crate::meter::unit(self.meter)?;
+        let t = t_us as f64 / 1e6;
+        let slow = (t / 9.0).sin();
+        // Probes touch and part every 3 s in a continuity test.
+        let open = self.meter == mf::CONTINUITY && (t_us / 3_000_000) % 2 == 1;
+        if open {
+            return Some((unit, i32::MAX, Quality::OutOfRange));
+        }
+        let (value, noise) = match self.meter {
+            mf::DC_VOLTAGE => (5_020_000.0 + 15_000.0 * slow, 900),
+            mf::AC_VOLTAGE => (9_100_000.0 + 40_000.0 * slow, 9_000),
+            mf::DC_CURRENT => (182_000.0 + 6_000.0 * slow, 250),
+            mf::RESISTANCE => (4_702_000.0, 1_500),
+            mf::CONTINUITY => (320.0, 40),
+            mf::DIODE => (587_000.0 - 1_500.0 * slow, 400),
+            mf::CAPACITANCE => (98_700.0, 150),
+            _ => (913_000.0 + 30_000.0 * slow, 2_000),
         };
+        Some((
+            unit,
+            value as i32 + self.noise(noise) as i32,
+            Quality::Valid,
+        ))
+    }
+
+    fn state(&mut self, sub: u8, f: u8, out: &mut Vec<u8>) {
+        let all = self.fields_of(sub);
         if let Some(&(field, value, w)) = all.iter().find(|x| x.0 == f) {
             self.frame(
                 Message::State {
@@ -282,7 +369,7 @@ impl SimDevice {
 
     /// Apply a SET. Returns the ACK status.
     fn apply_set(&mut self, args: &[u8]) -> u8 {
-        use field::{dc, generator as g};
+        use field::{dc, generator as g, meter, rf};
         use sim_limits::*;
         let [sub, f, a, b, c, d] = args else {
             return status::INVALID;
@@ -337,6 +424,28 @@ impl SimDevice {
                 }
                 self.gen.waveform = v;
             }
+            (subsystem::RF_GENERATOR, rf::OUTPUT) => match v {
+                0 | 1 => self.rf.output = v == 1,
+                _ => return status::INVALID,
+            },
+            (subsystem::RF_GENERATOR, rf::FREQUENCY) => {
+                if !in_range(v, RF_MIN_KHZ, RF_MAX_KHZ, RF_STEP_KHZ) {
+                    return status::INVALID;
+                }
+                self.rf.khz = v;
+            }
+            (subsystem::RF_GENERATOR, rf::LEVEL) => {
+                if !(0..RF_LEVELS_CDBM.len() as i32).contains(&v) {
+                    return status::INVALID;
+                }
+                self.rf.level = v;
+            }
+            (subsystem::MULTIMETER, meter::FUNCTION) => {
+                if !(0..31).contains(&v) || METER_FUNCTIONS & (1 << v) == 0 {
+                    return status::INVALID;
+                }
+                self.meter = v;
+            }
             _ => return status::UNSUPPORTED,
         }
         status::OK
@@ -363,12 +472,8 @@ impl SimDevice {
                     status::OK
                 }
                 command::GET_STATE => match args.first() {
-                    Some(&sub) if sub == subsystem::DC_SUPPLY || sub == subsystem::GENERATOR => {
-                        let fields: Vec<u8> = if sub == subsystem::DC_SUPPLY {
-                            self.dc_fields().iter().map(|x| x.0).collect()
-                        } else {
-                            self.gen_fields().iter().map(|x| x.0).collect()
-                        };
+                    Some(&sub) if !self.fields_of(sub).is_empty() => {
+                        let fields: Vec<u8> = self.fields_of(sub).iter().map(|x| x.0).collect();
                         for f in fields {
                             self.state(sub, f, out);
                         }
@@ -384,6 +489,9 @@ impl SimDevice {
                         self.state(args[0], args[1], out);
                         if args[0] == subsystem::DC_SUPPLY {
                             self.state(subsystem::DC_SUPPLY, field::dc::OUTPUT, out);
+                        }
+                        if args[0] == subsystem::RF_GENERATOR {
+                            self.state(subsystem::RF_GENERATOR, field::rf::LOCKED, out);
                         }
                     }
                     st
@@ -522,6 +630,17 @@ impl SimDevice {
                 self.state(subsystem::DC_SUPPLY, field::dc::PROTECTION, out);
                 self.state(subsystem::DC_SUPPLY, field::dc::OUTPUT, out);
             }
+            if self.rf.output && next.saturating_sub(self.last_host_us) > LINK_TIMEOUT_US {
+                self.rf.output = false;
+                self.frame(
+                    Message::Log {
+                        level: level::WARNING,
+                        text: "RF output off: no host frame for 1 s".into(),
+                    },
+                    out,
+                );
+                self.state(subsystem::RF_GENERATOR, field::rf::OUTPUT, out);
+            }
             if next == self.next_state_us {
                 self.next_state_us += STATE_PERIOD_US;
                 use field::{dc, generator as g};
@@ -529,6 +648,9 @@ impl SimDevice {
                     self.state(subsystem::DC_SUPPLY, f, out);
                 }
                 self.state(subsystem::GENERATOR, g::OUTPUT, out);
+                self.state(subsystem::RF_GENERATOR, field::rf::OUTPUT, out);
+                self.state(subsystem::RF_GENERATOR, field::rf::LOCKED, out);
+                self.state(subsystem::MULTIMETER, field::meter::FUNCTION, out);
                 let t = next as f64 / 1e6;
                 let temp = 23_500.0 + 1_500.0 * (t / 120.0).sin() + self.noise(30) as f64;
                 let rh = 41_000.0 + 3_000.0 * (t / 300.0).sin() + self.noise(200) as f64;
@@ -611,6 +733,18 @@ impl SimDevice {
                             quality: Quality::Valid,
                             calibration: Calibration::Synthetic,
                             value: value.max(0.0) as i32,
+                        },
+                        out,
+                    );
+                }
+                if let Some((unit, value, quality)) = self.meter_reading(next) {
+                    self.frame(
+                        Message::Sample {
+                            channel: channel::METER,
+                            unit,
+                            quality,
+                            calibration: Calibration::Synthetic,
+                            value,
                         },
                         out,
                     );

@@ -321,9 +321,13 @@ pub enum View {
     Sensors,
     /// Waveform generator (AD9833).
     Generator,
+    /// Isolated multimeter.
+    Meter,
+    /// RF generator, sweep and component tester.
+    Rf,
     Spectrum,
     Diagnostics,
-    /// Guided bench checklist, B1 to B13.
+    /// Guided bench checklist, B1 to B14.
     Bench,
     Sources,
     Settings,
@@ -332,7 +336,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 13] = [
+    pub const EVERY: [Self; 15] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -341,6 +345,8 @@ impl View {
         Self::Supply,
         Self::Sensors,
         Self::Generator,
+        Self::Meter,
+        Self::Rf,
         Self::Spectrum,
         Self::Diagnostics,
         Self::Bench,
@@ -358,6 +364,8 @@ impl View {
             Self::Supply => tr("DC supply"),
             Self::Sensors => tr("Sensors"),
             Self::Generator => tr("Generator"),
+            Self::Meter => tr("Multimeter"),
+            Self::Rf => tr("RF bench"),
             Self::Spectrum => tr("Spectrum"),
             Self::Diagnostics => tr("Diagnostics"),
             Self::Bench => tr("Bench tests"),
@@ -377,6 +385,8 @@ impl View {
             Self::Supply => "supply",
             Self::Sensors => "sensors",
             Self::Generator => "generator",
+            Self::Meter => "multimeter",
+            Self::Rf => "rf",
             Self::Spectrum => "spectrum",
             Self::Diagnostics => "diagnostics",
             Self::Bench => "bench",
@@ -397,18 +407,20 @@ impl View {
     }
 }
 
-/// Launcher entries, top to bottom. Compare opens from Replay.
-pub const TILES: [View; 10] = [
+/// Launcher entries, top to bottom. Compare opens from Replay; Settings has
+/// the gear in the top bar.
+pub const TILES: [View; 11] = [
     View::Dashboard,
     View::Bench,
     View::Live,
     View::Supply,
-    View::Sensors,
+    View::Meter,
     View::Generator,
+    View::Rf,
     View::Spectrum,
+    View::Sensors,
     View::Diagnostics,
     View::Sources,
-    View::Settings,
 ];
 /// The launcher is one list, so every direction moves by one entry.
 pub const TILE_COLUMNS: usize = 1;
@@ -464,6 +476,63 @@ pub enum Action {
     /// Select launcher tile `n`.
     SelectTile(usize),
     Bench(BenchCommand),
+    Meter(MeterCommand),
+    Rf(RfCommand),
+}
+
+/// Requests from the multimeter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MeterCommand {
+    Function(i32),
+    Hold,
+    Reset,
+    Export,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RfTab {
+    #[default]
+    Generator,
+    Sweep,
+    Component,
+}
+
+/// What a sweep is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RfMeasure {
+    Sweep,
+    /// The reference: a plain cable in place of the part.
+    Cable,
+    Part,
+}
+
+/// Requests from the RF bench.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RfCommand {
+    Tab(RfTab),
+    /// Index into the frequency steps.
+    Step(usize),
+    /// Move the frequency draft by this many steps.
+    Nudge(i32),
+    ApplyFrequency,
+    Level(i32),
+    /// Move the stated attenuation to the next or previous value.
+    Attenuation(i32),
+    Amplifier(bool),
+    /// The person says generator and receiver are joined by cable only.
+    CableOnly(bool),
+    /// First press of the RF output switch.
+    Arm,
+    CancelArm,
+    Output(bool),
+    /// Move the sweep's start or stop, in steps.
+    Start(i32),
+    Stop(i32),
+    Points(usize),
+    Measure(RfMeasure),
+    Cancel,
+    SimPart(mv_deck::rf::SimPart),
+    Export,
 }
 
 /// Requests from the bench checklist.
@@ -488,6 +557,8 @@ pub enum Effect {
     Settings(SettingsCommand),
     Device(DeviceCommand),
     Bench(BenchCommand),
+    Meter(MeterCommand),
+    Rf(RfCommand),
 }
 
 /// Requests from the DC supply, generator, spectrum and diagnostics views.
@@ -753,12 +824,18 @@ impl App {
             Action::Settings(c) => return Effect::Settings(c),
             Action::Device(c) => return Effect::Device(c),
             Action::Bench(c) => return Effect::Bench(c),
+            Action::Meter(c) => return Effect::Meter(c),
+            Action::Rf(c) => return Effect::Rf(c),
             // The pad and the dial move through the checklist.
             Action::Faster | Action::StepBack if self.view == View::Bench => {
                 return Effect::Bench(BenchCommand::Move(-1));
             }
             Action::Slower | Action::StepForward if self.view == View::Bench => {
                 return Effect::Bench(BenchCommand::Move(1));
+            }
+            // On the RF bench the dial moves only the draft frequency.
+            Action::Scrub(n) if self.view == View::Rf => {
+                return Effect::Rf(RfCommand::Nudge(n));
             }
             Action::Scrub(n) if self.view == View::Bench => {
                 return Effect::Bench(BenchCommand::Move(n));

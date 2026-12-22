@@ -202,11 +202,13 @@ pub fn resident_kib() -> Option<u64> {
 
 impl Shell {
     /// Which link carries subsystem `sub`: `None` for the main link.
-    fn link_index(&self, sub: u8) -> Option<usize> {
-        let cap = if sub == subsystem::GENERATOR {
-            mv_deck::protocol::capability::GENERATOR
-        } else {
-            mv_deck::protocol::capability::DC_SUPPLY
+    pub(super) fn link_index(&self, sub: u8) -> Option<usize> {
+        use mv_deck::protocol::capability;
+        let cap = match sub {
+            subsystem::GENERATOR => capability::GENERATOR,
+            subsystem::RF_GENERATOR => capability::RF_GENERATOR,
+            subsystem::MULTIMETER => capability::MULTIMETER,
+            _ => capability::DC_SUPPLY,
         };
         if self.live.running() && self.live.devices.has(cap) {
             return None;
@@ -270,6 +272,200 @@ impl Shell {
                         .notify(crate::tf!("Bench report saved: {}", p.display())),
                     Some(Err(e)) => self.app.notify(e.clone()),
                     None => {}
+                }
+            }
+        }
+    }
+
+    /// Write an export beside the other captures and say where.
+    fn save_csv(&mut self, name: &str, hardware: bool, csv: &str) {
+        let dir = self.captures_root();
+        let kind = if hardware { "hardware" } else { "simulated" };
+        let secs = crate::bench::unix_now();
+        let path = dir.join(format!("{name}-{kind}-{secs}.csv"));
+        let done = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, csv));
+        self.app.notify(match done {
+            Ok(()) => crate::tf!("Saved {}", path.display()),
+            Err(e) => crate::tf!("Could not save {}: {}", path.display(), e),
+        });
+    }
+
+    pub(super) fn meter_command(&mut self, c: crate::model::MeterCommand) {
+        use crate::model::MeterCommand as M;
+        let link = match self.link_index(subsystem::MULTIMETER) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        match c {
+            M::Function(f) => {
+                let r = link.set(
+                    subsystem::MULTIMETER,
+                    field::meter::FUNCTION,
+                    f,
+                    "multimeter function",
+                );
+                if let Err(e) = r {
+                    self.app
+                        .notify(crate::tf!("Not sent: {}.", crate::i18n::td(&e.to_string())));
+                }
+            }
+            M::Hold => self.meter.stats.toggle_hold(),
+            M::Reset => {
+                self.meter.stats.reset();
+                self.meter.history.clear();
+            }
+            M::Export => {
+                let hardware = link.source.is_hardware();
+                if let Some(csv) = self.meter.csv() {
+                    self.save_csv("multimeter", hardware, &csv);
+                }
+            }
+        }
+    }
+
+    /// Advance a running sweep, and stop everything when the RF bench is
+    /// left: its output is never on behind another screen.
+    pub(super) fn rf_frame(&mut self, ctx: &egui::Context) {
+        let link = match self.link_index(subsystem::RF_GENERATOR) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        let receiver = self.spectrum.source.as_mut();
+        if self.app.view != crate::model::View::Rf {
+            self.rf.cable_only = false;
+            self.rf.cancel(link, receiver);
+            return;
+        }
+        self.rf.settle(link);
+        if self.rf.running.is_some() {
+            self.rf.poll(link, receiver);
+            ctx.request_repaint_after(Duration::from_millis(8));
+        } else if self.rf.armed() {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+    }
+
+    pub(super) fn rf_command(&mut self, c: crate::model::RfCommand) {
+        use crate::model::RfCommand as R;
+        use field::rf;
+        const SUB: u8 = subsystem::RF_GENERATOR;
+        let link = match self.link_index(SUB) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        let st = &mut self.rf;
+        let get = |link: &Live, f| link.devices.value(SUB, f);
+        let limits = get(link, rf::FREQUENCY_MIN).zip(get(link, rf::FREQUENCY_MAX));
+        // Changing the setup under a live output would bypass its checks.
+        let on = get(link, rf::OUTPUT) == Some(1);
+        if st.running.is_some() && c != R::Cancel {
+            return;
+        }
+        st.message = None;
+        let send = |link: &mut Live, f: u8, v: i32, what: &str| {
+            link.set(SUB, f, v, what)
+                .err()
+                .map(|e| crate::tf!("Not sent: {}.", crate::i18n::td(&e.to_string())))
+        };
+        match c {
+            R::Tab(t) => {
+                if on {
+                    st.cancel(link, self.spectrum.source.as_mut());
+                }
+                st.tab = t;
+            }
+            R::Step(k) => st.step = k.min(crate::rfbench::STEPS.len() - 1),
+            R::Nudge(n) => {
+                let (Some((lo, hi)), Some(now)) = (limits, st.khz.or(get(link, rf::FREQUENCY)))
+                else {
+                    return;
+                };
+                let step = i64::from(crate::rfbench::STEPS[st.step].0);
+                let v = i64::from(now) + i64::from(n) * step;
+                st.khz = Some(v.clamp(i64::from(lo), i64::from(hi)) as i32);
+            }
+            R::ApplyFrequency => {
+                if let Some(v) = st.khz.take() {
+                    st.message = send(link, rf::FREQUENCY, v, "RF frequency");
+                }
+            }
+            R::Level(k) => {
+                let power = u8::try_from(k)
+                    .ok()
+                    .and_then(|k| get(link, rf::LEVEL_POWER + k));
+                match power.map(|p| st.path.check(p)) {
+                    Some(Err(db)) if on => {
+                        st.message = Some(crate::tf!(
+                            "Too strong for the receiver: fit at least {} dB more attenuation.",
+                            db
+                        ));
+                    }
+                    _ => st.message = send(link, rf::LEVEL, k, "RF level"),
+                }
+            }
+            R::Attenuation(n) => {
+                let all = mv_deck::rf::ATTENUATORS_DB;
+                let i = all
+                    .iter()
+                    .position(|a| *a == st.path.attenuation_db)
+                    .unwrap_or(0) as i32;
+                let next = (i + n).clamp(0, all.len() as i32 - 1) as usize;
+                st.cancel(link, self.spectrum.source.as_mut());
+                st.path.attenuation_db = all[next];
+            }
+            R::Amplifier(fitted) => {
+                st.cancel(link, self.spectrum.source.as_mut());
+                st.path.amplifier = fitted;
+            }
+            R::CableOnly(yes) => {
+                st.cancel(link, self.spectrum.source.as_mut());
+                st.cable_only = yes;
+            }
+            R::Arm => st.armed_until = Some(Instant::now() + ARM_FOR),
+            R::CancelArm => st.armed_until = None,
+            R::Output(true) => {
+                if let Some(why) = st.blocked(link) {
+                    st.message = Some(why);
+                } else if st.armed() {
+                    st.allow_on();
+                    st.message = send(link, rf::OUTPUT, 1, "RF output on");
+                }
+                st.armed_until = None;
+            }
+            R::Output(false) => st.message = send(link, rf::OUTPUT, 0, "RF output off"),
+            R::Start(n) | R::Stop(n) => {
+                let Some((lo, hi)) = limits else { return };
+                let step = crate::rfbench::EDGE_KHZ;
+                let mut p = st.plan;
+                if matches!(c, R::Start(_)) {
+                    p.start_khz = (p.start_khz + n * step).clamp(lo, p.stop_khz - step);
+                } else {
+                    p.stop_khz = p
+                        .stop_khz
+                        .saturating_add(n * step)
+                        .clamp(p.start_khz + step, hi);
+                }
+                st.plan = p;
+            }
+            R::Points(n) => st.plan.points = n,
+            R::Measure(what) => {
+                if let Err(e) = st.start(link, self.spectrum.source.as_mut(), what) {
+                    st.message = Some(e);
+                }
+            }
+            R::Cancel => st.cancel(link, self.spectrum.source.as_mut()),
+            R::SimPart(p) => {
+                st.sim.part = p;
+                st.part = None;
+            }
+            R::Export => {
+                let r = st
+                    .cable
+                    .as_ref()
+                    .zip(st.part.as_ref())
+                    .and_then(|(c, p)| mv_deck::rf::Response::new(c, p).ok());
+                if let Some(r) = r {
+                    self.save_csv("rf-part", !r.setup.simulated, &r.csv());
                 }
             }
         }

@@ -19,7 +19,8 @@
 //!   frequency, phase and waveform; nominal amplitude and offset reported
 //!   read only;
 //! - with the `dc-supply` feature, the TPS55289 at 0x75 on the main bus
-//!   (subsystem 1): setpoints, status and protection, output off. Only
+//!   (subsystem 1): setpoints, status and protection, output off, and the
+//!   output's own INA226 at 0x41 when it is fitted. Only
 //!   `dc-output-unlocked` lets OUTPUT = 1 through. While the output is on, a
 //!   host frame must arrive at least every second or the output goes off
 //!   and LINK_LOST latches.
@@ -36,6 +37,7 @@ use esp_hal::rng::Rng;
 use esp_hal::time::{Instant, Rate};
 use esp_hal::uart::{Config as UartConfig, Uart};
 use esp_hal::Blocking;
+use mv_deck_drivers::ina226::{self, Ina226};
 use mv_deck_drivers::{outputs, tca9548a::Mux, th06};
 use mv_deck_protocol::{
     capability, channel, command, heartbeat, level, state_flag, status, subsystem, Calibration,
@@ -56,7 +58,14 @@ const HW_REV: u8 = 3;
 const BAUD: u32 = 115_200;
 
 const TCA9548A: u8 = 0x70;
-const INA226: u8 = 0x40;
+const DECK_METER: Ina226 = Ina226 {
+    address: ina226::DECK_ADDRESS,
+};
+/// Meter on the DC supply's output. Its address is proposed (HW-11), so it is
+/// used only when the part at that address identifies itself.
+const OUTPUT_METER: Ina226 = Ina226 {
+    address: ina226::SUPPLY_OUTPUT_ADDRESS,
+};
 const CH_TH06: u8 = 0;
 const CH_INA226: u8 = 1;
 const CLIMATE_US: u64 = 1_000_000;
@@ -152,17 +161,9 @@ fn deselect(bus: &mut Bus) {
     let _ = bus.write(TCA9548A, &[0]);
 }
 
-fn read_u16(bus: &mut Bus, addr: u8, reg: u8) -> Option<u16> {
-    let mut b = [0u8; 2];
-    bus.write_read(addr, &[reg], &mut b).ok()?;
-    Some(u16::from_be_bytes(b))
-}
-
-/// INA226 manufacturer ID 0x5449 ("TI") and die ID 0x2260.
+/// Is the INA226 on mux channel 1 really one?
 fn identify_ina226(bus: &mut Bus) -> bool {
-    let ok = select(bus, CH_INA226)
-        && read_u16(bus, INA226, 0xFE) == Some(0x5449)
-        && read_u16(bus, INA226, 0xFF) == Some(0x2260);
+    let ok = select(bus, CH_INA226) && DECK_METER.identify(bus) == Ok(true);
     deselect(bus);
     ok
 }
@@ -199,16 +200,15 @@ fn read_range(bus: &mut Bus, delay: &mut Delay, tof: &mut Vl53l0x) -> Option<(Qu
     Some((quality, i32::from(reading.mm) * 1000))
 }
 
-/// Bus and shunt voltage in µV. The INA226 bus register LSB is 1.25 mV;
-/// the shunt register is signed with a 2.5 µV LSB.
+/// Bus and shunt voltage of the deck's own supply, in µV.
 fn read_ina226_microvolts(bus: &mut Bus) -> Option<(i32, i32)> {
-    let raw = if select(bus, CH_INA226) {
-        read_u16(bus, INA226, 0x02).zip(read_u16(bus, INA226, 0x01))
+    let r = if select(bus, CH_INA226) {
+        DECK_METER.read(bus).ok()
     } else {
         None
     };
     deselect(bus);
-    raw.map(|(v, s)| (i32::from(v) * 1_250, i32::from(s as i16) * 5 / 2))
+    r.map(|r| (r.bus_uv, r.shunt_uv))
 }
 
 /// Program the converter from `supply` and check that an off request
@@ -353,6 +353,8 @@ fn main() -> ! {
         }
     }
     let mut next_status = STATUS_US;
+    let mut output_meter_ok = false;
+    let mut next_output_sample = SAMPLE_US;
 
     let tca = Mux::default();
     let mut th06_ok = false;
@@ -400,6 +402,12 @@ fn main() -> ! {
                         "INA226 not found on channel 1"
                     },
                 );
+            }
+            if cfg!(feature = "dc-supply") && !output_meter_ok {
+                output_meter_ok = OUTPUT_METER.identify(&mut bus) == Ok(true);
+                if output_meter_ok {
+                    link.log(level::INFO, "INA226 found at 0x41: DC output meter");
+                }
             }
             if mux_ok && !th06_ok {
                 if let Ok(t) = tca.with(&mut bus, CH_TH06, |b| {
@@ -539,6 +547,31 @@ fn main() -> ! {
                     quality,
                     calibration: Calibration::Uncalibrated,
                     value,
+                });
+            }
+        }
+        if output_meter_ok && now >= next_output_sample {
+            next_output_sample = now + SAMPLE_US;
+            let r = OUTPUT_METER.read(&mut bus).ok();
+            if r.is_none() {
+                output_meter_ok = false;
+                link.log(level::WARNING, "DC output meter stopped answering");
+            }
+            let amps = r.and_then(|r| r.current_ua(ina226::SUPPLY_OUTPUT_SHUNT_MILLIOHM));
+            for (ch, unit, value) in [
+                (channel::DC_VOLTAGE, Unit::Microvolt, r.map(|r| r.bus_uv)),
+                (channel::DC_CURRENT, Unit::Microamp, amps),
+            ] {
+                link.send(Message::Sample {
+                    channel: ch,
+                    unit,
+                    quality: if value.is_some() {
+                        Quality::Valid
+                    } else {
+                        Quality::SensorError
+                    },
+                    calibration: Calibration::Uncalibrated,
+                    value: value.unwrap_or(0),
                 });
             }
         }

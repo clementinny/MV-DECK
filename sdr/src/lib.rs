@@ -59,6 +59,8 @@ struct Api {
     get_freq: unsafe extern "C" fn(Dev) -> u32,
     set_rate: unsafe extern "C" fn(Dev, u32) -> c_int,
     gain_mode: unsafe extern "C" fn(Dev, c_int) -> c_int,
+    gains: unsafe extern "C" fn(Dev, *mut c_int) -> c_int,
+    set_gain: unsafe extern "C" fn(Dev, c_int) -> c_int,
     reset: unsafe extern "C" fn(Dev) -> c_int,
     read_sync: unsafe extern "C" fn(Dev, *mut c_void, c_int, *mut c_int) -> c_int,
     tuner: unsafe extern "C" fn(Dev) -> c_int,
@@ -105,6 +107,8 @@ fn bind(lib: Library) -> Result<Loaded, SdrError> {
         get_freq: sym!("rtlsdr_get_center_freq"),
         set_rate: sym!("rtlsdr_set_sample_rate"),
         gain_mode: sym!("rtlsdr_set_tuner_gain_mode"),
+        gains: sym!("rtlsdr_get_tuner_gains"),
+        set_gain: sym!("rtlsdr_set_tuner_gain"),
         reset: sym!("rtlsdr_reset_buffer"),
         read_sync: sym!("rtlsdr_read_sync"),
         tuner: sym!("rtlsdr_get_tuner_type"),
@@ -186,6 +190,36 @@ impl RtlSdr {
         // SAFETY: `dev` is open.
         let r = unsafe { (self.lib.api.set_freq)(self.dev, hz) };
         self.check("rtlsdr_set_center_freq", r)
+    }
+
+    /// The gains the tuner offers, in 0.1 dB.
+    pub fn gains(&self) -> Vec<i32> {
+        // SAFETY: `dev` is open; a null list asks only for the count.
+        let n = unsafe { (self.lib.api.gains)(self.dev, std::ptr::null_mut()) };
+        let Ok(n) = usize::try_from(n) else {
+            return Vec::new();
+        };
+        let mut list = vec![0 as c_int; n];
+        if n > 0 {
+            // SAFETY: the list holds the count the library just gave.
+            let got = unsafe { (self.lib.api.gains)(self.dev, list.as_mut_ptr()) };
+            list.truncate(usize::try_from(got).unwrap_or(0));
+        }
+        list
+    }
+
+    /// Fix the gain at one of [`gains`](Self::gains), in 0.1 dB, or return it
+    /// to automatic with `None`.
+    pub fn set_gain(&mut self, tenths: Option<i32>) -> Result<(), SdrError> {
+        // SAFETY: `dev` is open; 1 selects manual gain.
+        let r = unsafe { (self.lib.api.gain_mode)(self.dev, c_int::from(tenths.is_some())) };
+        self.check("rtlsdr_set_tuner_gain_mode", r)?;
+        if let Some(g) = tenths {
+            // SAFETY: `dev` is open.
+            let r = unsafe { (self.lib.api.set_gain)(self.dev, g) };
+            self.check("rtlsdr_set_tuner_gain", r)?;
+        }
+        Ok(())
     }
 
     pub fn center_freq(&self) -> u32 {

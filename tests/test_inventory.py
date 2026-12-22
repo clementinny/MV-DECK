@@ -1,7 +1,8 @@
 """The feature inventory must stay honest and in step with the documents."""
+import csv
 import unittest
 
-from tools.inventory import ROOT, read, render, verify
+from tools.inventory import ROOT, addresses, read, render, verify
 
 
 class InventoryTests(unittest.TestCase):
@@ -44,6 +45,37 @@ class InventoryTests(unittest.TestCase):
         self.rows.append(dict(self.rows[0]))
         with self.assertRaisesRegex(ValueError, "Repeated id"):
             verify(self.rows)
+
+
+class AddressTests(unittest.TestCase):
+    def setUp(self):
+        with (ROOT / "docs/addresses.csv").open(encoding="utf-8", newline="") as stream:
+            self.rows = list(csv.DictReader(stream))
+
+    def test_published_map_has_no_clash(self):
+        self.assertEqual(addresses(self.rows), len(self.rows))
+
+    def test_main_bus_may_not_repeat_a_channel(self):
+        # The INA226's factory address, on the bus every channel sees.
+        self.rows[2]["address"] = "0x40"
+        with self.assertRaisesRegex(ValueError, "share 0x40"):
+            addresses(self.rows)
+
+    def test_two_devices_on_one_channel(self):
+        self.rows.append(dict(self.rows[11], device="second converter"))
+        with self.assertRaisesRegex(ValueError, "share 0x48"):
+            addresses(self.rows)
+
+    def test_firmware_uses_the_published_addresses(self):
+        source = "".join(p.read_text(encoding="utf-8")
+                         for p in (ROOT / "firmware/drivers/src").glob("*.rs"))
+        for constant, device in [
+            ("DECK_ADDRESS: u8 = ", "INA226 deck supply"),
+            ("SUPPLY_OUTPUT_ADDRESS: u8 = ", "INA226 R010 on the DC supply output"),
+            ("MULTIMETER_ADDRESS: u8 = ", "ADS1115 multimeter"),
+        ]:
+            address = next(r["address"] for r in self.rows if r["device"] == device)
+            self.assertIn(constant + address, source)
 
 
 if __name__ == "__main__":
