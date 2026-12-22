@@ -69,6 +69,7 @@ pub fn subtitle(v: View) -> &'static str {
         View::Rf => tr("RF generator, sweep and component tester"),
         View::Spectrum => tr("Radio spectrum and waterfall"),
         View::Diagnostics => tr("This computer and the links"),
+        View::Bluetooth => tr("Bluetooth on this computer"),
         View::Bench => tr("Guided board checks, B1 to B14"),
         View::Sources => tr("Data sources and capabilities"),
         View::Settings => tr("Calibration and preferences"),

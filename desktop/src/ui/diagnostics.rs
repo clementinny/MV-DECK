@@ -28,6 +28,8 @@ pub fn capability_names(bits: u32) -> Vec<&'static str> {
         (capability::REPORTS, tr("radio reports")),
         (capability::DC_SUPPLY, tr("DC supply")),
         (capability::GENERATOR, "generator"),
+        (capability::RF_GENERATOR, tr("RF generator")),
+        (capability::MULTIMETER, tr("multimeter")),
     ]
     .iter()
     .filter(|(b, _)| bits & b != 0)
@@ -71,8 +73,12 @@ pub fn show(
         out.push(Action::Device(Dev::RunChecks));
     }
     let mut y = a.top() + 38.0;
-    let room = ((a.bottom() - y - 22.0) / 31.0) as usize;
-    for f in diag.findings.iter().take(room) {
+    for f in &diag.findings {
+        // A hint needs a second line.
+        let h = if f.hint.is_some() { 32.0 } else { 23.0 };
+        if y + h > a.bottom() - 20.0 {
+            break;
+        }
         chip(
             ui,
             pos2(a.left(), y),
@@ -105,7 +111,7 @@ pub fn show(
                 FAINT,
             );
         }
-        y += 31.0;
+        y += h;
     }
     let count = |l: Level| diag.findings.iter().filter(|f| f.level == l).count();
     let summary = match diag.at {
@@ -127,7 +133,7 @@ pub fn show(
     );
 
     // Controller links.
-    let r1 = Rect::from_min_size(right.min, vec2(right.width(), 330.0));
+    let r1 = Rect::from_min_size(right.min, vec2(right.width(), 296.0));
     if links.len() <= 1 {
         if let Some(live) = links.first() {
             link_card(ui, r1, live);
@@ -172,6 +178,11 @@ pub fn show(
             ),
         ],
     );
+    let br = Rect::from_min_max(pos2(c.left(), c.bottom() - TOUCH), c.max);
+    let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
+    if button(&mut bu, "Bluetooth…", Tone::Normal, br.size()).clicked() {
+        out.push(Action::Show(crate::model::View::Bluetooth));
+    }
     out
 }
 

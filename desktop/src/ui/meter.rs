@@ -35,6 +35,42 @@ pub fn function_name(f: i32) -> &'static str {
     FUNCTIONS.iter().find(|x| x.0 == f).map_or("—", |x| tr(x.1))
 }
 
+/// What a reading outside the range means: nothing connected, or too much.
+pub fn outside(f: i32) -> &'static str {
+    match f {
+        mf::RESISTANCE | mf::CONTINUITY | mf::DIODE => "OPEN",
+        _ => "OVER RANGE",
+    }
+}
+
+/// The range the controller reports, written with its unit.
+pub fn range(d: &mv_deck::hal::Devices, function: i32) -> Option<String> {
+    let u = meter::unit(function)?;
+    let (lo, hi) = (
+        d.value(SUB, mfield::RANGE_MIN)?,
+        d.value(SUB, mfield::RANGE_MAX)?,
+    );
+    if lo == hi {
+        return None;
+    }
+    let one = |v| {
+        let (n, u) = meter::format(u, v);
+        let n = if n.contains('.') {
+            n.trim_end_matches('0').trim_end_matches('.').to_owned()
+        } else {
+            n
+        };
+        format!("{n} {u}")
+    };
+    Some(if i64::from(lo) == -i64::from(hi) {
+        format!("±{}", one(hi))
+    } else if lo == 0 {
+        crate::tf!("up to {}", one(hi))
+    } else {
+        crate::tf!("{} to {}", one(lo), one(hi))
+    })
+}
+
 #[derive(Default)]
 pub struct MeterState {
     function: i32,
@@ -155,7 +191,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &MeterState) -> Vec<Action
         });
     let (value, name) = match (unit, shown) {
         (Some(u), Some(r)) if r.quality == Quality::Valid => meter::format(u, r.value),
-        (Some(_), Some(_)) => (tr("OPEN").to_owned(), ""),
+        (Some(_), Some(_)) => (tr(outside(function)).to_owned(), ""),
         _ => ("—".to_owned(), ""),
     };
     let size = super::plate::fit(ui.painter(), &value, 150.0, a.width() - 110.0);
@@ -199,6 +235,17 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &MeterState) -> Vec<Action
             },
             if on { MINT } else { MUTED },
             on,
+        );
+    }
+
+    // The range is the design's target, stated as such until measured.
+    if let Some(r) = range(d, function) {
+        ui.painter().text(
+            pos2(a.right(), a.top() + 226.0),
+            Align2::RIGHT_TOP,
+            crate::tf!("Design range {}", r),
+            body(13.0),
+            FAINT,
         );
     }
 

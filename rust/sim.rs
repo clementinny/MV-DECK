@@ -52,6 +52,22 @@ pub mod sim_limits {
     pub const RF_LEVELS_CDBM: [i32; 4] = [-400, -100, 200, 500];
     /// Every multimeter function in the specification, and off.
     pub const METER_FUNCTIONS: i32 = 0b1_1111_1111;
+    /// Range of each function in the unit of its readings. These are the
+    /// design targets of HW-14; no board has been built or measured. Power is
+    /// the product of the voltage and current ranges. The diode test has no
+    /// stated range, so it reports none.
+    pub fn meter_range(function: i32) -> Option<(i32, i32)> {
+        use crate::protocol::field::meter_function as mf;
+        Some(match function {
+            mf::DC_VOLTAGE => (-12_000_000, 12_000_000),
+            mf::AC_VOLTAGE => (0, 6_000_000),
+            mf::DC_CURRENT => (-500_000, 500_000),
+            mf::RESISTANCE | mf::CONTINUITY => (0, 1_000_000_000),
+            mf::CAPACITANCE => (100_000, 1_000_000_000),
+            mf::POWER => (-6_000_000, 6_000_000),
+            _ => return None,
+        })
+    }
 }
 
 /// The simulated DC supply: a regulator into a load that switches between
@@ -123,6 +139,8 @@ pub struct SimDevice {
     psu: Psu,
     gen: Gen,
     rf: Rf,
+    /// Until then the cut-off's cause persists.
+    unsafe_until_us: u64,
     /// Selected multimeter function.
     meter: i32,
     /// Device time of the last valid frame from the host.
@@ -174,6 +192,7 @@ impl SimDevice {
             psu: PSU_OFF,
             gen: GEN_OFF,
             rf: RF_OFF,
+            unsafe_until_us: 0,
             meter: field::meter_function::OFF,
             last_host_us: 0,
         };
@@ -249,6 +268,15 @@ impl SimDevice {
         self.requests.push((u16::MAX, TRIP, Vec::new()));
     }
 
+    /// The independent cut-off disconnects the output. Its cause lasts 3 s,
+    /// and until then the latch cannot be cleared.
+    pub fn trip_cutoff(&mut self) {
+        self.psu.protection |= field::protection::SAFETY_CUTOFF;
+        self.psu.output = false;
+        self.unsafe_until_us = self.now_us + 3_000_000;
+        self.requests.push((u16::MAX, TRIP, Vec::new()));
+    }
+
     fn dc_fields(&self) -> [(u8, i32, bool); 11] {
         use field::dc;
         use sim_limits::*;
@@ -316,10 +344,16 @@ impl SimDevice {
             subsystem::DC_SUPPLY => self.dc_fields().to_vec(),
             subsystem::GENERATOR => self.gen_fields().to_vec(),
             subsystem::RF_GENERATOR => self.rf_fields(),
-            subsystem::MULTIMETER => vec![
-                (meter::FUNCTION, self.meter, true),
-                (meter::FUNCTIONS, sim_limits::METER_FUNCTIONS, false),
-            ],
+            subsystem::MULTIMETER => {
+                let (lo, hi) = sim_limits::meter_range(self.meter).unwrap_or((0, 0));
+                // The range first: a new function never shows an old range.
+                vec![
+                    (meter::RANGE_MIN, lo, false),
+                    (meter::RANGE_MAX, hi, false),
+                    (meter::FUNCTION, self.meter, true),
+                    (meter::FUNCTIONS, sim_limits::METER_FUNCTIONS, false),
+                ]
+            }
             _ => Vec::new(),
         }
     }
@@ -337,12 +371,12 @@ impl SimDevice {
         }
         let (value, noise) = match self.meter {
             mf::DC_VOLTAGE => (5_020_000.0 + 15_000.0 * slow, 900),
-            mf::AC_VOLTAGE => (9_100_000.0 + 40_000.0 * slow, 9_000),
+            mf::AC_VOLTAGE => (5_200_000.0 + 30_000.0 * slow, 6_000),
             mf::DC_CURRENT => (182_000.0 + 6_000.0 * slow, 250),
             mf::RESISTANCE => (4_702_000.0, 1_500),
             mf::CONTINUITY => (320.0, 40),
             mf::DIODE => (587_000.0 - 1_500.0 * slow, 400),
-            mf::CAPACITANCE => (98_700.0, 150),
+            mf::CAPACITANCE => (468_000.0, 700),
             _ => (913_000.0 + 30_000.0 * slow, 2_000),
         };
         Some((
@@ -399,6 +433,9 @@ impl SimDevice {
             (subsystem::DC_SUPPLY, dc::PROTECTION) => {
                 if v != 0 {
                     return status::INVALID;
+                }
+                if self.now_us < self.unsafe_until_us {
+                    return status::UNSAFE;
                 }
                 self.psu.protection = 0;
             }
@@ -458,7 +495,11 @@ impl SimDevice {
                     self.frame(
                         Message::Log {
                             level: level::WARNING,
-                            text: "Simulated over-current trip: output off".into(),
+                            text: if self.psu.protection & field::protection::SAFETY_CUTOFF != 0 {
+                                "Simulated safety cut-off: output disconnected".into()
+                            } else {
+                                "Simulated over-current trip: output off".into()
+                            },
                         },
                         out,
                     );
@@ -486,6 +527,10 @@ impl SimDevice {
                     let st = self.apply_set(&args);
                     if st == status::OK {
                         // Confirm the new value at once.
+                        if args[0] == subsystem::MULTIMETER {
+                            self.state(args[0], field::meter::RANGE_MIN, out);
+                            self.state(args[0], field::meter::RANGE_MAX, out);
+                        }
                         self.state(args[0], args[1], out);
                         if args[0] == subsystem::DC_SUPPLY {
                             self.state(subsystem::DC_SUPPLY, field::dc::OUTPUT, out);
@@ -650,7 +695,9 @@ impl SimDevice {
                 self.state(subsystem::GENERATOR, g::OUTPUT, out);
                 self.state(subsystem::RF_GENERATOR, field::rf::OUTPUT, out);
                 self.state(subsystem::RF_GENERATOR, field::rf::LOCKED, out);
-                self.state(subsystem::MULTIMETER, field::meter::FUNCTION, out);
+                for (f, ..) in self.fields_of(subsystem::MULTIMETER) {
+                    self.state(subsystem::MULTIMETER, f, out);
+                }
                 let t = next as f64 / 1e6;
                 let temp = 23_500.0 + 1_500.0 * (t / 120.0).sin() + self.noise(30) as f64;
                 let rh = 41_000.0 + 3_000.0 * (t / 300.0).sin() + self.noise(200) as f64;

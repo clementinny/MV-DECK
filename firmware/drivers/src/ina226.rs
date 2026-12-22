@@ -11,9 +11,10 @@ const REG_BUS: u8 = 0x02;
 const REG_MANUFACTURER: u8 = 0xFE;
 const REG_DIE: u8 = 0xFF;
 
-/// The deck's own supply, behind TCA9548A channel 1.
+/// The deck's own supply, R010, behind TCA9548A channel 1.
 pub const DECK_ADDRESS: u8 = 0x40;
-/// DC supply output, proposed; to be confirmed on the assembled board.
+/// DC supply output, after the physical disconnect, on channel 1 beside the
+/// deck's own (HW-11). To be confirmed on the assembled board.
 pub const SUPPLY_OUTPUT_ADDRESS: u8 = 0x41;
 /// Marking R010 on the module bought for the DC supply output.
 pub const SUPPLY_OUTPUT_SHUNT_MILLIOHM: u32 = 10;

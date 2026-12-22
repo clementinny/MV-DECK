@@ -100,6 +100,59 @@ impl Ads1115 {
     }
 }
 
+/// RMS of an alternating voltage without its bias, over 200 ms: ten periods
+/// at 50 Hz and twelve at 60 Hz. The converter's own rate may be 10 % off, so
+/// the window is measured by the clock and not by counting samples.
+#[derive(Clone, Debug, Default)]
+pub struct Rms {
+    start_us: Option<u64>,
+    n: i64,
+    sum: i64,
+    squares: i128,
+    clipped: bool,
+}
+
+pub const RMS_WINDOW_US: u64 = 200_000;
+/// Fewer samples than this in a window is no measurement.
+const RMS_MIN_SAMPLES: i64 = 100;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RmsReading {
+    pub rms_uv: u32,
+    pub mean_uv: i32,
+    /// A sample reached the end of the converter's range.
+    pub clipped: bool,
+}
+
+impl Rms {
+    /// Take a sample in µV read at `t_us`. Gives a result when the window is
+    /// full; `None` inside it means too few samples arrived.
+    pub fn push(&mut self, t_us: u64, uv: i32, clipped: bool) -> Option<Option<RmsReading>> {
+        let start = *self.start_us.get_or_insert(t_us);
+        let mut done = None;
+        if t_us.saturating_sub(start) >= RMS_WINDOW_US {
+            done = Some((self.n >= RMS_MIN_SAMPLES).then(|| {
+                let n = i128::from(self.n);
+                let variance = (self.squares * n - i128::from(self.sum).pow(2)) / (n * n);
+                RmsReading {
+                    rms_uv: variance.unsigned_abs().isqrt() as u32,
+                    mean_uv: (self.sum / self.n) as i32,
+                    clipped: self.clipped,
+                }
+            }));
+            *self = Self {
+                start_us: Some(t_us),
+                ..Self::default()
+            };
+        }
+        self.n += 1;
+        self.sum += i64::from(uv);
+        self.squares += i128::from(uv).pow(2);
+        self.clipped |= clipped;
+        done
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -126,5 +179,31 @@ mod tests {
         );
         bus.reads.extend([vec![0xC5, 0x83], vec![0x7F, 0xFF]]);
         assert!(a.result(&mut bus, Range::Mv4096).unwrap().unwrap().1);
+    }
+
+    /// A biased sine sampled at `sps` from `t0`.
+    fn rms(hz: f64, sps: f64, amplitude: f64, phase: f64) -> Option<RmsReading> {
+        let mut r = Rms::default();
+        (0..400).find_map(|k| {
+            let t = f64::from(k) / sps;
+            let v = 1_650_000.0 + amplitude * (core::f64::consts::TAU * hz * t + phase).sin();
+            r.push((t * 1e6) as u64, v as i32, false)
+        })?
+    }
+
+    #[test]
+    fn rms_ignores_the_bias_and_the_converter_s_own_rate() {
+        let expected = 1_000_000.0 / core::f64::consts::SQRT_2;
+        for hz in [50.0, 60.0] {
+            for sps in [774.0, 860.0, 946.0] {
+                for phase in [0.0, 0.7, 1.6, 2.9] {
+                    let r = rms(hz, sps, 1_000_000.0, phase).unwrap();
+                    let e = f64::from(r.rms_uv) / expected - 1.0;
+                    assert!(e.abs() < 0.01, "{hz} Hz at {sps}: {e}");
+                    assert!((r.mean_uv - 1_650_000).abs() < 15_000, "{r:?}");
+                }
+            }
+        }
+        assert_eq!(rms(50.0, 128.0, 1_000_000.0, 0.0), None, "too few samples");
     }
 }

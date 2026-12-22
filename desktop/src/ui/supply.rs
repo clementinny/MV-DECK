@@ -60,6 +60,7 @@ pub fn protection_names(bits: i32) -> Vec<&'static str> {
         (protection::INPUT_LOW, tr("INPUT LOW")),
         (protection::FAULT, tr("FAULT")),
         (protection::LINK_LOST, tr("LINK LOST")),
+        (protection::SAFETY_CUTOFF, tr("SAFETY CUT-OFF")),
     ]
     .iter()
     .filter(|(b, _)| bits & b != 0)
@@ -477,16 +478,19 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         }
         y += TOUCH + 10.0;
     } else if !hardware {
-        let mut u = ui.new_child(UiBuilder::new().max_rect(row(y)));
-        if button(
-            &mut u,
-            tr("Trip over-current (simulated)"),
-            Tone::Quiet,
-            vec2(e.width(), TOUCH),
-        )
-        .clicked()
+        let w = (e.width() - 8.0) / 2.0;
+        for (k, (label, c)) in [
+            (tr("Simulate over-current"), LiveCommand::TripProtection),
+            (tr("Simulate cut-off"), LiveCommand::TripCutoff),
+        ]
+        .into_iter()
+        .enumerate()
         {
-            out.push(Action::Live(LiveCommand::TripProtection));
+            let r = Rect::from_min_size(pos2(e.left() + k as f32 * (w + 8.0), y), vec2(w, TOUCH));
+            let mut u = ui.new_child(UiBuilder::new().max_rect(r));
+            if super::widgets::button_text(&mut u, label, 14.0, Tone::Quiet, r.size()).clicked() {
+                out.push(Action::Live(c));
+            }
         }
         y += TOUCH + 10.0;
     }

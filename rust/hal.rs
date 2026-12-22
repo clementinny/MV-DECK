@@ -47,6 +47,8 @@ pub enum SimControl {
     Cable(bool),
     /// Trip the simulated DC supply's over-current protection.
     TripProtection,
+    /// Trip the simulated independent cut-off.
+    TripCutoff,
 }
 
 /// A byte link to one controller.
@@ -132,6 +134,7 @@ impl Transport for SimTransport {
             }
             SimControl::Cable(on) => self.cable = on,
             SimControl::TripProtection => self.dev.trip_protection(),
+            SimControl::TripCutoff => self.dev.trip_cutoff(),
         }
         true
     }

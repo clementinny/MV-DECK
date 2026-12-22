@@ -57,12 +57,13 @@ class AddressTests(unittest.TestCase):
 
     def test_main_bus_may_not_repeat_a_channel(self):
         # The INA226's factory address, on the bus every channel sees.
-        self.rows[2]["address"] = "0x40"
+        next(r for r in self.rows if r["ref"] == "MVZ-PSU")["address"] = "0x40"
         with self.assertRaisesRegex(ValueError, "share 0x40"):
             addresses(self.rows)
 
     def test_two_devices_on_one_channel(self):
-        self.rows.append(dict(self.rows[11], device="second converter"))
+        first = next(r for r in self.rows if r["address"] == "0x48")
+        self.rows.append(dict(first, device="second converter"))
         with self.assertRaisesRegex(ValueError, "share 0x48"):
             addresses(self.rows)
 

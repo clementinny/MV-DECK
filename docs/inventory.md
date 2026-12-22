@@ -7,16 +7,16 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 36 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
-| SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 48 | Agreed, not built. |
+| IMPLEMENTED | 37 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
+| PLANNED | 46 | Agreed, not built. |
 | OPTIONAL | 7 | Only if the final hardware includes it. Not built. |
 
 ## Platform
 
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PLT-LINUX | Linux on the NanoPi R76S with the desktop app as a Debian package | IMPLEMENTED | M5 | HW-20 |  | [packaging](../desktop/packaging), [install.md](../docs/install.md) | Package built and checked on x86-64; the arm64 package has not been started on the board |
+| PLT-LINUX | Linux on the NanoPi R76S with the desktop app as a Debian package | IMPLEMENTED | M5 |  |  | [packaging](../desktop/packaging), [install.md](../docs/install.md) | Package built and checked on x86-64; the arm64 package has not been started on the board |
 | PLT-DOCTOR | Computer checks: system, GPU, ports, groups, touch, temperature | IMPLEMENTED | M9 |  |  | [hostcheck.rs](../rust/hostcheck.rs) |  |
 | PLT-UART6 | UART6 link between the NanoPi and the ESP32 | IMPLEMENTED | M4 |  | B6, B7 | [live.rs](../desktop/src/live.rs) | Tested through a pseudo-terminal |
 | PLT-DISPLAY | 1024 × 600 interface by touch, pad, dial and keyboard | IMPLEMENTED | M10 | HW-02 |  | [mod.rs](../desktop/src/ui/mod.rs) | Panel brightness and daylight legibility unknown |
@@ -28,10 +28,10 @@ The one list of what the project does and will do. [Architecture, milestones and
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | PSU-SET | Voltage and current-limit setpoints on the TPS55289 | IMPLEMENTED | M13 | HW-08 | B13 | [tps55289.rs](../firmware/drivers/src/tps55289.rs), [supply.rs](../desktop/src/ui/supply.rs) | Output locked in the default firmware |
-| PSU-METER | Measured output voltage, current and power with graphs | IMPLEMENTED | M18 | HW-11 | B14 | [ina226.rs](../firmware/drivers/src/ina226.rs), [main.rs](../firmware/sensor-esp32/src/main.rs), [supply.rs](../desktop/src/ui/supply.rs) | Read only when an INA226 identifies itself at 0x41 |
+| PSU-METER | Measured output voltage, current and power with graphs | IMPLEMENTED | M18 |  | B14 | [ina226.rs](../firmware/drivers/src/ina226.rs), [main.rs](../firmware/sensor-esp32/src/main.rs), [supply.rs](../desktop/src/ui/supply.rs) | Read only when an INA226 identifies itself at 0x41 on channel 1 |
 | PSU-OFF | Output off at boot, on only after two confirmations | IMPLEMENTED | M13 |  | B13 | [outputs.rs](../firmware/drivers/src/outputs.rs) |  |
 | PSU-LINK | Output off after 1 s without the host, latched | IMPLEMENTED | M13 |  |  | [outputs.rs](../firmware/drivers/src/outputs.rs) | Firmware only: does not cover a hung ESP32 |
-| PSU-CUTOFF | Independent hardware watchdog and physical disconnect | PLANNED | M18 | HW-12, HW-13 |  |  | Decided in principle; parts and pins still open |
+| PSU-CUTOFF | Independent hardware watchdog and physical disconnect | SIMULATED | M18 | HW-12, HW-13 |  | [sim.rs](../rust/sim.rs), [outputs.rs](../firmware/drivers/src/outputs.rs), [supply.rs](../desktop/src/ui/supply.rs) | Latch rule and display done; the circuit is not drawn |
 | PSU-FAULT | Converter faults detected, latched and shown | IMPLEMENTED | M13 |  | B13 | [outputs.rs](../firmware/drivers/src/outputs.rs) |  |
 | PSU-FAULTLOG | Fault history kept on disk with the readings around each fault | PLANNED | M16 |  |  |  |  |
 | PSU-SWEEP | Voltage sweep with an I–V curve of the load | PLANNED | M18 | HW-11 |  |  | Idea: needs only the supply and its meter |
@@ -42,7 +42,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | DMM-APP | Multimeter application, protocol and simulator | SIMULATED | M17 |  |  | [meter.rs](../desktop/src/ui/meter.rs), [meter.rs](../rust/meter.rs), [sim.rs](../rust/sim.rs) | Every function on made-up readings |
 | DMM-DCV | DC voltage | PLANNED | M17 | HW-14, HW-16 |  |  |  |
-| DMM-ACV | Low AC voltage, RMS | PLANNED | M17 | HW-14 |  |  | An ADS1115 samples at most 860 times a second; decides bandwidth |
+| DMM-ACV | AC voltage, 6 V RMS, 50 and 60 Hz sine | PLANNED | M17 | HW-14 |  | [ads1115.rs](../firmware/drivers/src/ads1115.rs) | RMS calculation tested off the board |
 | DMM-DCI | DC current | PLANNED | M17 | HW-14, HW-16 |  |  | R100 shunt: less than 0.82 A |
 | DMM-RES | Resistance | PLANNED | M17 | HW-14 |  |  |  |
 | DMM-CONT | Continuity with sound | PLANNED | M17 | HW-14 |  |  | The app shows contact; no buzzer is drawn |
@@ -79,8 +79,8 @@ The one list of what the project does and will do. [Architecture, milestones and
 | RF-CC1101 | CC1101: sub-GHz reception, RSSI and link tests | PLANNED | M20 | HW-21 |  |  |  |
 | RF-NRF24 | nRF24L01+: link between own devices | PLANNED | M20 | HW-21 |  |  | Interrupt line not drawn; polling |
 | RF-TXGUARD | Transmitters off by default, with region limits and a visible transmit light | PLANNED | M20 | HW-21 |  |  | Idea: comes before any transmit code |
-| RF-WIFI | Wi-Fi networks, channels and signal strength | PLANNED | M22 | HW-19 |  |  | Linux side |
-| RF-BT | Bluetooth diagnostics with own devices | PLANNED | M22 | HW-19 |  |  |  |
+| RF-WIFI | Wi-Fi networks, channels and signal strength | PLANNED | M22 |  |  |  | Linux side |
+| RF-BT | Bluetooth adapter, search and device list | IMPLEMENTED | M22 |  |  | [bluetooth.rs](../desktop/src/bluetooth.rs), [bluetooth.rs](../desktop/src/ui/bluetooth.rs) | Through BlueZ; no real adapter tried |
 | RF-NFC | NFC tags with the PN532 | PLANNED | M21 |  |  |  | Interrupt and reset not drawn; polling |
 | RF-RFID | 125 kHz tags with the RDM6300 | PLANNED | M21 |  |  |  | Receive line only: reads, never writes |
 | RF-IR | Infrared receive and transmit for own equipment | PLANNED | M21 |  |  |  |  |
