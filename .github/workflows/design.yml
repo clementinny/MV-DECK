@@ -13,6 +13,7 @@ jobs:
       - run: python3 tools/check_design.py
       - run: python3 tools/inventory.py --check
       - run: python3 tools/hw_budget.py --check
+      - run: python3 tools/shopping.py --check
       - run: python3 -m unittest discover -s tests -v
 
   schematics:

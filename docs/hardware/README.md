@@ -13,7 +13,7 @@ KiCad 9 projects for MV-DECK ZERO. They start from the P03 drawings and the deci
 | 5 | [MVZ-RF, A1](rf.md) | Bypass for the RF amplifier, attenuation, SDR guard, shielding | schematic and board drawn, ERC and DRC clean, for review |
 | 6 | [Case and cables](mechanics.md) | Internal layout, wall connectors, cables, parts of all boards | proposal, most sizes are estimates |
 
-Start an independent review with [review.md](review.md). The problems found so far are in [problems.md](problems.md).
+Start an independent review with [review.md](review.md). The problems found so far are in [problems.md](problems.md). What to buy, and what not, is in the [shopping list](shopping-list.md).
 
 ## Working with the files
 
