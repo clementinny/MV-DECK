@@ -25,12 +25,23 @@ pub fn amps(ua: i32) -> String {
     format!("{:.3} A", f64::from(ua) / 1e6)
 }
 
-/// A step size as a short label: 10 mV, 0.1 V, 1 A.
+/// Small and large change per press, in µV or µA.
+const VOLTAGE_PRESS: [i32; 2] = [100_000, 1_000_000];
+const CURRENT_PRESS: [i32; 2] = [10_000, 100_000];
+
+/// How many reported steps make up a press of `size`, at least one. The size
+/// is fixed, so a controller with a coarser step does not turn a small press
+/// into a large jump.
+fn steps(size: i32, step: i32) -> i32 {
+    (size / step.max(1)).max(1)
+}
+
+/// A step size as a short label: 10 mV, 0.1 V, 100 mA, 1 A.
 fn delta(micro: i64, unit: &str) -> String {
     let v = micro as f64 / 1e6;
     if v >= 1.0 {
         format!("{v} {unit}")
-    } else if v >= 0.1 {
+    } else if v >= 0.1 && unit != "A" {
         format!("{v:.1} {unit}")
     } else {
         format!("{} m{unit}", micro as f64 / 1e3)
@@ -347,14 +358,14 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         (
             dc::VOLTAGE_SET,
             tr("Voltage"),
-            dc::VOLTAGE_STEP,
+            [dc::VOLTAGE_STEP, dc::VOLTAGE_MAX],
             "V",
             volts as fn(i32) -> String,
         ),
         (
             dc::CURRENT_SET,
             tr("Current limit"),
-            dc::CURRENT_STEP,
+            [dc::CURRENT_STEP, dc::CURRENT_MAX],
             "A",
             amps,
         ),
@@ -492,7 +503,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
         )
     } else {
         (
-            tr("Simulated supply. Its limits are the simulator's, not those of the MVZ-PSU board.")
+            tr("Simulated supply. Its maximum follows the MVZ-PSU design, 12 V and 1 A, which is not measured yet.")
                 .into(),
             FAINT,
         )
@@ -519,7 +530,7 @@ fn setpoint(
     drafts: &Drafts,
     f: u8,
     name: &str,
-    step_f: u8,
+    [step_f, max_f]: [u8; 2],
     unit: &str,
     fmt: fn(i32) -> String,
 ) -> Vec<Action> {
@@ -535,10 +546,15 @@ fn setpoint(
     ui.painter().text(
         pos2(c.right(), y + 2.0),
         Align2::RIGHT_TOP,
-        crate::tf!(
-            "Controller: {}",
-            reported.map_or_else(|| tr("not reported").into(), fmt)
-        ),
+        match (reported, d.value(SUB, max_f)) {
+            (Some(v), Some(max)) => {
+                crate::tf!("Controller: {} · max {}", fmt(v), fmt(max))
+            }
+            (v, _) => crate::tf!(
+                "Controller: {}",
+                v.map_or_else(|| tr("not reported").into(), fmt)
+            ),
+        },
         body(12.5),
         MUTED,
     );
@@ -578,7 +594,7 @@ fn setpoint(
         }
         _ => {}
     }
-    let step = i64::from(step.unwrap_or(1));
+    let step = step.unwrap_or(1);
     let draft = drafts.get(SUB, f).or(reported);
     // Fixed slots, so long labels can never push a button off screen.
     let (bw, gap) = (64.0, 4.0);
@@ -592,21 +608,28 @@ fn setpoint(
             vec2(w, TOUCH),
         )
     };
-    let (fine, coarse) = (10, 100);
+    let press = if f == dc::VOLTAGE_SET {
+        VOLTAGE_PRESS
+    } else {
+        CURRENT_PRESS
+    };
+    let [fine, coarse] = press.map(|size| steps(size, step));
+    let label = |n: i32| delta(i64::from(step) * i64::from(n), unit);
     let buttons = [
-        (0.0, format!("−{}", delta(step * coarse, unit)), -coarse),
-        (1.0, format!("−{}", delta(step * fine, unit)), -fine),
-        (3.0, format!("+{}", delta(step * fine, unit)), fine),
-        (4.0, format!("+{}", delta(step * coarse, unit)), coarse),
+        (0.0, format!("−{}", label(coarse)), -coarse),
+        (1.0, format!("−{}", label(fine)), -fine),
+        (3.0, format!("+{}", label(fine)), fine),
+        (4.0, format!("+{}", label(coarse)), coarse),
     ];
     for (k, label, n) in buttons {
         let r = slot(k, bw);
         let mut u = ui.new_child(UiBuilder::new().max_rect(r));
-        if widgets::button_text(&mut u, &label, 13.0, Tone::Normal, r.size())
-            .on_hover_text(format!("{name} {label}"))
-            .clicked()
-        {
-            out.push(Action::Device(Dev::Nudge(SUB, f, n as i32)));
+        let b = widgets::button_text(&mut u, &label, 13.0, Tone::Normal, r.size())
+            .on_hover_text(format!("{name} {label}"));
+        // Holding a key repeats it. This only moves the draft; nothing is
+        // sent before Apply.
+        for _ in 0..widgets::presses(&u, &b) {
+            out.push(Action::Device(Dev::Nudge(SUB, f, n)));
         }
     }
     let r = slot(2.0, vw);
@@ -661,6 +684,14 @@ mod tests {
         assert_eq!(delta(100_000, "V"), "0.1 V");
         assert_eq!(delta(1_000_000, "V"), "1 V");
         assert_eq!(delta(10_000, "A"), "10 mA");
+        assert_eq!(delta(100_000, "A"), "100 mA");
+        // The same press whatever the controller's step: 1 mA or the
+        // MVZ-PSU-A1's 10 mA.
+        for step in [1_000, 10_000] {
+            assert_eq!(CURRENT_PRESS.map(|p| steps(p, step) * step), CURRENT_PRESS);
+        }
+        // A step coarser than the press moves by exactly one step.
+        assert_eq!(steps(10_000, 50_000), 1);
         assert_eq!(volts(5_000_000), "5.000 V");
         assert_eq!(
             protection_names(protection::OVER_CURRENT | protection::FAULT),

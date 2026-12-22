@@ -74,6 +74,38 @@ fn paint_button(ui: &Ui, rect: Rect, r: &Response, tone: Tone) {
     ui.painter().rect_filled(rect, 2, fill);
 }
 
+/// How many presses a key has made this frame: one for a click, and more
+/// while it is held, after [`HOLD_AFTER`], at [`HOLD_RATE`] a second.
+pub fn presses(ui: &Ui, r: &Response) -> u32 {
+    let made = ui.data(|d| d.get_temp::<u32>(r.id)).unwrap_or(0);
+    if r.is_pointer_button_down_on() && ui.is_enabled() {
+        let (now, start) = ui.input(|i| (i.time, i.pointer.press_start_time()));
+        let due = held_presses(now - start.unwrap_or(now));
+        ui.data_mut(|d| d.insert_temp(r.id, due));
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(30));
+        return due.saturating_sub(made);
+    }
+    if made > 0 {
+        ui.data_mut(|d| d.insert_temp(r.id, 0u32));
+        // The release that ends a hold is not another press.
+        return 0;
+    }
+    u32::from(r.clicked())
+}
+
+const HOLD_AFTER: f64 = 0.45;
+const HOLD_RATE: f64 = 7.0;
+
+/// Presses due after a key has been held for `seconds`.
+fn held_presses(seconds: f64) -> u32 {
+    if seconds < HOLD_AFTER {
+        0
+    } else {
+        1 + ((seconds - HOLD_AFTER) * HOLD_RATE) as u32
+    }
+}
+
 /// Vector icons, so controls never depend on a font having a glyph.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Icon {
@@ -494,6 +526,13 @@ mod tests {
         assert_eq!(time(99_976_400), "99976.4 s");
         assert_eq!(time(100_000), "100 s");
         assert_eq!(time(u32::MAX), "4294967.295 s");
+    }
+
+    #[test]
+    fn holding_a_key_repeats_after_a_pause() {
+        assert_eq!(held_presses(0.2), 0, "a tap is only its click");
+        assert_eq!(held_presses(0.5), 1);
+        assert_eq!(held_presses(HOLD_AFTER + 1.05), 8);
     }
 
     #[test]

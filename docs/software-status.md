@@ -6,7 +6,7 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 
 | Feature | Where | Evidence |
 | --- | --- | --- |
-| Desktop app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 94 tests |
+| Desktop app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 96 tests |
 | **Launcher** as the home screen: ten application entries, each with an honest status (SIMULATED, DEMO, NO CONTROLLER, SYNTHETIC…) and a live value only when one is streaming. Touch, five-way pad (arrows and OK), dial, Esc back, panel FN (F13) home from anywhere | `desktop/src/ui/home.rs`, `desktop/src/model.rs` | Model test for pad and dial; UI test opens apps by touch, pad, digits and FN |
 | **Hardware abstraction layer**: `Transport` trait with `SimTransport` and `SerialTransport` driven by one worker loop; `Devices` service with reported STATE, sensor series, logs, requests with outcome and 1 s timeout, host-side checks against reported limits; `SpectrumSource` trait | [`rust/hal.rs`](../rust/hal.rs), `desktop/src/live.rs`, [hal.md](hal.md) | 6 HAL tests drive the simulator through deframer, session and `Devices`; the earlier pseudo-terminal tests now run through `SerialTransport` |
 | **Protocol draft 0.6**: STATE message, SET and GET_STATE, DC supply and generator subsystems described by the device, channels 4, 5, 8, 9, error-handling rules | [protocol.md](protocol.md), [`protocol/`](../protocol/) | Golden STATE vector computed independently in Python; checked in the `no_std` crate and the host |
@@ -93,7 +93,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `target/release/fixture 1000000 \| target/release/replay - > report.svg` and grep | `256 of 1000000 samples shown` found |
 | `cd desktop && cargo fmt --check` | clean |
 | `cd desktop && cargo clippy --locked --all-targets -- -D warnings` | clean |
-| `cd desktop && cargo test --locked` | 94 passed, headless, including the pseudo-terminal, two-link, recorded-playback, Romanian and bench checklist tests |
+| `cd desktop && cargo test --locked` | 96 passed, headless, including the pseudo-terminal, two-link, recorded-playback, Romanian and bench checklist tests |
 | `cd desktop && cargo build --release --locked` | built, 9.1 MB |
 | `cargo build --release --locked --target aarch64-unknown-linux-gnu` with `aarch64-linux-gnu-gcc` | built, 7.9 MB, still needs only libc, libm, libgcc_s: librtlsdr is opened at run time. Not run on the target. |
 | `cargo check --release --locked --target x86_64-pc-windows-msvc` | type-checks. Vasi ran an M1 build on Windows and it opened correctly. |
