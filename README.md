@@ -66,6 +66,7 @@ One design decision freed **eight GPIOs**. Ten button contacts moved to a two-wi
 | --- | --- |
 | [System schematic](docs/system.pdf) · [Panel schematic](docs/panel.pdf) | How the processors divide the work |
 | [Pin map](hardware/pinmap.csv) · [Wiring changes](hardware/harness.csv) | 51 pin assignments and 27 connector positions |
+| [Architecture and plan](docs/architecture.md) · [Feature inventory](docs/inventory.md) | What works, what is simulated, what is planned and which decisions are open |
 | [Design decisions](docs/design.md) · [Validation plan](docs/design.md#validation-plan) | I²C address conflicts, timing risks and bench tests |
 | [Enclosure render](docs/concept.png) · [Power plan](docs/power.md) | Physical controls and the measurements needed before fabrication |
 

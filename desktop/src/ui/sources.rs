@@ -2,92 +2,101 @@
 //! not what the hardware plan intends.
 use super::widgets::{self, button, chip, eyebrow, paragraph, status_dot, Tone};
 use crate::i18n::t as tr;
+use crate::inventory::{self, Stage};
 use crate::model::{Action, App, LiveCommand, SourceKind};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Rect, Ui, UiBuilder};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Status {
-    Available,
-    /// Software and firmware are built and tested off the board; nothing
-    /// has run on the hardware yet.
-    Untested,
-    Planned(&'static str),
+/// One line of the capability list.
+pub struct Capability {
+    pub name: &'static str,
+    pub parts: &'static str,
+    /// Inventory ids; the least advanced one decides the status shown.
+    pub ids: &'static [&'static str],
+    /// Needs a module that has not been measured with this software.
+    pub hardware: bool,
 }
 
-/// Capability registry. IDs are stable so later builds can enable them.
-pub const CAPABILITIES: &[(&str, &str, &str, Status)] = &[
-    (
-        "replay",
+impl Capability {
+    pub fn available(&self) -> bool {
+        let stage = inventory::least(self.ids);
+        stage == Stage::Validated || (stage == Stage::Implemented && !self.hardware)
+    }
+}
+
+const fn cap(
+    name: &'static str,
+    parts: &'static str,
+    ids: &'static [&'static str],
+    hardware: bool,
+) -> Capability {
+    Capability {
+        name,
+        parts,
+        ids,
+        hardware,
+    }
+}
+
+/// What the device is for. How far each has come is read from the project's
+/// inventory, never written here.
+pub const CAPABILITIES: &[Capability] = &[
+    cap(
         "Replay, compare and fault timeline",
         "Aligned CSV and session logs",
-        Status::Available,
+        &["SW-REPLAY", "SW-COMPARE"],
+        false,
     ),
-    (
-        "power",
+    cap(
         "Supply, load current and energy",
         "INA226 via ESP32 · calibration in Settings",
-        Status::Untested,
+        &["SEN-SUPPLY"],
+        true,
     ),
-    (
-        "distance",
-        "Distance",
-        "VL53L0X via ESP32",
-        Status::Untested,
+    cap(
+        "DC supply",
+        "TPS55289 · output meter still missing",
+        &["PSU-SET", "PSU-METER"],
+        true,
     ),
-    (
-        "panel",
+    cap("Signal generator", "AD9833", &["GEN-WAVE"], true),
+    cap("Multimeter", "ADS1115, INA226", &["DMM-DCV"], true),
+    cap(
+        "Distance, temperature and humidity",
+        "VL53L0X, TH06",
+        &["SEN-TOF", "SEN-CLIMATE"],
+        true,
+    ),
+    cap("Receive spectrum", "RTL-SDR", &["RF-SDR"], true),
+    cap(
         "Panel keys, dial and joystick",
         "RP2040 · USB HID",
-        Status::Untested,
+        &["HMI-KEYS", "HMI-DIAL", "HMI-STICK"],
+        true,
     ),
-    (
-        "serial",
-        "Serial terminal and Classic CAN",
+    cap(
+        "Serial terminal, RS232, RS485 and CAN",
         "RP2040, SN65HVD230",
-        Status::Planned("planned"),
+        &["IO-TERM", "IO-RS232", "IO-RS485", "IO-CAN"],
+        true,
     ),
-    (
-        "spectrum",
-        "Receive spectrum",
-        "RTL-SDR",
-        Status::Planned("planned"),
-    ),
-    (
-        "radio",
+    cap(
         "Radio link tests",
         "LoRa, CC1101, nRF24",
-        Status::Planned("planned"),
+        &["RF-LORA", "RF-CC1101", "RF-NRF24"],
+        true,
     ),
-    (
-        "signal",
-        "Signal generator",
-        "AD9833, MCP4725",
-        Status::Planned("planned"),
+    cap(
+        "Motion, GPS and clock",
+        "MPU6500, MAX-M10S, DS3231",
+        &["SEN-IMU", "SEN-GPS", "SEN-RTC"],
+        true,
     ),
-    (
-        "motion",
-        "Motion and climate",
-        "MPU6500, TH06",
-        Status::Planned("planned"),
-    ),
-    (
-        "gps",
-        "GPS and RTC",
-        "MAX-M10S, DS3231",
-        Status::Planned("planned"),
-    ),
-    (
-        "tags",
+    cap(
         "NFC, RFID and IR",
         "PN532, RDM6300, IR",
-        Status::Planned("planned"),
-    ),
-    (
-        "camera",
-        "Camera preview",
-        "UVC, optional",
-        Status::Planned("planned"),
+        &["RF-NFC", "RF-RFID", "RF-IR"],
+        true,
     ),
 ];
 
@@ -341,10 +350,7 @@ pub fn show(
     // Capabilities.
     let a = widgets::card(ui, right);
     eyebrow(ui, a.left_top(), tr("CAPABILITIES IN THIS BUILD"), MUTED);
-    let n = CAPABILITIES
-        .iter()
-        .filter(|c| c.3 == Status::Available)
-        .count();
+    let n = CAPABILITIES.iter().filter(|c| c.available()).count();
     ui.painter().text(
         a.right_top(),
         Align2::RIGHT_TOP,
@@ -353,34 +359,35 @@ pub fn show(
         MUTED,
     );
     let row_h = ((a.height() - 26.0) / CAPABILITIES.len() as f32).min(44.0);
-    for (k, (_, name, hw, status)) in CAPABILITIES.iter().enumerate() {
+    for (k, c) in CAPABILITIES.iter().enumerate() {
         let y = a.top() + 26.0 + k as f32 * row_h;
-        let ok = *status == Status::Available;
+        let ok = c.available();
         status_dot(ui, pos2(a.left() + 5.0, y + 9.0), ok);
         ui.painter().text(
             pos2(a.left() + 20.0, y),
             Align2::LEFT_TOP,
-            tr(name),
+            tr(c.name),
             strong(14.0),
             if ok { TEXT } else { MUTED },
         );
         ui.painter().text(
             pos2(a.left() + 20.0, y + 18.0),
             Align2::LEFT_TOP,
-            tr(hw),
+            tr(c.parts),
             body(12.0),
             FAINT,
         );
-        let (text, color) = match status {
-            Status::Available => (tr("AVAILABLE"), MINT),
-            Status::Untested => (tr("NOT ON HARDWARE YET"), CYAN),
-            Status::Planned(m) => (*m, FAINT),
+        let (text, color) = match inventory::least(c.ids) {
+            _ if ok => (tr("AVAILABLE"), MINT),
+            Stage::Planned => (tr("PLANNED"), FAINT),
+            Stage::Simulated => (tr("SIMULATOR ONLY"), AMBER),
+            _ => (tr("NOT ON HARDWARE YET"), CYAN),
         };
         chip(
             ui,
             pos2(a.right(), y + 2.0),
             Align2::RIGHT_TOP,
-            &tr(text).to_uppercase(),
+            text,
             color,
             false,
         );
@@ -393,26 +400,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_replay_is_claimed_available() {
-        let ids: Vec<_> = CAPABILITIES
-            .iter()
-            .filter(|c| c.3 == Status::Available)
-            .map(|c| c.0)
-            .collect();
-        assert_eq!(ids, ["replay"]);
-        let untested: Vec<_> = CAPABILITIES
-            .iter()
-            .filter(|c| c.3 == Status::Untested)
-            .map(|c| c.0)
-            .collect();
-        assert_eq!(untested, ["power", "distance", "panel"]);
-        let mut all: Vec<_> = CAPABILITIES.iter().map(|c| c.0).collect();
-        all.sort_unstable();
-        all.dedup();
-        assert_eq!(
-            all.len(),
-            CAPABILITIES.len(),
-            "capability IDs must be unique"
-        );
+    fn every_line_is_backed_by_the_inventory() {
+        for c in CAPABILITIES {
+            assert!(!c.ids.is_empty(), "{}", c.name);
+            for id in c.ids {
+                assert!(inventory::stage(id).is_some(), "{id} is not listed");
+            }
+            // A line that needs a module is available only once measured.
+            assert!(
+                !c.available() || !c.hardware || inventory::least(c.ids) == Stage::Validated,
+                "{}",
+                c.name
+            );
+        }
+        assert!(CAPABILITIES[0].available(), "replay needs no hardware");
     }
 }

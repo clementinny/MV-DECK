@@ -1,0 +1,87 @@
+id,area,feature,status,milestone,needs,bench,evidence,note
+PLT-LINUX,Platform,Linux on the NanoPi R76S with the desktop app as a Debian package,IMPLEMENTED,M5,HW-20,,desktop/packaging docs/install.md,Package built and checked on x86-64; the arm64 package has not been started on the board
+PLT-DOCTOR,Platform,"Computer checks: system, GPU, ports, groups, touch, temperature",IMPLEMENTED,M9,,,rust/hostcheck.rs,
+PLT-UART6,Platform,UART6 link between the NanoPi and the ESP32,IMPLEMENTED,M4,,B6 B7,desktop/src/live.rs,Tested through a pseudo-terminal
+PLT-DISPLAY,Platform,"1024 × 600 interface by touch, pad, dial and keyboard",IMPLEMENTED,M10,HW-02,,desktop/src/ui/mod.rs,Panel brightness and daylight legibility unknown
+PLT-BACKLIGHT,Platform,Screen brightness and sleep,PLANNED,M23,HW-23,,,HDMI alone gives no brightness control
+PLT-CAMERA,Platform,Camera preview from the ESP32-S3-CAM over USB video,OPTIONAL,later,HW-24,,,Uses the last free hub port
+PSU-SET,DC supply,Voltage and current-limit setpoints on the TPS55289,IMPLEMENTED,M13,HW-08,B13,firmware/drivers/src/tps55289.rs desktop/src/ui/supply.rs,Output locked in the default firmware
+PSU-METER,DC supply,"Measured output voltage, current and power with graphs",SIMULATED,M18,HW-11,,desktop/src/ui/supply.rs,The converter cannot measure its own output; needs the INA226 R010
+PSU-OFF,DC supply,"Output off at boot, on only after two confirmations",IMPLEMENTED,M13,,B13,firmware/drivers/src/outputs.rs,
+PSU-LINK,DC supply,"Output off after 1 s without the host, latched",IMPLEMENTED,M13,,,firmware/drivers/src/outputs.rs,Firmware only: does not cover a hung ESP32
+PSU-CUTOFF,DC supply,Independent hardware watchdog and physical disconnect,PLANNED,M18,HW-12 HW-13,,,
+PSU-FAULT,DC supply,"Converter faults detected, latched and shown",IMPLEMENTED,M13,,B13,firmware/drivers/src/outputs.rs,
+PSU-FAULTLOG,DC supply,Fault history kept on disk with the readings around each fault,PLANNED,M16,,,,
+PSU-SWEEP,DC supply,Voltage sweep with an I–V curve of the load,PLANNED,M18,HW-11,,,Idea: needs only the supply and its meter
+DMM-APP,Multimeter,"Multimeter application, protocol and simulator",PLANNED,M17,,,,Can be built before the board exists
+DMM-DCV,Multimeter,DC voltage,PLANNED,M17,HW-14 HW-15 HW-16,,,
+DMM-ACV,Multimeter,"Low AC voltage, RMS",PLANNED,M17,HW-14 HW-15,,,An ADS1115 samples at most 860 times a second; decides bandwidth
+DMM-DCI,Multimeter,DC current,PLANNED,M17,HW-14 HW-15 HW-16,,,
+DMM-RES,Multimeter,Resistance,PLANNED,M17,HW-14 HW-15,,,
+DMM-CONT,Multimeter,Continuity with sound,PLANNED,M17,HW-14 HW-15,,,No buzzer in the drawings; the speaker is on the other controller
+DMM-DIODE,Multimeter,Diode test,PLANNED,M17,HW-14 HW-15,,,
+DMM-CAP,Multimeter,Capacitance,PLANNED,M17,HW-14 HW-15,,,
+DMM-STAT,Multimeter,"Power, energy, minimum, maximum and hold",PLANNED,M17,,,,Software over the same readings
+GEN-WAVE,Generator,"Sine, triangle and square with frequency and phase",IMPLEMENTED,M13,HW-07,B12,firmware/drivers/src/ad9833.rs desktop/src/ui/generator.rs,Clock of the module assumed 25 MHz
+GEN-LEVEL,Generator,Amplitude and offset control,OPTIONAL,later,HW-17,,,Only if the final output stage allows it
+RF-SDR,Radio,Spectrum and waterfall from an RTL-SDR receiver,IMPLEMENTED,M11,HW-10,,sdr/src/lib.rs desktop/src/sdr.rs,Never run with a receiver; receive only
+RF-LORA,Radio,"LoRa: activity, RSSI, SNR and link tests",PLANNED,M20,HW-21,,,
+RF-CC1101,Radio,"CC1101: sub-GHz reception, RSSI and link tests",PLANNED,M20,HW-21,,,
+RF-NRF24,Radio,nRF24L01+: link between own devices,PLANNED,M20,HW-21,,,Interrupt line not drawn; polling
+RF-TXGUARD,Radio,"Transmitters off by default, with region limits and a visible transmit light",PLANNED,M20,HW-21,,,Idea: comes before any transmit code
+RF-WIFI,Radio,"Wi-Fi networks, channels and signal strength",PLANNED,M22,HW-19,,,Linux side
+RF-BT,Radio,Bluetooth diagnostics with own devices,PLANNED,M22,HW-19,,,
+RF-NFC,Radio,NFC tags with the PN532,PLANNED,M21,,,,Interrupt and reset not drawn; polling
+RF-RFID,Radio,125 kHz tags with the RDM6300,PLANNED,M21,,,,"Receive line only: reads, never writes"
+RF-IR,Radio,Infrared receive and transmit for own equipment,PLANNED,M21,,,,
+IO-RS232,Wired interfaces,RS232 port,PLANNED,M15,HW-22,,,"TX and RX only, no flow control"
+IO-RS485,Wired interfaces,RS485 port with direction control,PLANNED,M15,HW-22,,,
+IO-CAN,Wired interfaces,"CAN bus, listen-only first",PLANNED,M15,HW-22,,,
+IO-TERM,Wired interfaces,Serial terminal with logging and replay,PLANNED,M15,,,,Also for USB serial adapters
+IO-DECODE,Wired interfaces,"Decoders: Modbus RTU and NMEA, each checked against recorded traffic",PLANNED,M15,,,,
+IO-AUTOBAUD,Wired interfaces,Baud rate and CAN bit rate found by listening,PLANNED,M15,,,,Idea
+SEN-SUPPLY,Sensors,Supply voltage and current with the INA226 on channel 1,IMPLEMENTED,M4,HW-06 HW-16,B8,firmware/sensor-esp32/src/main.rs,
+SEN-TOF,Sensors,Distance with the VL53L0X,IMPLEMENTED,M4,,B10,firmware/vl53l0x/src/lib.rs,
+SEN-CLIMATE,Sensors,Temperature and humidity with the TH06,IMPLEMENTED,M13,HW-09,B11,firmware/drivers/src/th06.rs,
+SEN-MUX,Sensors,TCA9548A with one channel per transaction,IMPLEMENTED,M13,,B8,firmware/drivers/src/tca9548a.rs,
+SEN-IMU,Sensors,Acceleration and rotation with the MPU6500,PLANNED,M19,,,,
+SEN-RTC,Sensors,Time from the DS3231 when there is no network,PLANNED,M19,,,,
+SEN-GPS,Sensors,Position and speed from the MAX-M10S,PLANNED,M19,HW-26,,,Only the GPS transmit line is drawn
+SEN-AUDIO,Sensors,Speaker and microphone,PLANNED,M19,,,,
+SEN-HAPTIC,Sensors,Haptic feedback with the DRV2605L,OPTIONAL,M19,HW-27,,,
+PWR-BATTERY,Battery and power,"Battery voltage, current, charge and temperature",PLANNED,M23,HW-18,,,No battery measurement in the drawings
+PWR-CHARGE,Battery and power,USB-C charging and BMS state,PLANNED,M23,HW-18,,,
+PWR-RUNTIME,Battery and power,Remaining time from measured consumption,PLANNED,M23,HW-18,,tools/power.py,Only a calculator with assumed values exists
+PWR-SAVE,Battery and power,Unused modules and radios switched off,PLANNED,M23,HW-18,,,
+PWR-SAFE,Battery and power,Clean shutdown and DC output off on low battery,PLANNED,M23,HW-18 HW-12,,,Idea
+HMI-KEYS,Controls,"Five-way pad, FN, ESC and click keys",IMPLEMENTED,M3,,B1 B2 B3,firmware/panel-rp2040/src/main.rs,
+HMI-DIAL,Controls,EC11 dial,IMPLEMENTED,M3,HW-03,B4,firmware/panel-logic/src/lib.rs,
+HMI-STICK,Controls,Joystick as a pointer that reaches every control,IMPLEMENTED,M3,,B5,firmware/panel-logic/src/lib.rs,
+HMI-FOCUS,Controls,Pad moves between the controls inside every application,PLANNED,M14,,,,"Today the pad works in the launcher, Replay and Bench tests; elsewhere the joystick is needed"
+HMI-TOUCHPAD,Controls,Touchpad on J6,OPTIONAL,later,,,,Shares GP28 with the joystick; only one can be fitted
+SW-HAL,Software,"One interface for simulated, recorded and real hardware",IMPLEMENTED,M10,,,rust/hal.rs,
+SW-PROTO,Software,Versioned protocol with integrity checks and golden vectors,IMPLEMENTED,M2,,B7,protocol/src/lib.rs docs/protocol.md,
+SW-LAUNCHER,Software,Launcher with the live stage,IMPLEMENTED,M10,,,desktop/src/ui/home.rs,
+SW-LIVE,Software,Live monitor with energy and link counters,IMPLEMENTED,M4,,,desktop/src/ui/live_view.rs,
+SW-REPLAY,Software,"Replay, dashboard and long files",IMPLEMENTED,M7,,,desktop/src/ui/replay.rs rust/pages.rs,
+SW-COMPARE,Software,Compare two captures and export a report,IMPLEMENTED,M6,,,desktop/src/ui/compare.rs,
+SW-RECORD,Software,"Sessions recorded, played back and exported to CSV",IMPLEMENTED,M11,,,rust/rawlog.rs rust/record.rs,
+SW-SETTINGS,Software,"Settings, two languages, animations",IMPLEMENTED,M8,,,desktop/src/settings.rs,
+SW-CAL,Software,Supply gain and shunt calibration,IMPLEMENTED,M8,,B8,rust/record.rs,
+SW-BENCH,Software,Guided bench tests with a saved report,IMPLEMENTED,M12,,,desktop/src/bench.rs,
+SW-DIAG,Software,"Diagnostics of links, requests and this computer",IMPLEMENTED,M10,,,desktop/src/ui/diagnostics.rs,
+SW-RECONNECT,Software,"Lost ports reopened, stale values dimmed",IMPLEMENTED,M4,,,desktop/src/live.rs,
+SW-CI,Software,"Automated tests, ARM64, Windows and firmware builds",IMPLEMENTED,M9,,,.github/workflows/design.yml,
+SW-DEVMAN,Software,"Device Manager: every module found, missing or failing, with its identity",PLANNED,M14,,,,
+SW-SELFTEST,Software,Automatic module check at start-up,PLANNED,M14,,,,
+SW-INVENTORY,Software,"This inventory, checked in CI and read by the app",IMPLEMENTED,M14,,,docs/inventory.csv tools/inventory.py,
+SW-TIMELINE,Software,"One timeline for power, radio, serial messages and position",PLANNED,M16,,,,The question the project started from
+SW-TRIGGER,Software,Triggers: save the seconds around an event,PLANNED,M16,,,,Idea
+SW-FILES,Software,"File Manager: open, rename, copy and delete captures, with free space shown",PLANNED,M16,HW-24,,,No spare USB port for a memory stick
+SW-JOBS,Software,"Jobs: captures, notes and settings of one repair kept together",PLANNED,M16,,,,Idea
+SW-MAP,Software,Signal strength along a walked route,PLANNED,M20,HW-26,,,Idea: works offline
+SW-CALBOOK,Software,Calibration history with date and reference instrument,PLANNED,M17,,,,Idea
+SW-REFLASH,Software,Controllers updated from the deck itself,PLANNED,later,HW-25,,,Idea
+ENC-UI,Enclosure and look,Graphite interface where colour only marks state,IMPLEMENTED,UI,,,desktop/src/theme.rs,
+ENC-CASE,Enclosure and look,3D-printed enclosure in the same graphite and bone,PLANNED,hardware,HW-28,,docs/concept.png,A concept render exists
+ENC-LED,Enclosure and look,Status light in the three state colours,OPTIONAL,hardware,HW-13 HW-28,,,No free controller pin for it today

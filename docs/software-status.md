@@ -1,12 +1,14 @@
 # MV-DECK ZERO · Software status
 
-Maintained on the software branch. Hardware status lives in `docs/hardware-status.md` on the hardware branch. Last updated 22 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi, M6 compare, report export and session replay, M7 paging through long files, M8 settings and calibration, M9 bring-up kit, M10 launcher, hardware abstraction layer and device applications (requested as "M2: launcher and apps"), M11 several links, sent-request logs and recorded playback, an RTL-SDR backend and a Romanian interface, M12 a guided bench checklist with reports, M13 real drivers for the AD9833, TPS55289 and TH06 with the DC output locked by default, and an interface redesign. Nothing has run on the target hardware yet.
+Maintained on the software branch. Hardware status is Codex's to publish (HW-29); it is not in this repository yet. Last updated 22 December 2026: M1 complete, M2 protocol and simulator, M3 firmware for both controllers, M4 serial source, session logs and VL53L0X ranging, M5 Debian packages for the NanoPi, M6 compare, report export and session replay, M7 paging through long files, M8 settings and calibration, M9 bring-up kit, M10 launcher, hardware abstraction layer and device applications (requested as "M2: launcher and apps"), M11 several links, sent-request logs and recorded playback, an RTL-SDR backend and a Romanian interface, M12 a guided bench checklist with reports, M13 real drivers for the AD9833, TPS55289 and TH06 with the DC output locked by default, and an interface redesign. Nothing has run on the target hardware yet.
+
+The plan for the whole device, with open hardware decisions, is in [architecture.md](architecture.md). The status of every feature is in [inventory.md](inventory.md). This page keeps the evidence.
 
 ## Working now
 
 | Feature | Where | Evidence |
 | --- | --- | --- |
-| Desktop app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 96 tests |
+| Desktop app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 99 tests |
 | **Launcher** as the home screen: ten application entries, each with an honest status (SIMULATED, DEMO, NO CONTROLLER, SYNTHETIC…) and a live value only when one is streaming. Touch, five-way pad (arrows and OK), dial, Esc back, panel FN (F13) home from anywhere | `desktop/src/ui/home.rs`, `desktop/src/model.rs` | Model test for pad and dial; UI test opens apps by touch, pad, digits and FN |
 | **Hardware abstraction layer**: `Transport` trait with `SimTransport` and `SerialTransport` driven by one worker loop; `Devices` service with reported STATE, sensor series, logs, requests with outcome and 1 s timeout, host-side checks against reported limits; `SpectrumSource` trait | [`rust/hal.rs`](../rust/hal.rs), `desktop/src/live.rs`, [hal.md](hal.md) | 6 HAL tests drive the simulator through deframer, session and `Devices`; the earlier pseudo-terminal tests now run through `SerialTransport` |
 | **Protocol draft 0.6**: STATE message, SET and GET_STATE, DC supply and generator subsystems described by the device, channels 4, 5, 8, 9, error-handling rules | [protocol.md](protocol.md), [`protocol/`](../protocol/) | Golden STATE vector computed independently in Python; checked in the `no_std` crate and the host |
@@ -27,7 +29,7 @@ Maintained on the software branch. Hardware status lives in `docs/hardware-statu
 | **Bench tests** application (M12): the B1–B10 checklist from firmware.md with steps, pass criteria and person-set verdicts; evidence only from links on a real serial port, kept with each verdict; simulated and recorded links left out and counted; verdicts kept in `bench.conf`; Markdown report with the doctor checks. Replaces Compare on the launcher; Compare stays a Replay tab | [`desktop/src/bench.rs`](../desktop/src/bench.rs), `desktop/src/ui/bench.rs` | 5 unit tests (titles match firmware.md, verdicts survive a restart, report contents, simulator never evidence, UTC dates); UI test by touch and pad saves a report. **Not used with real boards yet.** |
 | **Diagnostics** application: this computer (the `mv-deck-doctor` checks, now a library module), controller identity and capabilities, link counters, request outcomes, controller log, app memory and frame interval | `desktop/src/ui/diagnostics.rs`, [`rust/hostcheck.rs`](../rust/hostcheck.rs) | UI test runs the checks; doctor tests moved with the module |
 | Bundled synthetic demo, always labelled DEMO | `desktop/src/model.rs` | Opens on the first miss at 1400 ms |
-| Replay application (Dashboard, Replay and Compare tabs), Power monitor, Sources and Settings, with honest capability status | `desktop/src/ui/` | Only Replay is marked available; power, distance and panel input are marked "not on hardware yet" |
+| Replay application (Dashboard, Replay and Compare tabs), Power monitor, Sources and Settings, with honest capability status | `desktop/src/ui/` | The capability list in Sources reads its status from [inventory.csv](inventory.csv); only Replay is available without hardware |
 | Play, pause, step, dial scrub, coarse dial, seek by chart or timeline, next/previous miss, speed 0.25×–10× | `desktop/src/model.rs` | Model and UI tests |
 | CSV loading on a worker thread with progress, cancellation and line-numbered errors | `desktop/src/loader.rs` | A failed load keeps the previous capture |
 | Bounded memory: latest 256 records plus constant-size whole-file statistics | `rust/capture.rs` | 1,000,000-row file adds a few MiB |
@@ -77,7 +79,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | Command | Result |
 | --- | --- |
 | `python3 tools/check_design.py` | `P03 OK \| 51 assigned pins \| 27 harness positions` |
-| `python3 -m unittest discover -s tests -v` | 10 passed, including the UF2 converter |
+| `python3 -m unittest discover -s tests -v` | 15 passed, including the UF2 converter and the feature inventory |
 | `cd rust && cargo fmt --check` | clean |
 | `cd rust && cargo clippy --locked --offline --all-targets -- -D warnings` | clean |
 | `cd rust && cargo test --locked --offline` | 86 passed (74 library, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
@@ -93,7 +95,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `target/release/fixture 1000000 \| target/release/replay - > report.svg` and grep | `256 of 1000000 samples shown` found |
 | `cd desktop && cargo fmt --check` | clean |
 | `cd desktop && cargo clippy --locked --all-targets -- -D warnings` | clean |
-| `cd desktop && cargo test --locked` | 96 passed, headless, including the pseudo-terminal, two-link, recorded-playback, Romanian and bench checklist tests |
+| `cd desktop && cargo test --locked` | 99 passed, headless, including the pseudo-terminal, two-link, recorded-playback, Romanian and bench checklist tests |
 | `cd desktop && cargo build --release --locked` | built, 9.1 MB |
 | `cargo build --release --locked --target aarch64-unknown-linux-gnu` with `aarch64-linux-gnu-gcc` | built, 7.9 MB, still needs only libc, libm, libgcc_s: librtlsdr is opened at run time. Not run on the target. |
 | `cargo check --release --locked --target x86_64-pc-windows-msvc` | type-checks. Vasi ran an M1 build on Windows and it opened correctly. |
