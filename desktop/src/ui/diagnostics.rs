@@ -178,10 +178,22 @@ pub fn show(
             ),
         ],
     );
-    let br = Rect::from_min_max(pos2(c.left(), c.bottom() - TOUCH), c.max);
-    let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
-    if button(&mut bu, "Bluetooth…", Tone::Normal, br.size()).clicked() {
-        out.push(Action::Show(crate::model::View::Bluetooth));
+    let w = (c.width() - 8.0) / 2.0;
+    for (k, (label, view)) in [
+        (tr("Modules…"), crate::model::View::Modules),
+        ("Bluetooth…", crate::model::View::Bluetooth),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let br = Rect::from_min_size(
+            pos2(c.left() + k as f32 * (w + 8.0), c.bottom() - TOUCH),
+            vec2(w, TOUCH),
+        );
+        let mut bu = ui.new_child(UiBuilder::new().max_rect(br));
+        if button(&mut bu, label, Tone::Normal, br.size()).clicked() {
+            out.push(Action::Show(view));
+        }
     }
     out
 }

@@ -208,6 +208,7 @@ impl Shell {
             subsystem::GENERATOR => capability::GENERATOR,
             subsystem::RF_GENERATOR => capability::RF_GENERATOR,
             subsystem::MULTIMETER => capability::MULTIMETER,
+            subsystem::MODULES => capability::MODULES,
             _ => capability::DC_SUPPLY,
         };
         if self.live.running() && self.live.devices.has(cap) {
@@ -619,6 +620,22 @@ impl Shell {
             }
             DeviceCommand::ClearPeak => self.spectrum.peak = None,
             DeviceCommand::RunChecks => self.diag.run(),
+            DeviceCommand::CheckModules => {
+                self.diag.run();
+                use mv_deck::protocol::module;
+                let link = match self.link_index(subsystem::MODULES) {
+                    Some(i) => &mut self.extra[i],
+                    None => &mut self.live,
+                };
+                if link
+                    .devices
+                    .field(subsystem::MODULES, module::CHECK)
+                    .is_some()
+                {
+                    // A refusal shows in the link's counters.
+                    let _ = link.set(subsystem::MODULES, module::CHECK, 1, tr("check modules"));
+                }
+            }
             DeviceCommand::Phase(delta) => {
                 let link = match self.link_index(subsystem::GENERATOR) {
                     Some(i) => &mut self.extra[i],

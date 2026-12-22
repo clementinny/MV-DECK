@@ -329,6 +329,8 @@ pub enum View {
     Diagnostics,
     /// Opens from Diagnostics.
     Bluetooth,
+    /// Every module and whether it answers. Opens from Diagnostics.
+    Modules,
     /// Guided bench checklist, B1 to B14.
     Bench,
     Sources,
@@ -338,7 +340,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 16] = [
+    pub const EVERY: [Self; 17] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -352,6 +354,7 @@ impl View {
         Self::Spectrum,
         Self::Diagnostics,
         Self::Bluetooth,
+        Self::Modules,
         Self::Bench,
         Self::Sources,
         Self::Settings,
@@ -372,6 +375,7 @@ impl View {
             Self::Spectrum => tr("Spectrum"),
             Self::Diagnostics => tr("Diagnostics"),
             Self::Bluetooth => "Bluetooth",
+            Self::Modules => tr("Modules"),
             Self::Bench => tr("Bench tests"),
             Self::Sources => tr("Sources"),
             Self::Settings => tr("Settings"),
@@ -394,6 +398,7 @@ impl View {
             Self::Spectrum => "spectrum",
             Self::Diagnostics => "diagnostics",
             Self::Bluetooth => "bluetooth",
+            Self::Modules => "modules",
             Self::Bench => "bench",
             Self::Sources => "sources",
             Self::Settings => "settings",
@@ -606,6 +611,8 @@ pub enum DeviceCommand {
     ClearPeak,
     /// Run the computer checks again.
     RunChecks,
+    /// Ask the controller to check its modules again.
+    CheckModules,
 }
 
 /// Requests from the Settings view. Text fields are read from the view's
@@ -671,6 +678,7 @@ pub enum LiveCommand {
     /// Trip the simulated DC supply's over-current protection.
     TripProtection,
     TripCutoff,
+    ToggleModule,
     /// Start the simulated controller without leaving the current view.
     SimulateHere,
 }

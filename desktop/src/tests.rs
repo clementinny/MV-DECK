@@ -1701,3 +1701,80 @@ fn bluetooth_opens_from_diagnostics_and_says_what_is_missing() {
     h.run_steps(2);
     assert_eq!(h.state().app.view, View::Diagnostics);
 }
+
+#[test]
+fn device_manager_reports_found_missing_and_not_fitted() {
+    use mv_deck::protocol::module;
+    let mut h = home_harness();
+    h.key_press(Key::D);
+    h.run_steps(2);
+    h.get_by_label("Modules…").click();
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Modules);
+    assert_eq!(h.state().live.devices.module_faults().count(), 0);
+    start_simulator_here(&mut h);
+    let idle = |s: &Shell| s.live.devices.value(5, module::CHECK) == Some(0);
+    wait_for(&mut h, 4_000, idle);
+    assert_eq!(
+        h.state().live.devices.module_faults().count(),
+        0,
+        "parts decided for later are no fault"
+    );
+    h.run_steps(2);
+    h.get_by_label("Simulate: pull a sensor").click();
+    h.run_steps(2);
+    h.get_by_label("Check again").click();
+    wait_for(&mut h, 4_000, |s| {
+        s.live.devices.module_faults().count() == 1 && idle(s)
+    });
+    let (m, st) = h.state().live.devices.module_faults().next().unwrap();
+    assert_eq!((m.name, st), ("VL53L0X distance", module::status::MISSING));
+    // Escape leaves even while a control has the focus.
+    h.key_press(Key::ArrowDown);
+    h.run_steps(2);
+    h.key_press(Key::Escape);
+    h.run_steps(2);
+    assert_ne!(h.state().app.view, View::Modules);
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn the_pad_reaches_and_presses_a_control_without_touch() {
+    let mut h = home_harness();
+    h.key_press(Key::Num8);
+    h.run_steps(2);
+    for view in [Key::Num7, Key::Num9, Key::M, Key::D, Key::Num6, Key::Num4] {
+        h.key_press(view);
+        h.run_steps(2);
+        let at = h.state().app.view;
+        // Enter only enters: nothing is pressed yet.
+        h.key_press(Key::Enter);
+        h.run_steps(3);
+        assert!(
+            h.ctx.memory(|m| m.focused().is_some()),
+            "no control takes the pad in {at:?}"
+        );
+        assert_eq!(h.state().app.view, at);
+        h.key_press(Key::Escape);
+        h.run_steps(2);
+        assert_eq!(h.state().app.view, View::Home, "one press leaves {at:?}");
+    }
+    h.key_press(Key::D);
+    h.run_steps(2);
+    h.key_press(Key::ArrowDown);
+    h.run_steps(3);
+    // From "Run again" down and right to the two buttons at the bottom.
+    for _ in 0..4 {
+        if h.get_by_label("Bluetooth…").is_focused() {
+            break;
+        }
+        h.key_press(Key::ArrowDown);
+        h.run_steps(3);
+        h.key_press(Key::ArrowRight);
+        h.run_steps(3);
+    }
+    assert!(h.get_by_label("Bluetooth…").is_focused());
+    h.key_press(Key::Enter);
+    h.run_steps(3);
+    assert_eq!(h.state().app.view, View::Bluetooth);
+}

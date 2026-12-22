@@ -1,9 +1,10 @@
-//! MCP23017 I/O expander used as slow control lines for the ESP32: 0x21 on
-//! the deck side, 0x22 behind the multimeter's isolator (both proposed).
+//! 16-bit I/O expanders used as slow control lines for the ESP32: MCP23017 at
+//! 0x21 on the deck side, and one at 0x22 behind the multimeter's isolator.
 //!
-//! Behind side 1 of an ISO1640 this part is out of specification at 3.3 V: it
-//! needs a low level under 0.2 × VDD = 0.66 V and side 1 gives up to 0.71 V.
-//! See `docs/architecture.md`, HW-13.
+//! Behind side 1 of an ISO1640 the MCP23017 is out of specification at 3.3 V:
+//! it needs a low level under 0.2 × VDD = 0.66 V and side 1 gives up to
+//! 0.71 V. The TCA9535 accepts 0.3 × VCC = 0.99 V, so it is the one to fit
+//! there. Both work here; see `docs/architecture.md`, HW-13.
 //!
 //! What each contact drives is not decided (HW-13), so none is named here.
 //! A contact becomes an output only after its level has been written, so it
@@ -11,21 +12,47 @@
 use core::cell::RefCell;
 use embedded_hal::i2c::I2c;
 
-const IODIRA: u8 = 0x00;
-const GPIOA: u8 = 0x12;
-const OLATA: u8 = 0x14;
+/// First register of each pair. In both parts 1 is an input and the two
+/// ports follow each other.
+#[derive(Clone, Copy)]
+struct Map {
+    direction: u8,
+    input: u8,
+    output: u8,
+}
 
-pub struct Mcp23017 {
+const MCP23017: Map = Map {
+    direction: 0x00,
+    input: 0x12,
+    output: 0x14,
+};
+const TCA9535: Map = Map {
+    direction: 0x06,
+    input: 0x00,
+    output: 0x02,
+};
+
+pub struct Expander {
     pub address: u8,
+    map: Map,
     /// 1 is an input, the part's power-up state.
     direction: u16,
     level: u16,
 }
 
-impl Mcp23017 {
-    pub fn new(address: u8) -> Self {
+impl Expander {
+    pub fn mcp23017(address: u8) -> Self {
+        Self::new(address, MCP23017)
+    }
+
+    pub fn tca9535(address: u8) -> Self {
+        Self::new(address, TCA9535)
+    }
+
+    fn new(address: u8, map: Map) -> Self {
         Self {
             address,
+            map,
             direction: 0xFFFF,
             level: 0,
         }
@@ -39,9 +66,9 @@ impl Mcp23017 {
     /// Every contact an input with its latch low. Call at boot: the expander
     /// keeps its state when only the ESP32 restarts.
     pub fn release<B: I2c>(&mut self, bus: &mut B) -> Result<(), B::Error> {
-        self.pair(bus, IODIRA, 0xFFFF)?;
+        self.pair(bus, self.map.direction, 0xFFFF)?;
         self.direction = 0xFFFF;
-        self.pair(bus, OLATA, 0)?;
+        self.pair(bus, self.map.output, 0)?;
         self.level = 0;
         Ok(())
     }
@@ -54,10 +81,10 @@ impl Mcp23017 {
         } else {
             self.level & !bit
         };
-        self.pair(bus, OLATA, level)?;
+        self.pair(bus, self.map.output, level)?;
         self.level = level;
         if self.direction & bit != 0 {
-            self.pair(bus, IODIRA, self.direction & !bit)?;
+            self.pair(bus, self.map.direction, self.direction & !bit)?;
             self.direction &= !bit;
         }
         Ok(())
@@ -66,7 +93,7 @@ impl Mcp23017 {
     /// The level on contact `pin`, such as a lock detect or latch output.
     pub fn read<B: I2c>(&self, bus: &mut B, pin: u8) -> Result<bool, B::Error> {
         let mut b = [0u8; 2];
-        bus.write_read(self.address, &[GPIOA], &mut b)?;
+        bus.write_read(self.address, &[self.map.input], &mut b)?;
         Ok(u16::from_le_bytes(b) >> (pin & 15) & 1 == 1)
     }
 }
@@ -75,7 +102,7 @@ impl Mcp23017 {
 /// hang on the expander, like the ADF4351's latch and enable (HW-30).
 pub struct ExpanderPin<'a, B> {
     pub bus: &'a RefCell<B>,
-    pub expander: &'a RefCell<Mcp23017>,
+    pub expander: &'a RefCell<Expander>,
     pub pin: u8,
 }
 
@@ -117,20 +144,20 @@ mod tests {
     #[test]
     fn level_is_written_before_the_contact_becomes_an_output() {
         let mut bus = Bus::default();
-        let mut x = Mcp23017::new(0x21);
+        let mut x = Expander::mcp23017(0x21);
         x.release(&mut bus).unwrap();
         bus.writes.clear();
         x.drive(&mut bus, 9, true).unwrap();
         assert_eq!(
             bus.writes,
             vec![
-                (0x21, vec![OLATA, 0x00, 0x02]),
-                (0x21, vec![IODIRA, 0xFF, 0xFD])
+                (0x21, vec![MCP23017.output, 0x00, 0x02]),
+                (0x21, vec![MCP23017.direction, 0xFF, 0xFD])
             ]
         );
         bus.writes.clear();
         x.drive(&mut bus, 9, false).unwrap();
-        assert_eq!(bus.writes, vec![(0x21, vec![OLATA, 0, 0])]);
+        assert_eq!(bus.writes, vec![(0x21, vec![MCP23017.output, 0, 0])]);
         // A failed write leaves the remembered state as it was.
         bus.absent.push(0x21);
         assert!(x.drive(&mut bus, 0, true).is_err());
@@ -141,7 +168,7 @@ mod tests {
     fn contacts_read_back_and_serve_as_pins() {
         use embedded_hal::digital::OutputPin;
         let bus = RefCell::new(Bus::default());
-        let x = RefCell::new(Mcp23017::new(0x21));
+        let x = RefCell::new(Expander::mcp23017(0x21));
         let mut pin = ExpanderPin {
             bus: &bus,
             expander: &x,
@@ -149,8 +176,25 @@ mod tests {
         };
         pin.set_high().unwrap();
         pin.set_low().unwrap();
-        assert_eq!(bus.borrow().writes.last(), Some(&(0x21, vec![OLATA, 0, 0])));
+        assert_eq!(
+            bus.borrow().writes.last(),
+            Some(&(0x21, vec![MCP23017.output, 0, 0]))
+        );
         bus.borrow_mut().reads.push_back(vec![0x00, 0x04]);
         assert_eq!(x.borrow().read(&mut *bus.borrow_mut(), 10), Ok(true));
+    }
+
+    #[test]
+    fn tca9535_uses_its_own_registers() {
+        let mut bus = Bus::default();
+        let mut x = Expander::tca9535(0x22);
+        x.drive(&mut bus, 0, true).unwrap();
+        assert_eq!(
+            bus.writes,
+            vec![(0x22, vec![0x02, 1, 0]), (0x22, vec![0x06, 0xFE, 0xFF])]
+        );
+        bus.reads.push_back(vec![0x80, 0x00]);
+        assert_eq!(x.read(&mut bus, 7), Ok(true));
+        assert_eq!(bus.writes.last(), Some(&(0x22, vec![0x00])));
     }
 }

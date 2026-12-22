@@ -9,6 +9,8 @@
 //!   on and none arrives for [`LINK_TIMEOUT_US`], the output goes off and
 //!   `LINK_LOST` is latched, so a reconnect leaves it off until the person
 //!   clears protection and switches it on again;
+//! - the output's own meter is compared with the setting, and an output
+//!   that stays too high is switched off and latched as over-voltage;
 //! - the independent cut-off (HW-12) latches on its own; its state is only
 //!   reported here, and clearing is refused while its cause persists;
 //! - if switching off cannot be confirmed by reading the converter back,
@@ -19,6 +21,16 @@ use mv_deck_protocol::status;
 /// The host sends a frame at least every 250 ms while a DC output is on.
 pub const HOST_KEEPALIVE_US: u64 = 250_000;
 pub const LINK_TIMEOUT_US: u64 = 1_000_000;
+
+/// After switching on or changing the voltage, the output may take this long
+/// to settle before it is compared with the setting.
+pub const SETTLE_US: u64 = 2_000_000;
+
+/// Highest output accepted for a setting: 5 % or 0.3 V above it, whichever is
+/// more. A proposal, to be tightened once the converter has been measured.
+pub fn voltage_ceiling_uv(set_uv: i32) -> i32 {
+    set_uv + (set_uv / 20).max(300_000)
+}
 
 /// Design targets of MVZ-PSU-A1, not yet measured (HW-08).
 pub mod dc_limits {
@@ -59,6 +71,9 @@ pub struct DcSupply {
     /// The independent cut-off still sees its cause.
     unsafe_now: bool,
     last_host_us: u64,
+    settled_at_us: u64,
+    /// Readings in a row above the ceiling.
+    high: u8,
 }
 
 impl DcSupply {
@@ -72,6 +87,8 @@ impl DcSupply {
             unlocked,
             unsafe_now: false,
             last_host_us: 0,
+            settled_at_us: 0,
+            high: 0,
         }
     }
 
@@ -99,11 +116,15 @@ impl DcSupply {
                 1 => {
                     self.output = true;
                     self.last_host_us = now_us;
+                    self.settled_at_us = now_us + SETTLE_US;
+                    self.high = 0;
                 }
                 _ => return status::INVALID,
             },
             dc::VOLTAGE_SET if in_range(value, VOLTAGE_MIN_UV, VOLTAGE_MAX_UV, VOLTAGE_STEP_UV) => {
                 self.voltage_uv = value;
+                self.settled_at_us = now_us + SETTLE_US;
+                self.high = 0;
             }
             dc::CURRENT_SET if in_range(value, CURRENT_MIN_UA, CURRENT_MAX_UA, CURRENT_STEP_UA) => {
                 self.current_ua = value;
@@ -139,6 +160,26 @@ impl DcSupply {
         if short_circuit || over_voltage {
             self.output = false;
         }
+    }
+
+    /// Compare the measured output with the setting. Two readings in a row
+    /// above the ceiling switch the output off; true when that just happened.
+    pub fn measured(&mut self, output_uv: i32, now_us: u64) -> bool {
+        if !self.output || now_us < self.settled_at_us {
+            return false;
+        }
+        if output_uv <= voltage_ceiling_uv(self.voltage_uv) {
+            self.high = 0;
+            return false;
+        }
+        self.high += 1;
+        if self.high < 2 {
+            return false;
+        }
+        self.high = 0;
+        self.output = false;
+        self.protection |= protection::OVER_VOLTAGE;
+        true
     }
 
     /// Report the independent cut-off: `latched` when it has disconnected the
@@ -320,6 +361,34 @@ mod tests {
         // A latch the reset did not release comes straight back.
         s.cutoff_status(true, false);
         assert_eq!(s.protection, protection::SAFETY_CUTOFF);
+    }
+
+    #[test]
+    fn output_above_its_setting_switches_off() {
+        let mut s = DcSupply::new(true);
+        s.set(dc::VOLTAGE_SET, 3_300_000, 0);
+        s.set(dc::OUTPUT, 1, 0);
+        assert!(!s.measured(12_000_000, SETTLE_US - 1), "still settling");
+        assert!(!s.measured(3_600_000, SETTLE_US), "at the ceiling");
+        assert!(
+            !s.measured(3_600_001, SETTLE_US),
+            "one reading is not enough"
+        );
+        assert!(!s.measured(3_300_000, SETTLE_US));
+        assert!(!s.measured(4_000_000, SETTLE_US));
+        assert!(s.measured(4_000_000, SETTLE_US));
+        assert!(!s.output);
+        assert_eq!(s.protection, protection::OVER_VOLTAGE);
+        assert!(!s.measured(4_000_000, SETTLE_US), "off is not judged");
+        assert_eq!(voltage_ceiling_uv(12_000_000), 12_600_000);
+        // A lower setting gives the output time to fall.
+        s.set(dc::PROTECTION, 0, 0);
+        s.set(dc::VOLTAGE_SET, 12_000_000, 0);
+        s.set(dc::OUTPUT, 1, 0);
+        s.set(dc::VOLTAGE_SET, 5_000_000, SETTLE_US);
+        assert!(!s.measured(9_000_000, SETTLE_US + 1));
+        assert!(!s.measured(9_000_000, SETTLE_US + 2));
+        assert!(s.output);
     }
 
     #[test]

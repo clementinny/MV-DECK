@@ -364,6 +364,7 @@ impl Live {
             }
             Command::TripProtection => SimControl::TripProtection,
             Command::TripCutoff => SimControl::TripCutoff,
+            Command::ToggleModule => SimControl::ToggleModule,
             _ => return,
         };
         if !self.source.is_hardware() {
