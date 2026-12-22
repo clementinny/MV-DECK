@@ -2,7 +2,7 @@
 import csv
 from pathlib import Path
 
-from parts import Kit, library, write_library
+from parts import Kit, library, write_library, write_zero
 from schematic import NC, Project
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -147,7 +147,7 @@ def radios(p):
            {"IN": "+5V", "EN": "AMP_EN", "GND": "GND", "OUT": "+5V_AMP", "~{FLT}": "SW_FLT_N"},
            mpn="TPS2051CDBVR", maker="Texas Instruments", note="Limits the amplifier to 0.5 A")
     k.c("C43", "10u", 200, 160, "+5V_AMP"), k.c("C44", "100n", 110, 160, "+5V")
-    k.xh("J126", "RF amplifier and bypass", (260, 157), ["GND", "+5V_AMP", "AMP_INSERT", "GND"])
+    k.xh("J126", "MVZ-RF", (260, 157), ["GND", "+5V_AMP", "+3V3", "AMP_INSERT", "GND"])
     s.box(15, 200, 385, 75, "OTHER BOARDS", "Supply 1-12 V, isolated multimeter, battery and power")
     k.xh("J150", "MVZ-PSU", (50, 240), ["GND", "+3V3", "SDA", "SCL", "SD1", "SC1", "WDI", "LATCH_RST", "LATCH_STAT",
                                         "LATCH_CAUSE", "BOARD_INT_N", "GND"])
@@ -162,7 +162,7 @@ def panel(p):
         "GP0": "TX232", "GP1": "RX232", "GP2": "HMI_SDA", "GP3": "HMI_SCL", "GP4": "TX485", "GP5": "RX485",
         "GP6": "DIR485", "GP7": "IR_RX", "GP8": "BCLK", "GP9": "WS", "GP10": "MIC_DATA", "GP11": "AMP_DATA",
         "GP12": "ENC_A", "GP13": "ENC_B", "GP14": "GPS_TX", "GP15": "RFID_TX", "GP26": "MOUSE_X", "GP27": "MOUSE_Y",
-        "GP28": "SW_OR_INT", "GP29": "IR_PWM", "3V3": "V3V3", "GND": "GND", "5V": NC}, mpn="RP2040-Zero",
+        "GP28": "SW_OR_INT", "GP29": "IR_PWM", "3V3": "V3V3", "GND": "GND", "5V": NC}, fp="mvdeck:Waveshare_RP2040-Zero", mpn="RP2040-Zero",
         maker="Waveshare", note="5V is the USB supply of this module. It stays open here so the board cannot feed the hub")
     s.text(100, 95, "Powered over its own USB cable.\nV3V3 is its regulator output, for this sheet only.")
     s.part("Interface_Expansion:MCP23017_SO", "U25", "MCP23017-E/SO", (75, 170), {
@@ -299,6 +299,7 @@ def write_tables(p):
 
 if __name__ == "__main__":
     write_library(LIB, library())
+    write_zero(LIB.with_name("mvdeck.pretty"))
     project = build()
     project.write(OUT)
     write_tables(project)

@@ -170,6 +170,16 @@ def write_rpa(folder):
     write_footprint(folder, "Texas_RPA0010A", "VQFN-HR 10, 3x3 mm, TI drawing 4224047/A, " + ti("tps56637"), 1.5, 1.5, pads)
 
 
+def write_zero(folder):
+    """RP2040-Zero as a plug-in module on pin headers, USB connector at the top. All positions follow Waveshare's dimension drawing on its product page."""
+    side, first, low = 7.62, -10.16, 10.16
+    spots = [(-side, first + 2.54 * i) for i in range(9)] + [(-5.08 + 2.54 * i, low) for i in range(5)]
+    spots += [(side, first + 2.54 * (8 - i)) for i in range(9)]      # anticlockwise from the USB connector: 5V, GND, 3V3, GP29 ...
+    order = [23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+    write_footprint(folder, "Waveshare_RP2040-Zero", "RP2040-Zero on pin headers, from Waveshare's dimension drawing", 9, 11.75,
+                    [(n, x, y, 1.7, 1.7, 1.0) for n, (x, y) in zip(order, spots)])
+
+
 def write_footprint(folder, name, description, hw, hh, pads):
     def line(layer, width, pts):
         return [["fp_line", ["start", *map(float, a)], ["end", *map(float, b)],
@@ -184,11 +194,13 @@ def write_footprint(folder, name, description, hw, hh, pads):
              ["effects", ["font", ["size", 1, 1], ["thickness", .15]]]],
             ["property", Q("Value"), Q(name), ["at", 0, hh + 1.7, 0], ["layer", Q("F.Fab")],
              ["effects", ["font", ["size", 1, 1], ["thickness", .15]]]],
-            ["attr", "smd"], *box("F.CrtYd", .05, round(hw + .45, 3), round(hh + .45, 3)),
+            ["attr", "through_hole" if len(pads[0]) > 5 else "smd"], *box("F.CrtYd", .05, round(hw + .45, 3), round(hh + .45, 3)),
             *line("F.Fab", .1, [(-hw, .5 - hh), (.5 - hw, -hh), (hw, -hh), (hw, hh), (-hw, hh), (-hw, .5 - hh)]),
             *line("F.SilkS", .12, [(-hw - .4, .2 - hh), (-hw - .4, -hh - .35), (.15 - hw, -hh - .35)]),
+            *[["pad", Q(str(n)), "thru_hole", "circle", ["at", float(x), float(y)], ["size", float(w), float(h)], ["drill", *map(float, d)],
+               ["layers", Q("*.Cu"), Q("*.Mask")]] for n, x, y, w, h, *d in pads if d],
             *[["pad", Q(str(n)), "smd", "roundrect", ["at", float(x), float(y)], ["size", float(w), float(h)],
-               ["layers", Q("F.Cu"), Q("F.Mask"), Q("F.Paste")], ["roundrect_rratio", .2]] for n, x, y, w, h in pads],
+               ["layers", Q("F.Cu"), Q("F.Mask"), Q("F.Paste")], ["roundrect_rratio", .2]] for n, x, y, w, h, *d in pads if not d],
             ["embedded_fonts", "no"]]
     Path(folder).mkdir(parents=True, exist_ok=True)
     (Path(folder) / f"{name}.kicad_mod").write_text(dump(tree) + "\n", encoding="utf-8")

@@ -80,8 +80,8 @@ ERC missed one mistake that a comparison with the data sheet found: the TLV431 h
 ## Still unknown, or needing attention in the review
 
 1. **Accuracy is not stated.** The four range resistors are 0.1 %, the divider's top resistors 1 %. The meter needs calibration against a known instrument.
-2. **K1 at very small currents.** A distributor's copy of Omron's sheet gives a minimum load of 10 µA at 10 mV. In the 1 MΩ range the current is 1.6 µA. Check that range for unstable readings, or accept a lower limit.
-3. **K1's pins** follow KiCad's symbol and footprint. Compare them with Omron's drawing, which could not be opened from here.
+2. **K1 at very small currents.** [Omron's sheet](https://omronfs.omron.com/en_US/ecb/products/pdf/en-g6k.pdf) gives 10 µA at 10 mV as the reference for its failure rate. In the 1 MΩ range the current is 1.6 µA. Check that range for unstable readings, or accept a lower limit.
+3. **K1's pins** were compared with Omron's drawing and match: coil + on 1 and − on 8, common 3 and 6, closing contacts 4 and 5.
 4. **Leakage** of D1, D5 and D6 at temperature disturbs the 1 MΩ range and the 10 MΩ divider. It was not calculated, because the makers' sheets were not available.
 5. **INA226 with negative current**: IN+ goes up to 50 mV below ground. The recommended common mode starts at 0 V for full accuracy, and the absolute limit is −0.3 V.
 6. **F1** was not compared with the surge limits of D2 and D3. Its resistance adds to the voltage that the meter drops.
