@@ -1,0 +1,20 @@
+"""Check that the cables between the boards join the same signals on both ends."""
+import p04
+import psu
+
+# (board, connector) pairs joined by a straight cable.
+CABLES = [((p04, "J150"), (psu, "J3"))]
+
+
+def order(project, ref):
+    pins = {int(n): net for net, members in project.netlist.items() for r, n in members if r == ref}
+    return [pins[k] for k in sorted(pins)]
+
+
+if __name__ == "__main__":
+    built = {m: m.build() for pair in CABLES for m, _ in pair}
+    for (a, ra), (b, rb) in CABLES:
+        left, right = order(built[a], ra), order(built[b], rb)
+        if left != right:
+            raise SystemExit(f"{a.__name__} {ra} {left}\ndiffers from {b.__name__} {rb} {right}")
+        print(f"Cable OK | {a.__name__} {ra} to {b.__name__} {rb} | {len(left)} wires")

@@ -89,3 +89,66 @@ def rp2040_zero():
     return box_symbol("RP2040-Zero", "U", left, right,
                       datasheet="https://files.waveshare.com/upload/4/4c/RP2040_Zero.pdf",
                       description="Waveshare RP2040-Zero, 23 edge contacts, numbered as header P1 of its schematic")
+
+
+def ti(slug):
+    return f"https://www.ti.com/lit/ds/symlink/{slug}.pdf"
+
+
+def library():
+    """Every symbol that KiCad's own libraries lack, with pins from the maker's data sheet."""
+    i, o, p, c, g = "input", "output", "power_in", "passive", "power_in"
+    od, io = "open_collector", "bidirectional"
+    return [
+        rp2040_zero(),
+        box_symbol("TPS55289", "U",
+                   [(7, "VIN", p), (1, "EN/UVLO", i), None, (3, "SCL", i), (4, "SDA", io), (2, "MODE", i), None,
+                    (5, "DITH/SYNC", i), (6, "FSW", c), (21, "EXTVCC", i), (18, "VCC", "power_out"), (17, "AGND", g)],
+                   [(20, "BOOT1", c), (8, "SW1", o), (10, "SW2", o), (19, "BOOT2", c), None, (11, "VOUT", "power_out"),
+                    (12, "ISP", i), (13, "ISN", i), (14, "FB/~{INT}", od), (15, "COMP", c), (16, "CDC", c),
+                    (9, "PGND", g)], 33.02, "mvdeck:Texas_RYQ0021A", ti("tps55289"),
+                   "Buck-boost converter, 3 to 30 V in, 0.8 to 22 V out, I2C"),
+        box_symbol("TPS3431", "U", [(1, "VDD", p), (3, "EN", i), (5, "SET1", i), (6, "WDI", i), (2, "CWD", c)],
+                   [(7, "~{WDO}", od), (8, "ENOUT", od), None, (4, "GND", g), (9, "PAD", c)], 25.4,
+                   "Package_DFN_QFN:Texas_DRB0008A", ti("tps3431"), "Watchdog timer, window set by a capacitor"),
+        box_symbol("TPS3700", "U", [(5, "VDD", p), (3, "INA+", i), (4, "INB-", i)],
+                   [(1, "OUTA", od), (6, "OUTB", od), (2, "GND", g)], 22.86, "Package_TO_SOT_SMD:SOT-23-6",
+                   ti("tps3700"), "Window comparator with 400 mV reference, 1 %"),
+        box_symbol("TPSI3050", "U", [(3, "VDDP", p), (1, "EN", i), (2, "PXFR", c), (4, "VSSP", g)],
+                   [(8, "VDRV", o), (7, "VDDH", c), (6, "VDDM", c), (5, "VSSS", c)], 25.4,
+                   "Package_SO:SOIC-8_7.5x5.85mm_P1.27mm", ti("tpsi3050"),
+                   "Isolated switch driver with its own 10 V gate supply"),
+    ]
+
+
+def write_ryq(folder):
+    """TPS55289 land pattern, TI drawing 4226658/A."""
+    pads = [(n, -2.4, -0.75 + (n - 1) * .5, .6, .25) for n in range(1, 5)]
+    pads += [(n, 2.4, 0.75 - (n - 14) * .5, .6, .25) for n in range(14, 18)]
+    pads += [(n, x, y, .25, .65) for n, x, y in ((5, -2.04, 1.375), (13, 2.04, 1.375), (18, 2.04, -1.375),
+                                                 (21, -2.04, -1.375))]
+    pads += [(n, x, y, .25, .6) for n, x, y in ((6, -1.54, 1.4), (12, 1.54, 1.4), (19, 1.54, -1.4), (20, -1.54, -1.4))]
+    pads += [(n, x, 0, .25, 3.4) for n, x in ((7, -1.04), (8, -.54), (9, 0), (10, .54), (11, 1.04))]
+    pads += [(9, 0, 0, .33, 2.35)]
+
+    def line(layer, width, pts):
+        return [["fp_line", ["start", *map(float, a)], ["end", *map(float, b)],
+                 ["stroke", ["width", width], ["type", "solid"]], ["layer", Q(layer)]] for a, b in zip(pts, pts[1:])]
+
+    def box(layer, width, w, h):
+        return line(layer, width, [(-w, -h), (w, -h), (w, h), (-w, h), (-w, -h)])
+
+    tree = ["footprint", Q("Texas_RYQ0021A"), ["version", 20241229], ["generator", Q("mvdeck_tools")],
+            ["layer", Q("F.Cu")], ["descr", Q("VQFN-HR 21, 3x5 mm, TI drawing 4226658/A, " + ti("tps55289"))],
+            ["property", Q("Reference"), Q("REF**"), ["at", 0, -3.2, 0], ["layer", Q("F.SilkS")],
+             ["effects", ["font", ["size", 1, 1], ["thickness", .15]]]],
+            ["property", Q("Value"), Q("Texas_RYQ0021A"), ["at", 0, 3.2, 0], ["layer", Q("F.Fab")],
+             ["effects", ["font", ["size", 1, 1], ["thickness", .15]]]],
+            ["attr", "smd"], *box("F.CrtYd", .05, 2.95, 1.95),
+            *line("F.Fab", .1, [(-2.5, -1), (-2, -1.5), (2.5, -1.5), (2.5, 1.5), (-2.5, 1.5), (-2.5, -1)]),
+            *line("F.SilkS", .12, [(-2.9, -1.3), (-2.9, -1.85), (-2.35, -1.85)]),
+            *[["pad", Q(str(n)), "smd", "roundrect", ["at", float(x), float(y)], ["size", float(w), float(h)],
+               ["layers", Q("F.Cu"), Q("F.Mask"), Q("F.Paste")], ["roundrect_rratio", .2]] for n, x, y, w, h in pads],
+            ["embedded_fonts", "no"]]
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    (Path(folder) / "Texas_RYQ0021A.kicad_mod").write_text(dump(tree) + "\n", encoding="utf-8")

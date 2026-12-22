@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from tools.hw_budget import DOC, fill, read, render, totals
+from tools.psu_design import inductor_peak, loop, over_voltage, undervoltage, watchdog
 
 HW = Path(__file__).resolve().parents[1] / "hardware"
 # Nets that P04 splits with a series resistor: the pin side has its own name.
@@ -49,3 +50,28 @@ class BudgetTests(unittest.TestCase):
         self.assertAlmostEqual(supply, 10)
         self.assertAlmostEqual(battery, 5 / .92 + 10)
         self.assertAlmostEqual(heat, battery - 8.8)
+
+
+class SupplyTests(unittest.TestCase):
+    def test_watchdog_allows_missed_pulses(self):
+        low, _, high = watchdog()
+        self.assertGreater(low, 4 * 100)
+        self.assertLess(high, 600)
+
+    def test_over_voltage_is_above_the_converter_and_below_its_parts(self):
+        low, _, high = over_voltage()
+        self.assertGreater(low, 12 * 1.015)
+        self.assertLess(high, 13.3)  # where the output's surge protection starts to conduct
+
+    def test_input_window_suits_two_cells(self):
+        on, off = undervoltage()
+        self.assertLess(on, 6.4)
+        self.assertGreater(off, 5.4)
+
+    def test_loop_and_inductor(self):
+        for vin, vout in ((6, 12), (8.4, 12), (8.4, 5), (8.4, 1)):
+            for cout in (30e-6, 60e-6):
+                crossover, margin = loop(vin, vout, 1, cout)
+                self.assertGreater(margin, 45)
+                self.assertLess(crossover, 40e3)
+        self.assertLess(inductor_peak(6, 12, 1), 8)

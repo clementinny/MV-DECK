@@ -2,7 +2,7 @@
 import csv
 from pathlib import Path
 
-from parts import C0805, Kit, R0603, rp2040_zero, write_library
+from parts import Kit, library, write_library
 from schematic import NC, Project
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -298,7 +298,7 @@ def write_tables(p):
 
 
 if __name__ == "__main__":
-    write_library(LIB, [rp2040_zero()])
+    write_library(LIB, library())
     project = build()
     project.write(OUT)
     write_tables(project)

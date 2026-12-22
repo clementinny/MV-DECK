@@ -7,7 +7,7 @@ KiCad 9 projects for MV-DECK ZERO. They start from the P03 drawings and the deci
 | Stage | Board | Content | State |
 | --- | --- | --- | --- |
 | 1 | [MVZ-MAIN, P04](p04.md) | Controllers, buses, expanders, module connectors, RS232, RS485 and CAN. [Power and heat budget](power.md) | schematic drawn, ERC clean of errors, for review |
-| 2 | MVZ-PSU, A2 | 1 to 12 V supply with watchdog, latch and disconnect | next |
+| 2 | [MVZ-PSU, A2](psu.md) | 1 to 12 V supply with watchdog, latch and disconnect | schematic drawn, ERC clean, for review. PCB next |
 | 3 | MVZ-DMM, A1 | Isolated multimeter | to do |
 | 4 | MVZ-PWR, A1 | Battery, charging over USB-C, 5 V rails | to do |
 | 5 | MVZ-MAIN board and RF | Placement and routing, attenuation, shielding | to do |
@@ -21,6 +21,8 @@ The first version was written by the scripts in `tools/kicad`. They require a ne
 
 ```sh
 tools/kicad/check.sh p04 hardware/p04 mvz-main
+tools/kicad/check.sh psu hardware/psu mvz-psu
+python3 tools/kicad/boards.py    # cables between the boards
 ```
 
-**After a change by hand**, make the same change in `tools/kicad/p04.py`, or the comparison fails. Adding `write` to the command overwrites the KiCad files.
+**After a change by hand**, make the same change in that board's script, or the comparison fails. Adding `write` to the command overwrites the KiCad files.
