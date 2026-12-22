@@ -1,0 +1,26 @@
+# Hardware design
+
+KiCad 9 projects for MV-DECK ZERO. They start from the P03 drawings and the decisions in [architecture.md](../architecture.md).
+
+**No board is ready for manufacture.** Each one needs an independent review and its bench checks first. ERC proves that the drawing is consistent. It does not prove that the circuit works.
+
+| Stage | Board | Content | State |
+| --- | --- | --- | --- |
+| 1 | [MVZ-MAIN, P04](p04.md) | Controllers, buses, expanders, module connectors, RS232, RS485 and CAN. [Power and heat budget](power.md) | schematic drawn, ERC clean of errors, for review |
+| 2 | MVZ-PSU, A2 | 1 to 12 V supply with watchdog, latch and disconnect | next |
+| 3 | MVZ-DMM, A1 | Isolated multimeter | to do |
+| 4 | MVZ-PWR, A1 | Battery, charging over USB-C, 5 V rails | to do |
+| 5 | MVZ-MAIN board and RF | Placement and routing, attenuation, shielding | to do |
+| 6 | Mechanics | Outlines, connectors, internal layout, complete parts list | to do |
+
+## Working with the files
+
+Open `hardware/p04/mvz-main.kicad_pro` in KiCad 9. It is an ordinary project and can be edited by hand.
+
+The first version was written by the scripts in `tools/kicad`. They require a net or an explicit "unconnected" for every pin, and refuse wires of different nets that touch. `check.sh` then compares the connections that KiCad reads with the intended ones and runs ERC:
+
+```sh
+tools/kicad/check.sh p04 hardware/p04 mvz-main
+```
+
+**After a change by hand**, make the same change in `tools/kicad/p04.py`, or the comparison fails. Adding `write` to the command overwrites the KiCad files.

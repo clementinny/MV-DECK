@@ -3,7 +3,7 @@
 The central page for the whole device. Start here, then follow the links.
 
 - **What exists and what does not:** [feature inventory](inventory.md), generated from [`inventory.csv`](inventory.csv), checked in CI and read by the app.
-- **Hardware as drawn:** [design.md](design.md), [pinmap.csv](../hardware/pinmap.csv). Codex owns it.
+- **Hardware as drawn:** [design.md](design.md), [pinmap.csv](../hardware/pinmap.csv) for revision P03. **The next revision is drawn in KiCad:** [hardware/README.md](hardware/README.md), with the [main board P04](hardware/p04.md) first. The software side designs it, and Codex reviews it independently.
 - **Links and messages:** [protocol.md](protocol.md). **Firmware and bench checks:** [firmware.md](firmware.md). **Evidence for each software feature:** [software-status.md](software-status.md).
 
 **State on 22 December 2026.** The Linux software and both controller firmwares are built and tested off the board. **Nothing is hardware validated yet**: no board has been powered with this software.
@@ -61,7 +61,7 @@ The software side settled these from data sheets and published working examples.
 
 ### Proposed contacts of the expander at 0x21
 
-A proposal, not a pin assignment: the firmware uses none of them until the schematic does. Contacts GPA7 and GPB7 are left out as inputs, because the current MCP23017 data sheet allows them only as outputs.
+Drawn in [revision P04](hardware/p04.md), which adds the remaining contacts. The firmware uses none of them yet. Contacts GPA7 and GPB7 are left out as inputs, because the current MCP23017 data sheet allows them only as outputs.
 
 | Contact | Direction | Line | At rest |
 | --- | --- | --- | --- |
@@ -113,7 +113,7 @@ The INA226 reads its bus voltage in 1.25 mV steps and only above ground. Negativ
 
 ### Remaining differences from the drawings
 
-Revision P03 shows none of the new parts. Also open: battery monitoring and the GPS, whose receive line is not connected. The MVZ-PSU and MVZ-DMM schematics will be published when their design is finished; until then those functions stay in the simulator.
+Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main board with them. MVZ-PSU, MVZ-DMM and MVZ-PWR follow, each as its own stage; until then those functions stay in the simulator.
 
 ## What can be done before the parts arrive
 
@@ -153,7 +153,9 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 
 M15 and M16 need no decision and can start now.
 
-## Decisions still needed from Codex
+## Hardware items still open
+
+The schematics settle these stage by stage: [stages and state](hardware/README.md). HW-22, HW-23 and HW-25 have an answer in [P04](hardware/p04.md), waiting for the independent review.
 
 HW-01 to HW-10 are in [software-status.md](software-status.md#for-codex). Where a default is given, software goes ahead with it and only an objection is needed.
 
