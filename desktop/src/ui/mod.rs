@@ -2,6 +2,7 @@
 //! loop.
 pub mod apps;
 pub mod bench;
+pub mod bluetooth;
 pub mod chart;
 pub mod compare;
 pub mod dashboard;
@@ -64,6 +65,7 @@ pub struct Shell {
     pub bench: crate::bench::Bench,
     pub meter: meter::MeterState,
     pub rf: crate::rfbench::RfState,
+    pub bluetooth: crate::bluetooth::Bluetooth,
     frame_ms: f32,
     /// The view on screen and when it appeared, for the entrance animation.
     shown: (View, f64),
@@ -106,6 +108,7 @@ impl Shell {
             bench: crate::bench::Bench::default(),
             meter: meter::MeterState::default(),
             rf: crate::rfbench::RfState::default(),
+            bluetooth: crate::bluetooth::Bluetooth::default(),
             frame_ms: 0.0,
             shown: (View::Home, 0.0),
             picked: (0, 0.0),
@@ -165,6 +168,10 @@ impl Shell {
             Effect::Bench(c) => self.bench_command(c),
             Effect::Meter(c) => self.meter_command(c),
             Effect::Rf(c) => self.rf_command(c),
+            Effect::Bluetooth(c) => match c {
+                crate::model::BluetoothCommand::Power(on) => self.bluetooth.power(on),
+                crate::model::BluetoothCommand::Search => self.bluetooth.search(),
+            },
             Effect::None => {}
         }
         if a == Action::LoadDemo {
@@ -591,6 +598,12 @@ impl Shell {
         };
         self.meter.update(link);
         self.rf_frame(&ctx);
+        if self.app.view == View::Bluetooth {
+            self.bluetooth.poll();
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        } else if self.bluetooth.searching().is_some() {
+            self.bluetooth.stop();
+        }
         // Work only for what is on screen.
         match self.app.view {
             View::Spectrum => {
@@ -683,6 +696,7 @@ impl Shell {
                 self.link_for(mv_deck::protocol::capability::DC_SUPPLY),
                 &self.drafts,
             ),
+            View::Bluetooth => bluetooth::show(ui, content, &self.bluetooth),
             View::Meter => meter::show(
                 ui,
                 content,
@@ -1077,7 +1091,7 @@ impl Shell {
                             let (v, n) = mv_deck::meter::format(u, r.value);
                             Some(format!("{v} {n}"))
                         }
-                        _ => Some(tr("OPEN").to_owned()),
+                        _ => Some(tr(meter::outside(f)).to_owned()),
                     };
                     st(
                         tr(link.source.origin_tag()),

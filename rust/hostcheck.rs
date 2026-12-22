@@ -494,6 +494,83 @@ fn sdr(h: &Host) -> Vec<Finding> {
     out
 }
 
+/// SDIO identity of the Realtek RTL8822CS on the board's M.2 module (HW-19).
+const RTL8822CS: (&str, &str) = ("0x024c", "0xc822");
+
+fn wireless(h: &Host) -> Vec<Finding> {
+    let nets: Vec<String> = h
+        .list("/sys/class/net")
+        .into_iter()
+        .filter(|n| h.path(&format!("/sys/class/net/{n}/wireless")).exists())
+        .collect();
+    let module = h.list("/sys/bus/sdio/devices").iter().any(|d| {
+        let id = |k: &str| {
+            h.read(&format!("/sys/bus/sdio/devices/{d}/{k}"))
+                .map(|v| v.trim().to_ascii_lowercase())
+        };
+        id("vendor").as_deref() == Some(RTL8822CS.0) && id("device").as_deref() == Some(RTL8822CS.1)
+    });
+    let part = if module { " · RTL8822CS module" } else { "" };
+    let mut out = vec![match (nets.is_empty(), module) {
+        (false, _) => f(Level::Ok, "wi-fi", format!("{}{part}", nets.join(", "))),
+        (true, true) => hinted(
+            Level::Warn,
+            "wi-fi",
+            "RTL8822CS module found, but no driver uses it",
+            "use FriendlyELEC's image, or a kernel with rtw88_8822cs and its firmware",
+        ),
+        (true, false) => f(Level::Info, "wi-fi", "no wireless interface"),
+    }];
+    let adapters: Vec<String> = h
+        .list("/sys/class/bluetooth")
+        .into_iter()
+        .filter(|n| n.starts_with("hci") && !n.contains(':'))
+        .collect();
+    let service = [
+        "/usr/libexec/bluetooth/bluetoothd",
+        "/usr/lib/bluetooth/bluetoothd",
+    ]
+    .iter()
+    .any(|p| h.path(p).exists());
+    let blocked = h.list("/sys/class/rfkill").iter().any(|r| {
+        let get = |k: &str| {
+            h.read(&format!("/sys/class/rfkill/{r}/{k}"))
+                .unwrap_or_default()
+        };
+        get("type").trim() == "bluetooth"
+            && (get("soft").trim() == "1" || get("hard").trim() == "1")
+    });
+    out.push(match (adapters.is_empty(), service) {
+        (true, _) => f(
+            Level::Info,
+            "bluetooth",
+            if module {
+                "no adapter: the module's Bluetooth is on its serial line and needs its own driver"
+            } else {
+                "no adapter"
+            },
+        ),
+        (false, false) => hinted(
+            Level::Warn,
+            "bluetooth",
+            format!("{} without BlueZ", adapters.join(", ")),
+            "sudo apt install bluez",
+        ),
+        (false, true) if blocked => hinted(
+            Level::Warn,
+            "bluetooth",
+            format!("{} blocked", adapters.join(", ")),
+            "rfkill unblock bluetooth",
+        ),
+        (false, true) => f(
+            Level::Ok,
+            "bluetooth",
+            format!("{} with BlueZ", adapters.join(", ")),
+        ),
+    });
+    out
+}
+
 fn thermal(h: &Host) -> Vec<Finding> {
     let mut hottest: Option<(i64, String)> = None;
     for z in h.list("/sys/class/thermal") {
@@ -606,6 +683,7 @@ pub fn findings(h: &Host) -> Vec<Finding> {
         usb(h),
         input(h),
         sdr(h),
+        wireless(h),
         thermal(h),
         folders(h),
     ]
@@ -850,5 +928,33 @@ mod tests {
         assert!(s
             .iter()
             .any(|x| x.level == Level::Fail && x.text.contains("permission denied")));
+    }
+
+    #[test]
+    fn wireless_module_driver_and_bluez_are_told_apart() {
+        let h = Fake::new("wireless");
+        let get = |h: &Fake, topic: &str| {
+            let x = wireless(&h.host(&[]));
+            let x = x.into_iter().find(|x| x.topic == topic).unwrap();
+            (x.level, x.text)
+        };
+        assert_eq!(get(&h, "wi-fi").0, Level::Info);
+        assert_eq!(get(&h, "bluetooth").0, Level::Info);
+        h.put("/sys/bus/sdio/devices/mmc2:0001:1/vendor", "0x024c\n")
+            .put("/sys/bus/sdio/devices/mmc2:0001:1/device", "0xc822\n");
+        assert_eq!(get(&h, "wi-fi").0, Level::Warn, "module without a driver");
+        h.put("/sys/class/net/wlan0/wireless/x", "")
+            .put("/sys/class/net/eth0/address", "");
+        assert_eq!(
+            get(&h, "wi-fi"),
+            (Level::Ok, "wlan0 · RTL8822CS module".into())
+        );
+        h.put("/sys/class/bluetooth/hci0/x", "");
+        assert_eq!(get(&h, "bluetooth").0, Level::Warn, "no BlueZ");
+        h.put("/usr/libexec/bluetooth/bluetoothd", "");
+        assert_eq!(get(&h, "bluetooth").0, Level::Ok);
+        h.put("/sys/class/rfkill/rfkill0/type", "bluetooth\n")
+            .put("/sys/class/rfkill/rfkill0/soft", "1\n");
+        assert_eq!(get(&h, "bluetooth").0, Level::Warn, "blocked");
     }
 }

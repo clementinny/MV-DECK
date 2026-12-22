@@ -61,8 +61,8 @@ const TCA9548A: u8 = 0x70;
 const DECK_METER: Ina226 = Ina226 {
     address: ina226::DECK_ADDRESS,
 };
-/// Meter on the DC supply's output. Its address is proposed (HW-11), so it is
-/// used only when the part at that address identifies itself.
+/// Meter on the DC supply's output, after the disconnect, on channel 1 beside
+/// the deck's own (HW-11). Used only when it identifies itself.
 const OUTPUT_METER: Ina226 = Ina226 {
     address: ina226::SUPPLY_OUTPUT_ADDRESS,
 };
@@ -161,9 +161,9 @@ fn deselect(bus: &mut Bus) {
     let _ = bus.write(TCA9548A, &[0]);
 }
 
-/// Is the INA226 on mux channel 1 really one?
-fn identify_ina226(bus: &mut Bus) -> bool {
-    let ok = select(bus, CH_INA226) && DECK_METER.identify(bus) == Ok(true);
+/// Is there an INA226 at this address on mux channel 1?
+fn identify_ina226(bus: &mut Bus, meter: &Ina226) -> bool {
+    let ok = select(bus, CH_INA226) && meter.identify(bus) == Ok(true);
     deselect(bus);
     ok
 }
@@ -200,15 +200,15 @@ fn read_range(bus: &mut Bus, delay: &mut Delay, tof: &mut Vl53l0x) -> Option<(Qu
     Some((quality, i32::from(reading.mm) * 1000))
 }
 
-/// Bus and shunt voltage of the deck's own supply, in µV.
-fn read_ina226_microvolts(bus: &mut Bus) -> Option<(i32, i32)> {
+/// Bus and shunt voltage from an INA226 on mux channel 1.
+fn read_ina226(bus: &mut Bus, meter: &Ina226) -> Option<ina226::Reading> {
     let r = if select(bus, CH_INA226) {
-        DECK_METER.read(bus).ok()
+        meter.read(bus).ok()
     } else {
         None
     };
     deselect(bus);
-    r.map(|r| (r.bus_uv, r.shunt_uv))
+    r
 }
 
 /// Program the converter from `supply` and check that an off request
@@ -363,7 +363,10 @@ fn main() -> ! {
 
     let mut mux_ok = false;
     let mut ina_ok = false;
+    // The default wait of 500 ms would hold up the loop for as long as the
+    // independent watchdog allows (HW-12). A range takes about 33 ms.
     let mut tof = Vl53l0x::default();
+    tof.timeout_ms = 80;
     let mut tof_ok = false;
     let mut tof_reported: Option<&'static str> = None;
     let mut next_range = RANGE_US;
@@ -393,7 +396,7 @@ fn main() -> ! {
                 mux_ok = mux;
             }
             if mux_ok && !ina_ok {
-                ina_ok = identify_ina226(&mut bus);
+                ina_ok = identify_ina226(&mut bus, &DECK_METER);
                 link.log(
                     level::INFO,
                     if ina_ok {
@@ -403,10 +406,10 @@ fn main() -> ! {
                     },
                 );
             }
-            if cfg!(feature = "dc-supply") && !output_meter_ok {
-                output_meter_ok = OUTPUT_METER.identify(&mut bus) == Ok(true);
+            if cfg!(feature = "dc-supply") && mux_ok && !output_meter_ok {
+                output_meter_ok = identify_ina226(&mut bus, &OUTPUT_METER);
                 if output_meter_ok {
-                    link.log(level::INFO, "INA226 found at 0x41: DC output meter");
+                    link.log(level::INFO, "INA226 at 0x41 on channel 1: DC output meter");
                 }
             }
             if mux_ok && !th06_ok {
@@ -427,7 +430,9 @@ fn main() -> ! {
                     );
                 }
             }
-            if mux_ok && !tof_ok {
+            // Starting the distance sensor blocks for tens of milliseconds, so
+            // it waits until the DC output is off.
+            if mux_ok && !tof_ok && !supply.output {
                 // Log only when the outcome changes, not every retry.
                 let outcome = match init_vl53l0x(&mut bus, &mut delay, &mut tof) {
                     Ok(()) => "VL53L0X initialised on channel 7 (model 0xEE)",
@@ -532,8 +537,8 @@ fn main() -> ! {
 
         if ina_ok && now >= next_sample {
             next_sample += SAMPLE_US;
-            let (quality, bus_uv, shunt_uv) = match read_ina226_microvolts(&mut bus) {
-                Some((v, s)) => (Quality::Valid, v, s),
+            let (quality, bus_uv, shunt_uv) = match read_ina226(&mut bus, &DECK_METER) {
+                Some(r) => (Quality::Valid, r.bus_uv, r.shunt_uv),
                 None => {
                     ina_ok = false;
                     link.log(level::WARNING, "INA226 stopped answering");
@@ -552,7 +557,7 @@ fn main() -> ! {
         }
         if output_meter_ok && now >= next_output_sample {
             next_output_sample = now + SAMPLE_US;
-            let r = OUTPUT_METER.read(&mut bus).ok();
+            let r = read_ina226(&mut bus, &OUTPUT_METER);
             if r.is_none() {
                 output_meter_ok = false;
                 link.log(level::WARNING, "DC output meter stopped answering");

@@ -88,6 +88,9 @@ pub mod field {
         /// The controller switched the output off because no host frame
         /// arrived for 1 s while it was on (protocol P-06).
         pub const LINK_LOST: i32 = 1 << 5;
+        /// The independent hardware cut-off has disconnected the output and
+        /// stays latched. Clearing is refused while its cause persists.
+        pub const SAFETY_CUTOFF: i32 = 1 << 6;
     }
     /// Waveform generator fields.
     pub mod generator {
@@ -135,6 +138,10 @@ pub mod field {
     pub mod meter {
         /// One of [`super::meter_function`].
         pub const FUNCTION: u8 = 0x01;
+        /// Range of the selected function, in the unit of its readings.
+        /// Sent before FUNCTION when it changes. Both 0 when none is stated.
+        pub const RANGE_MIN: u8 = 0x10;
+        pub const RANGE_MAX: u8 = 0x11;
         /// Bit n set when function n is offered.
         pub const FUNCTIONS: u8 = 0x13;
     }

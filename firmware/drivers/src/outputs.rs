@@ -9,6 +9,8 @@
 //!   on and none arrives for [`LINK_TIMEOUT_US`], the output goes off and
 //!   `LINK_LOST` is latched, so a reconnect leaves it off until the person
 //!   clears protection and switches it on again;
+//! - the independent cut-off (HW-12) latches on its own; its state is only
+//!   reported here, and clearing is refused while its cause persists;
 //! - if switching off cannot be confirmed by reading the converter back,
 //!   `FAULT` is latched and reported.
 use mv_deck_protocol::field::{dc, generator as g, protection, waveform};
@@ -54,6 +56,8 @@ pub struct DcSupply {
     pub constant_current: bool,
     /// Set at build time; without it OUTPUT = 1 is refused as unsafe.
     pub unlocked: bool,
+    /// The independent cut-off still sees its cause.
+    unsafe_now: bool,
     last_host_us: u64,
 }
 
@@ -66,6 +70,7 @@ impl DcSupply {
             protection: 0,
             constant_current: false,
             unlocked,
+            unsafe_now: false,
             last_host_us: 0,
         }
     }
@@ -103,6 +108,7 @@ impl DcSupply {
             dc::CURRENT_SET if in_range(value, CURRENT_MIN_UA, CURRENT_MAX_UA, CURRENT_STEP_UA) => {
                 self.current_ua = value;
             }
+            dc::PROTECTION if value == 0 && self.unsafe_now => return status::UNSAFE,
             dc::PROTECTION if value == 0 => self.protection = 0,
             dc::VOLTAGE_SET | dc::CURRENT_SET | dc::PROTECTION => return status::INVALID,
             _ => return status::UNSUPPORTED,
@@ -131,6 +137,16 @@ impl DcSupply {
             self.protection |= protection::OVER_VOLTAGE;
         }
         if short_circuit || over_voltage {
+            self.output = false;
+        }
+    }
+
+    /// Report the independent cut-off: `latched` when it has disconnected the
+    /// output, `cause` while the reason is still there.
+    pub fn cutoff_status(&mut self, latched: bool, cause: bool) {
+        self.unsafe_now = cause;
+        if latched {
+            self.protection |= protection::SAFETY_CUTOFF;
             self.output = false;
         }
     }
@@ -286,6 +302,24 @@ mod tests {
         s.off_unconfirmed();
         assert_eq!(s.protection, protection::FAULT);
         assert_eq!(s.fields()[0], (dc::OUTPUT, 0, true));
+    }
+
+    #[test]
+    fn cutoff_latches_and_clears_only_when_safe() {
+        let mut s = DcSupply::new(true);
+        assert_eq!(s.set(dc::OUTPUT, 1, 0), status::OK);
+        s.cutoff_status(true, true);
+        assert!(!s.output);
+        assert_eq!(s.set(dc::PROTECTION, 0, 1), status::UNSAFE);
+        assert_eq!(s.set(dc::OUTPUT, 1, 1), status::UNSAFE);
+        s.cutoff_status(true, false);
+        assert_eq!(s.set(dc::PROTECTION, 0, 2), status::OK);
+        s.cutoff_status(false, false);
+        assert_eq!(s.protection, 0);
+        assert!(!s.output, "stays off until asked");
+        // A latch the reset did not release comes straight back.
+        s.cutoff_status(true, false);
+        assert_eq!(s.protection, protection::SAFETY_CUTOFF);
     }
 
     #[test]

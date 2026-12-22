@@ -906,7 +906,7 @@ fn dc_supply_end_to_end_with_the_simulator() {
     assert!(matches!(mode, Some(1 | 2)), "{mode:?}");
     on_screen(&h, "Switch output off");
     // A simulated trip latches protection and switches the output off.
-    h.get_by_label("Trip over-current (simulated)").click();
+    h.get_by_label("Simulate over-current").click();
     h.run_steps(2);
     wait_for(&mut h, 2_000, |s| {
         s.live.devices.value(DC_SUPPLY, dc::PROTECTION) != Some(0)
@@ -1603,4 +1603,101 @@ fn rf_bench_guards_its_output_and_measures_a_filter() {
     let r = h.state().live.devices.requests;
     assert_eq!(r.refused + r.timeouts, 0, "{r:?}");
     h.state_mut().live.stop();
+}
+
+#[test]
+fn meter_shows_the_reported_range() {
+    let mut h = home_harness();
+    h.key_press(Key::M);
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    for (name, range) in [
+        ("V DC", "Design range ±12 V"),
+        ("V AC", "Design range up to 6 V"),
+        ("A DC", "Design range ±500 mA"),
+        ("Resistance", "Design range up to 1 MΩ"),
+        ("Capacitance", "Design range 100 nF to 1000 µF"),
+        ("Diode", ""),
+    ] {
+        h.get_by_label(name).click();
+        let want = range.to_owned();
+        let f = crate::ui::meter::FUNCTIONS
+            .iter()
+            .find(|x| x.1 == name)
+            .unwrap()
+            .0;
+        wait_for(&mut h, 3_000, |s| {
+            s.live.devices.value(4, 1) == Some(f) && s.meter.stats.count >= 1
+        });
+        let got = crate::ui::meter::range(&h.state().live.devices, f)
+            .map_or_else(String::new, |r| format!("Design range {r}"));
+        assert_eq!(got, want, "{name}");
+    }
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn safety_cutoff_stays_latched_while_its_cause_lasts() {
+    use mv_deck::protocol::field::{dc, protection};
+    let mut h = home_harness();
+    h.key_press(Key::Num7);
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    h.get_by_label("Simulate cut-off").click();
+    wait_for(&mut h, 2_000, |s| {
+        s.live.devices.value(1, dc::PROTECTION) == Some(protection::SAFETY_CUTOFF)
+    });
+    h.run_steps(2);
+    h.get_by_label("Clear protection").click();
+    wait_for(&mut h, 2_000, |s| s.live.devices.requests.refused == 1);
+    assert_eq!(
+        h.state().live.devices.value(1, dc::PROTECTION),
+        Some(protection::SAFETY_CUTOFF),
+        "the cause is still there"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(3_000));
+    h.run_steps(2);
+    h.get_by_label("Clear protection").click();
+    wait_for(&mut h, 2_000, |s| {
+        s.live.devices.value(1, dc::PROTECTION) == Some(0)
+    });
+    assert_eq!(
+        h.state().live.devices.value(1, dc::OUTPUT),
+        Some(0),
+        "stays off"
+    );
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn bluetooth_opens_from_diagnostics_and_says_what_is_missing() {
+    use crate::bluetooth::{Adapter, Device, Report};
+    let mut h = home_harness();
+    h.key_press(Key::D);
+    h.run_steps(2);
+    h.get_by_label("Bluetooth…").click();
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Bluetooth);
+    // Whatever this computer has, an answer arrives and nothing is invented.
+    wait_for(&mut h, 6_000, |s| s.bluetooth.report.is_some());
+    h.run_steps(2);
+    // An adapter that is off cannot search.
+    h.state_mut().bluetooth.report = Some(Ok(Report {
+        adapters: vec![Adapter {
+            name: "deck".into(),
+            ..Adapter::default()
+        }],
+        devices: vec![Device {
+            name: "Test board".into(),
+            rssi: Some(-60),
+            ..Device::default()
+        }],
+    }));
+    h.step();
+    let search = h.get_by_label("Search for 20 s");
+    assert!(search.accesskit_node().is_disabled());
+    assert!(h.query_by_label("Switch Bluetooth on").is_some());
+    h.get_by_label("Back to Diagnostics").click();
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Diagnostics);
 }

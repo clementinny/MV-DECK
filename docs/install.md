@@ -5,7 +5,7 @@ This is the guide for the day the boards arrive: from a blank NanoPi R76S to MV-
 ## 0. What to have on the desk
 
 - NanoPi R76S, a 5 V / 3 A USB-C supply, and the 7-inch display with its touch cable.
-- A microSD card of 32 GB or more, preferably an A2 or "High Endurance" card. Not needed if the board has eMMC.
+- A microSD card of 32 GB or more, preferably an A2 or "High Endurance" card. This deck's board has 64 GB of eMMC, so the card is needed only to install the system.
 - A USB keyboard for the first boot.
 - The RP2040-Zero and the ESP32 board, each with a USB data cable.
 - For UART6: a 0.5 mm, 8-pin FPC breakout for CON7, and a few jumper wires.
@@ -17,7 +17,7 @@ Use the official FriendlyELEC **Ubuntu 24.04 LXQt desktop** image for the RK3576
 
 1. Write the image to the microSD card, for example with balenaEtcher or Raspberry Pi Imager on Windows, using the "custom image" option.
 2. Insert the card, connect the display, keyboard and power, and boot.
-3. On the eMMC variant you can later move the system to the eMMC with FriendlyELEC's eflasher image.
+3. Move the system to the eMMC with FriendlyELEC's eflasher image: it starts from the card and copies the system by itself. **This erases the eMMC.**
 
 **Good:** the LXQt desktop appears and the touch screen moves the pointer. **If not:** send a photo of the screen.
 
@@ -50,6 +50,10 @@ sudo apt install ./mv-deck_0.1.0_arm64.deb
 - `mv-deck-linkmon`: decodes a controller link on the terminal;
 - `mv-deck-simstream`: a synthetic stream for tests without hardware;
 - the menu entry, the icon and the autostart entry that Settings can switch on.
+
+## Wi-Fi and Bluetooth
+
+The M.2 module is sold as "AC200". FriendlyELEC lists the RTL8822CS as its SDIO module, with Wi-Fi on SDIO and Bluetooth on a serial line. **Neither has been tried on this deck yet.** Use FriendlyELEC's image first, because it carries the drivers. `mv-deck-doctor` then says whether the module is seen, whether a driver uses it, and whether Bluetooth is blocked. The app's Bluetooth page, under Diagnostics, uses BlueZ, which `apt` installs with the package.
 
 ## 4. Serial port access
 

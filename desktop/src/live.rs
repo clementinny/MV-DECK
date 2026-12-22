@@ -363,6 +363,7 @@ impl Live {
                 SimControl::Cable(self.cable)
             }
             Command::TripProtection => SimControl::TripProtection,
+            Command::TripCutoff => SimControl::TripCutoff,
             _ => return,
         };
         if !self.source.is_hardware() {

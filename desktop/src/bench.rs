@@ -153,7 +153,7 @@ pub const CHECKS: [Check; 14] = [
         id: "B14",
         title: "DC supply output meter",
         steps: "Before the R010 module is joined to the converter: pass current from an external current-limited source through it into a load, and read both values in DC supply.",
-        pass: "INA226 found at 0x41. Both readings agree with a trusted meter; errors and shunt resistance recorded.",
+        pass: "INA226 found at 0x41 on channel 1. Both readings agree with a trusted meter; errors and shunt resistance recorded.",
         evidence: Evidence::Sensor,
     },
 ];

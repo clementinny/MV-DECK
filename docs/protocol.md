@@ -110,7 +110,7 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x02 VOLTAGE_SET | voltage setpoint | µV |
 | | 0x03 CURRENT_SET | current limit | µA |
 | | 0x04 MODE | 0 off, 1 constant voltage, 2 constant current (status) | |
-| | 0x05 PROTECTION | bit 0 over-voltage, 1 over-current, 2 over-temperature, 3 input low, 4 fault (including an off that could not be confirmed), 5 link lost (P-06). Writing 0 clears latched protection, if writable. | |
+| | 0x05 PROTECTION | bit 0 over-voltage, 1 over-current, 2 over-temperature, 3 input low, 4 fault (including an off that could not be confirmed), 5 link lost (P-06), 6 safety cut-off: the independent hardware has disconnected the output (HW-12). Writing 0 clears latched protection, if writable; it is refused as unsafe while the cut-off's cause lasts. | |
 | | 0x10–0x15 | VOLTAGE_MIN, VOLTAGE_MAX, VOLTAGE_STEP, CURRENT_MIN, CURRENT_MAX, CURRENT_STEP (limits, read-only) | µV, µA |
 | 2 generator | 0x01 OUTPUT | 0 off, 1 on | |
 | | 0x02 FREQUENCY | output frequency | 0.01 Hz |
@@ -126,6 +126,7 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x10–0x13 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP, LEVELS (bit n set when code n is offered) | kHz |
 | | 0x20–0x27 | LEVEL_POWER, nominal power of codes 0 to 7, never a measurement | 0.01 dBm |
 | 4 multimeter | 0x01 FUNCTION | 0 off, 1 DC voltage, 2 AC voltage RMS, 3 DC current, 4 resistance, 5 continuity, 6 diode, 7 capacitance, 8 power | |
+| | 0x10, 0x11 | RANGE_MIN, RANGE_MAX of the selected function, sent before FUNCTION when it changes; both 0 when off or not stated | of the reading |
 | | 0x13 FUNCTIONS | bit n set when function n is offered | |
 
 Measured DC supply output arrives as SAMPLE channels 8 and 9, and the multimeter's reading as channel 10, not as STATE, so they carry quality and calibration like every other measurement. Channel 10 uses the unit of the selected function: µV, µA, mΩ (unit 6), pF (7) or µW (8). Quality 1, out of range, means an open circuit or an overload. Capability bits 6 and 7 announce the two subsystems.
@@ -219,4 +220,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.5, wire 1 | 21 Dec 2026 | Channel 3, shunt voltage in µV. A new channel number only: older receivers ignore it. |
 | draft 0.6, wire 1 | 21 Dec 2026 | STATE message (0x12), SET and GET_STATE commands, DC supply and generator subsystems described by the device, capability bits 4 and 5, channels 4, 5, 8 and 9, unit 5, the error-handling table, FN as home (P-05). Additive: older receivers count STATE as an unknown type and ignore it. |
 | draft 0.7, wire 1 | 21 Dec 2026 | Generator fields PHASE, AMPLITUDE and OFFSET (HW-07), PROTECTION bit 5 link lost, and the DC output link watchdog P-06 (HW-08). Additive. |
-| draft 0.8, wire 1 | 22 Dec 2026 | RF generator (subsystem 3, capability bit 6, watchdog P-07) and multimeter (subsystem 4, bit 7, channel 10, units 6 to 8). Additive. |
+| draft 0.8, wire 1 | 22 Dec 2026 | RF generator (subsystem 3, capability bit 6, watchdog P-07) and multimeter (subsystem 4, bit 7, channel 10, units 6 to 8), and PROTECTION bit 6, safety cut-off. Additive. |

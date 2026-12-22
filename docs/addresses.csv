@@ -1,13 +1,13 @@
 segment,address,device,ref,basis
 main,0x70,TCA9548A multiplexer,U30,drawn
 main,0x75,TPS55289 DC supply converter,MVZ-PSU,decided
-main,0x41,INA226 R010 on the DC supply output,MVZ-PSU,decided
 main,0x21,MCP23017 control lines,,decided
 isolated,0x22,MCP23017 multimeter control lines,MVZ-DMM,decided
 isolated,0x44,INA226 R100 multimeter,MVZ-DMM,decided
 isolated,0x49,ADS1115 multimeter,MVZ-DMM,decided
 channel 0,0x40,TH06 temperature and humidity,U31,drawn
 channel 1,0x40,INA226 deck supply,U32,drawn
+channel 1,0x41,INA226 R010 on the DC supply output,MVZ-PSU,decided
 channel 2,0x68,DS3231 clock,U33,drawn
 channel 3,0x68,MPU6500 motion,U34,drawn
 channel 4,0x48,ADS1115,U35,drawn

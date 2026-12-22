@@ -327,6 +327,8 @@ pub enum View {
     Rf,
     Spectrum,
     Diagnostics,
+    /// Opens from Diagnostics.
+    Bluetooth,
     /// Guided bench checklist, B1 to B14.
     Bench,
     Sources,
@@ -336,7 +338,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 15] = [
+    pub const EVERY: [Self; 16] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -349,6 +351,7 @@ impl View {
         Self::Rf,
         Self::Spectrum,
         Self::Diagnostics,
+        Self::Bluetooth,
         Self::Bench,
         Self::Sources,
         Self::Settings,
@@ -368,6 +371,7 @@ impl View {
             Self::Rf => tr("RF bench"),
             Self::Spectrum => tr("Spectrum"),
             Self::Diagnostics => tr("Diagnostics"),
+            Self::Bluetooth => "Bluetooth",
             Self::Bench => tr("Bench tests"),
             Self::Sources => tr("Sources"),
             Self::Settings => tr("Settings"),
@@ -389,6 +393,7 @@ impl View {
             Self::Rf => "rf",
             Self::Spectrum => "spectrum",
             Self::Diagnostics => "diagnostics",
+            Self::Bluetooth => "bluetooth",
             Self::Bench => "bench",
             Self::Sources => "sources",
             Self::Settings => "settings",
@@ -478,6 +483,15 @@ pub enum Action {
     Bench(BenchCommand),
     Meter(MeterCommand),
     Rf(RfCommand),
+    Bluetooth(BluetoothCommand),
+}
+
+/// Requests to this computer's Bluetooth service.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BluetoothCommand {
+    Power(bool),
+    /// Start a search, or end the running one.
+    Search,
 }
 
 /// Requests from the multimeter.
@@ -559,6 +573,7 @@ pub enum Effect {
     Bench(BenchCommand),
     Meter(MeterCommand),
     Rf(RfCommand),
+    Bluetooth(BluetoothCommand),
 }
 
 /// Requests from the DC supply, generator, spectrum and diagnostics views.
@@ -655,6 +670,7 @@ pub enum LiveCommand {
     CycleBaud,
     /// Trip the simulated DC supply's over-current protection.
     TripProtection,
+    TripCutoff,
     /// Start the simulated controller without leaving the current view.
     SimulateHere,
 }
@@ -826,6 +842,7 @@ impl App {
             Action::Bench(c) => return Effect::Bench(c),
             Action::Meter(c) => return Effect::Meter(c),
             Action::Rf(c) => return Effect::Rf(c),
+            Action::Bluetooth(c) => return Effect::Bluetooth(c),
             // The pad and the dial move through the checklist.
             Action::Faster | Action::StepBack if self.view == View::Bench => {
                 return Effect::Bench(BenchCommand::Move(-1));

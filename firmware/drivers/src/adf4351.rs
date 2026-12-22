@@ -124,17 +124,23 @@ pub enum Adf4351Error<S, P> {
     Frequency,
 }
 
-pub struct Adf4351<S, L> {
+/// `latch` is LE and `enable` is CE; both hang on the expander at 0x21
+/// (HW-30). CE has a pull-down on the board, so without firmware the part is
+/// off. Other devices share the SPI bus: nothing else may use it between a
+/// word and its latch edge, which the borrowed bus guarantees.
+pub struct Adf4351<S, L, E> {
     spi: S,
     latch: L,
+    enable: E,
     pub reference_khz: u32,
 }
 
-impl<S: SpiBus, L: OutputPin> Adf4351<S, L> {
-    pub fn new(spi: S, latch: L, reference_khz: u32) -> Self {
+impl<S: SpiBus, L: OutputPin, E: OutputPin<Error = L::Error>> Adf4351<S, L, E> {
+    pub fn new(spi: S, latch: L, enable: E, reference_khz: u32) -> Self {
         Self {
             spi,
             latch,
+            enable,
             reference_khz,
         }
     }
@@ -150,16 +156,23 @@ impl<S: SpiBus, L: OutputPin> Adf4351<S, L> {
         self.latch.set_low().map_err(Adf4351Error::Pin)
     }
 
-    /// Program everything. With `output` false the part is powered down.
+    /// Program everything. With `output` false the enable line goes low first,
+    /// so the output stops even if the registers cannot be written.
     pub fn apply(
         &mut self,
         output: bool,
         khz: u32,
         level: u8,
     ) -> Result<Tuning, Adf4351Error<S::Error, L::Error>> {
+        if !output {
+            self.enable.set_low().map_err(Adf4351Error::Pin)?;
+        }
         let t = Tuning::new(khz, self.reference_khz).ok_or(Adf4351Error::Frequency)?;
         for w in registers(&t, self.reference_khz, level, output) {
             self.word(w)?;
+        }
+        if output {
+            self.enable.set_high().map_err(Adf4351Error::Pin)?;
         }
         Ok(t)
     }
@@ -223,6 +236,8 @@ mod tests {
     struct Wire {
         shift: Vec<u8>,
         latched: Vec<u32>,
+        /// Enable changes, with the registers latched before each.
+        enabled: Vec<(bool, usize)>,
     }
     struct Spi<'a>(&'a RefCell<Wire>);
     struct Latch<'a>(&'a RefCell<Wire>);
@@ -265,14 +280,34 @@ mod tests {
         }
     }
 
+    struct Enable<'a>(&'a RefCell<Wire>);
+    impl embedded_hal::digital::ErrorType for Enable<'_> {
+        type Error = Infallible;
+    }
+    impl OutputPin for Enable<'_> {
+        fn set_low(&mut self) -> Result<(), Infallible> {
+            let n = self.0.borrow().latched.len();
+            self.0.borrow_mut().enabled.push((false, n));
+            Ok(())
+        }
+        fn set_high(&mut self) -> Result<(), Infallible> {
+            let n = self.0.borrow().latched.len();
+            self.0.borrow_mut().enabled.push((true, n));
+            Ok(())
+        }
+    }
+
     #[test]
     fn six_registers_are_latched_highest_first() {
         let w = RefCell::new(Wire::default());
-        let mut g = Adf4351::new(Spi(&w), Latch(&w), REFERENCE_KHZ);
+        let mut g = Adf4351::new(Spi(&w), Latch(&w), Enable(&w), REFERENCE_KHZ);
         g.apply(false, 100_000, 0).unwrap();
         let order: Vec<u32> = w.borrow().latched.iter().map(|r| r & 7).collect();
         assert_eq!(order, [5, 4, 3, 2, 1, 0]);
         assert_eq!(g.apply(true, 10, 0), Err(Adf4351Error::Frequency));
         assert_eq!(w.borrow().latched.len(), 6, "nothing sent when refused");
+        g.apply(true, 100_000, 0).unwrap();
+        // Off acts before any register; on only after all of them.
+        assert_eq!(w.borrow().enabled, [(false, 0), (true, 12)]);
     }
 }
