@@ -2,6 +2,8 @@
 //!
 //! Runs as a normal Linux window at 1024 x 600, or full screen on the
 //! handheld display. Works offline with no hardware attached.
+// A double-clicked release on Windows opens only its own window.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 #![forbid(unsafe_code)]
 
 mod bench;

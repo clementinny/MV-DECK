@@ -62,6 +62,29 @@ jobs:
           sudo apt-get install -y -qq librtlsdr2 || sudo apt-get install -y -qq librtlsdr0
           cargo test --locked -- --nocapture
 
+  windows:
+    runs-on: windows-latest
+    env:
+      # One file that needs no Visual C++ runtime installed.
+      RUSTFLAGS: -C target-feature=+crt-static
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Name the program for people
+        run: |
+          mkdir dist
+          copy target/release/mv-deck.exe dist/MV-DECK-ZERO.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MV-DECK-ZERO-windows
+          path: desktop/dist/MV-DECK-ZERO.exe
+
   protocol:
     runs-on: ubuntu-latest
     defaults:
