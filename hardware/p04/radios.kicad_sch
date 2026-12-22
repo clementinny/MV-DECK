@@ -13,7 +13,7 @@
 		(comment 2 "Module connectors use our own wire order. Match each cable to the marking on the module")
 	)
 	(lib_symbols
-		(symbol "Connector_Generic:Conn_01x04"
+		(symbol "Connector_Generic:Conn_01x05"
 			(pin_names
 				(offset 1.016)
 				(hide yes)
@@ -22,14 +22,14 @@
 			(in_bom yes)
 			(on_board yes)
 			(property "Reference" "J"
-				(at 0 5.08 0)
+				(at 0 7.62 0)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(property "Value" "Conn_01x04"
+			(property "Value" "Conn_01x05"
 				(at 0 -7.62 0)
 				(effects
 					(font
@@ -55,7 +55,7 @@
 					(hide yes)
 				)
 			)
-			(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(property "Description" "Generic connector, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
 				(at 0 0 0)
 				(effects
 					(font
@@ -82,9 +82,9 @@
 					(hide yes)
 				)
 			)
-			(symbol "Conn_01x04_1_1"
+			(symbol "Conn_01x05_1_1"
 				(rectangle
-					(start -1.27 3.81)
+					(start -1.27 6.35)
 					(end 1.27 -6.35)
 					(stroke
 						(width 0.254)
@@ -92,6 +92,17 @@
 					)
 					(fill
 						(type background)
+					)
+				)
+				(rectangle
+					(start -1.27 5.207)
+					(end 0 4.953)
+					(stroke
+						(width 0.1524)
+						(type default)
+					)
+					(fill
+						(type none)
 					)
 				)
 				(rectangle
@@ -139,7 +150,7 @@
 					)
 				)
 				(pin passive line
-					(at -5.08 2.54 0)
+					(at -5.08 5.08 0)
 					(length 3.81)
 					(name "Pin_1"
 						(effects
@@ -157,7 +168,7 @@
 					)
 				)
 				(pin passive line
-					(at -5.08 0 0)
+					(at -5.08 2.54 0)
 					(length 3.81)
 					(name "Pin_2"
 						(effects
@@ -175,7 +186,7 @@
 					)
 				)
 				(pin passive line
-					(at -5.08 -2.54 0)
+					(at -5.08 0 0)
 					(length 3.81)
 					(name "Pin_3"
 						(effects
@@ -193,7 +204,7 @@
 					)
 				)
 				(pin passive line
-					(at -5.08 -5.08 0)
+					(at -5.08 -2.54 0)
 					(length 3.81)
 					(name "Pin_4"
 						(effects
@@ -203,6 +214,24 @@
 						)
 					)
 					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at -5.08 -5.08 0)
+					(length 3.81)
+					(name "Pin_5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -4876,8 +4905,8 @@
 	)
 	(wire
 		(pts
-			(xy 255.27 154.94)
-			(xy 252.73 154.94)
+			(xy 255.27 152.4)
+			(xy 252.73 152.4)
 		)
 		(stroke
 			(width 0)
@@ -4887,7 +4916,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 252.73 154.94 270)
+		(at 252.73 152.4 270)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -4895,7 +4924,7 @@
 		(dnp no)
 		(uuid "221ed389-603c-5598-af9a-31cc321ed58e")
 		(property "Reference" "#PWR101"
-			(at 249.13 154.94 90)
+			(at 249.13 152.4 90)
 			(effects
 				(font
 					(size 1 1)
@@ -4904,7 +4933,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 249.13 154.94 90)
+			(at 249.13 152.4 90)
 			(effects
 				(font
 					(size 1 1)
@@ -4914,7 +4943,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 249.13 154.94 90)
+			(at 249.13 152.4 90)
 			(effects
 				(font
 					(size 1 1)
@@ -4923,7 +4952,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 249.13 154.94 90)
+			(at 249.13 152.4 90)
 			(effects
 				(font
 					(size 1 1)
@@ -4932,7 +4961,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 249.13 154.94 90)
+			(at 249.13 152.4 90)
 			(effects
 				(font
 					(size 1 1)
@@ -4954,6 +4983,17 @@
 	)
 	(wire
 		(pts
+			(xy 255.27 154.94)
+			(xy 252.73 154.94)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6d4183c6-33bd-5db4-a3d3-27045ff190b7")
+	)
+	(wire
+		(pts
 			(xy 255.27 157.48)
 			(xy 252.73 157.48)
 		)
@@ -4961,7 +5001,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6d4183c6-33bd-5db4-a3d3-27045ff190b7")
+		(uuid "1b19c4b3-9b66-50a3-bb2f-999e30c96ca7")
 	)
 	(wire
 		(pts
@@ -4972,7 +5012,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1b19c4b3-9b66-50a3-bb2f-999e30c96ca7")
+		(uuid "b071c531-e725-550a-ba52-5a397b0241e7")
 	)
 	(wire
 		(pts
@@ -4983,7 +5023,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b071c531-e725-550a-ba52-5a397b0241e7")
+		(uuid "0828b7a2-b3ca-5510-b0a4-6f6665c8e665")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5053,7 +5093,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Connector_Generic:Conn_01x04")
+		(lib_id "Connector_Generic:Conn_01x05")
 		(at 260.35 157.48 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -5062,7 +5102,7 @@
 		(dnp no)
 		(uuid "971540f7-bc1b-5cf2-a812-4ddc08796170")
 		(property "Reference" "J126"
-			(at 256.27 148.54 0)
+			(at 256.27 146 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5070,8 +5110,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "RF amplifier and bypass"
-			(at 256.27 150.54 0)
+		(property "Value" "MVZ-RF"
+			(at 256.27 148 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -5079,7 +5119,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Connector_JST:JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical"
+		(property "Footprint" "Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical"
 			(at 260.35 157.48 0)
 			(effects
 				(font
@@ -5097,7 +5137,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
+		(property "Description" "Generic connector, single row, 01x05, script generated (kicad-library-utils/schlib/autogen/connector/)"
 			(at 260.35 157.48 0)
 			(effects
 				(font
@@ -5106,7 +5146,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "B4B-XH-A(LF)(SN)"
+		(property "MPN" "B5B-XH-A(LF)(SN)"
 			(at 260.35 157.48 0)
 			(effects
 				(font
@@ -5135,6 +5175,9 @@
 		)
 		(pin "4"
 			(uuid "e8d91501-2f19-5b39-a8c9-35883d77bcfc")
+		)
+		(pin "5"
+			(uuid "853fa23d-b261-5378-8fe2-a44cdb47bcd0")
 		)
 		(instances
 			(project "mvz-main"
@@ -5189,7 +5232,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0828b7a2-b3ca-5510-b0a4-6f6665c8e665")
+		(uuid "990f3c94-7f4d-5ce7-ac8f-8504deb08554")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5267,7 +5310,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "990f3c94-7f4d-5ce7-ac8f-8504deb08554")
+		(uuid "1a4a3266-acfe-5a89-bb8a-42ffb79b98a8")
 	)
 	(wire
 		(pts
@@ -5278,7 +5321,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1a4a3266-acfe-5a89-bb8a-42ffb79b98a8")
+		(uuid "62f44929-f740-5e7f-b4e2-63ee9175b384")
 	)
 	(wire
 		(pts
@@ -5289,7 +5332,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "62f44929-f740-5e7f-b4e2-63ee9175b384")
+		(uuid "c4872a2a-3242-505e-af95-e30679d51d10")
 	)
 	(wire
 		(pts
@@ -5300,7 +5343,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c4872a2a-3242-505e-af95-e30679d51d10")
+		(uuid "254d1d72-82b9-576f-811c-ed17f361f62d")
 	)
 	(wire
 		(pts
@@ -5311,7 +5354,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "254d1d72-82b9-576f-811c-ed17f361f62d")
+		(uuid "9342f198-1ad7-5561-9b29-1ce3bdf50f3e")
 	)
 	(wire
 		(pts
@@ -5322,7 +5365,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9342f198-1ad7-5561-9b29-1ce3bdf50f3e")
+		(uuid "f5944b27-e0a0-5707-90c1-2696d8d53d77")
 	)
 	(wire
 		(pts
@@ -5333,7 +5376,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f5944b27-e0a0-5707-90c1-2696d8d53d77")
+		(uuid "cf47949b-de9c-504c-8388-180d7a510faf")
 	)
 	(wire
 		(pts
@@ -5344,7 +5387,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cf47949b-de9c-504c-8388-180d7a510faf")
+		(uuid "5b2a721f-42da-5e26-bdee-0359765dd594")
 	)
 	(wire
 		(pts
@@ -5355,7 +5398,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5b2a721f-42da-5e26-bdee-0359765dd594")
+		(uuid "4e0a014e-5135-58a9-9767-09897df89952")
 	)
 	(wire
 		(pts
@@ -5366,7 +5409,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "4e0a014e-5135-58a9-9767-09897df89952")
+		(uuid "82163456-50f2-5e86-90fb-8d740d5fecac")
 	)
 	(wire
 		(pts
@@ -5377,7 +5420,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "82163456-50f2-5e86-90fb-8d740d5fecac")
+		(uuid "59c93378-6b65-53e8-a64a-02b93bf1389a")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5572,7 +5615,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "59c93378-6b65-53e8-a64a-02b93bf1389a")
+		(uuid "4a8dd1dd-bbf2-5e16-aafe-5121409151da")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5650,7 +5693,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "4a8dd1dd-bbf2-5e16-aafe-5121409151da")
+		(uuid "472d2f30-5000-5b16-a6b5-a696ae31c2dc")
 	)
 	(wire
 		(pts
@@ -5661,7 +5704,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "472d2f30-5000-5b16-a6b5-a696ae31c2dc")
+		(uuid "ac514670-b69a-595b-b585-f79117472d7b")
 	)
 	(wire
 		(pts
@@ -5672,7 +5715,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ac514670-b69a-595b-b585-f79117472d7b")
+		(uuid "3738ecaa-3700-5c4b-9ce8-042a08217e11")
 	)
 	(wire
 		(pts
@@ -5683,7 +5726,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3738ecaa-3700-5c4b-9ce8-042a08217e11")
+		(uuid "2c2ea252-2c15-58c5-b172-1ee68d0f00c3")
 	)
 	(wire
 		(pts
@@ -5694,7 +5737,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2c2ea252-2c15-58c5-b172-1ee68d0f00c3")
+		(uuid "8e193076-2a9b-54fa-9c11-f5783c237d91")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5871,7 +5914,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8e193076-2a9b-54fa-9c11-f5783c237d91")
+		(uuid "28f5933d-95da-5a23-8ed5-6a336cad6438")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5949,7 +5992,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "28f5933d-95da-5a23-8ed5-6a336cad6438")
+		(uuid "cf72c5f6-0c76-5011-bec7-58f97b11928b")
 	)
 	(wire
 		(pts
@@ -5960,7 +6003,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cf72c5f6-0c76-5011-bec7-58f97b11928b")
+		(uuid "fafc1e66-ea22-5f28-9d9d-c1530f70d6e9")
 	)
 	(wire
 		(pts
@@ -5971,7 +6014,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "fafc1e66-ea22-5f28-9d9d-c1530f70d6e9")
+		(uuid "bde4fbf1-6e52-5141-bd4a-f7307481a5e0")
 	)
 	(wire
 		(pts
@@ -5982,7 +6025,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "bde4fbf1-6e52-5141-bd4a-f7307481a5e0")
+		(uuid "165602c0-f6a4-5fd7-abe3-058c03334eb4")
 	)
 	(wire
 		(pts
@@ -5993,7 +6036,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "165602c0-f6a4-5fd7-abe3-058c03334eb4")
+		(uuid "9edad8eb-bf38-561d-9dc1-0f2b6109f725")
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x06")
@@ -6540,7 +6583,7 @@
 	)
 	(global_label "+5V_AMP"
 		(shape bidirectional)
-		(at 252.73 157.48 180)
+		(at 252.73 154.94 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -6549,6 +6592,18 @@
 			(justify right)
 		)
 		(uuid "8141fd75-8073-5a10-a208-c4e63fb58b2f")
+	)
+	(global_label "+3V3"
+		(shape bidirectional)
+		(at 252.73 157.48 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "64f661a9-dd2c-5019-8dde-1a74e72ae9ad")
 	)
 	(global_label "AMP_INSERT"
 		(shape bidirectional)
@@ -6560,7 +6615,7 @@
 			)
 			(justify right)
 		)
-		(uuid "64f661a9-dd2c-5019-8dde-1a74e72ae9ad")
+		(uuid "87243856-d08b-555e-ad32-1f8503115e7a")
 	)
 	(global_label "+3V3"
 		(shape bidirectional)
@@ -6572,7 +6627,7 @@
 			)
 			(justify right)
 		)
-		(uuid "87243856-d08b-555e-ad32-1f8503115e7a")
+		(uuid "668fbf1b-6abc-511d-b608-a57f29fb5e52")
 	)
 	(global_label "SDA"
 		(shape bidirectional)
@@ -6584,7 +6639,7 @@
 			)
 			(justify right)
 		)
-		(uuid "668fbf1b-6abc-511d-b608-a57f29fb5e52")
+		(uuid "2c418a5b-62d9-5bd2-a5cc-fe771b6a7441")
 	)
 	(global_label "SCL"
 		(shape bidirectional)
@@ -6596,7 +6651,7 @@
 			)
 			(justify right)
 		)
-		(uuid "2c418a5b-62d9-5bd2-a5cc-fe771b6a7441")
+		(uuid "7f575e10-5c5d-5cf4-9f27-b62e267d4b8f")
 	)
 	(global_label "SD1"
 		(shape bidirectional)
@@ -6608,7 +6663,7 @@
 			)
 			(justify right)
 		)
-		(uuid "7f575e10-5c5d-5cf4-9f27-b62e267d4b8f")
+		(uuid "a2227b7c-6ce2-5da9-851d-434e6a9689e4")
 	)
 	(global_label "SC1"
 		(shape bidirectional)
@@ -6620,7 +6675,7 @@
 			)
 			(justify right)
 		)
-		(uuid "a2227b7c-6ce2-5da9-851d-434e6a9689e4")
+		(uuid "f3b95be2-2b94-56f0-9921-453ad31289a8")
 	)
 	(global_label "WDI"
 		(shape bidirectional)
@@ -6632,7 +6687,7 @@
 			)
 			(justify right)
 		)
-		(uuid "f3b95be2-2b94-56f0-9921-453ad31289a8")
+		(uuid "6d44e4f0-5e59-526d-9e40-21b71c3aeb08")
 	)
 	(global_label "LATCH_RST"
 		(shape bidirectional)
@@ -6644,7 +6699,7 @@
 			)
 			(justify right)
 		)
-		(uuid "6d44e4f0-5e59-526d-9e40-21b71c3aeb08")
+		(uuid "80a8418f-eb67-5674-b055-16996e1fb948")
 	)
 	(global_label "LATCH_STAT"
 		(shape bidirectional)
@@ -6656,7 +6711,7 @@
 			)
 			(justify right)
 		)
-		(uuid "80a8418f-eb67-5674-b055-16996e1fb948")
+		(uuid "d84194f9-2935-529c-bb2b-061c052c3994")
 	)
 	(global_label "LATCH_CAUSE"
 		(shape bidirectional)
@@ -6668,7 +6723,7 @@
 			)
 			(justify right)
 		)
-		(uuid "d84194f9-2935-529c-bb2b-061c052c3994")
+		(uuid "cfbde561-0488-5b43-8e0f-17d6237f2cdd")
 	)
 	(global_label "BOARD_INT_N"
 		(shape bidirectional)
@@ -6680,7 +6735,7 @@
 			)
 			(justify right)
 		)
-		(uuid "cfbde561-0488-5b43-8e0f-17d6237f2cdd")
+		(uuid "81da897e-9856-513f-86e9-c4a42040fe35")
 	)
 	(global_label "+5V"
 		(shape bidirectional)
@@ -6692,7 +6747,7 @@
 			)
 			(justify right)
 		)
-		(uuid "81da897e-9856-513f-86e9-c4a42040fe35")
+		(uuid "a1c4a9ef-ee1f-5377-bb8a-c110dc847e1c")
 	)
 	(global_label "+3V3"
 		(shape bidirectional)
@@ -6704,7 +6759,7 @@
 			)
 			(justify right)
 		)
-		(uuid "a1c4a9ef-ee1f-5377-bb8a-c110dc847e1c")
+		(uuid "439942c5-8081-5931-8c88-b84468c29a66")
 	)
 	(global_label "SDA"
 		(shape bidirectional)
@@ -6716,7 +6771,7 @@
 			)
 			(justify right)
 		)
-		(uuid "439942c5-8081-5931-8c88-b84468c29a66")
+		(uuid "a5e01943-ee96-5a2e-9586-165333f0e5c1")
 	)
 	(global_label "SCL"
 		(shape bidirectional)
@@ -6728,7 +6783,7 @@
 			)
 			(justify right)
 		)
-		(uuid "a5e01943-ee96-5a2e-9586-165333f0e5c1")
+		(uuid "0385f5e6-7656-53cd-9934-168b58a5db6d")
 	)
 	(global_label "+3V3"
 		(shape bidirectional)
@@ -6740,7 +6795,7 @@
 			)
 			(justify right)
 		)
-		(uuid "0385f5e6-7656-53cd-9934-168b58a5db6d")
+		(uuid "f574ceee-544d-57b4-a743-1396d4e2f361")
 	)
 	(global_label "SD1"
 		(shape bidirectional)
@@ -6752,7 +6807,7 @@
 			)
 			(justify right)
 		)
-		(uuid "f574ceee-544d-57b4-a743-1396d4e2f361")
+		(uuid "756dbd07-705b-578e-abff-de9405735b56")
 	)
 	(global_label "SC1"
 		(shape bidirectional)
@@ -6764,7 +6819,7 @@
 			)
 			(justify right)
 		)
-		(uuid "756dbd07-705b-578e-abff-de9405735b56")
+		(uuid "eeb53ed6-30bb-5636-8cd2-e2018d7f394c")
 	)
 	(global_label "BOARD_INT_N"
 		(shape bidirectional)
@@ -6776,7 +6831,7 @@
 			)
 			(justify right)
 		)
-		(uuid "eeb53ed6-30bb-5636-8cd2-e2018d7f394c")
+		(uuid "b9dd0dcf-56c0-5e5b-a7a3-26deaacb0411")
 	)
 	(global_label "PWR_OFF"
 		(shape bidirectional)
@@ -6788,7 +6843,7 @@
 			)
 			(justify right)
 		)
-		(uuid "b9dd0dcf-56c0-5e5b-a7a3-26deaacb0411")
+		(uuid "f94dfa32-c5ff-533a-9328-94b1f3666b5c")
 	)
 	(embedded_fonts no)
 )

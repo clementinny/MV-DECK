@@ -3,7 +3,7 @@ import csv
 import unittest
 from pathlib import Path
 
-from tools import pwr_design
+from tools import pwr_design, rf_design
 from tools.dmm_design import SHUNT, capacitor, divider, diode_current, ohms, shunt_rail, source_fault, voltage_limits
 from tools.hw_budget import DOC, fill, read, render, totals
 from tools.psu_design import inductor_peak, loop, over_voltage, undervoltage, watchdog
@@ -104,6 +104,23 @@ class MeterTests(unittest.TestCase):
             self.assertLess(milliamps, 20)
             self.assertLess(watts, 0.25)  # 1206 rating
         self.assertTrue(3.3 * 1.02 < shunt_rail() < 3.6)
+
+
+class RadioTests(unittest.TestCase):
+    def test_pad(self):
+        loss, ohm = rf_design.pad()
+        self.assertAlmostEqual(loss, 10, delta=0.1)
+        self.assertAlmostEqual(ohm, 50, delta=0.5)
+        self.assertLess(rf_design.heat(25), 0.1)  # 0603 rating
+
+    def test_line_is_near_50_ohm(self):
+        self.assertAlmostEqual(rf_design.impedance(), 50, delta=1)
+
+    def test_receiver_levels(self):
+        for level in rf_design.levels():
+            self.assertLess(level, rf_design.DAMAGE - 10)  # the guard alone keeps clear of damage
+        for level in rf_design.levels(30):
+            self.assertLess(level, rf_design.LIMIT)        # the 30 dB attenuator is needed for the software's limit
 
 
 class PowerTests(unittest.TestCase):

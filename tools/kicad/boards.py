@@ -3,10 +3,11 @@ import dmm
 import p04
 import psu
 import pwr
+import rf
 
 # (board, connector) pairs joined by a straight cable.
 CABLES = [((p04, "J150"), (psu, "J3")), ((p04, "J151"), (dmm, "J1")),
-          ((p04, "J152"), (pwr, "J9")), ((p04, "J10"), (pwr, "J7")), ((psu, "J1"), (pwr, "J8"))]
+          ((p04, "J152"), (pwr, "J9")), ((p04, "J10"), (pwr, "J7")), ((psu, "J1"), (pwr, "J8")), ((p04, "J126"), (rf, "J1"))]
 
 # Rails that have another name on the board that makes them.
 SAME = {"+5V_MAIN": "+5V", "VSW": "VBAT"}

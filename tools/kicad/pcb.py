@@ -65,7 +65,7 @@ class Board:
         root = ET.parse(path).getroot()
         pads = {}
         for n in root.iter("net"):
-            net = pcbnew.NETINFO_ITEM(self.b, n.get("name"))
+            net = pcbnew.NETINFO_ITEM(self.b, n.get("name").replace("/", "{slash}") if "-Pad" in n.get("name") else n.get("name"))
             self.b.Add(net)
             self.nets[n.get("name")] = net
             for node in n.iter("node"):
@@ -155,17 +155,12 @@ class Board:
             z.Outline().Append(xy(*p))
         self.b.Add(z)
 
-    def plane(self, net, layers, inset=.4):
+    def plane(self, net, layers, inset=.4, clearance=.2):
         w, h, i = *self.size, inset
-        self.zone(net, layers, [(i, i), (w - i, i), (w - i, h - i), (i, h - i)], solid=False)
+        self.zone(net, layers, [(i, i), (w - i, i), (w - i, h - i), (i, h - i)], clearance=clearance, solid=False)
 
-    def fanout(self, planes, clearance=.135, reach=1.9):
-        """Join surface pads to inner planes with a short track and a via. `planes`: net -> inner layer.
-
-        The router does not do this. Pads inside a copper area of their own net on the top layer are skipped, and
-        larger pads get two or three vias.
-        """
-        areas = [(z.GetNetname(), z.GetLayer(), z) for z in self.b.Zones() if not z.GetIsRuleArea()]
+    def _clearance_check(self, clearance):
+        """A function that tells whether a disc of copper fits between everything placed so far, and its list of tracks to extend."""
         solid = []  # (net, x1, y1, x2, y2, through) in mm
         for f in self.b.GetFootprints():
             for p in f.Pads():
@@ -187,6 +182,42 @@ class Board:
                 if (n != net and gap < clearance) or (via and is_via and gap < .15):
                     return False
             return True
+
+        return clear, lines
+
+    def spokes(self, width, *refs):
+        """Wider thermal spokes for connectors that carry the supply current."""
+        for ref in refs:
+            for p in self.parts[ref].Pads():
+                p.SetLocalThermalSpokeWidthOverride(FromMM(width))
+
+    def cutout(self, points, layers):
+        """No poured copper here on these layers. Tracks and vias stay allowed."""
+        for layer in layers:
+            z = pcbnew.ZONE(self.b)
+            z.SetIsRuleArea(True), z.SetLayer(LAYERS[layer])
+            z.SetDoNotAllowTracks(False), z.SetDoNotAllowVias(False), z.SetDoNotAllowCopperPour(True)
+            z.SetDoNotAllowPads(False), z.SetDoNotAllowFootprints(False)
+            z.Outline().NewOutline()
+            for p in points:
+                z.Outline().Append(xy(*p))
+            self.b.Add(z)
+
+    def stitch(self, net, step, clearance=.35, margin=1.0):
+        """Vias on a regular grid wherever they fit, to tie the ground areas of all layers together."""
+        (clear, _), (w, h) = self._clearance_check(clearance), self.size
+        spots = [(margin + i * step, margin + j * step) for i in range(int((w - 2 * margin) / step) + 1) for j in range(int((h - 2 * margin) / step) + 1)]
+        spots = [(x, y) for x, y in spots if min(x, w - x) + min(y, h - y) > 3.5]  # clear of the rounded corners
+        self.via(net, *[(x, y) for x, y in spots if clear(net, x + ORIGIN, y + ORIGIN, .3, True)])
+
+    def fanout(self, planes, clearance=.135, reach=1.9):
+        """Join surface pads to inner planes with a short track and a via. `planes`: net -> inner layer.
+
+        The router does not do this. Pads inside a copper area of their own net on the top layer are skipped, and
+        larger pads get two or three vias.
+        """
+        areas = [(z.GetNetname(), z.GetLayer(), z) for z in self.b.Zones() if not z.GetIsRuleArea()]
+        clear, lines = self._clearance_check(clearance)
 
         def inside(z, x, y):
             return z.Outline().Contains(VECTOR2I(FromMM(x), FromMM(y)))
@@ -244,7 +275,20 @@ class Board:
     def save(self):
         pcbnew.SaveBoard(self.path, self.b)
 
+    def _collisions(self):
+        """Hand-drawn copper that touches another net. KiCad would silently rename it instead of reporting a short."""
+        for t in self.b.GetTracks():
+            for f in self.b.GetFootprints():
+                for p in f.Pads():
+                    if p.GetNetname() != t.GetNetname() and any(p.IsOnLayer(la) and t.IsOnLayer(la) and p.GetEffectiveShape(la).Collide(
+                            t.GetEffectiveShape(la), FromMM(.12)) for la in (F_Cu, B_Cu)):
+                        at = t.GetStart()
+                        yield f"{t.GetNetname()} at {at.x / 1e6 - ORIGIN:.2f}, {at.y / 1e6 - ORIGIN:.2f} touches {f.GetReference()}.{p.GetNumber()} {p.GetNetname()}"
+
     def export(self, dsn):
+        wrong = sorted(set(self._collisions()))
+        if wrong:
+            raise SystemExit("\n".join(wrong))
         self.save()
         if not pcbnew.ExportSpecctraDSN(self.b, str(dsn)):
             raise SystemExit("DSN export failed")

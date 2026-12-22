@@ -6,11 +6,11 @@ KiCad 9 projects for MV-DECK ZERO. They start from the P03 drawings and the deci
 
 | Stage | Board | Content | State |
 | --- | --- | --- | --- |
-| 1 | [MVZ-MAIN, P04](p04.md) | Controllers, buses, expanders, module connectors, RS232, RS485 and CAN. [Power and heat budget](power.md) | schematic drawn, ERC clean of errors, for review |
+| 1 | [MVZ-MAIN, P04](p04.md) | Controllers, buses, expanders, module connectors, RS232, RS485 and CAN. [Power and heat budget](power.md) | schematic and board drawn, no ERC or DRC errors, for review |
 | 2 | [MVZ-PSU, A2](psu.md) | 1 to 12 V supply with watchdog, latch and disconnect | schematic and board drawn, ERC and DRC clean, for review |
 | 3 | [MVZ-DMM, A1](dmm.md) | Isolated low-voltage multimeter | schematic and board drawn, ERC and DRC clean, for review |
 | 4 | [MVZ-PWR, A1](pwr.md) | Battery, charging over USB-C, 5 V rails | schematic and board drawn, no ERC or DRC errors, for review |
-| 5 | MVZ-MAIN board and RF | Placement and routing, attenuation, shielding | to do |
+| 5 | [MVZ-RF, A1](rf.md) | Bypass for the RF amplifier, attenuation, SDR guard, shielding | schematic and board drawn, ERC and DRC clean, for review |
 | 6 | Mechanics | Outlines, connectors, internal layout, complete parts list | to do |
 
 ## Working with the files
@@ -21,12 +21,15 @@ The first version was written by the scripts in `tools/kicad`. They require a ne
 
 ```sh
 tools/kicad/check.sh p04 hardware/p04 mvz-main
+tools/kicad/pcb.sh p04 hardware/p04 mvz-main
 tools/kicad/check.sh psu hardware/psu mvz-psu
 tools/kicad/pcb.sh psu hardware/psu mvz-psu    # DRC, and the board against its schematic
 tools/kicad/check.sh dmm hardware/dmm mvz-dmm
 tools/kicad/pcb.sh dmm hardware/dmm mvz-dmm
 tools/kicad/check.sh pwr hardware/pwr mvz-pwr
 tools/kicad/pcb.sh pwr hardware/pwr mvz-pwr
+tools/kicad/check.sh rf hardware/rf mvz-rf
+tools/kicad/pcb.sh rf hardware/rf mvz-rf
 python3 tools/kicad/boards.py    # cables between the boards
 ```
 

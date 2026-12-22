@@ -1,0 +1,74 @@
+(kicad_sch
+	(version 20250114)
+	(generator "mvdeck_tools")
+	(generator_version "9.0")
+	(uuid "e2e9c905-e64f-5f28-b733-118d53c1aa60")
+	(paper "A4")
+	(title_block
+		(title "MVZ-RF · Index")
+		(date "2026-12-22")
+		(rev "A1")
+		(company "MV-DECK ZERO")
+		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
+		(comment 2 "Bench use on cables only. This board has no filter and is not for antennas")
+	)
+	(lib_symbols)
+	(text "MVZ-RF\nRevision A1, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\nBench use on cables only. This board has no filter and is not for antennas"
+		(exclude_from_sim no)
+		(at 20 20 0)
+		(effects
+			(font
+				(size 2 2)
+			)
+			(justify left top)
+		)
+		(uuid "2c64e6bb-8d1f-5387-9cd3-b9cf07d903c3")
+	)
+	(sheet
+		(at 20.32 60.96)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "2b9a4260-a806-5121-ac12-c772e6a29bfe")
+		(property "Sheetname" "Amplifier bypass and SDR guard"
+			(at 20.32 60.16 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "rf.kicad_sch"
+			(at 20.32 82.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-rf"
+				(path "/e2e9c905-e64f-5f28-b733-118d53c1aa60"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+	(embedded_fonts no)
+)

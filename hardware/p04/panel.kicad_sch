@@ -3454,7 +3454,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "mvdeck:Waveshare_RP2040-Zero"
 			(at 74.93 64.77 0)
 			(effects
 				(font

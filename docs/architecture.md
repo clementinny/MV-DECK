@@ -93,7 +93,7 @@ From the TPS3431 data sheet, calculated and not measured. With a capacitor on CW
 
 ### Remaining RF limits
 
-- At worst, +5 dBm with the amplifier gives +25 dBm. Both attenuators in series, 50 dB, bring that to −25 dBm, inside the limit. Either one alone does not. The attenuator after the amplifier must be rated for at least 0.5 W.
+- At worst, +5 dBm with the amplifier gives +25 dBm. Both attenuators in series, 50 dB, bring that to −25 dBm, inside the limit. Either one alone does not. The attenuator after the amplifier must be rated for at least 0.5 W. [MVZ-RF](hardware/rf.md) now has 10 dB behind the amplifier and a 20 dB guard for the receiver.
 - Below 2200 MHz the generator's output comes from a divider and has strong harmonics. It is for cables only.
 
 ### I²C addresses
