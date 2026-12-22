@@ -55,13 +55,8 @@ pub fn show(
         });
         let selected = bench.selected == i;
         if selected || resp.hovered() {
-            super::plate::slab(
-                ui.painter(),
-                r,
-                false,
-                true,
-                if selected { SODIUM } else { CARD_HI },
-            );
+            ui.painter()
+                .rect_filled(r, 2, if selected { BORDER } else { CARD_HI });
         }
         widgets::focus_ring(ui, &resp);
         let cy = r.center().y;
@@ -70,19 +65,15 @@ pub fn show(
             Align2::LEFT_CENTER,
             c.id,
             strong(14.0),
-            if selected { BG } else { MUTED },
+            if selected { TEXT } else { MUTED },
         );
         let chip_rect = chip(
             ui,
             pos2(r.right() - 8.0, cy),
             Align2::RIGHT_CENTER,
             verdict_label(e.verdict),
-            if selected {
-                BG
-            } else {
-                verdict_color(e.verdict)
-            },
-            !selected && e.verdict == Verdict::Fail,
+            verdict_color(e.verdict),
+            e.verdict == Verdict::Fail,
         );
         let room = ((chip_rect.left() - r.left() - 62.0) / 7.2) as usize;
         ui.painter().text(
@@ -90,7 +81,7 @@ pub fn show(
             Align2::LEFT_CENTER,
             super::truncate(title, room.max(8)),
             if selected { strong(13.5) } else { body(13.5) },
-            if selected { BG } else { TEXT },
+            TEXT,
         );
         if resp.clicked() {
             out.push(Action::Bench(BenchCommand::Select(i)));
@@ -105,7 +96,7 @@ pub fn show(
         ui,
         b.left_top(),
         &format!("{} · {}", c.id, tr("BENCH TEST")),
-        SODIUM,
+        TEXT,
     );
     chip(
         ui,

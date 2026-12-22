@@ -1,9 +1,9 @@
 //! The launcher: one list of applications on a slant, and a stage that shows
 //! what the selected one is doing right now. The pad and the dial move the
-//! sodium slab through the list, OK opens, FN returns here.
+//! selection through the list, OK opens, FN returns here.
 //!
 //! The stage only draws data the application already has. With no source it
-//! says so on hazard hatching instead of drawing a placeholder.
+//! says so on fine hatching instead of drawing a placeholder.
 use super::plate;
 use super::widgets::{self, chip};
 use crate::i18n::t as tr;
@@ -101,7 +101,7 @@ fn shortcut(v: View) -> &'static str {
 
 /// Width of the list column, and how far its top leans right of its foot.
 const LIST_W: f32 = 372.0;
-const LEAN: f32 = 96.0;
+const LEAN: f32 = 44.0;
 
 pub fn show(
     ui: &mut Ui,
@@ -121,18 +121,23 @@ pub fn show(
     let edge = |y: f32| full.left() + LIST_W + LEAN * (1.0 - (y - full.top()) / full.height());
 
     let p = ui.painter().clone();
-    p.add(Shape::convex_polygon(
-        vec![
-            pos2(edge(full.top()), full.top()),
-            full.right_top(),
-            full.right_bottom(),
-            pos2(edge(full.bottom()), full.bottom()),
-        ],
-        CARD,
-        Stroke::NONE,
-    ));
+    // Fog: lightest at the top of the stage, gone two thirds down.
+    let fog = |y: f32| plate::mix(FOG, FOG_LOW, (y - full.top()) / (full.height() * 0.66));
+    let knee = full.top() + full.height() * 0.66;
+    for (a, b) in [(full.top(), knee), (knee, full.bottom())] {
+        plate::fog(
+            &p,
+            &[
+                pos2(edge(a), a),
+                pos2(full.right(), a),
+                pos2(full.right(), b),
+                pos2(edge(b), b),
+            ],
+            fog,
+        );
+    }
     if let Some(m) = motion {
-        plate::rain(&p, full, &edge, m.clock, CARD_HI);
+        plate::rain(&p, full, &edge, m.clock, TEXT.gamma_multiply(0.07));
     }
     // The link's own counters, set along the seam.
     let g = p.layout_no_wrap(stage.seam.clone(), strong(10.5), FAINT);
@@ -143,7 +148,8 @@ pub fn show(
     );
     paint_stage(ui, full, &edge, app, status, stage, &mut out);
 
-    // The list. One slab slides between entries; type under it turns black.
+    // The list. The selected entry opens into the stage: the same fog runs
+    // behind both, and that opening slides from entry to entry.
     let list = Rect::from_min_max(
         full.min + vec2(0.0, 8.0),
         pos2(full.left() + LIST_W, full.bottom() - 8.0),
@@ -155,32 +161,29 @@ pub fn show(
     } else {
         app.tile as f32
     };
-    let slab = |at: f32, color: Color32| {
-        let top = list.top() + at * h;
-        let x = edge(top + h) + 26.0;
-        p.add(Shape::convex_polygon(
-            vec![
-                pos2(full.left(), top),
-                pos2(x + h * plate::SLANT, top),
-                pos2(x, top + h),
-                pos2(full.left(), top + h),
+    let opening = |at: f32, alpha: f32| {
+        let (a, b) = (list.top() + at * h, list.top() + (at + 1.0) * h);
+        plate::fog(
+            &p,
+            &[
+                pos2(full.left(), a),
+                pos2(edge(a) + 0.5, a),
+                pos2(edge(b) + 0.5, b),
+                pos2(full.left(), b),
             ],
-            color,
-            Stroke::NONE,
-        ));
+            |y| fog(y).gamma_multiply(alpha),
+        );
     };
-    // While it moves, the slab drags two colour separations behind it.
+    // While it moves it leaves one fading trail.
     if motion.is_some() {
-        for (id, seconds, color) in [("slab-a", 0.30, CYAN), ("slab-b", 0.20, ORANGE)] {
-            let ghost =
-                ui.ctx()
-                    .animate_value_with_time(egui::Id::unique(id), app.tile as f32, seconds);
-            if (ghost - at).abs() > 0.02 {
-                slab(ghost, color);
-            }
+        let ghost =
+            ui.ctx()
+                .animate_value_with_time(egui::Id::unique("slab-trail"), app.tile as f32, 0.26);
+        if (ghost - at).abs() > 0.02 {
+            opening(ghost, 0.5);
         }
     }
-    slab(at, SODIUM);
+    opening(at, 1.0);
     for (i, v) in TILES.iter().enumerate() {
         let top = list.top() + i as f32 * h;
         let cy = top + h / 2.0;
@@ -202,23 +205,20 @@ pub fn show(
             p.rect_filled(
                 Rect::from_min_max(rect.min, pos2(right - 8.0, rect.bottom())),
                 0,
-                if under { TEXT } else { CARD_HI },
+                CARD_HI,
             );
         }
-        let ink = if under { BG } else { TEXT };
+        let ink = if under { TEXT } else { MUTED };
         let x = right - LIST_W + 20.0 + slide;
-        // Keycap.
-        let cap = Rect::from_center_size(pos2(x + 9.0, cy), vec2(18.0, 20.0));
-        p.rect_filled(cap, 0, if under { BG } else { CARD_HI });
         p.text(
-            cap.center(),
+            pos2(x + 9.0, cy),
             Align2::CENTER_CENTER,
             shortcut(*v),
-            strong(12.0),
-            if under { SODIUM } else { MUTED },
+            body(12.0),
+            FAINT,
         );
         let name = label.to_uppercase();
-        let size = plate::fit(&p, &name, 33.0, 196.0);
+        let size = plate::fit(&p, &name, 25.0, 196.0);
         let shown = match motion {
             Some(m) if i == app.tile && m.picked < 0.4 => plate::decode(&name, m.picked),
             _ => name,
@@ -232,14 +232,14 @@ pub fn show(
         );
         if let Some(s) = status.get(i) {
             let (text, color) = match &s.value {
-                Some(value) => (value.as_str(), if under { BG } else { s.color }),
-                None => (s.chip.as_str(), if under { BG } else { FAINT }),
+                Some(value) => (value.as_str(), if under { TEXT } else { s.color }),
+                None => (s.chip.as_str(), if under { MUTED } else { FAINT }),
             };
             p.text(
                 pos2(right - 16.0 + slide, cy),
                 Align2::RIGHT_CENTER,
                 text,
-                strong(if s.value.is_some() { 14.0 } else { 11.5 }),
+                body(if s.value.is_some() { 14.0 } else { 11.5 }),
                 color,
             );
         }
@@ -269,7 +269,7 @@ fn paint_stage(
         pos2(left, full.top() + 18.0),
         Align2::LEFT_TOP,
         subtitle(view),
-        strong(15.0),
+        body(15.0),
         MUTED,
     );
     if let Some(s) = status.get(app.tile) {
@@ -286,8 +286,8 @@ fn paint_stage(
     let mut art_top = full.top() + 58.0;
     if let Some((value, unit)) = &stage.value {
         // Leave room for the unit beside the value.
-        let unit_w = 34.0 * unit.chars().count().min(4) as f32 + 20.0;
-        let size = plate::fit(&p, value, 210.0, right - left - unit_w);
+        let unit_w = 26.0 * unit.chars().count().min(4) as f32 + 20.0;
+        let size = plate::fit(&p, value, 148.0, right - left - unit_w);
         plate::headline(
             &p,
             pos2(left - 4.0, full.top() + 38.0 + size * 1.14),
@@ -317,26 +317,26 @@ fn paint_stage(
                 p.rect_filled(
                     Rect::from_min_max(pos2(x0, r.top()), pos2(x1.max(x0 + 3.0), foot)),
                     0,
-                    ORANGE,
+                    ORANGE.gamma_multiply(0.32),
                 );
             }
-            plate::bars_under(&p, &line, foot, 7.0, 2.5, color.gamma_multiply(0.4));
-            p.add(Shape::line(line, Stroke::new(4.0, *color)));
+            plate::bars_under(&p, &line, foot, 5.0, 1.0, color.gamma_multiply(0.22));
+            p.add(Shape::line(line, Stroke::new(1.8, *color)));
         }
         Art::Levels(db) => {
             let r = Rect::from_min_max(pos2(edge(foot) + 26.0, art_top), pos2(full.right(), foot));
-            let n = (r.width() / 7.0) as usize;
+            let n = (r.width() / 5.0) as usize;
             for k in 0..n {
                 let a = k * db.len() / n;
                 let b = ((k + 1) * db.len() / n).max(a + 1).min(db.len());
                 let v = db[a..b].iter().copied().fold(f32::MIN, f32::max);
                 // No scale is shown here, so the noise floor may stand taller.
                 let t = ((v + 104.0) / 60.0).clamp(0.02, 1.0);
-                let x = r.left() + k as f32 * 7.0;
+                let x = r.left() + k as f32 * 5.0;
                 let y = foot - 20.0 - t * (r.height() - 40.0);
                 if x > edge(y) + 20.0 {
                     p.rect_filled(
-                        Rect::from_min_max(pos2(x, y), pos2(x + 5.0, foot)),
+                        Rect::from_min_max(pos2(x, y), pos2(x + 3.0, foot)),
                         0,
                         super::spectrum::heat(v + 12.0),
                     );
@@ -344,7 +344,7 @@ fn paint_stage(
             }
         }
         Art::Blocks(items) => {
-            let x0 = left - 20.0;
+            let x0 = left;
             let cols = 5;
             let rows = items.len().div_ceil(cols).max(1);
             let bottom = foot - 86.0;
@@ -355,19 +355,22 @@ fn paint_stage(
             for (k, (label, color)) in items.iter().enumerate() {
                 let (c, r) = (k % cols, k / cols);
                 let rect = Rect::from_min_size(
-                    pos2(
-                        x0 + c as f32 * w - (r as f32 * h) * plate::SLANT * 0.5,
-                        art_top + r as f32 * h,
-                    ),
+                    pos2(x0 + c as f32 * w, art_top + r as f32 * h),
                     vec2(w - 4.0, h - 4.0),
                 );
-                plate::slab(&p, rect, true, true, color.unwrap_or(CARD_HI));
+                p.rect_filled(rect, 2, BG.gamma_multiply(0.45));
+                let c = color.unwrap_or(FAINT);
+                p.rect_filled(
+                    Rect::from_min_max(pos2(rect.left(), rect.bottom() - 2.0), rect.max),
+                    0,
+                    color.unwrap_or(BORDER),
+                );
                 p.text(
                     rect.center(),
                     Align2::CENTER_CENTER,
                     label,
-                    display(plate::fit(&p, label, 28.0, rect.width() - 34.0)),
-                    if color.is_some() { BG } else { MUTED },
+                    display(plate::fit(&p, label, 21.0, rect.width() - 14.0)),
+                    c,
                 );
             }
         }
@@ -382,7 +385,7 @@ fn paint_stage(
                     strong(14.0),
                     MUTED,
                 );
-                let size = plate::fit(&p, v, 34.0, right - x - 130.0);
+                let size = plate::fit(&p, v, 26.0, right - x - 130.0);
                 p.text(
                     pos2(right, y + 34.0),
                     Align2::RIGHT_BOTTOM,
@@ -409,12 +412,12 @@ fn paint_stage(
                     .map(|k| k as f32 / 40.0)
                     .find(|t| cut(*t).x > edge(cut(*t).y) + 6.0);
                 if let Some(t) = start {
-                    p.line_segment([cut(t), b], Stroke::new(16.0, CARD_HI.gamma_multiply(0.55)));
+                    p.line_segment([cut(t), b], Stroke::new(1.0, TEXT.gamma_multiply(0.06)));
                 }
-                x += 46.0;
+                x += 16.0;
             }
             let title = tr("NO SIGNAL");
-            let size = plate::fit(&p, title, 120.0, right - left);
+            let size = plate::fit(&p, title, 84.0, right - left);
             let t = p.text(
                 pos2(left - 2.0, full.top() + 90.0),
                 Align2::LEFT_TOP,
@@ -435,19 +438,19 @@ fn paint_stage(
 
     // Open: the same action as OK.
     let r = Rect::from_min_max(
-        pos2(full.right() - 190.0, foot - 66.0),
-        pos2(full.right(), foot - 12.0),
+        pos2(full.right() - 172.0, foot - 66.0),
+        pos2(full.right() - 20.0, foot - 18.0),
     );
     let resp = ui.interact(r, ui.scope_id().with("launcher-open"), Sense::click());
     let label = crate::tf!("Open {}", tile_title(view));
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
     let down = resp.is_pointer_button_down_on();
-    plate::slab(&p, r, true, false, if down { SODIUM } else { TEXT });
+    p.rect_filled(r, 2, if down { MUTED } else { TEXT });
     p.text(
         pos2(r.center().x - 2.0, r.center().y),
         Align2::CENTER_CENTER,
-        format!("{} →", tr("OPEN")),
-        display(34.0),
+        tr("OPEN"),
+        strong(16.0),
         BG,
     );
     if resp.clicked() {

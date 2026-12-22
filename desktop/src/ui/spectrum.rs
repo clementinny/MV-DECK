@@ -11,15 +11,15 @@ use mv_deck::hal::{Origin, SYNTHETIC_PRESETS};
 pub const DB_LO: f32 = -100.0;
 pub const DB_HI: f32 = -30.0;
 
-/// Colour for a level, as heated metal: black, ember, sodium, lemon, bone.
+/// Colour for a level: graphite, deep steel, steel, bone, then ochre.
 pub fn heat(db: f32) -> Color32 {
     let t = ((db - DB_LO) / (DB_HI - DB_LO)).clamp(0.0, 1.0);
     let stops = [
         (0.0, BG),
         (0.3, TEAL),
-        (0.6, SODIUM),
-        (0.85, AMBER),
-        (1.0, TEXT),
+        (0.6, CYAN),
+        (0.85, TEXT),
+        (1.0, AMBER),
     ];
     for w in stops.windows(2) {
         let ((a, ca), (b, cb)) = (w[0], w[1]);
@@ -33,7 +33,7 @@ pub fn heat(db: f32) -> Color32 {
             );
         }
     }
-    TEXT
+    AMBER
 }
 
 pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn heat_map_spans_the_range() {
         assert_eq!(heat(-200.0), BG);
-        assert_eq!(heat(0.0), TEXT);
+        assert_eq!(heat(0.0), AMBER);
         assert_ne!(heat(-70.0), heat(-50.0));
     }
 }

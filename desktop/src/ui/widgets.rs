@@ -54,16 +54,16 @@ pub fn button_text(ui: &mut Ui, text: &str, font: f32, tone: Tone, size: Vec2) -
     r
 }
 
-/// The slanted key shared by every button: a solid block, inverted to bone
-/// while pressed.
+/// The flat key shared by every button: bone for the main action, graphite
+/// for the rest.
 fn paint_button(ui: &Ui, rect: Rect, r: &Response, tone: Tone) {
     let enabled = ui.is_enabled();
     let down = r.is_pointer_button_down_on() && enabled;
     let hover = r.hovered() && enabled;
     let fill = match tone {
         Tone::Primary if !enabled => CARD_HI,
-        Tone::Primary if down => TEXT,
-        Tone::Primary => SODIUM,
+        Tone::Primary if down => MUTED,
+        Tone::Primary => TEXT,
         _ if down => BORDER,
         Tone::Normal if hover => BORDER,
         Tone::Normal if !enabled => CARD_HI.gamma_multiply(0.5),
@@ -71,11 +71,7 @@ fn paint_button(ui: &Ui, rect: Rect, r: &Response, tone: Tone) {
         Tone::Quiet if hover => CARD_HI,
         Tone::Quiet => return,
     };
-    ui.painter().add(Shape::convex_polygon(
-        plate::key_points(rect),
-        fill,
-        Stroke::NONE,
-    ));
+    ui.painter().rect_filled(rect, 2, fill);
 }
 
 /// Vector icons, so controls never depend on a font having a glyph.
@@ -205,22 +201,19 @@ pub fn toggle(ui: &mut Ui, text: &str, on: bool, size: Vec2) -> Response {
     {
         font -= 0.5;
     }
-    // The active choice is a bone block with black type.
-    let fill = if on {
-        Some(if enabled { TEXT } else { FAINT })
-    } else if (r.hovered() || r.is_pointer_button_down_on()) && enabled {
-        Some(CARD_HI)
-    } else {
-        None
-    };
-    if let Some(fill) = fill {
-        ui.painter().add(Shape::convex_polygon(
-            plate::key_points(rect),
-            fill,
-            Stroke::NONE,
-        ));
+    // The active choice is lit and underlined; the others are only type.
+    let touched = (r.hovered() || r.is_pointer_button_down_on()) && enabled;
+    if on || touched {
+        ui.painter().rect_filled(rect, 2, CARD_HI);
     }
-    let color = if on { BG } else { MUTED };
+    if on {
+        ui.painter().rect_filled(
+            Rect::from_min_max(pos2(rect.left(), rect.bottom() - 2.0), rect.max),
+            0,
+            if enabled { TEXT } else { FAINT },
+        );
+    }
+    let color = if on { TEXT } else { MUTED };
     ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,
@@ -234,10 +227,12 @@ pub fn toggle(ui: &mut Ui, text: &str, on: bool, size: Vec2) -> Response {
 
 pub fn focus_ring(ui: &Ui, r: &Response) {
     if r.has_focus() {
-        ui.painter().add(egui::epaint::PathShape::closed_line(
-            plate::key_points(r.rect.expand(4.0)),
-            egui::epaint::PathStroke::new(2.0, AMBER),
-        ));
+        ui.painter().rect_stroke(
+            r.rect.expand(3.0),
+            2,
+            Stroke::new(1.5, AMBER),
+            StrokeKind::Outside,
+        );
     }
 }
 
@@ -247,28 +242,23 @@ pub fn card(ui: &Ui, rect: Rect) -> Rect {
     rect.shrink2(vec2(16.0, 14.0))
 }
 
-/// Section label on a strip of tape. Muted labels are dark tape; a colour
-/// makes the tape that colour with black type.
+/// Section label in small capitals.
 pub fn eyebrow(ui: &Ui, pos: egui::Pos2, text: &str, color: Color32) -> Rect {
-    let (ink, fill) = if color == MUTED || color == FAINT {
-        (TEXT, BORDER)
-    } else {
-        (BG, color)
-    };
-    plate::tape(ui.painter(), pos, text, ink, fill)
+    ui.painter()
+        .text(pos, Align2::LEFT_TOP, text, strong(12.0), color)
 }
 
 /// Width of a [`chip`] for `text`.
-pub fn chip_width(ui: &Ui, text: &str, filled: bool) -> f32 {
+pub fn chip_width(ui: &Ui, text: &str) -> f32 {
     ui.painter()
         .layout_no_wrap(text.to_owned(), strong(12.0), TEXT)
         .size()
         .x
-        + if filled { 38.0 } else { 20.0 }
+        + 18.0
 }
 
-/// A status chip. `filled` chips are for alarms and synthetic data: a solid
-/// slab with two hazard slashes cut into it.
+/// A status chip: tinted, or for an active alarm a solid cinnabar block.
+/// `filled` in any other colour only deepens the tint.
 pub fn chip(
     ui: &Ui,
     pos: egui::Pos2,
@@ -278,43 +268,22 @@ pub fn chip(
     filled: bool,
 ) -> Rect {
     let p = ui.painter();
-    let ink = if filled { BG } else { color };
+    let alarm = filled && color == ORANGE;
+    let ink = if alarm { BG } else { color };
     let galley = p.layout_no_wrap(text.to_owned(), strong(12.0), ink);
-    let size = vec2(chip_width(ui, text, filled), galley.size().y + 9.0);
+    let size = vec2(chip_width(ui, text), galley.size().y + 7.0);
     let rect = anchor.anchor_size(pos, size);
-    let fill = if filled {
-        color
-    } else {
-        color.gamma_multiply(0.17)
-    };
-    p.add(Shape::convex_polygon(
-        plate::key_points(rect),
-        fill,
-        Stroke::NONE,
-    ));
-    let mut x = rect.left() + 10.0;
-    if filled {
-        let run = rect.height() * plate::SLANT;
-        for k in 0..2 {
-            let x0 = rect.left() + 9.0 + k as f32 * 8.0;
-            p.add(Shape::convex_polygon(
-                vec![
-                    pos2(x0 + run, rect.top()),
-                    pos2(x0 + run + 4.0, rect.top()),
-                    pos2(x0 + 4.0, rect.bottom()),
-                    pos2(x0, rect.bottom()),
-                ],
-                BG,
-                Stroke::NONE,
-            ));
-        }
-        x += 18.0;
-    }
-    p.galley(
-        pos2(x, rect.center().y - galley.size().y / 2.0),
-        galley,
-        ink,
+    let tint = if filled { 0.24 } else { 0.12 };
+    p.rect_filled(
+        rect,
+        2,
+        if alarm {
+            color
+        } else {
+            color.gamma_multiply(tint)
+        },
     );
+    p.galley(rect.center() - galley.size() / 2.0, galley, ink);
     rect
 }
 
@@ -395,7 +364,7 @@ pub fn missing(ui: &mut Ui, rect: Rect, title: &str, text: &str) -> Vec<crate::m
     let a = card(ui, rect);
     if rect.height() > 260.0 {
         let gap = Rect::from_min_max(pos2(rect.left(), rect.top() + 230.0), rect.max);
-        plate::hatch(ui.painter(), gap, 26.0, 9.0, CARD_HI.gamma_multiply(0.7));
+        plate::hatch(ui.painter(), gap, 14.0, 1.0, BORDER.gamma_multiply(0.6));
     }
     let mut y = a.top() + 6.0;
     ui.painter().text(

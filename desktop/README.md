@@ -14,15 +14,15 @@ The Replay application opens on a **synthetic** capture, always labelled DEMO, i
 
 ## Look
 
-Warm oil-black metal, one flood colour, and heavy condensed type. The rules, so new screens stay in character:
+Graphite and bone, close to monochrome, with light condensed type. The rules, so new screens stay in character:
 
-- **Sodium orange is the machine**: the name plate, the selection, the main action. It is always a solid block with black type on it. There are no outlines, glows or rounded corners.
-- **Data has its own colours**, never used for chrome: acid for supply and received, ice for load current, lemon for synthetic data and attention, pink-red for misses and alarms. Alarms and synthetic data also carry two hazard slashes, so the meaning does not rest on colour.
-- **One slant** is shared by every key, chip, tape label and by the seam that splits the launcher.
-- **Decoration is data.** The text along the launcher's seam is the link's boot id and counters, the bars under a trace are the trace, and the letter on each entry is its key. With no source the stage says NO SIGNAL and why.
+- **The interface has no colour.** Selection and the main action are told apart by light: bone on graphite.
+- **Colour carries meaning only**: verdigris for supply and received, steel blue for load current, ochre for synthetic data and attention, cinnabar for misses and alarms. An active alarm is the only solid block of colour. Shape and text always say the same thing as the colour.
+- **Atmosphere stays on the launcher**: fog behind the stage and a light rain. The selected entry opens into the stage, so the same fog runs behind both.
+- **Decoration is data.** The text along the launcher's seam is the link's boot id and counters, the bars under a trace are the trace, and the character on each entry is its key. With no source the stage says NO SIGNAL and why.
 - **Motion never touches a measurement.** Names decode and surfaces slide; values appear exactly as reported. The header tears for 0.3 s only when the link counts a new error.
 
-The launcher keeps a light rain moving at 30 frames per second. **Settings → Animations → None** stops the rain and every transition to save CPU. Everything is flat painter geometry, with no shaders or images. The vocabulary is in [`plate.rs`](src/ui/plate.rs) and the palette in [`theme.rs`](src/theme.rs).
+The launcher keeps the rain moving at 30 frames per second. **Settings → Animations → None** stops the rain and every transition to save CPU. Everything is flat painter geometry, with no shaders or images. The vocabulary is in [`plate.rs`](src/ui/plate.rs) and the palette in [`theme.rs`](src/theme.rs).
 
 ![The launcher on Spectrum](screenshots/home-spectrum-1024x600.png)
 
@@ -68,7 +68,7 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 | Bench tests | The bench checklist B1–B13 from `docs/firmware.md`: what to do, when it passes, and Pass, Fail, Skip or Clear for each. The person decides every verdict. Evidence is shown only from links on a real serial port (controller, firmware, boot id, time open, frames, CRC and framing errors, lost frames, epochs) and is kept with the verdict; simulated and recorded links are left out and counted. Verdicts survive a restart in `bench.conf`; **Save report** writes a Markdown report with the `mv-deck-doctor` checks to `bench/` in the captures folder. Up, down and the dial move through the list. |
 | Settings | Gear button or key 6. Supply calibration against a multimeter, shunt resistance for load current, serial speed, captures folder, start view and full screen at login. |
 
-Recorded misses are pink-red crossed squares and shaded bands. Intervals with no record at all are hatched and labelled *no record*. Shape and text carry the meaning, not colour alone.
+Recorded misses are red crossed squares and shaded bands. Intervals with no record at all are hatched and labelled *no record*. Shape and text carry the meaning, not colour alone.
 
 **Dip detection.** The dip limit is the median supply voltage of the loaded window minus 150 mV. A dip leads a miss episode if it started at or before the first miss and was still below the limit on the record before it. The rule lives in [`rust/analysis.rs`](../rust/analysis.rs) and is not tuned to the demo.
 
@@ -116,7 +116,7 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 **DC supply.** The application assumes nothing about the supply board. Its limits and features are not specified yet (question HW-08 for Codex).
 - **Only what is reported.** A setpoint can be changed only if the controller reports it as writable, along with its minimum, maximum and step. The ± buttons move by 10 and 100 reported steps, and **Apply** sends the value. A refusal (invalid, unsafe, unsupported) or a missing answer is shown under the setting, and the controller's own value stays on screen.
 - **Two presses to switch on.** **Switch output on…** arms the switch for 5 s and shows the setpoint and current limit; **Confirm: switch on** sends it. Switching off is one press. The encoder dial never changes a supply setpoint.
-- **Protection** appears as pink-red chips for each active flag. **Clear protection** is offered only if the controller allows it.
+- **Protection** appears as red chips for each active flag. **Clear protection** is offered only if the controller allows it.
 - **Simulator.** Its limits (0–15 V in 10 mV, 0–2 A in 1 mA) are illustrative and labelled as the simulator's. Its load switches between 10 Ω and 4 Ω every 8 s, so both constant-voltage and constant-current operation appear. **Trip over-current (simulated)** tests the protection path.
 - **No supply reported:** a controller without one (today's ESP32 firmware) gets an explanation and no controls.
 
@@ -226,6 +226,6 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/browser.rs` | File picker listing, capped at 500 entries |
 | `src/ui/` | Shell and top bar, launcher (`home.rs`), the applications (`dashboard`, `replay`, `compare`, `live_view`, `supply`, `sensors`, `generator`, `spectrum`, `diagnostics`, `sources`, `settings`), their shared drafts and states (`apps.rs`), charts and drawing helpers |
 | `src/theme.rs` | Palette and type scale |
-| `assets/fonts/` | Chakra Petch and a condensed display font, Latin subsets with tabular digits, [SIL OFL 1.1](assets/fonts/LICENSE-OFL.md) |
+| `assets/fonts/` | One condensed technical family in three cuts, Latin subsets with tabular digits, [SIL OFL 1.1](assets/fonts/LICENSE-OFL.md) |
 
 Parsing and analysis come from the dependency-free `mv-deck` library in [`../rust`](../rust/). The GUI dependencies stay in this package, so the CLI keeps building offline with the standard library only.

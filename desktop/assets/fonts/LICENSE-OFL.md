@@ -1,15 +1,16 @@
 # Bundled fonts
 
-Two families are embedded in the desktop application so the interface looks the
-same on every Linux image. Both were modified with fontTools: the digits were
-given one common width so live values do not shift, kerning was dropped, the files
-were reduced to Latin characters, and the display font got a tighter line box. They remain under the SIL Open Font
+Three fonts are embedded in the desktop application so the interface looks the
+same on every Linux image. They derive from one condensed technical family by
+Omnibus-Type and were modified with fontTools: the digits were given one common
+width so live values do not shift, kerning was dropped, the line box was
+tightened, and the files were reduced to Latin characters. They are renamed
+because the original name is reserved, and remain under the SIL Open Font
 License 1.1 reproduced below.
 
-| File | Source | Copyright |
-| --- | --- | --- |
-| ChakraPetch-Medium.ttf, ChakraPetch-Bold.ttf | Chakra Petch, https://github.com/m4rc1e/Chakra-Petch | Copyright 2018 The Chakra Petch Project Authors |
-| MVDeckDisplay.ttf | Derived from an extra-condensed extra-bold font by Omnibus-Type, renamed because its original name is reserved | Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira" |
+| File | Copyright |
+| --- | --- |
+| MVDeckText-Medium.ttf, MVDeckText-SemiBold.ttf, MVDeckDisplay.ttf | Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira" |
 
 ---
 

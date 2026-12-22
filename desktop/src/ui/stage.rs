@@ -174,7 +174,7 @@ impl Shell {
                         .last()
                         .filter(|p| p.valid)
                         .map(|p| (format!("{:.3}", f64::from(p.value) / 1e6), "V".into())),
-                    color: MINT,
+                    color: TEXT,
                     art: Art::Trace {
                         pts: scale(
                             r.supply
@@ -212,7 +212,7 @@ impl Shell {
                 Stage {
                     seam: String::new(),
                     value,
-                    color: MINT,
+                    color: TEXT,
                     art,
                 }
             }
@@ -233,7 +233,7 @@ impl Shell {
                 Stage {
                     seam: String::new(),
                     value,
-                    color: CYAN,
+                    color: TEXT,
                     art,
                 }
             }

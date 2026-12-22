@@ -716,7 +716,7 @@ impl Shell {
         if motion && self.app.view != View::Home {
             let below = Rect::from_min_max(pos2(full.left(), full.top() + TOP_H), full.max);
             let p = ui.painter().with_clip_rect(below);
-            plate::shutter(&p, below, since, SODIUM);
+            plate::shutter(&p, below, since, CARD_HI);
         }
         self.notice(ui, full);
         if self.browser.is_some() {
@@ -755,17 +755,17 @@ impl Shell {
         ui.ctx().request_repaint();
         let p = ui.painter();
         if t > HOLD {
-            plate::shutter(p, full, t - HOLD, SODIUM);
+            plate::shutter(p, full, t - HOLD, BG);
             return;
         }
-        p.rect_filled(full, 0, SODIUM);
-        let size = plate::fit(p, crate::PRODUCT, 330.0, full.width() - 60.0);
+        p.rect_filled(full, 0, BG);
+        let size = plate::fit(p, crate::PRODUCT, 150.0, full.width() - 200.0);
         p.text(
-            pos2(full.left() + 26.0, full.center().y - 30.0),
+            pos2(full.left() + 60.0, full.center().y - 20.0),
             Align2::LEFT_CENTER,
             plate::decode(crate::PRODUCT, t * 1.2),
             display(size),
-            BG,
+            TEXT,
         );
         let ports = self.ports.len();
         let lines = [
@@ -781,15 +781,15 @@ impl Shell {
                 tr("NO CONTROLLER").to_owned()
             },
         ];
-        let mut x = full.left() + 32.0;
+        let mut x = full.left() + 64.0;
         for (i, l) in lines.iter().enumerate() {
             if t > 0.25 + i as f32 * 0.12 {
                 let r = p.text(
-                    pos2(x, full.bottom() - 34.0),
+                    pos2(x, full.center().y + 84.0),
                     Align2::LEFT_BOTTOM,
                     l,
-                    strong(18.0),
-                    BG,
+                    body(15.0),
+                    MUTED,
                 );
                 x = r.right() + 44.0;
             }
@@ -799,16 +799,18 @@ impl Shell {
     fn top_bar(&mut self, ui: &mut Ui, bar: Rect) -> Vec<Action> {
         let mut actions = Vec::new();
         let p = ui.painter();
-        // The maker's plate: solid, bleeding off the corner.
-        let mark = Rect::from_min_max(bar.min, pos2(bar.left() + 218.0, bar.bottom()));
-        plate::slab(p, mark, false, true, SODIUM);
-        widgets::logo(ui, pos2(bar.left() + 14.0, bar.center().y - 8.0), BG);
+        p.line_segment(
+            [bar.left_bottom(), bar.right_bottom()],
+            egui::Stroke::new(1.0, GRID),
+        );
+        let mark = Rect::from_min_max(bar.min, pos2(bar.left() + 200.0, bar.bottom()));
+        widgets::logo(ui, pos2(bar.left() + 16.0, bar.center().y - 8.0), TEXT);
         let name = p.text(
-            pos2(bar.left() + 52.0, bar.center().y),
+            pos2(bar.left() + 56.0, bar.center().y),
             Align2::LEFT_CENTER,
             crate::PRODUCT,
-            display(33.0),
-            BG,
+            strong(17.0),
+            TEXT,
         );
         widgets::announce(ui, name, "product-name", crate::PRODUCT);
 
@@ -858,7 +860,7 @@ impl Shell {
                         title
                     }
                 },
-                display(33.0),
+                display(26.0),
                 TEXT,
             );
         }
@@ -915,7 +917,7 @@ impl Shell {
         // Shorten the file name until the badge fits beside the tabs; at
         // worst show only the kind of source, which must always be visible.
         let fits = |l: &str| {
-            let w = widgets::chip_width(ui, l, filled);
+            let w = widgets::chip_width(ui, l);
             anchor.x - w >= tabs_end
         };
         let full = format!("{prefix}{name}");
@@ -1274,7 +1276,7 @@ impl Shell {
             pos2(full.center().x, full.bottom() - replay::TRANSPORT_H - 46.0),
             size,
         );
-        plate::slab(ui.painter(), r.expand2(vec2(10.0, 0.0)), true, true, TEXT);
+        ui.painter().rect_filled(r, 2, TEXT);
         ui.painter().galley(r.min + vec2(14.0, 8.0), g, BG);
     }
 
@@ -1362,15 +1364,15 @@ impl Shell {
                     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TOUCH), Sense::click());
                     let on = k == selected;
                     if on || resp.hovered() {
-                        ui.painter().rect_filled(r, 0, if on { SODIUM } else { PANEL });
+                        ui.painter().rect_filled(r, 0, if on { BORDER } else { PANEL });
                     }
                     if on {
                                                 resp.scroll_to_me(None);
                     }
                     file_icon(ui, pos2(r.left() + 22.0, r.center().y), e.is_dir);
-                    ui.painter().text(pos2(r.left() + 40.0, r.center().y), Align2::LEFT_CENTER, &e.name, if on { strong(15.0) } else { body(15.0) }, if on { BG } else { TEXT });
+                    ui.painter().text(pos2(r.left() + 40.0, r.center().y), Align2::LEFT_CENTER, &e.name, if on { strong(15.0) } else { body(15.0) }, TEXT);
                     let meta = if e.is_dir { "folder".to_owned() } else { human_bytes(e.bytes) };
-                    ui.painter().text(pos2(r.right() - 12.0, r.center().y), Align2::RIGHT_CENTER, meta, body(13.0), if on { BG } else { MUTED });
+                    ui.painter().text(pos2(r.right() - 12.0, r.center().y), Align2::RIGHT_CENTER, meta, body(13.0), MUTED);
                     if resp.clicked() {
                         clicked = Some(k);
                     }

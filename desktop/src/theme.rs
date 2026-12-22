@@ -1,39 +1,40 @@
 //! Palette, type and egui style.
 //!
-//! Warm oil-black metal, one flood colour, and data in colours that never
-//! appear in the chrome:
-//! - `SODIUM` is the machine itself: identity, selection, the main action;
-//! - `MINT` (acid) is a good reading or a received report, `CYAN` (ice) is
-//!   load current, `AMBER` (lemon) is attention or synthetic data, `ORANGE`
-//!   (hot pink-red) is a miss or an alarm.
+//! Graphite and bone, close to monochrome. Colour is kept for meaning:
+//! - `MINT` (verdigris) is the supply trace, a received report, a good state;
+//! - `CYAN` (steel) is load current;
+//! - `AMBER` (ochre) is attention or synthetic data;
+//! - `ORANGE` (cinnabar) is a miss or an alarm, the only colour ever used as
+//!   a solid block.
 //!
-//! Surfaces are flat. Emphasis is a solid block with black type on it, never
-//! an outline or a glow.
+//! The interface itself has no colour. Selection and the main action are
+//! told apart by light: bone on graphite.
 use egui::{Color32, FontData, FontDefinitions, FontFamily, FontId, Stroke, Visuals};
 use std::sync::Arc;
 
-pub const BG: Color32 = Color32::from_rgb(0x0b, 0x09, 0x08);
-pub const PANEL: Color32 = Color32::from_rgb(0x12, 0x0f, 0x0d);
-pub const CARD: Color32 = Color32::from_rgb(0x17, 0x13, 0x11);
-pub const CARD_HI: Color32 = Color32::from_rgb(0x2b, 0x23, 0x1f);
-pub const BORDER: Color32 = Color32::from_rgb(0x3d, 0x32, 0x2c);
-pub const GRID: Color32 = Color32::from_rgb(0x2a, 0x22, 0x1e);
-/// Bone: text, and the block behind the active tab.
-pub const TEXT: Color32 = Color32::from_rgb(0xf4, 0xea, 0xdc);
-pub const MUTED: Color32 = Color32::from_rgb(0xb3, 0xa1, 0x91);
-pub const FAINT: Color32 = Color32::from_rgb(0x85, 0x75, 0x69);
-/// The flood colour: sodium street light.
-pub const SODIUM: Color32 = Color32::from_rgb(0xff, 0x5a, 0x14);
-/// Acid: supply trace, received reports, good.
-pub const MINT: Color32 = Color32::from_rgb(0xc8, 0xf5, 0x3c);
-/// Hot pink-red: recorded misses and alarms.
-pub const ORANGE: Color32 = Color32::from_rgb(0xff, 0x2e, 0x74);
-/// Lemon: dip threshold, synthetic data and attention.
-pub const AMBER: Color32 = Color32::from_rgb(0xff, 0xe1, 0x4a);
-/// Ice: load current trace.
-pub const CYAN: Color32 = Color32::from_rgb(0x7d, 0xdc, 0xff);
-/// Ember: text selection and the low end of the heat scale.
-pub const TEAL: Color32 = Color32::from_rgb(0x5c, 0x1f, 0x0c);
+pub const BG: Color32 = Color32::from_rgb(0x0b, 0x0d, 0x0e);
+pub const PANEL: Color32 = Color32::from_rgb(0x10, 0x13, 0x14);
+pub const CARD: Color32 = Color32::from_rgb(0x13, 0x17, 0x18);
+pub const CARD_HI: Color32 = Color32::from_rgb(0x20, 0x26, 0x28);
+pub const BORDER: Color32 = Color32::from_rgb(0x2e, 0x36, 0x39);
+pub const GRID: Color32 = Color32::from_rgb(0x1f, 0x25, 0x27);
+/// Fog on the launcher's stage: at the top, and where it has thinned out.
+pub const FOG: Color32 = Color32::from_rgb(0x2b, 0x35, 0x39);
+pub const FOG_LOW: Color32 = Color32::from_rgb(0x1b, 0x21, 0x23);
+/// Bone: text, and the block behind the main action.
+pub const TEXT: Color32 = Color32::from_rgb(0xdf, 0xe1, 0xdb);
+pub const MUTED: Color32 = Color32::from_rgb(0x9a, 0xa3, 0xa3);
+pub const FAINT: Color32 = Color32::from_rgb(0x74, 0x7e, 0x80);
+/// Verdigris: supply trace, received reports, good.
+pub const MINT: Color32 = Color32::from_rgb(0x9f, 0xc4, 0xb4);
+/// Cinnabar: recorded misses and alarms.
+pub const ORANGE: Color32 = Color32::from_rgb(0xd6, 0x54, 0x42);
+/// Ochre: dip threshold, synthetic data and attention.
+pub const AMBER: Color32 = Color32::from_rgb(0xc9, 0xa8, 0x62);
+/// Steel: load current trace.
+pub const CYAN: Color32 = Color32::from_rgb(0x82, 0xa6, 0xbf);
+/// Text selection and the low end of the heat scale.
+pub const TEAL: Color32 = Color32::from_rgb(0x24, 0x38, 0x3f);
 
 pub const RADIUS: u8 = 0;
 /// Minimum touch target edge in points.
@@ -51,7 +52,7 @@ pub fn strong(size: f32) -> FontId {
     FontId::new(size, semibold())
 }
 
-/// Heavy condensed type for names and headline values.
+/// Light condensed type for names and headline values.
 pub fn display(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("display".into()))
 }
@@ -61,11 +62,11 @@ pub fn fonts() -> FontDefinitions {
     for (name, bytes) in [
         (
             "body",
-            &include_bytes!("../assets/fonts/ChakraPetch-Medium.ttf")[..],
+            &include_bytes!("../assets/fonts/MVDeckText-Medium.ttf")[..],
         ),
         (
             "bold",
-            &include_bytes!("../assets/fonts/ChakraPetch-Bold.ttf")[..],
+            &include_bytes!("../assets/fonts/MVDeckText-SemiBold.ttf")[..],
         ),
         (
             "display",
@@ -103,8 +104,8 @@ pub fn apply(ctx: &egui::Context) {
         v.faint_bg_color = CARD;
         v.override_text_color = Some(TEXT);
         v.selection.bg_fill = TEAL;
-        v.selection.stroke = Stroke::new(1.5, SODIUM);
-        v.hyperlink_color = SODIUM;
+        v.selection.stroke = Stroke::new(1.5, TEXT);
+        v.hyperlink_color = TEXT;
         let w = &mut v.widgets;
         w.noninteractive.bg_fill = CARD;
         w.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
@@ -119,7 +120,7 @@ pub fn apply(ctx: &egui::Context) {
         w.hovered.fg_stroke = Stroke::new(1.0, TEXT);
         w.active.bg_fill = TEAL;
         w.active.weak_bg_fill = TEAL;
-        w.active.bg_stroke = Stroke::new(1.0, SODIUM);
+        w.active.bg_stroke = Stroke::new(1.0, TEXT);
         w.active.fg_stroke = Stroke::new(1.0, TEXT);
         for s in [
             &mut w.noninteractive,

@@ -1,5 +1,5 @@
-//! The drawing vocabulary: slabs cut on one shared slant, label tape, hazard
-//! hatching, bar-filled traces, and the two motion effects (the shutter that
+//! The drawing vocabulary: fog, the launcher's slant, fine hatching, bar-filled
+//! traces, and the two motion effects (the shutter that
 //! opens a screen and the decode of a changing name).
 //!
 //! Everything is flat painter geometry: no shader, texture or blur. Motion is
@@ -8,41 +8,26 @@
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, Painter, Pos2, Rect, Shape, Stroke};
 
-/// Horizontal run per unit of height, shared by every slanted edge.
-pub const SLANT: f32 = 0.32;
-
-/// A block with slanted ends. `left` and `right` choose which ends lean.
-pub fn slab(p: &Painter, r: Rect, left: bool, right: bool, fill: Color32) {
-    p.add(Shape::convex_polygon(
-        slab_points(r, left, right),
-        fill,
-        Stroke::NONE,
-    ));
+/// Fill a convex outline whose colour depends only on height.
+pub fn fog(p: &Painter, outline: &[Pos2], color_at: impl Fn(f32) -> Color32) {
+    let mut m = egui::epaint::Mesh::default();
+    for q in outline {
+        m.colored_vertex(*q, color_at(q.y));
+    }
+    for k in 2..outline.len() as u32 {
+        m.add_triangle(0, k - 1, k);
+    }
+    p.add(Shape::mesh(m));
 }
 
-/// Corners of a slab, clockwise from the top left, inside `r`.
-pub fn slab_points(r: Rect, left: bool, right: bool) -> Vec<Pos2> {
-    let k = (r.height() * SLANT).min(r.width() / 3.0);
-    vec![
-        pos2(r.left() + if left { k } else { 0.0 }, r.top()),
-        r.right_top(),
-        pos2(r.right() - if right { k } else { 0.0 }, r.bottom()),
-        r.left_bottom(),
-    ]
+/// Mix two opaque colours, `t` from 0 to 1.
+pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let k = t.clamp(0.0, 1.0);
+    let c = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * k).round() as u8;
+    Color32::from_rgb(c(a.r(), b.r()), c(a.g(), b.g()), c(a.b(), b.b()))
 }
 
-/// Button-sized slab: a smaller, constant lean so rows of them tile.
-pub fn key_points(r: Rect) -> Vec<Pos2> {
-    let k = (r.height() * 0.2).min(9.0);
-    vec![
-        pos2(r.left() + k, r.top()),
-        r.right_top(),
-        pos2(r.right() - k, r.bottom()),
-        r.left_bottom(),
-    ]
-}
-
-/// Diagonal hazard stripes clipped to `r`: "nothing here" or "synthetic".
+/// Fine diagonal lines clipped to `r`: "nothing here" or "synthetic".
 pub fn hatch(p: &Painter, r: Rect, step: f32, width: f32, color: Color32) {
     let p = p.with_clip_rect(r.intersect(p.clip_rect()));
     let run = r.height() * 0.7;
@@ -152,17 +137,11 @@ pub fn shutter(p: &Painter, r: Rect, t: f32, color: Color32) {
         }
         let top = r.top() + i as f32 * h;
         let x = r.left() + k * (r.width() + h);
-        let run = h * SLANT;
-        p.add(Shape::convex_polygon(
-            vec![
-                pos2(x, top),
-                pos2(r.right() + h, top),
-                pos2(r.right() + h, top + h + 0.5),
-                pos2(x - run, top + h + 0.5),
-            ],
+        p.rect_filled(
+            Rect::from_min_max(pos2(x, top), pos2(r.right() + h, top + h + 0.5)),
+            0,
             color,
-            Stroke::NONE,
-        ));
+        );
     }
 }
 
@@ -183,19 +162,6 @@ pub fn decode(text: &str, t: f32) -> String {
             }
         })
         .collect()
-}
-
-/// Black-on-colour label tape, slanted at the right end. `pos` is where the
-/// text starts; the tape reaches a little further left.
-pub fn tape(p: &Painter, pos: Pos2, text: &str, ink: Color32, fill: Color32) -> Rect {
-    let g = p.layout_no_wrap(text.to_owned(), strong(11.5), ink);
-    let r = Rect::from_min_size(
-        pos - vec2(6.0, 2.0),
-        vec2(g.size().x + 18.0, g.size().y + 3.0),
-    );
-    slab(p, r, false, true, fill);
-    p.galley(pos, g, ink);
-    r
 }
 
 /// The largest display size at which `text` fits `width`.
@@ -242,15 +208,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn slabs_stay_inside_their_rect() {
-        let r = Rect::from_min_size(pos2(10.0, 20.0), vec2(200.0, 50.0));
-        for (l, rt) in [(true, true), (false, true), (true, false)] {
-            assert!(slab_points(r, l, rt)
-                .iter()
-                .all(|p| r.expand(0.01).contains(*p)));
-        }
-        assert_eq!(slab_points(r, true, false)[0], pos2(26.0, 20.0));
-        assert!(key_points(r).iter().all(|p| r.expand(0.01).contains(*p)));
+    fn mixing_reaches_both_ends() {
+        assert_eq!(mix(BG, TEXT, 0.0), BG);
+        assert_eq!(mix(BG, TEXT, 1.0), TEXT);
+        assert_eq!(mix(BG, TEXT, 7.0), TEXT);
     }
 
     #[test]

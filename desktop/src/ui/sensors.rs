@@ -109,7 +109,7 @@ pub fn show(ui: &mut Ui, area: Rect, _main: &Live, links: &[&Live]) -> Vec<Actio
             inner.left_bottom(),
             Align2::LEFT_BOTTOM,
             &value,
-            display((row_h * 0.5).min(76.0)),
+            display((row_h * 0.5).min(64.0)),
             if fresh {
                 MINT
             } else {
@@ -123,7 +123,7 @@ pub fn show(ui: &mut Ui, area: Rect, _main: &Live, links: &[&Live]) -> Vec<Actio
             &format!("{name} {value}"),
         );
         let (ct, cc) = super::live_view::cal_label(s.calibration);
-        let mut x = inner.left() + 250.0;
+        let mut x = inner.left() + 262.0;
         x = chip(ui, pos2(x, inner.top()), Align2::LEFT_TOP, ct, cc, false).right() + 6.0;
         if s.quality != Quality::Valid {
             let q = match s.quality {
@@ -144,7 +144,7 @@ pub fn show(ui: &mut Ui, area: Rect, _main: &Live, links: &[&Live]) -> Vec<Actio
             },
         );
         ui.painter().text(
-            pos2(inner.left() + 250.0, inner.bottom()),
+            pos2(inner.left() + 262.0, inner.bottom()),
             Align2::LEFT_BOTTOM,
             if links.len() > 1 {
                 crate::tf!("link {} · channel {} · {}", link + 1, s.channel, age)
