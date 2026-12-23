@@ -70,5 +70,5 @@ Crocodile clip leads,1,cart,buy,DC supply,
 Multimeter probes,1,cart,buy,multimeter,"With shrouded 4 mm plugs, to match the sockets"
 "Banana plugs, 4 mm",1,cart,buy,DC supply,
 "INA226 modules, thought to be R010",2,cart,remove,,The boards carry the chips and their own shunts
-"Panel sockets, 4 mm, insulated",1,found,remove,,Not this listing. Buy the shrouded sockets and the binding posts in the list below
+"Panel sockets, 4 mm, shrouded",5,cart,buy,multimeter,"The picture shows the ring gap of a shrouded socket, marked 32 A. Check a probe in it on arrival. The DC supply needs binding posts instead"
 ISO1640BDR,1,found,remove,,Narrow package. ISO1640DWR is the one that fits

@@ -19,7 +19,6 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | ADS1115 module | 1 | MVZ-DMM needs the bare chip ADS1115IDGSR |
 | Hi-Link B0505S-1WR3 | 2 | Not regulated. UCC12040DVER does this job |
 | INA226 modules, thought to be R010 | 2 | The boards carry the chips and their own shunts |
-| Panel sockets, 4 mm, insulated | 1 | Not this listing. Buy the shrouded sockets and the binding posts in the list below |
 | ISO1640BDR | 1 | Narrow package. ISO1640DWR is the one that fits |
 
 ### Keep in the cart, and buy
@@ -35,6 +34,7 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | Crocodile clip leads | 1 | DC supply |
 | Multimeter probes | 1 | multimeter. With shrouded 4 mm plugs, to match the sockets |
 | Banana plugs, 4 mm | 1 | DC supply |
+| Panel sockets, 4 mm, shrouded | 5 | multimeter. The picture shows the ring gap of a shrouded socket, marked 32 A. Check a probe in it on arrival. The DC supply needs binding posts instead |
 
 ### Add to the Superbuy cart
 
@@ -50,7 +50,6 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | Tactile switch with cap | 12 x 12 x 7.3 mm, square stem, with caps | 4 | 10 | 轻触开关 12x12x7.3 带帽 方头 | Left, right, FN and ESC. They go on a piece of prototype board |
 | Temperature sensor 103AT-2 | NTC 10 kohm at 25 C, B 3435, 1 % | 1 | 2 | 103AT-2 NTC 10K B3435 1% 热敏电阻 | Without it the battery does not charge. Not in stock at LCSC on the check date |
 | USB-C plug with wires | Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm | 1 | 2 | Type-C 公头 两线 5A 供电线 20AWG | NanoPi supply. Measure 5 V and its polarity first |
-| 4 mm socket, shrouded | Panel, insulated, 1000 V CAT III marking, 10 A | 3 | 4 | 4mm 香蕉插座 面板 全绝缘 护套式 | V red, COM black, mA another colour |
 | Binding post, 4 mm | Panel, insulated, 10 A | 2 | 2 | 4mm 接线柱 面板 红黑 10A | DC supply plus and minus. Another shape than the multimeter sockets |
 | Fuse holder for a panel | 5 x 20 mm, screw cap, 250 V 10 A | 2 | 3 | 5x20 保险丝座 面板安装 螺旋 | Screw cap at the front, so that a fuse can be changed from outside |
 | BNC socket with cable | Panel, 50 ohm, 15 cm | 1 | 1 | BNC 母座 面板 带线 | AD9833 output |
