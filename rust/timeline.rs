@@ -192,6 +192,7 @@ fn note_mark(n: &Noted) -> Mark {
             },
             (subsystem::RF_GENERATOR, rf::LOCKED, 0) => Mark::Warning,
             (subsystem::POWER, power::BOARD, 0) => Mark::Warning,
+            (subsystem::FM_TRANSMITTER, field::fm::PRESENT, 0) => Mark::Warning,
             (s, radio::PRESENT, v) if Radio::from_subsystem(s).is_some() && v != 2 => Mark::Warning,
             _ => Mark::Plain,
         },
@@ -266,6 +267,13 @@ fn change_text(sub: u8, f: u8, v: i32) -> (&'static str, String) {
         }
         (subsystem::RF_GENERATOR, rf::LOCKED) => {
             ("RF generator", word(&["not locked", "locked"], v))
+        }
+        (subsystem::FM_TRANSMITTER, field::fm::ON) => ("FM transmitter", on()),
+        (subsystem::FM_TRANSMITTER, field::fm::FREQUENCY) => {
+            ("FM transmitter frequency", crate::radio::mhz_text(v))
+        }
+        (subsystem::FM_TRANSMITTER, field::fm::PRESENT) => {
+            ("FM transmitter module", word(&["missing", "answers"], v))
         }
         (subsystem::MULTIMETER, meter::FUNCTION) => (
             "Multimeter",
@@ -937,6 +945,9 @@ mod tests {
             (subsystem::RF_GENERATOR, rf::OUTPUT),
             (subsystem::RF_GENERATOR, rf::FREQUENCY),
             (subsystem::RF_GENERATOR, rf::LOCKED),
+            (subsystem::FM_TRANSMITTER, field::fm::ON),
+            (subsystem::FM_TRANSMITTER, field::fm::FREQUENCY),
+            (subsystem::FM_TRANSMITTER, field::fm::PRESENT),
             (subsystem::MULTIMETER, meter::FUNCTION),
             (subsystem::MODULES, 2),
             (subsystem::CAN, can::LISTEN),

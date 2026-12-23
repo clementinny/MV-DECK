@@ -41,10 +41,13 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | Flux and solder wick | No-clean gel, 2 mm wick | 1 | 1 | 免洗助焊膏 吸锡带 2mm | For the parts with 0.65 mm pitch |
 | USB-C plug with wires | Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm | 1 | 2 | Type-C 公头 两线 5A 供电线 20AWG | Only if the owner's plug has thin wires. NanoPi supply. Measure 5 V and its polarity first |
 | BNC socket with cable | Panel, 50 ohm, 15 cm | 1 | 1 | BNC 母座 面板 带线 | AD9833 output |
+| Cable 3.5 mm to 3.5 mm, 20 cm | Stereo plugs on both ends | 1 | 1 | 3.5mm 公对公 音频线 20cm | Only for the FM transmitter. From the sound card to the module |
+| FM transmitter module Si4713 | 76 to 108 MHz, 3.3 V, I2C, 3.5 mm audio input | 1 | 1 | Si4713 FM 发射模块 调频 I2C | Only for the FM transmitter, inside a closed shielded box. The chip must be an Si4713 (Si4712, Si4711 and Si4710 work too); a KT0803 or QN8027 does not. RST needs 10 kohm to 3.3 V and 100 nF to ground |
 | HDMI cable, right angle | Flat, 20 to 30 cm | 1 | 1 | HDMI 弯头 软排线 30cm | Choose the direction after measuring |
 | IPEX to SMA cable, 15 cm | SMA socket for a panel | 4 | 5 | IPEX 转 SMA 母 面板 15cm | LoRa, CC1101, nRF24 and GPS. Check the socket on each module first |
 | Screws M3, nylon and steel | 6 and 8 mm | 40 | 60 | M3 尼龙螺丝 套装 | Nylon only on H2 and H4 of MVZ-DMM |
 | USB hub, small, 4 ports | USB 2.0, short cable, no supply socket needed | 1 | 1 | USB2.0 分线器 4口 迷你 HUB 短线 | In the fourth port of the main hub: the camera, and three free ports for a memory stick, keyboard and mouse. Not for a hard disk or for charging a phone |
+| USB sound card | Separate 3.5 mm sockets for microphone and headphones, no driver needed | 1 | 1 | USB 声卡 免驱 麦克风 耳机 双孔 | Only for the FM transmitter. Its headphone output goes to the module; takes one port of the small hub |
 
 ## LCSC
 

@@ -14,6 +14,7 @@
 use core::fmt;
 
 pub mod can;
+pub mod onair;
 pub mod radio;
 pub mod tone;
 pub mod transmit;
@@ -103,6 +104,8 @@ pub mod subsystem {
     pub const NRF24: u8 = 10;
     /// The panel's speaker. Fields are in [`super::field::sound`].
     pub const SOUND: u8 = 11;
+    /// The FM transmitter. Fields are in [`super::field::fm`].
+    pub const FM_TRANSMITTER: u8 = 12;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -289,6 +292,30 @@ pub mod field {
         pub const MODES: u8 = 0x14;
     }
     /// How a frequency and power stand to the licence-free limits.
+    /// FM transmitter. Goes off when no host frame arrives for 1 s.
+    pub mod fm {
+        /// 1 from the start until it is confirmed to be off. Refused as
+        /// unsafe unless SHIELDED is 1.
+        pub const ON: u8 = 0x01;
+        /// kHz.
+        pub const FREQUENCY: u8 = 0x02;
+        /// 1 to 100 % of the greatest power, see [`crate::onair::level`].
+        pub const PERCENT: u8 = 0x03;
+        /// 1 while the module answers.
+        pub const PRESENT: u8 = 0x04;
+        /// The person has confirmed that the transmitter stands in a closed
+        /// shielded box. 0 again whenever it goes off.
+        pub const SHIELDED: u8 = 0x05;
+        /// The level for this percentage, dBµV.
+        pub const LEVEL: u8 = 0x06;
+        /// The sound at its input, dB below the most it takes; -128 unknown.
+        pub const AUDIO: u8 = 0x07;
+        /// 1 while that is too loud.
+        pub const TOO_LOUD: u8 = 0x08;
+        pub const FREQUENCY_MIN: u8 = 0x10;
+        pub const FREQUENCY_MAX: u8 = 0x11;
+        pub const FREQUENCY_STEP: u8 = 0x12;
+    }
     pub mod radio_rule {
         pub const PERMITTED: i32 = 0;
         /// Outside every licence-free band.
@@ -365,6 +392,8 @@ pub mod capability {
     pub const SOUND: u32 = 1 << 12;
     /// Looks for the motion sensor and sends MOTION messages from it.
     pub const MOTION: u32 = 1 << 13;
+    /// Has an FM transmitter (STATE subsystem 12).
+    pub const FM_TRANSMITTER: u32 = 1 << 14;
 }
 
 /// The I²C modules a controller can check. The same list serves the
@@ -422,7 +451,7 @@ pub mod module {
     pub const MUX: u8 = 1;
 
     use Place::{Channel, Isolated, Main};
-    pub const ALL: [Module; 18] = [
+    pub const ALL: [Module; 19] = [
         m(MUX, "TCA9548A multiplexer", Main, 0x70, true),
         m(2, "TPS55289 DC supply converter", Main, 0x75, false),
         m(3, "MCP23017 control lines", Main, 0x21, false),
@@ -441,6 +470,7 @@ pub mod module {
         m(16, "VL53L0X distance", Channel(7), 0x29, true),
         m(17, "MLX90614 infrared thermometer", Channel(7), 0x5A, false),
         m(18, "BQ25798 battery charger", Channel(1), 0x6B, false),
+        m(19, "Si4713 FM transmitter", Channel(2), 0x63, false),
     ];
 
     /// Status in the low byte, then a 16-bit identity when one was read.

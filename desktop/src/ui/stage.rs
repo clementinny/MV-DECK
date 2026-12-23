@@ -469,6 +469,31 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::OnAir => {
+                use mv_deck::protocol::field::fm as f;
+                if !any {
+                    return empty(none);
+                }
+                let link = self.link_for(capability::FM_TRANSMITTER);
+                let get = |x| link.devices.value(subsystem::FM_TRANSMITTER, x);
+                let Some(khz) = get(f::FREQUENCY) else {
+                    return empty(tr("This controller has no FM transmitter"));
+                };
+                let on = get(f::ON) == Some(1);
+                let percent = get(f::PERCENT).unwrap_or(0);
+                Stage {
+                    seam: String::new(),
+                    value: Some((format!("{:.1}", f64::from(khz) / 1e3), "MHz".into())),
+                    color: if on { ORANGE } else { TEXT },
+                    art: Art::Rows(vec![
+                        (
+                            tr("Transmitter").into(),
+                            if on { tr("ON AIR") } else { tr("OFF") }.into(),
+                        ),
+                        (tr("Power").into(), format!("{percent} %")),
+                    ]),
+                }
+            }
             View::Tilt => {
                 if !any {
                     return empty(none);

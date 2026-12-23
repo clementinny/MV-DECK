@@ -10,7 +10,7 @@ use crate::protocol::transmit::{
     airtime_us, longest, power_cdbm, rule, Air, TRANSMIT_POWER_PERCENT,
 };
 use crate::protocol::{
-    can, capability, channel, command, field, level, module, state_flag, status, subsystem,
+    can, capability, channel, command, field, level, module, onair, state_flag, status, subsystem,
     Calibration, Deframer, Device, Frame, Message, Quality, Unit, WireMotion, MAX_PAYLOAD,
 };
 
@@ -89,6 +89,14 @@ struct Rf {
     level: i32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Fm {
+    on: bool,
+    khz: i32,
+    percent: i32,
+    shielded: bool,
+}
+
 /// Transport faults applied to the next frames the device emits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Faults {
@@ -110,7 +118,8 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::CAN
     | capability::POWER
     | capability::RADIO
-    | capability::MOTION;
+    | capability::MOTION
+    | capability::FM_TRANSMITTER;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
@@ -160,6 +169,7 @@ pub struct SimDevice {
     psu: Psu,
     gen: Gen,
     rf: Rf,
+    fm: Fm,
     /// Until then the cut-off's cause persists.
     unsafe_until_us: u64,
     unplugged: bool,
@@ -282,6 +292,13 @@ const GEN_OFF: Gen = Gen {
     phase: 0,
 };
 
+const FM_OFF: Fm = Fm {
+    on: false,
+    khz: 91_000,
+    percent: 1,
+    shielded: false,
+};
+
 const RF_OFF: Rf = Rf {
     output: false,
     khz: 433_920,
@@ -351,6 +368,7 @@ impl SimDevice {
             psu: PSU_OFF,
             gen: GEN_OFF,
             rf: RF_OFF,
+            fm: FM_OFF,
             unsafe_until_us: 0,
             unplugged: false,
             checking: Some(0),
@@ -561,6 +579,25 @@ impl SimDevice {
             subsystem::DC_SUPPLY => self.dc_fields().to_vec(),
             subsystem::GENERATOR => self.gen_fields().to_vec(),
             subsystem::RF_GENERATOR => self.rf_fields(),
+            subsystem::FM_TRANSMITTER => {
+                use field::fm as f;
+                let s = self.fm;
+                // Made-up music at its input.
+                let beat = (self.now_us / 250_000 % 4) as i32;
+                vec![
+                    (f::PRESENT, 1, false),
+                    (f::FREQUENCY, s.khz, true),
+                    (f::PERCENT, s.percent, true),
+                    (f::LEVEL, onair::level(s.percent).into(), false),
+                    (f::SHIELDED, s.shielded.into(), true),
+                    (f::ON, s.on.into(), true),
+                    (f::AUDIO, if s.on { -14 + beat * 2 } else { -128 }, false),
+                    (f::TOO_LOUD, 0, false),
+                    (f::FREQUENCY_MIN, onair::MIN_KHZ, false),
+                    (f::FREQUENCY_MAX, onair::MAX_KHZ, false),
+                    (f::FREQUENCY_STEP, onair::STEP_KHZ, false),
+                ]
+            }
             subsystem::MULTIMETER => {
                 let (lo, hi) = crate::protocol::meter::design_range(self.meter).unwrap_or((0, 0));
                 // The range first: a new function never shows an old range.
@@ -743,6 +780,26 @@ impl SimDevice {
                     return status::INVALID;
                 }
                 self.gen.waveform = v;
+            }
+            (subsystem::FM_TRANSMITTER, field::fm::ON) => match v {
+                0 => (self.fm.on, self.fm.shielded) = (false, false),
+                1 if !self.fm.shielded => return status::UNSAFE,
+                1 => self.fm.on = true,
+                _ => return status::INVALID,
+            },
+            (subsystem::FM_TRANSMITTER, field::fm::SHIELDED) => match v {
+                0 => (self.fm.on, self.fm.shielded) = (false, false),
+                1 => self.fm.shielded = true,
+                _ => return status::INVALID,
+            },
+            (subsystem::FM_TRANSMITTER, field::fm::FREQUENCY) if onair::tunes(v) => {
+                self.fm.khz = v;
+            }
+            (subsystem::FM_TRANSMITTER, field::fm::PERCENT) if (1..=100).contains(&v) => {
+                self.fm.percent = v;
+            }
+            (subsystem::FM_TRANSMITTER, field::fm::FREQUENCY | field::fm::PERCENT) => {
+                return status::INVALID;
             }
             (subsystem::RF_GENERATOR, rf::OUTPUT) => match v {
                 0 | 1 => self.rf.output = v == 1,
@@ -1091,6 +1148,12 @@ impl SimDevice {
                         if args[0] == subsystem::CAN {
                             self.state(subsystem::CAN, field::can::ERRORS, out);
                         }
+                        if args[0] == subsystem::FM_TRANSMITTER {
+                            use field::fm as f;
+                            for x in [f::LEVEL, f::SHIELDED, f::ON] {
+                                self.state(args[0], x, out);
+                            }
+                        }
                         if args[0] == subsystem::RF_GENERATOR {
                             self.state(subsystem::RF_GENERATOR, field::rf::LOCKED, out);
                         }
@@ -1247,6 +1310,21 @@ impl SimDevice {
                 );
                 self.state(subsystem::RF_GENERATOR, field::rf::OUTPUT, out);
             }
+            if self.fm.on && next.saturating_sub(self.last_host_us) > LINK_TIMEOUT_US {
+                self.fm = Fm {
+                    on: false,
+                    shielded: false,
+                    ..self.fm
+                };
+                self.frame(
+                    Message::Log {
+                        level: level::WARNING,
+                        text: "FM transmitter off: no host frame for 1 s".into(),
+                    },
+                    out,
+                );
+                self.state(subsystem::FM_TRANSMITTER, field::fm::ON, out);
+            }
             if next == self.next_state_us {
                 self.next_state_us += STATE_PERIOD_US;
                 use field::{dc, generator as g};
@@ -1256,6 +1334,10 @@ impl SimDevice {
                 self.state(subsystem::GENERATOR, g::OUTPUT, out);
                 self.state(subsystem::RF_GENERATOR, field::rf::OUTPUT, out);
                 self.state(subsystem::RF_GENERATOR, field::rf::LOCKED, out);
+                self.state(subsystem::FM_TRANSMITTER, field::fm::ON, out);
+                if self.fm.on {
+                    self.state(subsystem::FM_TRANSMITTER, field::fm::AUDIO, out);
+                }
                 if self.can.listen {
                     self.state(subsystem::CAN, field::can::ERRORS, out);
                 }

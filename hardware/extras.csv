@@ -18,3 +18,6 @@ BNC socket with cable,"Panel, 50 ohm, 15 cm",1,1,3,Superbuy,,BNC 母座 面板 �
 "HDMI cable, right angle","Flat, 20 to 30 cm",1,1,3,Superbuy,,HDMI 弯头 软排线 30cm,Choose the direction after measuring
 "Screws M3, nylon and steel",6 and 8 mm,40,60,3,Superbuy,,M3 尼龙螺丝 套装,Nylon only on H2 and H4 of MVZ-DMM
 Flux and solder wick,"No-clean gel, 2 mm wick",1,1,1,Superbuy,,免洗助焊膏 吸锡带 2mm,For the parts with 0.65 mm pitch
+FM transmitter module Si4713,"76 to 108 MHz, 3.3 V, I2C, 3.5 mm audio input",1,1,3,Superbuy,,Si4713 FM 发射模块 调频 I2C,"Only for the FM transmitter, inside a closed shielded box. The chip must be an Si4713 (Si4712, Si4711 and Si4710 work too); a KT0803 or QN8027 does not. RST needs 10 kohm to 3.3 V and 100 nF to ground"
+USB sound card,"Separate 3.5 mm sockets for microphone and headphones, no driver needed",1,1,3,Superbuy,,USB 声卡 免驱 麦克风 耳机 双孔,Only for the FM transmitter. Its headphone output goes to the module; takes one port of the small hub
+"Cable 3.5 mm to 3.5 mm, 20 cm",Stereo plugs on both ends,1,1,3,Superbuy,,3.5mm 公对公 音频线 20cm,Only for the FM transmitter. From the sound card to the module

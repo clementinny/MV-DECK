@@ -74,7 +74,7 @@ fn power_off() -> Result<(), String> {
     Err(text.lines().next().unwrap_or("systemctl failed").to_owned())
 }
 
-/// Switch off every DC and RF output of this kind of link.
+/// Switch off every DC and RF output and the FM transmitter of this kind of link.
 fn outputs_off(links: &mut [&mut Live], hardware: bool) {
     for l in links.iter_mut().filter(|l| l.running()) {
         if l.source.is_hardware() != hardware {
@@ -83,6 +83,11 @@ fn outputs_off(links: &mut [&mut Live], hardware: bool) {
         for (sub, f, what) in [
             (subsystem::DC_SUPPLY, field::dc::OUTPUT, "DC output off"),
             (subsystem::RF_GENERATOR, field::rf::OUTPUT, "RF output off"),
+            (
+                subsystem::FM_TRANSMITTER,
+                field::fm::ON,
+                "FM transmitter off",
+            ),
         ] {
             if l.devices.value(sub, f) == Some(1) {
                 // A refusal is in the link's request results.

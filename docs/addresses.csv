@@ -10,6 +10,7 @@ channel 1,0x40,INA226 deck supply,U32,drawn
 channel 1,0x41,INA226 R010 on the DC supply output,MVZ-PSU,decided
 channel 1,0x6B,BQ25798 battery charger,MVZ-PWR,decided
 channel 2,0x68,DS3231 clock,U33,drawn
+channel 2,0x63,Si4713 FM transmitter,"J133, shared with the clock",decided
 channel 3,0x68,MPU6500 motion,U34,drawn
 channel 4,0x48,ADS1115,U35,drawn
 channel 4,0x60,MCP4725 (0x60 to 0x67 by variant),U36,drawn

@@ -211,6 +211,7 @@ impl Shell {
             subsystem::MODULES => capability::MODULES,
             subsystem::CAN => capability::CAN,
             subsystem::SOUND => capability::SOUND,
+            subsystem::FM_TRANSMITTER => capability::FM_TRANSMITTER,
             subsystem::LORA | subsystem::CC1101 | subsystem::NRF24 => capability::RADIO,
             _ => capability::DC_SUPPLY,
         };
@@ -633,6 +634,28 @@ impl Shell {
             }
         } else if let Some(note) = self.gps.command(c, &ports) {
             self.app.notify(note);
+        }
+    }
+
+    /// A press in the FM transmitter's view, or without one what goes on.
+    pub(super) fn onair_step(&mut self, c: Option<crate::model::OnAirCommand>) {
+        let link = match self.link_index(subsystem::FM_TRANSMITTER) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        let Some(c) = c else {
+            if let Some(note) = self.onair.update(link) {
+                self.app.notify(note);
+            }
+            return;
+        };
+        let choose = self.onair.command(c, link);
+        // Both would leave through the same sound output.
+        if c == crate::model::OnAirCommand::Confirm && self.onair.player.is_some() {
+            self.fm.stop();
+        }
+        if choose {
+            self.app.apply(crate::model::Action::OpenSong);
         }
     }
 

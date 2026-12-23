@@ -1453,7 +1453,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 23 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 24 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -3059,6 +3059,20 @@ fn every_control_in_every_state_has_an_explanation() {
     wait_for(&mut h, 8_000, |s| s.gps.fix().is_some());
     check(&mut h, View::Gps, &[]);
     check(&mut h, View::Gps, &[Action::Gps(GpsCommand::Toggle)]);
+    use crate::model::OnAirCommand as O;
+    let onair = Action::OnAir;
+    check(&mut h, View::OnAir, &[]);
+    check(&mut h, View::OnAir, &[onair(O::Type(true))]);
+    check(&mut h, View::OnAir, &[onair(O::Type(false)), onair(O::Ask)]);
+    check(&mut h, View::OnAir, &[onair(O::Cancel)]);
+    h.state_mut().onair.song = Some("a.wav".into());
+    check(&mut h, View::OnAir, &[onair(O::Microphone(false))]);
+    let song = std::env::temp_dir().join(format!("mv-deck-names-{}.wav", std::process::id()));
+    crate::onair::tests::wav(&song, 48_000, 1, 20.0);
+    h.state_mut().onair.song = Some(song.clone());
+    check(&mut h, View::OnAir, &[onair(O::Ask), onair(O::Confirm)]);
+    check(&mut h, View::OnAir, &[onair(O::Stop)]);
+    let _ = std::fs::remove_file(song);
     use crate::model::TiltCommand;
     check(&mut h, View::Tilt, &[]);
     // The simulated deck moves two thirds of the time, and a press gives up
@@ -3330,6 +3344,79 @@ fn tilt_reads_a_sensor_and_keeps_what_is_level() {
     h.run_steps(2);
     on_screen(&h, "LEVEL");
     assert_eq!(h.state().prefs.settings.tilt, kept.tilt);
+}
+
+#[test]
+fn the_transmitter_asks_warns_and_ends_with_the_song() {
+    use mv_deck::protocol::{field::fm as f, subsystem::FM_TRANSMITTER};
+    let song = std::env::temp_dir().join(format!("mv-deck-air-{}.wav", std::process::id()));
+    crate::onair::tests::wav(&song, 44_100, 2, 2.0);
+    let get = |s: &Shell, x| s.live.devices.value(FM_TRANSMITTER, x);
+    let mut h = home_harness();
+    h.state_mut().start_simulation();
+    h.key_press(Key::X);
+    wait_for(&mut h, 5_000, |s| get(s, f::PRESENT) == Some(1));
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::OnAir);
+    on_screen(&h, "91.0 MHz");
+    on_screen(&h, "ABOVE THE LICENCE-FREE LIMIT");
+    h.get_by_label("0.1 MHz higher").click();
+    h.get_by_label("More power").click();
+    h.run_steps(2);
+    wait_for(&mut h, 3_000, |s| {
+        get(s, f::FREQUENCY) == Some(91_100) && get(s, f::PERCENT) == Some(2)
+    });
+    // Outside the band the words change.
+    h.get_by_label("Type a frequency").click();
+    h.run_steps(2);
+    for k in ["8", "0"] {
+        h.get_by_label(k).click();
+        h.run_steps(1);
+    }
+    h.get_by_label("Take it").click();
+    wait_for(&mut h, 3_000, |s| get(s, f::FREQUENCY) == Some(80_000));
+    h.run_steps(2);
+    on_screen(&h, "NOT ALLOWED HERE WITHOUT A LICENCE");
+    // A file dropped on the window becomes the song.
+    h.state_mut().load(song.clone());
+    h.run_steps(2);
+    assert_eq!(h.state().onair.song.as_ref(), Some(&song));
+    // Space asks, and asks again; it never answers.
+    h.key_press(Key::Space);
+    h.run_steps(2);
+    h.key_press(Key::Space);
+    h.run_steps(2);
+    assert!(h.state().onair.player.is_none());
+    h.get_by_label("Yes, transmit").click();
+    h.run_steps(2);
+    wait_for(&mut h, 3_000, |s| get(s, f::ON) == Some(1));
+    h.run_steps(2);
+    on_screen(&h, "ON AIR");
+    // It goes on behind another screen, then ends with the song.
+    h.state_mut().app.apply(Action::Show(View::Home));
+    wait_for(&mut h, 6_000, |s| get(s, f::ON) == Some(0));
+    assert!(h.state().onair.player.is_none());
+    let note = h.state().app.notice.as_ref().unwrap().text.clone();
+    assert_eq!(note, "The song has ended and the transmitter is off");
+    // Stop, and a lost link, end it too.
+    h.key_press(Key::X);
+    for lose in [false, true] {
+        h.run_steps(2);
+        h.get_by_label("Transmit…").click();
+        h.run_steps(2);
+        h.get_by_label("Yes, transmit").click();
+        wait_for(&mut h, 3_000, |s| get(s, f::ON) == Some(1));
+        h.run_steps(2);
+        if lose {
+            h.state_mut().live.stop();
+        } else {
+            h.get_by_label("Stop transmitting").click();
+        }
+        h.run_steps(3);
+        assert!(h.state().onair.player.is_none());
+        wait_for(&mut h, 3_000, |s| get(s, f::ON) != Some(1) || lose);
+    }
+    let _ = std::fs::remove_file(song);
 }
 
 /// One port cannot serve two applications, and the second says why.

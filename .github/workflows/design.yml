@@ -196,7 +196,7 @@ jobs:
         working-directory: firmware/sensor-esp32
         run: |
           cargo fmt --check
-          for f in generator dc-supply generator,dc-output-unlocked radio-transmit rf-generator dc-supply,rf-output-unlocked; do
+          for f in generator dc-supply generator,dc-output-unlocked radio-transmit rf-generator dc-supply,rf-output-unlocked fm-transmit; do
             cargo clippy --locked --release --features "$f" -- -D warnings -A linker_messages
             cargo build --locked --release --features "$f"
           done

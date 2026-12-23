@@ -39,6 +39,10 @@
 //!   off at boot: packets, and signal levels over a band. Every command
 //!   passes `radio::Guard`, which lets nothing through that transmits.
 //!
+//! - with the `fm-transmit` feature, the Si4713 on channel 2 (subsystem 12),
+//!   for use in a closed shielded box only. Off at boot, after every stop the
+//!   box has to be confirmed again, and off without a host frame for 1 s.
+//!
 //! - MPU6050 or MPU6500 on channel 3: all six axes as one MOTION message
 //!   every 50 ms, uncalibrated.
 //!
@@ -61,6 +65,7 @@ use mv_deck_drivers::ina226::{self, Ina226};
 use mv_deck_drivers::mpu::{self, Mpu};
 use mv_deck_drivers::power::{Act, Power};
 use mv_deck_drivers::rf;
+use mv_deck_drivers::si4713::{self, Fm};
 use mv_deck_drivers::{cutoff, cutoff::Cutoff, modules::Survey, outputs, tca9548a::Mux, th06};
 use mv_deck_protocol::radio::Radio;
 use mv_deck_protocol::{
@@ -385,6 +390,11 @@ fn main() -> ! {
             | capability::MULTIMETER
             | capability::RADIO
             | capability::MOTION
+            | if cfg!(feature = "fm-transmit") {
+                capability::FM_TRANSMITTER
+            } else {
+                0
+            }
             | if cfg!(feature = "generator") {
                 capability::GENERATOR
             } else {
@@ -480,6 +490,7 @@ fn main() -> ! {
     let mut th06_started = false;
     let mut next_climate = CLIMATE_US;
     let mut motion = Mpu::default();
+    let mut fm = Fm::default();
     let mut motion_reported: Option<Option<u8>> = None;
     let mut next_motion = MOTION_US;
 
@@ -651,6 +662,7 @@ fn main() -> ! {
                 if seen {
                     supply.host_seen(now);
                     rf_gen.host_seen(now);
+                    fm.host_seen(now);
                     #[cfg(feature = "radio-transmit")]
                     radios.host_seen(now);
                 }
@@ -670,6 +682,10 @@ fn main() -> ! {
                             }
                             Some(&subsystem::RF_GENERATOR) if cfg!(feature = "rf-generator") => {
                                 changed = Some(subsystem::RF_GENERATOR);
+                                status::OK
+                            }
+                            Some(&subsystem::FM_TRANSMITTER) if cfg!(feature = "fm-transmit") => {
+                                changed = Some(subsystem::FM_TRANSMITTER);
                                 status::OK
                             }
                             Some(
@@ -752,6 +768,12 @@ fn main() -> ! {
                                 );
                                 st
                             }
+                            Some((subsystem::FM_TRANSMITTER, f, v))
+                                if cfg!(feature = "fm-transmit") =>
+                            {
+                                changed = Some(subsystem::FM_TRANSMITTER);
+                                fm.set(f, v, now)
+                            }
                             Some((subsystem::MODULES, module::CHECK, 1)) => {
                                 survey.restart();
                                 changed = Some(subsystem::MODULES);
@@ -795,6 +817,9 @@ fn main() -> ! {
                         }
                         Some(subsystem::RF_GENERATOR) => {
                             send_fields(&mut link, subsystem::RF_GENERATOR, &rf_gen.fields())
+                        }
+                        Some(subsystem::FM_TRANSMITTER) => {
+                            send_fields(&mut link, subsystem::FM_TRANSMITTER, &fm.fields())
                         }
                         Some(subsystem::CAN) => {
                             send_fields(&mut link, subsystem::CAN, &can.settings.fields())
@@ -856,6 +881,22 @@ fn main() -> ! {
             let after = rf_gen.fields();
             if after != before {
                 send_fields(&mut link, subsystem::RF_GENERATOR, &after[..4]);
+            }
+        }
+
+        if cfg!(feature = "fm-transmit") && mux_ok && fm.due(now) {
+            let before = fm;
+            let said = tca.with(&mut bus, si4713::CHANNEL, |b| {
+                Ok::<_, esp_hal::i2c::master::Error>(fm.step(b, now))
+            });
+            if let Ok(Some(text)) = said {
+                link.log(level::INFO, text);
+            }
+            let (old, new) = (before.fields(), fm.fields());
+            for (o, n) in old.iter().zip(&new) {
+                if o != n {
+                    send_fields(&mut link, subsystem::FM_TRANSMITTER, &[*n]);
+                }
             }
         }
 
@@ -948,6 +989,7 @@ fn main() -> ! {
                         rf_gen.off(now, board)
                     });
                 }
+                fm.off(now);
                 link.log(level::INFO, "Switching the deck off");
                 cutoff_ok = cutoff.power_off(&mut bus, true).is_ok();
                 if !cutoff_ok {
