@@ -27,11 +27,16 @@
 //!   host frame must arrive at least every second or the output goes off
 //!   and LINK_LOST latches.
 //!
-//! SPI radios, CAN and the optional RF switch lines are left in their reset
+//! - CAN (subsystem 6), listening only and off at boot: frames as CAN
+//!   messages, with lost frames and bus errors counted.
+//!
+//! SPI radios and the optional RF switch lines are left in their reset
 //! state: no transmission is possible from this build. Untested on
 //! hardware; see docs/firmware.md.
 #![no_std]
 #![no_main]
+
+mod canbus;
 
 use esp_hal::delay::Delay;
 use esp_hal::i2c::master::{Config as I2cConfig, I2c};
@@ -55,7 +60,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     esp_hal::system::software_reset()
 }
 
-const FIRMWARE: [u8; 3] = [0, 1, 0];
+const FIRMWARE: [u8; 3] = [0, 2, 0];
 const HW_REV: u8 = 3;
 const BAUD: u32 = 115_200;
 
@@ -313,6 +318,7 @@ fn main() -> ! {
         capabilities: capability::STATUS
             | capability::SAMPLES
             | capability::MODULES
+            | capability::CAN
             | if cfg!(feature = "generator") {
                 capability::GENERATOR
             } else {
@@ -386,6 +392,8 @@ fn main() -> ! {
     let mut next_status = STATUS_US;
     let mut output_meter_ok = false;
     let mut next_output_sample = SAMPLE_US;
+
+    let mut can = canbus::CanBus::new(p.TWAI0, p.GPIO39);
 
     let tca = Mux::default();
     let mut th06_ok = false;
@@ -531,8 +539,8 @@ fn main() -> ! {
                                 changed = Some(subsystem::GENERATOR);
                                 status::OK
                             }
-                            Some(&subsystem::MODULES) => {
-                                changed = Some(subsystem::MODULES);
+                            Some(&sub @ (subsystem::MODULES | subsystem::CAN)) => {
+                                changed = Some(sub);
                                 status::OK
                             }
                             _ => status::UNSUPPORTED,
@@ -581,6 +589,14 @@ fn main() -> ! {
                                 status::OK
                             }
                             Some((subsystem::MODULES, module::CHECK, _)) => status::INVALID,
+                            Some((subsystem::CAN, f, v)) => {
+                                let st = can.settings.set(f, v);
+                                if st == status::OK {
+                                    can.apply();
+                                }
+                                changed = Some(subsystem::CAN);
+                                st
+                            }
                             Some(_) => status::UNSUPPORTED,
                             None => status::INVALID,
                         },
@@ -592,6 +608,9 @@ fn main() -> ! {
                         }
                         Some(subsystem::GENERATOR) => {
                             send_fields(&mut link, subsystem::GENERATOR, &gen.fields())
+                        }
+                        Some(subsystem::CAN) => {
+                            send_fields(&mut link, subsystem::CAN, &can.settings.fields())
                         }
                         Some(subsystem::MODULES) => {
                             for (id, value) in survey.fields() {
@@ -615,6 +634,13 @@ fn main() -> ! {
                     }
                 }
             }
+        }
+
+        // One message a turn, so a busy bus never holds up the rest.
+        if let Some(batch) = can.poll(now) {
+            link.send(Message::Can {
+                records: batch.records(),
+            });
         }
 
         if ina_ok && now >= next_sample {
@@ -782,6 +808,10 @@ fn main() -> ! {
         let _ = &mut gen;
         if now >= next_heartbeat {
             next_heartbeat += HEARTBEAT_US;
+            if can.count() {
+                // Lost frames and errors, the third and fourth field.
+                send_fields(&mut link, subsystem::CAN, &can.settings.fields()[2..4]);
+            }
             let flags = if mux_ok { 0 } else { heartbeat::DEGRADED };
             let dropped = link.dropped;
             link.send(Message::Heartbeat { flags, dropped });

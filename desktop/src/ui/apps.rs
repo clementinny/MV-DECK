@@ -209,6 +209,7 @@ impl Shell {
             subsystem::RF_GENERATOR => capability::RF_GENERATOR,
             subsystem::MULTIMETER => capability::MULTIMETER,
             subsystem::MODULES => capability::MODULES,
+            subsystem::CAN => capability::CAN,
             _ => capability::DC_SUPPLY,
         };
         if self.live.running() && self.live.devices.has(cap) {
@@ -289,6 +290,54 @@ impl Shell {
             Ok(()) => crate::tf!("Saved {}", path.display()),
             Err(e) => crate::tf!("Could not save {}: {}", path.display(), e),
         });
+    }
+
+    pub(super) fn can_command(&mut self, c: crate::model::CanCommand) {
+        use super::can::SUB;
+        use crate::model::CanCommand as C;
+        use field::can as f;
+        let link = match self.link_index(SUB) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        let st = &mut self.can;
+        st.message = None;
+        let offered = link.devices.value(SUB, f::BIT_RATES).unwrap_or(0);
+        let send = |link: &mut Live, field: u8, v: i32, what: &str| {
+            link.set(SUB, field, v, what)
+                .err()
+                .map(|e| crate::tf!("Not sent: {}.", crate::i18n::td(&e.to_string())))
+        };
+        match c {
+            C::Listen(on) => {
+                st.search = None;
+                let what = if on { "CAN listen" } else { "CAN off" };
+                st.message = send(link, f::LISTEN, i32::from(on), what);
+            }
+            C::Rate(n) => {
+                let Some(now) = link.devices.value(SUB, f::BIT_RATE) else {
+                    return;
+                };
+                let next = std::iter::successors(Some(now + n), |v| Some(v + n))
+                    .take_while(|v| (0..31).contains(v))
+                    .find(|v| offered >> v & 1 == 1);
+                if let Some(v) = next {
+                    st.message = send(link, f::BIT_RATE, v, "CAN bit rate");
+                }
+            }
+            C::Find if st.search.is_some() => st.search = None,
+            C::Find => {
+                st.message = send(link, f::LISTEN, 1, "CAN listen");
+                if st.message.is_none() {
+                    st.search = Some(mv_deck::can::Search::new(offered));
+                }
+            }
+            C::Clear => link.devices.can.clear(),
+            C::Export => {
+                let (csv, hardware) = (link.devices.can.csv(), link.source.is_hardware());
+                self.save_csv("can", hardware, &csv);
+            }
+        }
     }
 
     pub(super) fn terminal_command(&mut self, c: crate::model::TerminalCommand) {

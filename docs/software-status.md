@@ -21,7 +21,7 @@ No application has been validated on real hardware yet. *Simulated* means that t
 | NFC, 125 kHz tags | no | presence check for the PN532 only | no | Firmware |
 | LoRa, CC1101, nRF24L01+ | no | no | no | Firmware, and transmit rules first |
 | Serial terminal, Modbus, NMEA | yes | yes, for ports of the computer and the deck's RS232 and RS485 | no | MVZ-MAIN, then checks B15 and B16 |
-| CAN | no | no | no | Firmware, listening first |
+| CAN, listening only | yes | yes | no | MVZ-MAIN, then check B17 |
 | Audio, haptics, infrared | no | no | no | Firmware |
 | Bluetooth | no | yes, through BlueZ | no | The wireless module and its driver |
 
@@ -53,6 +53,7 @@ No application has been validated on real hardware yet. *Simulated* means that t
 | **Bluetooth** (M22): adapter, power, search and device list through BlueZ; `mv-deck-doctor` recognises the RTL8822CS, a missing driver, missing BlueZ and a blocked radio | `desktop/src/bluetooth.rs`, `desktop/src/ui/bluetooth.rs`, [`rust/hostcheck.rs`](../rust/hostcheck.rs) | Tests on busctl's own output; tried by hand with `busctl` and `bluetoothctl` against a stand-in BlueZ on a private bus. **No real adapter yet.** |
 | **Safety cut-off and multimeter ranges**: PROTECTION bit 6 latches and cannot be cleared while its cause lasts; each multimeter function reports its range | `protocol/`, [`rust/sim.rs`](../rust/sim.rs), `firmware/drivers/src/outputs.rs` | Driver, simulator and UI tests. **Simulator only.** |
 | **RMS calculation** for the multimeter's AC range: 200 ms by the clock, bias removed | `firmware/drivers/src/ads1115.rs` | Within 1 % at 50 and 60 Hz with the converter's rate 10 % off either way. Host test only |
+| **CAN listener** (M15): the ESP32 listens on IO39 without a transmitter, sends up to 9 frames in a message and counts what it loses; the app shows one row per identifier with its interval and the bytes that changed, finds the bit rate by listening and exports CSV | [`canbus.rs`](../firmware/sensor-esp32/src/canbus.rs), [`firmware/drivers/src/can.rs`](../firmware/drivers/src/can.rs), [`rust/can.rs`](../rust/can.rs), [`ui/can.rs`](../desktop/src/ui/can.rs) | Builds for the ESP32. Records, bit timing, the search at every rate and the page are tested on the computer against a simulated bus. **Never heard a real bus**: check B17 |
 | **RS232, RS485, GPS and tag reader on the deck** (M15): the panel controller passes them through as USB serial ports, and Terminal shows them by name. RS485 direction, line settings and line errors are handled in the firmware | [`ports.rs`](../firmware/panel-rp2040/src/ports.rs), [`serial.rs`](../firmware/panel-logic/src/serial.rs), [`live.rs`](../desktop/src/live.rs) | Builds for the RP2040. Line rules, transfer buffers, error notes and port names are tested on the computer. **Never run on a board**: checks B15 and B16 |
 | **Serial terminal** (M15): text, hexadecimal, NMEA and Modbus RTU from a serial port of this computer; speed search; sending only on request; CSV record. The launcher list now scrolls, so entries keep their touch size | [`terminal.rs`](../rust/terminal.rs), [`nmea.rs`](../rust/nmea.rs), [`modbus.rs`](../rust/modbus.rs), [`desktop/src/terminal.rs`](../desktop/src/terminal.rs) | Published example sentences and CRCs, random bytes, a pseudo-terminal in both directions, UI test on the simulated line. **No real adapter or device yet**; the speed search was tried only on the simulated line |
 | **Device Manager** (M14): the ESP32 firmware checks 17 I²C modules at boot and on request, one every 50 ms, by reading only; the app shows found, missing, another chip or not fitted, beside the controllers and this computer's devices | [`modules.rs`](../firmware/drivers/src/modules.rs), [`modules.rs`](../desktop/src/ui/modules.rs), [`addresses.csv`](addresses.csv) | Driver tests on a register-level fake, a test that keeps the list equal to the address map, UI test on the simulator. **No real module checked yet.** |
@@ -170,7 +171,7 @@ With the launcher and device applications, 20 s of the simulated stream, Xvfb an
 
 ## Next step
 
-Follow [install.md](install.md) on the board, step by step, and send back the `mv-deck-doctor` report first. Then the bench checklist B1–B16 in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback), recorded in the app's **Bench tests** application; send the saved report.
+Follow [install.md](install.md) on the board, step by step, and send back the `mv-deck-doctor` report first. Then the bench checklist B1–B17 in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback), recorded in the app's **Bench tests** application; send the saved report.
 
 ## For Codex
 

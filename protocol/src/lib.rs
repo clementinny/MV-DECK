@@ -13,6 +13,8 @@
 
 use core::fmt;
 
+pub mod can;
+
 /// Wire version carried in every frame. Incompatible changes increment it.
 pub const VERSION: u8 = 1;
 /// Largest decoded body, header and CRC included.
@@ -83,6 +85,8 @@ pub mod subsystem {
     /// [`super::module`], values are packed by [`super::module::pack`], and
     /// writing 1 to [`super::module::CHECK`] checks them all again.
     pub const MODULES: u8 = 5;
+    /// CAN listener. Frames arrive as CAN messages, see [`super::can`].
+    pub const CAN: u8 = 6;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -190,6 +194,20 @@ pub mod field {
         pub const CAPACITANCE: i32 = 7;
         pub const POWER: i32 = 8;
     }
+    /// CAN listener fields. There is none for sending.
+    pub mod can {
+        /// 0 off, 1 listening. Off at boot.
+        pub const LISTEN: u8 = 0x01;
+        /// Code of the bit rate, an index into [`crate::can::BIT_RATES`].
+        /// Setting it starts the two counters again.
+        pub const BIT_RATE: u8 = 0x02;
+        /// Frames the controller received but could not pass on.
+        pub const LOST: u8 = 0x03;
+        /// Errors seen on the bus. They climb when the bit rate is wrong.
+        pub const ERRORS: u8 = 0x04;
+        /// Bit n set when bit rate code n is offered.
+        pub const BIT_RATES: u8 = 0x13;
+    }
     /// Waveform codes.
     pub mod waveform {
         pub const SINE: i32 = 0;
@@ -224,6 +242,8 @@ pub mod capability {
     pub const MULTIMETER: u32 = 1 << 7;
     /// Checks its I²C modules (STATE subsystem 5).
     pub const MODULES: u32 = 1 << 8;
+    /// Listens on a CAN bus (STATE subsystem 6) and sends CAN messages.
+    pub const CAN: u32 = 1 << 9;
 }
 
 /// The I²C modules a controller can check. The same list serves the
@@ -531,6 +551,11 @@ pub enum Message<'a> {
         received: bool,
         node_seq: Option<u16>,
     },
+    /// CAN frames in the order received, as [`can::Records`]. The time of
+    /// the message is when the controller sent it, not when they arrived.
+    Can {
+        records: &'a [u8],
+    },
     Request {
         correlation: u16,
         command: u8,
@@ -568,6 +593,7 @@ impl Message<'_> {
             Self::Sample { .. } => 0x10,
             Self::Report { .. } => 0x11,
             Self::State { .. } => 0x12,
+            Self::Can { .. } => 0x13,
             Self::Request { .. } => 0x20,
             Self::Ack { .. } => 0x21,
             Self::Log { .. } => 0x30,
@@ -686,6 +712,7 @@ impl<'a> Frame<'a> {
                 w.put(&[level])?;
                 w.put(text)?;
             }
+            Message::Can { records } => w.put(records)?,
             Message::Unknown { payload, .. } => w.put(payload)?,
         }
         let len = w.len;
@@ -777,6 +804,12 @@ fn parse(kind: u8, p: &[u8]) -> Result<Message<'_>, FrameError> {
                 flags: p[2],
                 value: u32_at(4) as i32,
             }
+        }
+        0x13 => {
+            if !can::Records::well_formed(p) {
+                return Err(FrameError::Length { kind });
+            }
+            Message::Can { records: p }
         }
         0x20 => {
             if p.len() < 3 {
@@ -971,11 +1004,27 @@ pub mod golden {
         0x4c, 0x03, 0x19, 0xae, 0x00,
     ];
 
-    pub const ALL: [(Frame<'static>, &[u8]); 4] = [
+    /// 0x123 with two bytes, then a remote request for 29-bit 0x18DA10F1.
+    pub const CAN: Frame<'static> = Frame {
+        seq: 4,
+        ticks: 1_600_000,
+        message: Message::Can {
+            records: &[
+                0x23, 0x01, 0x00, 0x00, 0x02, 0xAB, 0x00, 0xF1, 0x10, 0xDA, 0xD8, 0x08,
+            ],
+        },
+    };
+    pub const CAN_WIRE: &[u8] = &[
+        0x04, 0x01, 0x13, 0x04, 0x01, 0x03, 0x6a, 0x18, 0x03, 0x23, 0x01, 0x01, 0x03, 0x02, 0xab,
+        0x08, 0xf1, 0x10, 0xda, 0xd8, 0x08, 0x6f, 0x02, 0x00,
+    ];
+
+    pub const ALL: [(Frame<'static>, &[u8]); 5] = [
         (HELLO, HELLO_WIRE),
         (SAMPLE, SAMPLE_WIRE),
         (REPORT, REPORT_WIRE),
         (STATE, STATE_WIRE),
+        (CAN, CAN_WIRE),
     ];
 }
 

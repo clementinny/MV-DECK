@@ -386,6 +386,33 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Can => {
+                let link = self.link_for(capability::CAN);
+                if !any {
+                    return empty(none);
+                }
+                let t = &link.devices.can;
+                if t.total == 0 {
+                    return empty(tr("Open it and press Listen to hear the bus."));
+                }
+                let mut rows: Vec<_> = t.rows().collect();
+                rows.sort_by_key(|r| std::cmp::Reverse(r.last_us));
+                Stage {
+                    seam: String::new(),
+                    value: Some((t.rows().len().to_string(), tr("identifiers").into())),
+                    color: TEXT,
+                    art: Art::Rows(
+                        rows.iter()
+                            .take(6)
+                            .map(|r| {
+                                let data: Vec<String> =
+                                    r.last.bytes().iter().map(|b| format!("{b:02X}")).collect();
+                                (mv_deck::can::id_text(&r.last), data.join(" "))
+                            })
+                            .collect(),
+                    ),
+                }
+            }
             View::Sources => {
                 let mut rows: Vec<(String, String)> = self
                     .links()

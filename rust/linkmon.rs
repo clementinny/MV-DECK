@@ -10,7 +10,9 @@
 //! the requests a host sent (`tx-NNNN.bin` in a session folder), which
 //! carry no HELLO.
 #![forbid(unsafe_code)]
+use mv_deck::can::frame_text;
 use mv_deck::link::{Event, Session};
+use mv_deck::protocol::can::Records;
 use mv_deck::protocol::{Deframer, Message, Unit};
 use std::fs::File;
 use std::io::{self, Read, Write};
@@ -85,6 +87,10 @@ fn describe(m: &Message) -> String {
             if flags & 1 != 0 { " (writable)" } else { "" }
         ),
         Message::Log { level, text } => format!("LOG {level} {text}"),
+        Message::Can { records } => {
+            let frames: Vec<String> = Records::new(records).map(|f| frame_text(&f)).collect();
+            format!("CAN {}", frames.join(" "))
+        }
         Message::Unknown { kind, payload } => {
             format!("UNKNOWN type {kind:#04x}, {} bytes", payload.len())
         }

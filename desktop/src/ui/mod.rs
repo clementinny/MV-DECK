@@ -3,6 +3,7 @@
 pub mod apps;
 pub mod bench;
 pub mod bluetooth;
+pub mod can;
 pub mod chart;
 pub mod compare;
 pub mod dashboard;
@@ -69,6 +70,7 @@ pub struct Shell {
     pub rf: crate::rfbench::RfState,
     pub bluetooth: crate::bluetooth::Bluetooth,
     pub terminal: crate::terminal::TerminalState,
+    pub can: can::CanState,
     frame_ms: f32,
     /// The view on screen and when it appeared, for the entrance animation.
     shown: (View, f64),
@@ -122,6 +124,7 @@ impl Shell {
             rf: crate::rfbench::RfState::default(),
             bluetooth: crate::bluetooth::Bluetooth::default(),
             terminal: crate::terminal::TerminalState::default(),
+            can: can::CanState::default(),
             frame_ms: 0.0,
             shown: (View::Home, 0.0),
             picked: (0, 0.0),
@@ -182,6 +185,7 @@ impl Shell {
             Effect::Meter(c) => self.meter_command(c),
             Effect::Rf(c) => self.rf_command(c),
             Effect::Terminal(c) => self.terminal_command(c),
+            Effect::Can(c) => self.can_command(c),
             Effect::Bluetooth(c) => match c {
                 crate::model::BluetoothCommand::Power(on) => self.bluetooth.power(on),
                 crate::model::BluetoothCommand::Search => self.bluetooth.search(),
@@ -617,6 +621,7 @@ impl Shell {
             // are enough to show values and the stale transition.
             let ms = match self.app.view {
                 View::Live | View::Supply | View::Sensors | View::Meter => 50,
+                View::Can => 100,
                 _ => 250,
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
@@ -629,6 +634,13 @@ impl Shell {
         };
         self.meter.update(link);
         self.rf_frame(&ctx);
+        let link = match self.link_index(can::SUB) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        if self.can.update(link) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
         if let Some(note) = self.terminal.poll() {
             self.app.notify(note);
         }
@@ -743,6 +755,12 @@ impl Shell {
                 &self.drafts,
             ),
             View::Terminal => terminal::show(ui, content, &mut self.terminal),
+            View::Can => can::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::CAN),
+                &self.can,
+            ),
             View::Bluetooth => bluetooth::show(ui, content, &self.bluetooth),
             View::Modules => {
                 let links: Vec<&Live> = self.links().collect();
@@ -1280,6 +1298,30 @@ impl Shell {
                         st(&crate::tf!("{} BAUD", self.terminal.baud()), MINT, None)
                     } else {
                         st("CLOSED", FAINT, None)
+                    }
+                }
+                View::Can => {
+                    let link = self.link_for(capability::CAN);
+                    if !self.links().any(Live::running) {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    let on = link.devices.value(subsystem::CAN, field::can::LISTEN);
+                    match on {
+                        None => st("NOT REPORTED", FAINT, None),
+                        Some(0) => st("OFF", FAINT, None),
+                        Some(_) => {
+                            let n = link.devices.can.rows().len();
+                            let color = if link.source.is_hardware() {
+                                MINT
+                            } else {
+                                AMBER
+                            };
+                            st(
+                                tr(link.source.origin_tag()),
+                                color,
+                                Some(crate::tf!("{} IDs", n)),
+                            )
+                        }
                     }
                 }
                 View::Sources => {

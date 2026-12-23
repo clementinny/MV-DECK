@@ -131,17 +131,17 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | Output compared with its setting, tested off the board | done |
 | Serial terminal with NMEA and Modbus decoders, for the computer's own ports (M15) | done; no real adapter tried yet |
 | The deck's RS232 and RS485 through the panel controller (M15) | written; needs the board |
-| CAN listening through the ESP32 (M15) | can start in the firmware |
+| CAN listening through the ESP32 (M15) | written; check B17 waits for the board |
 | Field timeline, triggers and File Manager (M16) | can start |
 | Multimeter driver; RF generator and watchdog pulse in the ESP32 firmware | waits for the circuits and contact numbers |
 
 ## Milestones
 
-M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B16) goes ahead of everything below.
+M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B17) goes ahead of everything below.
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
-| **M15** | **Wired interfaces**: the terminal and its decoders are done; RS232 and RS485 are written, CAN listening follows | none for the software; HW-22 for the bench |
+| **M15** | **Wired interfaces**: the terminal and its decoders are done; RS232, RS485 and CAN listening are written | none for the software; HW-22 for the bench |
 | **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, triggers, fault history, File Manager, jobs | none |
 | **M17** | **Multimeter**: message format, simulator and application are done; the driver follows the board | HW-14 circuits, HW-16 for the driver |
 | **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-12 schematic, HW-13 |
@@ -152,7 +152,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M23** | **Battery and power**: battery state, remaining time, power saving, safe shutdown | HW-18, HW-23 |
 | **M24** | **RF bench**: generator, sweep and component tester are done on the simulator; the firmware follows the wiring | HW-30, HW-31 |
 
-M15 and M16 need no decision and can start now.
+M16 needs no decision and can start now.
 
 ## Hardware items still open
 

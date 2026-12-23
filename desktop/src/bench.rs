@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B16, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B17, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 16] = [
+pub const CHECKS: [Check; 17] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -169,6 +169,13 @@ pub const CHECKS: [Check; 16] = [
         steps: "Connect a USB RS485 adapter to the RS485 connector. Exchange text both ways at 9600 and 115200 baud, then query a Modbus device.",
         pass: "Nothing is lost in either direction. The direction signal goes low within 0.2 ms of the last stop bit, and stays low with the port closed.",
         evidence: Evidence::Panel,
+    },
+    Check {
+        id: "B17",
+        title: "CAN listener",
+        steps: "Join two USB CAN adapters to each other and to the CAN connector, with 120 Ω at both ends. Send counted frames at 125, 500 and 1000 kbit/s and use Find the bit rate each time.",
+        pass: "Every bit rate found. No frame lost at 500 frames a second. A scope on the transmitter input of the transceiver shows no edge, and the adapters report no error.",
+        evidence: Evidence::Sensor,
     },
 ];
 
@@ -489,13 +496,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 14);
+        assert_eq!(again.count(Verdict::Untested), 15);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 15);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 16);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -513,7 +520,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 15 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 16 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

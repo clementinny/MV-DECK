@@ -331,10 +331,12 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B16.
+    /// Guided bench checklist, B1 to B17.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
+    /// CAN bus listener.
+    Can,
     Sources,
     Settings,
 }
@@ -342,7 +344,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 18] = [
+    pub const EVERY: [Self; 19] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -359,6 +361,7 @@ impl View {
         Self::Modules,
         Self::Bench,
         Self::Terminal,
+        Self::Can,
         Self::Sources,
         Self::Settings,
     ];
@@ -381,6 +384,7 @@ impl View {
             Self::Modules => tr("Modules"),
             Self::Bench => tr("Bench tests"),
             Self::Terminal => tr("Terminal"),
+            Self::Can => tr("CAN bus"),
             Self::Sources => tr("Sources"),
             Self::Settings => tr("Settings"),
         }
@@ -405,6 +409,7 @@ impl View {
             Self::Modules => "modules",
             Self::Bench => "bench",
             Self::Terminal => "terminal",
+            Self::Can => "can",
             Self::Sources => "sources",
             Self::Settings => "settings",
         }
@@ -424,7 +429,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 12] = [
+pub const TILES: [View; 13] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -435,6 +440,7 @@ pub const TILES: [View; 12] = [
     View::Spectrum,
     View::Sensors,
     View::Terminal,
+    View::Can,
     View::Diagnostics,
     View::Sources,
 ];
@@ -496,6 +502,19 @@ pub enum Action {
     Rf(RfCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
+    Can(CanCommand),
+}
+
+/// Requests from the CAN listener.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CanCommand {
+    Listen(bool),
+    /// Next or previous bit rate the controller offers.
+    Rate(i32),
+    /// Try the bit rates until frames arrive, or end the search.
+    Find,
+    Clear,
+    Export,
 }
 
 /// Requests from the serial terminal.
@@ -605,6 +624,7 @@ pub enum Effect {
     Rf(RfCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
+    Can(CanCommand),
 }
 
 /// Requests from the DC supply, generator, spectrum and diagnostics views.
@@ -878,6 +898,7 @@ impl App {
             Action::Rf(c) => return Effect::Rf(c),
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),
+            Action::Can(c) => return Effect::Can(c),
             // The pad and the dial move through the checklist.
             Action::Faster | Action::StepBack if self.view == View::Bench => {
                 return Effect::Bench(BenchCommand::Move(-1));

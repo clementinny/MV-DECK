@@ -44,11 +44,11 @@ RF-RFID,Radio,125 kHz tags with the RDM6300,PLANNED,M21,,,firmware/panel-rp2040/
 RF-IR,Radio,Infrared receive and transmit for own equipment,PLANNED,M21,,,,
 IO-RS232,Wired interfaces,RS232 port,IMPLEMENTED,M15,HW-22,B15,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs,"TX and RX only, no flow control"
 IO-RS485,Wired interfaces,RS485 port with direction control,IMPLEMENTED,M15,HW-22,B16,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs,Receiver off while sending
-IO-CAN,Wired interfaces,"CAN bus, listen-only first",PLANNED,M15,HW-22,,,
+IO-CAN,Wired interfaces,"CAN bus, listening only",IMPLEMENTED,M15,HW-22,B17,firmware/sensor-esp32/src/canbus.rs firmware/drivers/src/can.rs rust/can.rs desktop/src/ui/can.rs,About 750 full frames a second at most; lost frames are counted
 IO-TERM,Wired interfaces,"Serial terminal: text and hexadecimal, sending, CSV record",IMPLEMENTED,M15,,,rust/terminal.rs desktop/src/terminal.rs desktop/src/ui/terminal.rs,"For ports of the computer itself, such as USB serial adapters; tested through a pseudo-terminal"
 IO-DECODE,Wired interfaces,Decoders: Modbus RTU and NMEA,IMPLEMENTED,M15,,,rust/modbus.rs rust/nmea.rs,"Checked against published example frames and sentences, not yet against a real device"
 IO-AUTOBAUD,Wired interfaces,Baud rate found by listening,IMPLEMENTED,M15,,,desktop/src/terminal.rs rust/terminal.rs,Ten common speeds; tried only on the simulated line
-IO-CANRATE,Wired interfaces,CAN bit rate found by listening,PLANNED,M15,HW-22,,,Idea
+IO-CANRATE,Wired interfaces,CAN bit rate found by listening,IMPLEMENTED,M15,HW-22,B17,rust/can.rs desktop/src/ui/can.rs,
 SEN-SUPPLY,Sensors,Supply voltage and current with the INA226 on channel 1,IMPLEMENTED,M4,HW-06 HW-16,B8,firmware/sensor-esp32/src/main.rs,
 SEN-TOF,Sensors,Distance with the VL53L0X,IMPLEMENTED,M4,,B10,firmware/vl53l0x/src/lib.rs,
 SEN-CLIMATE,Sensors,Temperature and humidity with the TH06,IMPLEMENTED,M13,HW-09,B11,firmware/drivers/src/th06.rs,
