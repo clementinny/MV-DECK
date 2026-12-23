@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 65 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 66 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 25 | Agreed, not built. |
+| PLANNED | 24 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -156,7 +156,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SW-SELFTEST | Automatic module check at start-up | IMPLEMENTED | M14 |  |  | [modules.rs](../firmware/drivers/src/modules.rs) | Reads only |
 | SW-ADDRESSES | I²C address map checked for clashes in CI | IMPLEMENTED | M14 |  |  | [addresses.csv](../docs/addresses.csv), [inventory.py](../tools/inventory.py) |  |
 | SW-INVENTORY | This inventory, checked in CI and read by the app | IMPLEMENTED | M14 |  |  | [inventory.csv](../docs/inventory.csv), [inventory.py](../tools/inventory.py) |  |
-| SW-TIMELINE | One timeline for power, radio, serial messages and position | PLANNED | M16 |  |  |  | The question the project started from |
+| SW-TIMELINE | One timeline for power, radio, serial messages and position | IMPLEMENTED | M16 |  |  | [timeline.rs](../rust/timeline.rs), [timeline.rs](../desktop/src/ui/timeline.rs) | Tried with simulated sources only |
 | SW-TRIGGER | Triggers: save the seconds around an event | PLANNED | M16 |  |  |  | Idea |
 | SW-FILES | File Manager: open, rename, copy and delete captures, with free space shown | PLANNED | M16 |  |  |  | A memory stick goes into the second small hub |
 | SW-JOBS | Jobs: captures, notes and settings of one repair kept together | PLANNED | M16 |  |  |  | Idea |

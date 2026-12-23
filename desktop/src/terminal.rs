@@ -106,6 +106,11 @@ impl TerminalState {
         SPEEDS[self.speed]
     }
 
+    /// The instant that is time 0 of the record.
+    pub fn epoch(&self) -> Instant {
+        self.epoch
+    }
+
     pub fn running(&self) -> bool {
         self.link.is_some()
     }

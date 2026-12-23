@@ -258,6 +258,11 @@ impl Live {
         self.epoch.elapsed().as_micros() as u64
     }
 
+    /// The instant that is time 0 of this link.
+    pub fn epoch(&self) -> Instant {
+        self.epoch
+    }
+
     pub fn running(&self) -> bool {
         self.worker.is_some()
     }

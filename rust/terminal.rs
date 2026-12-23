@@ -12,6 +12,8 @@ pub const LINES: usize = 2_000;
 /// A text line longer than this is broken.
 const WRAP: usize = 160;
 const HEX_ROW: usize = 16;
+/// Positions kept: an hour at one a second.
+pub const TRACK: usize = 3_600;
 /// Silence that ends a Modbus frame, a hex row or an unfinished text line.
 pub const SILENCE_US: u64 = 60_000;
 
@@ -63,6 +65,9 @@ pub struct Terminal {
     pub good: u64,
     pub bad: u64,
     pub fix: Fix,
+    /// Where the receiver said it was, and when; at most one a second while
+    /// nothing changes.
+    pub track: VecDeque<(u64, Fix)>,
     partial: Vec<u8>,
     partial_at: u64,
     last_us: u64,
@@ -191,6 +196,21 @@ impl Terminal {
         }
     }
 
+    fn place(&mut self, t_us: u64) {
+        let f = &self.fix;
+        let same = |(at, old): &(u64, Fix)| {
+            t_us.saturating_sub(*at) < 1_000_000
+                && (old.valid, old.latitude, old.longitude) == (f.valid, f.latitude, f.longitude)
+        };
+        if self.track.back().is_some_and(same) {
+            return;
+        }
+        if self.track.len() == TRACK {
+            self.track.pop_front();
+        }
+        self.track.push_back((t_us, f.clone()));
+    }
+
     fn add(&mut self, t_us: u64, b: u8) {
         if self.partial.is_empty() {
             self.partial_at = t_us;
@@ -209,7 +229,9 @@ impl Terminal {
             Format::Nmea => {
                 let kind = match nmea::sentence(&bytes) {
                     Ok(fields) => {
-                        self.fix.update(&fields);
+                        if self.fix.update(&fields) {
+                            self.place(t);
+                        }
                         Kind::Checked
                     }
                     Err(_) => Kind::Bad,
