@@ -1382,7 +1382,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 17 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 18 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -2046,6 +2046,67 @@ fn can_finds_the_bit_rate_and_lists_what_it_hears() {
     assert_eq!(h.state().live.devices.can.total, 0);
     h.state_mut().live.stop();
 }
+#[test]
+fn radio_listens_scans_and_never_starts_by_itself() {
+    use mv_deck::protocol::field::{radio as f, radio_mode as mode};
+    use mv_deck::protocol::radio::Radio;
+    let mut h = home_harness();
+    h.key_press(Key::L);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Radio);
+    start_simulator_here(&mut h);
+    let get = |s: &Shell, x| s.live.devices.value(s.radio.tab.subsystem(), x);
+    let log = |s: &Shell| s.live.devices.radios[s.radio.tab as usize].clone();
+    wait_for(&mut h, 3_000, |s| {
+        Radio::ALL
+            .iter()
+            .all(|r| s.live.devices.value(r.subsystem(), f::MODE) == Some(mode::OFF))
+    });
+    assert_eq!(log(h.state()).total, 0, "off until asked");
+    h.run_steps(2);
+    h.get_by_label("Listen").click();
+    wait_for(&mut h, 8_000, |s| log(s).total >= 1);
+    h.run_steps(2);
+    // A packet opens in full, and closes again.
+    let text = log(h.state()).packets[0].text().unwrap();
+    h.get_by_label(&text).click();
+    h.run_steps(2);
+    assert_eq!(h.state().radio.selected, Some(0));
+    h.get_by_label("Export CSV").click();
+    h.run_steps(2);
+    h.get_by_label("Stop").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::MODE) == Some(mode::OFF));
+    // Another radio: scan, then touch the strongest point to listen there.
+    h.get_by_label("nRF24").click();
+    h.run_steps(2);
+    h.get_by_label("Next setting").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::PRESET) == Some(1));
+    h.get_by_label("Higher frequency").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::FREQUENCY) == Some(2_477_000));
+    h.run_steps(2);
+    h.get_by_label("Scan").click();
+    wait_for(&mut h, 4_000, |s| {
+        log(s)
+            .scan
+            .is_some_and(|c| c.values.iter().all(Option::is_some))
+    });
+    h.run_steps(2);
+    on_screen(&h, "Band");
+    let band = h.get_by_label("Band").rect();
+    let x = band.left() + band.width() * 76.5 / 126.0;
+    let at = egui::pos2(x, band.center().y);
+    h.drag_at(at);
+    h.run_steps(1);
+    h.drop_at(at);
+    wait_for(&mut h, 3_000, |s| get(s, f::MODE) == Some(mode::LISTEN));
+    assert_eq!(get(h.state(), f::FREQUENCY), Some(2_476_000));
+    h.run_steps(2);
+    h.get_by_label("Clear").click();
+    h.run_steps(2);
+    assert!(log(h.state()).scan.is_none());
+    h.state_mut().live.stop();
+}
+
 /// How long the interface is content to wait before the next frame.
 fn next_frame_ms(h: &Harness<'_, Shell>) -> u128 {
     h.output().viewport_output[&egui::ViewportId::ROOT]

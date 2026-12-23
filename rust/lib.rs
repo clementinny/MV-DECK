@@ -23,6 +23,7 @@ pub mod nmea;
 pub mod pages;
 pub mod plot;
 pub mod protocol;
+pub mod radio;
 pub mod rawlog;
 pub mod record;
 pub mod rf;

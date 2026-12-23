@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.13, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.14, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -57,6 +57,8 @@ All values are integers. Physical values are in micro-units, so no floating poin
 | 0x11 | REPORT | link u8, outcome u8 (0 missed, 1 received), node_seq u16 (0xFFFF unknown) | 4 |
 | 0x12 | STATE | subsystem u8, field u8, flags u8, reserved u8 (0), value i32 | 8 |
 | 0x13 | CAN | 1 to 23 records: id u32 (bit 31: 29-bit identifier, bit 30: remote request), len u8 (0 to 8), data (len bytes; none for a remote request) | 5 to 118 |
+| 0x14 | PACKET | radio u8 (0 LoRa, 1 CC1101, 2 nRF24), flags u8 (bit 0: damaged), frequency u32 in kHz, RSSI i16 in ½ dBm (−32768 not measured), SNR i8 in ¼ dB (−128 not measured), length u8 on the air, data (at most 108 bytes; the rest is cut off) | 10 to 118 |
+| 0x15 | LEVELS | radio u8, measure u8 (0 dBm, 1 percent of the time above −64 dBm), first frequency u32 in kHz, step u16 in kHz, values i8 (1 to 110). One value with step 0 is the level at the frequency in use | 9 to 118 |
 | 0x20 | REQUEST | correlation u16, command u8, arguments | 3 + n |
 | 0x21 | ACK | correlation u16, status u8 | 3 |
 | 0x30 | LOG | level u8, UTF-8 text | 1 + n |
@@ -75,7 +77,7 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 
 **Calibration:** 0 uncalibrated, 1 factory, 2 user, 3 synthetic. The user interface shows this state next to every measurement.
 
-**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem, bit 6 an RF generator, bit 7 a multimeter, bit 8 checks its I²C modules, bit 9 a CAN listener, bit 10 looks for the battery and power board. The panel sends 0x3; the radio and sensor controller sends 0x706 without build features; the simulator sends 0x7FE.
+**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem, bit 6 an RF generator, bit 7 a multimeter, bit 8 checks its I²C modules, bit 9 a CAN listener, bit 10 looks for the battery and power board, bit 11 receives with its radios. The panel sends 0x3; the radio and sensor controller sends 0xF86 without build features; the simulator sends 0xFFE.
 
 **HEARTBEAT flags:** bit 0 DEGRADED, meaning a peripheral the controller needs is not responding. A LOG frame names it when the condition starts.
 
@@ -98,7 +100,7 @@ RF transmission, RS485 transmit and any other output stay undefined. A controlle
 
 ### Subsystems and STATE fields
 
-A subsystem is something the host can read and, where the controller allows, set: today a DC power supply (subsystem 1), a waveform generator (2), an RF generator (3), a multimeter (4), the I²C modules (5) and a CAN listener (6). **The controller describes itself.** It reports every field it supports with GET_STATE and whenever a value changes. Each STATE frame carries `flags` bit 0, **writable**. The host:
+A subsystem is something the host can read and, where the controller allows, set: today a DC power supply (subsystem 1), a waveform generator (2), an RF generator (3), a multimeter (4), the I²C modules (5), a CAN listener (6), the battery and power board (7) and the LoRa, CC1101 and nRF24 receivers (8, 9 and 10). **The controller describes itself.** It reports every field it supports with GET_STATE and whenever a value changes. Each STATE frame carries `flags` bit 0, **writable**. The host:
 - offers a control only for a field the controller reports as writable;
 - accepts a value only inside the minimum and maximum the controller reports, and on its reported step;
 - offers nothing where nothing is reported.
@@ -144,12 +146,22 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x03 CHARGE | CHG_STAT of the BQ25798: 0 not charging, 1 trickle, 2 pre-charge, 3 fast, 4 taper, 6 top-off, 7 done, −1 not known | |
 | | 0x04 OFF_IN | seconds until the controller switches the whole deck off, 0 for never. Writable only while the board and the expander that carries PWR_OFF both answer | s |
 | | 0x10, 0x11 | OFF_MIN, OFF_MAX of OFF_IN | s |
+| 8 LoRa, 9 CC1101, 10 nRF24 | 0x01 MODE | 0 off, 1 listen at one frequency, 2 scan the band around it. Off at boot | |
+| | 0x02 FREQUENCY | 868.1, 433.92 and 2476 MHz at boot. The CC1101 has gaps between its bands and refuses a frequency inside one | kHz |
+| | 0x03 PRESET | modulation, an index into the list in `protocol::radio`. Codes are never reused | |
+| | 0x04 PRESENT | 0 no answer, 1 it answers but not as this radio should, 2 ready. Looked for every 5 s until it is ready | |
+| | 0x05 LOST | packets the radio received and the controller could not read out. Starts again with every setting | |
+| | 0x10–0x12 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP | kHz |
+| | 0x13 PRESETS | bit n set when preset n is offered | |
+| | 0x14 MODES | bit n set when mode n is offered; only off while the radio is not ready | |
 
 Measured DC supply output arrives as SAMPLE channels 8 and 9, and the multimeter's reading as channel 10, not as STATE, so they carry quality and calibration like every other measurement. Channel 10 uses the unit of the selected function: µV, µA, mΩ (unit 6), pF (7) or µW (8). Quality 1, out of range, means an open circuit or an overload. Quality 3, sensor error, means no measurement was made, and STATUS says why. The controller always sends channel 10 uncalibrated. The host applies the person's calibration to those readings, by function and RANGE, and labels the result as user calibration; the log on disk keeps what was sent. Capability bit 7 announces the subsystem, not the board: FUNCTION is read-only until the board answers. Capability bits 6 and 7 announce the two subsystems.
 
 **Switching the deck off.** Channels 6 and 7 are sent twice a second, and only while BOARD is 1: without that board the meter at 0x40 measures something else. The computer decides when to shut down. As its last step, after the file systems are at rest, it sets OFF_IN to 10. When the time is up the controller switches the DC output off and raises PWR_OFF, which clears the power latch. Writing 0 before that calls it off. If the deck is still running 2 s later, the controller lets the line go and says so in a LOG frame. Capability bit 10 announces the subsystem, not the board. The simulator has a battery but nothing to switch off, so OFF_IN is read-only there.
 
 **CAN** (capability bit 9) only listens: there is no request to send a frame. Setting LISTEN or BIT_RATE starts both counters again, and the controller drops frames of the old bit rate before it reports the new one. LOST and ERRORS are sent with the heartbeat when they changed. Frames keep the order of the bus. A record has no time of its own: the time of the message is when the controller sent it, normally within 10 ms of the frames. At 115 200 baud the link carries about 750 full-length frames a second beside the other traffic; a busier bus shows up in LOST, never silently.
+
+**The radios** (capability bit 11) only listen. No field and no command asks for a transmission, and a sender would need its own subsystem and its own rules first. Each of the three has its own settings, and all may listen at once. While a radio listens, its packets arrive as PACKET, and the LoRa radio and the CC1101 send the level at their frequency five times a second. While it scans, LEVELS covers the band again and again: 863 to 870 MHz in steps of 100 kHz, 433.0 to 434.8 or 314 to 316 MHz in steps of 50 kHz, or 2400 to 2525 MHz in steps of 1 MHz, which takes two messages. The nRF24L01+ can only tell whether a signal is above −64 dBm, so its values are the share of 20 passes in which it was. A packet with a wrong checksum is passed on with its flag where the radio delivers it; the nRF24L01+ drops such packets by itself. nRF24L01+ nodes have to send 32 bytes to address `MVDZ1` with a 2-byte checksum and without asking for an acknowledgement.
 
 ## Error handling
 
@@ -247,3 +259,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.11, wire 1 | 23 Dec 2026 | Battery and power board (subsystem 7, capability bit 10, channels 6 and 7, module 18). Additive. |
 | draft 0.12, wire 1 | 23 Dec 2026 | Multimeter STATUS and OPEN_READS (subsystem 4, fields 0x02 and 0x12). Additive. |
 | draft 0.13, wire 1 | 23 Dec 2026 | Multimeter RANGE (subsystem 4, field 0x03), so that each range can have its own calibration. Additive. |
+| draft 0.14, wire 1 | 23 Dec 2026 | PACKET and LEVELS messages (0x14, 0x15), LoRa, CC1101 and nRF24 receivers (subsystems 8 to 10, capability bit 11). Additive: older receivers count the messages as unknown types and ignore them. |

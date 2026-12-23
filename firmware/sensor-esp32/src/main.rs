@@ -1,6 +1,6 @@
 //! MV-DECK ZERO radio and sensor controller, ESP32-WROOM-32U (U20), P03.
 //!
-//! First bench milestone, no radio activity:
+//! No radio transmission is possible from this build:
 //! - UART2 to the NanoPi R76S (`/dev/ttyS6`): RX on IO16, TX on IO17,
 //!   115 200 baud 8N1, wire format version 1 (protocol P-01);
 //! - HELLO at boot and every 5 s, HEARTBEAT every 500 ms, ACK to PING and
@@ -30,13 +30,16 @@
 //! - CAN (subsystem 6), listening only and off at boot: frames as CAN
 //!   messages, with lost frames and bus errors counted.
 //!
-//! SPI radios and the optional RF switch lines are left in their reset
-//! state: no transmission is possible from this build. Untested on
-//! hardware; see docs/firmware.md.
+//! - LoRa, CC1101 and nRF24L01+ (subsystems 8 to 10), listening only and
+//!   off at boot: packets, and signal levels over a band. Every command
+//!   passes `radio::Guard`, which lets nothing through that transmits.
+//!
+//! Untested on hardware; see docs/firmware.md.
 #![no_std]
 #![no_main]
 
 mod canbus;
+mod radios;
 
 use esp_hal::delay::Delay;
 use esp_hal::i2c::master::{Config as I2cConfig, I2c};
@@ -49,6 +52,7 @@ use mv_deck_drivers::dmm::Dmm;
 use mv_deck_drivers::ina226::{self, Ina226};
 use mv_deck_drivers::power::{Act, Power};
 use mv_deck_drivers::{cutoff, cutoff::Cutoff, modules::Survey, outputs, tca9548a::Mux, th06};
+use mv_deck_protocol::radio::Radio;
 use mv_deck_protocol::{
     capability, channel, command, heartbeat, level, module, state_flag, status, subsystem,
     Calibration, Deframer, Device, Frame, Message, Quality, Unit, MAX_WIRE,
@@ -63,7 +67,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     esp_hal::system::software_reset()
 }
 
-const FIRMWARE: [u8; 3] = [0, 4, 0];
+const FIRMWARE: [u8; 3] = [0, 5, 0];
 const HW_REV: u8 = 3;
 const BAUD: u32 = 115_200;
 
@@ -303,15 +307,16 @@ fn apply_alert(
 }
 
 #[cfg(feature = "generator")]
-fn apply_generator<S: embedded_hal::spi::SpiBus, P: embedded_hal::digital::OutputPin>(
-    g: &mut mv_deck_drivers::ad9833::Ad9833<S, P>,
-    s: &outputs::Generator,
-) -> bool {
-    let Some(w) = mv_deck_drivers::ad9833::Waveform::from_code(s.waveform) else {
+fn apply_generator(wires: &mut radios::Wires, s: &outputs::Generator) -> bool {
+    use mv_deck_drivers::ad9833::{Ad9833, Waveform, MCLK_HZ};
+    let Some(w) = Waveform::from_code(s.waveform) else {
         return false;
     };
-    g.apply(s.output, s.frequency_chz as u32, w, s.phase_mdeg as u32)
-        .is_ok()
+    wires.generator(|spi, fsync| {
+        Ad9833::new(spi, fsync, MCLK_HZ)
+            .apply(s.output, s.frequency_chz as u32, w, s.phase_mdeg as u32)
+            .is_ok()
+    })
 }
 
 #[esp_hal::main]
@@ -349,6 +354,7 @@ fn main() -> ! {
             | capability::CAN
             | capability::POWER
             | capability::MULTIMETER
+            | capability::RADIO
             | if cfg!(feature = "generator") {
                 capability::GENERATOR
             } else {
@@ -362,26 +368,34 @@ fn main() -> ! {
     };
     link.send(hello);
 
-    #[cfg(feature = "generator")]
-    let mut wavegen = {
-        use esp_hal::gpio::{Level, Output, OutputConfig};
-        use esp_hal::spi::master::{Config as SpiConfig, Spi};
-        let spi = Spi::new(
-            p.SPI2,
-            SpiConfig::default()
-                .with_frequency(Rate::from_mhz(1))
-                .with_mode(esp_hal::spi::Mode::_2),
-        )
-        .expect("SPI2 config")
-        .with_sck(p.GPIO18)
-        .with_mosi(p.GPIO23);
-        let fsync = Output::new(p.GPIO5, Level::High, OutputConfig::default());
-        mv_deck_drivers::ad9833::Ad9833::new(spi, fsync, mv_deck_drivers::ad9833::MCLK_HZ)
+    let input = |pin: esp_hal::gpio::AnyPin<'static>| {
+        esp_hal::gpio::Input::new(pin, esp_hal::gpio::InputConfig::default())
     };
+    let mut radios = mv_deck_drivers::radio::Radios::new(radios::Wires {
+        spi: esp_hal::spi::master::Spi::new(p.SPI2, radios::config())
+            .expect("SPI2 config")
+            .with_sck(p.GPIO18)
+            .with_mosi(p.GPIO23)
+            .with_miso(p.GPIO19),
+        select: [
+            radios::resting(p.GPIO27, true),
+            radios::resting(p.GPIO14, true),
+            radios::resting(p.GPIO13, true),
+        ],
+        fsync: radios::resting(p.GPIO5, true),
+        reset: radios::resting(p.GPIO33, true),
+        receive: radios::resting(p.GPIO26, false),
+        _transmit: radios::resting(p.GPIO4, false),
+        enable: radios::resting(p.GPIO32, false),
+        busy: input(p.GPIO36.into()),
+        lora_event: input(p.GPIO35.into()),
+        cc1101_event: input(p.GPIO34.into()),
+        delay: Delay::new(),
+    });
     let mut gen = outputs::Generator::default();
     #[cfg(feature = "generator")]
     let gen_ok = {
-        let ok = apply_generator(&mut wavegen, &gen);
+        let ok = apply_generator(radios.lines(), &gen);
         link.log(
             if ok { level::INFO } else { level::ERROR },
             if ok {
@@ -591,7 +605,10 @@ fn main() -> ! {
                                 &sub @ (subsystem::MODULES
                                 | subsystem::CAN
                                 | subsystem::POWER
-                                | subsystem::MULTIMETER),
+                                | subsystem::MULTIMETER
+                                | subsystem::LORA
+                                | subsystem::CC1101
+                                | subsystem::NRF24),
                             ) => {
                                 changed = Some(sub);
                                 status::OK
@@ -630,7 +647,7 @@ fn main() -> ! {
                             Some((subsystem::GENERATOR, f, v)) if gen_ok => {
                                 let st = gen.set(f, v);
                                 #[cfg(feature = "generator")]
-                                if st == status::OK && !apply_generator(&mut wavegen, &gen) {
+                                if st == status::OK && !apply_generator(radios.lines(), &gen) {
                                     link.log(level::ERROR, "AD9833 SPI write failed");
                                 }
                                 changed = Some(subsystem::GENERATOR);
@@ -654,6 +671,11 @@ fn main() -> ! {
                                 let st = dmm.set(f, v);
                                 changed = Some(subsystem::MULTIMETER);
                                 st
+                            }
+                            Some((sub, f, v)) if Radio::from_subsystem(sub).is_some() => {
+                                changed = Some(sub);
+                                Radio::from_subsystem(sub)
+                                    .map_or(status::UNSUPPORTED, |r| radios.set(r, f, v, now))
                             }
                             Some((subsystem::POWER, f, v)) => {
                                 let st = power.set(f, v, now);
@@ -692,7 +714,12 @@ fn main() -> ! {
                                 &[(module::CHECK, running, true)],
                             );
                         }
-                        _ => {}
+                        Some(sub) => {
+                            if let Some(r) = Radio::from_subsystem(sub) {
+                                send_fields(&mut link, sub, &radios.fields(r));
+                            }
+                        }
+                        None => {}
                     }
                     link.send(Message::Ack {
                         correlation,
@@ -710,6 +737,10 @@ fn main() -> ! {
             link.send(Message::Can {
                 records: batch.records(),
             });
+        }
+
+        if let Some(r) = radios.step(now, &mut |m| link.send(m)) {
+            send_fields(&mut link, r.subsystem(), &radios.fields(r));
         }
 
         meter_step(&mut dmm, &mut bus, &mut link);

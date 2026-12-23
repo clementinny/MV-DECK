@@ -19,6 +19,7 @@ pub mod ina226;
 pub mod modules;
 pub mod outputs;
 pub mod power;
+pub mod radio;
 pub mod tca9548a;
 pub mod th06;
 pub mod tps55289;

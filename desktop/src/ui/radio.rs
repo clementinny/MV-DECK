@@ -1,0 +1,604 @@
+//! The three radios: packets at one frequency, or a scan of the band.
+//! Nothing here can send: the protocol has no request for it.
+use super::widgets::{self, button, chip, eyebrow, Tone};
+use crate::i18n::t as tr;
+use crate::live::Live;
+use crate::model::{Action, RadioCommand as Cmd};
+use crate::theme::*;
+use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Stroke, Ui, UiBuilder};
+use mv_deck::protocol::capability;
+use mv_deck::protocol::field::{radio as f, radio_mode as mode};
+use mv_deck::protocol::radio::{Measure, Radio, NRF24_ADDRESS};
+use mv_deck::radio::{mhz_text, name, preset_name, usual, Heard, Scan};
+
+const ROW: f32 = 26.0;
+/// Column offsets from the left edge of the list.
+const LEVEL: f32 = 108.0;
+const SNR: f32 = 166.0;
+const LENGTH: f32 = 214.0;
+const DATA: f32 = 230.0;
+/// Width of a character of the list's type.
+const CHAR: f32 = 8.0;
+
+pub struct RadioState {
+    pub tab: Radio,
+    /// Packet shown in full, by its number since the list was cleared.
+    pub selected: Option<u64>,
+    pub message: Option<String>,
+}
+
+impl Default for RadioState {
+    fn default() -> Self {
+        Self {
+            tab: Radio::Lora,
+            selected: None,
+            message: None,
+        }
+    }
+}
+
+/// The usual frequency after this one, starting again at the end.
+pub fn next_usual(r: Radio, khz: i32) -> i32 {
+    let all = usual(r);
+    all.iter().copied().find(|k| *k > khz).unwrap_or(all[0])
+}
+
+pub fn dbm_text(v: f64) -> String {
+    format!("{v:.0}").replace('-', "−")
+}
+
+pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &RadioState) -> Vec<Action> {
+    let d = &live.devices;
+    if !live.running() {
+        return widgets::missing(
+            ui,
+            area,
+            tr("No controller connected"),
+            tr("The ESP32 listens with its LoRa, CC1101 and nRF24 radios. The simulator has one made-up node for each."),
+        );
+    }
+    if d.epoch.is_some() && !d.has(capability::RADIO) {
+        return widgets::missing(
+            ui,
+            area,
+            tr("This controller has no radios"),
+            tr("The connected controller does not report any in its HELLO."),
+        );
+    }
+    let mut out = Vec::new();
+    for (k, r) in Radio::ALL.into_iter().enumerate() {
+        let on = d.value(r.subsystem(), f::MODE).unwrap_or(0) != mode::OFF;
+        let rect = Rect::from_min_size(area.min + vec2(k as f32 * 146.0, 0.0), vec2(140.0, TOUCH));
+        let mut u = ui.new_child(UiBuilder::new().max_rect(rect));
+        if widgets::toggle(&mut u, name(r), st.tab == r, rect.size()).clicked() {
+            out.push(Action::Radio(Cmd::Tab(r)));
+        }
+        // A running radio is marked even while another one is on screen.
+        if on {
+            let c = pos2(rect.right() - 14.0, rect.center().y);
+            ui.painter().circle_filled(c, 3.5, MINT);
+        }
+    }
+    let mut x = area.right();
+    let y = area.top() + TOUCH / 2.0;
+    let c = chip(
+        ui,
+        pos2(x, y),
+        Align2::RIGHT_CENTER,
+        tr("LISTENS ONLY"),
+        MUTED,
+        false,
+    );
+    x = c.left() - 8.0;
+    if !live.source.is_hardware() {
+        let tag = tr(live.source.origin_tag());
+        chip(ui, pos2(x, y), Align2::RIGHT_CENTER, tag, AMBER, false);
+    }
+    let area = Rect::from_min_max(pos2(area.left(), area.top() + TOUCH + 8.0), area.max);
+    let left = Rect::from_min_max(area.min, pos2(area.right() - 282.0, area.bottom()));
+    let right = Rect::from_min_max(pos2(left.right() + 10.0, area.top()), area.max);
+    let a = widgets::card(ui, left);
+    if d.value(st.tab.subsystem(), f::MODE) == Some(mode::SCAN) {
+        scan(ui, a, live, st, &mut out);
+    } else {
+        packets(ui, a, live, st, &mut out);
+    }
+    controls(ui, widgets::card(ui, right), live, st, &mut out);
+    out
+}
+
+fn age_text(us: u64) -> String {
+    match us / 1_000_000 {
+        s @ 0..100 => format!("{s} s"),
+        s @ 100..6_000 => format!("{} min", s / 60),
+        s => format!("{} h", s / 3_600),
+    }
+}
+
+/// As much of the text as fits.
+fn fitted(s: &str, width: f32) -> String {
+    let n = (width / CHAR) as usize;
+    if s.chars().count() <= n {
+        return s.to_owned();
+    }
+    s.chars()
+        .take(n.saturating_sub(1))
+        .chain(std::iter::once('…'))
+        .collect()
+}
+
+fn shown(p: &Heard) -> String {
+    p.text().unwrap_or_else(|| p.hex())
+}
+
+fn nothing_heard(live: &Live, r: Radio) -> String {
+    let get = |x| live.devices.value(r.subsystem(), x);
+    match (get(f::PRESENT), r) {
+        (None, _) if live.source.is_recording() => return tr("Nothing recorded from this radio.").into(),
+        (None, _) => return tr("The radio has not been reported yet.").into(),
+        (Some(0), _) => return tr("The radio does not answer. Check its cable and its 3.3 V. The deck looks for it again every 5 seconds.").into(),
+        (Some(1), _) => return tr("The radio answers, but not as it should. Check that the module is the one in the drawings.").into(),
+        _ => {}
+    }
+    if get(f::MODE) != Some(mode::LISTEN) {
+        return match r {
+            Radio::Lora => tr("Press Listen to hear LoRa packets, or Scan to see where the band is busy. Connect the antenna first.").into(),
+            Radio::Cc1101 => tr("Press Listen or Scan. Read on the module which band it is made for: a 433 MHz module hears almost nothing at 868 MHz.").into(),
+            Radio::Nrf24 => tr("Press Listen to hear your own nodes, or Scan to see which channels are busy.").into(),
+        };
+    }
+    match r {
+        Radio::Lora => tr("Listening. A packet is heard only when frequency and modulation both match its sender.").into(),
+        Radio::Cc1101 => tr("Listening for 2-GFSK packets with sync word D391. Remote controls and most sensors use other formats; Scan shows them, but they cannot be read.").into(),
+        Radio::Nrf24 => crate::tf!(
+            "Listening. Your nodes have to send 32 bytes to address {}, without asking for an acknowledgement.",
+            String::from_utf8_lossy(&NRF24_ADDRESS)
+        ),
+    }
+}
+
+fn packets(ui: &mut Ui, a: Rect, live: &Live, st: &RadioState, out: &mut Vec<Action>) {
+    let log = &live.devices.radios[st.tab as usize];
+    let title = match log.total {
+        1 => tr("1 PACKET").to_owned(),
+        n => crate::tf!("{} PACKETS", n),
+    };
+    eyebrow(ui, a.left_top(), &title, MUTED);
+    let head = a.top() + 26.0;
+    let has_level = st.tab != Radio::Nrf24;
+    let p = ui.painter();
+    for (x, align, text, shown) in [
+        (0.0, Align2::LEFT_TOP, tr("AGO"), true),
+        (LEVEL, Align2::RIGHT_TOP, "dBm", has_level),
+        (SNR, Align2::RIGHT_TOP, "SNR", st.tab == Radio::Lora),
+        (LENGTH, Align2::RIGHT_TOP, tr("BYTES"), true),
+        (DATA, Align2::LEFT_TOP, tr("DATA"), true),
+    ] {
+        if shown {
+            p.text(pos2(a.left() + x, head), align, text, body(11.5), FAINT);
+        }
+    }
+    let first = log.total - log.packets.len() as u64;
+    let chosen = st.selected.and_then(|n| {
+        log.packets
+            .get(usize::try_from(n.checked_sub(first)?).ok()?)
+    });
+    let detail = if chosen.is_some() { 118.0 } else { 0.0 };
+    let list = Rect::from_min_max(
+        pos2(a.left(), head + 20.0),
+        pos2(a.right(), a.bottom() - detail),
+    );
+    p.hline(a.x_range(), list.top(), Stroke::new(1.0, BORDER));
+    if log.packets.is_empty() {
+        widgets::paragraph(
+            ui,
+            list.min + vec2(0.0, 18.0),
+            a.width().min(520.0),
+            &nothing_heard(live, st.tab),
+            15.0,
+            MUTED,
+        );
+        return;
+    }
+    let now = live.now_us();
+    let mut u = ui.new_child(UiBuilder::new().max_rect(list));
+    u.spacing_mut().item_spacing.y = 0.0;
+    egui::ScrollArea::vertical()
+        .id_salt("radio-rows")
+        .auto_shrink(false)
+        .show_rows(&mut u, ROW, log.packets.len(), |u, range| {
+            for k in range {
+                // Newest first.
+                let i = log.packets.len() - 1 - k;
+                let n = first + i as u64;
+                let (rect, r) = u.allocate_exact_size(vec2(a.width(), ROW), Sense::click());
+                let on = st.selected == Some(n);
+                row(u, rect, &log.packets[i], now, on || r.hovered());
+                let text = shown(&log.packets[i]);
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &text));
+                if r.clicked() {
+                    out.push(Action::Radio(Cmd::Select((!on).then_some(n))));
+                }
+            }
+        });
+    if let Some(h) = chosen {
+        full(ui, Rect::from_min_max(list.left_bottom(), a.max), h);
+    }
+}
+
+fn row(ui: &Ui, r: Rect, h: &Heard, now: u64, lit: bool) {
+    let p = ui.painter();
+    if lit {
+        p.rect_filled(r, 0, CARD_HI);
+    }
+    let y = r.center().y;
+    let ink = if h.damaged { ORANGE } else { TEXT };
+    let (left, right) = (Align2::LEFT_CENTER, Align2::RIGHT_CENTER);
+    p.hline(r.x_range(), r.bottom(), Stroke::new(1.0, GRID));
+    let ago = age_text(now.saturating_sub(h.t_us));
+    p.text(pos2(r.left(), y), left, ago, body(13.0), MUTED);
+    if let Some(v) = h.dbm() {
+        let x = pos2(r.left() + LEVEL, y);
+        p.text(x, right, dbm_text(v), body(13.0), TEXT);
+    }
+    if let Some(v) = h.snr_db() {
+        let x = pos2(r.left() + SNR, y);
+        p.text(x, right, dbm_text(v), body(13.0), MUTED);
+    }
+    p.text(
+        pos2(r.left() + LENGTH, y),
+        right,
+        h.length.to_string(),
+        body(13.0),
+        MUTED,
+    );
+    p.text(
+        pos2(r.left() + DATA, y),
+        left,
+        fitted(&shown(h), r.width() - DATA - 12.0),
+        FontId::monospace(13.0),
+        ink,
+    );
+}
+
+/// The chosen packet in hexadecimal, and what is known about it.
+fn full(ui: &mut Ui, r: Rect, h: &Heard) {
+    ui.painter()
+        .hline(r.x_range(), r.top(), Stroke::new(1.0, BORDER));
+    let mut facts = vec![mhz_text(h.khz as i32)];
+    facts.extend(h.preset.map(str::to_owned));
+    if usize::from(h.length) > h.data.len() {
+        facts.push(crate::tf!("first {} bytes shown", h.data.len()));
+    }
+    if h.damaged {
+        facts.push(tr("checksum wrong").into());
+    }
+    let color = if h.damaged { ORANGE } else { MUTED };
+    eyebrow(ui, r.min + vec2(0.0, 10.0), &facts.join(" · "), color);
+    let mut u =
+        ui.new_child(UiBuilder::new().max_rect(Rect::from_min_max(r.min + vec2(0.0, 30.0), r.max)));
+    let hex = egui::RichText::new(h.hex()).font(FontId::monospace(13.0));
+    u.add(egui::Label::new(hex.color(TEXT)).wrap());
+}
+
+fn scan(ui: &mut Ui, a: Rect, live: &Live, st: &RadioState, out: &mut Vec<Action>) {
+    let log = &live.devices.radios[st.tab as usize];
+    let (what, unit) = if st.tab == Radio::Nrf24 {
+        (tr("HOW OFTEN EACH CHANNEL IS BUSY"), "%")
+    } else {
+        (tr("SIGNAL STRENGTH OVER THE BAND"), "dBm")
+    };
+    eyebrow(ui, a.left_top(), what, MUTED);
+    let Some(s) = &log.scan else {
+        let at = a.min + vec2(0.0, 40.0);
+        widgets::paragraph(ui, at, a.width(), tr("Scanning…"), 15.0, MUTED);
+        return;
+    };
+    // Rest, full scale and grid step of the axis.
+    let (lo, hi, grid) = match s.measure {
+        Measure::Dbm => (-125.0, -35.0, 20.0),
+        Measure::Busy => (0.0, 100.0, 25.0),
+    };
+    let r = Rect::from_min_max(a.min + vec2(40.0, 30.0), a.max - vec2(4.0, 52.0));
+    let y = |v: f32| r.bottom() - ((v - lo) / (hi - lo)).clamp(0.0, 1.0) * r.height();
+    let p = ui.painter();
+    p.rect_filled(r, 0, BG);
+    let mut v = (lo / grid).ceil() * grid;
+    while v <= hi {
+        p.hline(r.x_range(), y(v), Stroke::new(1.0, GRID));
+        let label = dbm_text(f64::from(v));
+        p.text(
+            pos2(r.left() - 6.0, y(v)),
+            Align2::RIGHT_CENTER,
+            label,
+            body(11.5),
+            FAINT,
+        );
+        v += grid;
+    }
+    let n = s.values.len();
+    let w = r.width() / n as f32;
+    let tuned = live.devices.value(st.tab.subsystem(), f::FREQUENCY);
+    for i in 0..n {
+        let x = r.left() + i as f32 * w;
+        if let Some(v) = s.values[i] {
+            let top = y(f32::from(v));
+            let bar = Rect::from_x_y_ranges(x + 0.5..=x + w - 0.5, top..=r.bottom());
+            p.rect_filled(bar, 0, MINT);
+        }
+        if let Some(v) = s.peaks[i] {
+            let at = y(f32::from(v));
+            p.hline(x..=x + w, at, Stroke::new(1.5, TEXT));
+        }
+    }
+    let place = |khz: i32| r.left() + ((khz - s.first_khz) as f32 / s.step_khz as f32 + 0.5) * w;
+    if let Some(k) = tuned.filter(|k| (s.first_khz..=s.khz(n - 1)).contains(k)) {
+        p.vline(place(k), r.y_range(), Stroke::new(1.0, AMBER));
+    }
+    for (i, align) in [
+        (0, Align2::LEFT_TOP),
+        (n / 2, Align2::CENTER_TOP),
+        (n - 1, Align2::RIGHT_TOP),
+    ] {
+        let x =
+            [r.left(), place(s.khz(i)), r.right()][usize::from(i > 0) + usize::from(i == n - 1)];
+        let label = mhz_text(s.khz(i));
+        p.text(pos2(x, r.bottom() + 5.0), align, label, body(11.5), FAINT);
+    }
+    let hit = widgets::region(ui, r, "radio-scan", tr("Band"), Sense::click());
+    let foot = match hit.hover_pos().and_then(|c| point(s, r, c.x)) {
+        Some(i) => line_text(s, i, unit),
+        None => s.strongest().map_or_else(String::new, |(i, _)| {
+            crate::tf!("Strongest: {}", line_text(s, i, unit))
+        }),
+    };
+    let at = pos2(a.left(), a.bottom() - 18.0);
+    let p = ui.painter();
+    p.text(at, Align2::LEFT_TOP, foot, body(13.0), MUTED);
+    let tip = pos2(a.right(), at.y);
+    p.text(
+        tip,
+        Align2::RIGHT_TOP,
+        tr("Touch a peak to listen there"),
+        body(13.0),
+        FAINT,
+    );
+    if hit.clicked() {
+        if let Some(i) = hit.interact_pointer_pos().and_then(|c| point(s, r, c.x)) {
+            out.push(Action::Radio(Cmd::ListenAt(s.khz(i))));
+        }
+    }
+}
+
+/// The strongest point near this place: a finger is wider than a bar.
+fn point(s: &Scan, r: Rect, x: f32) -> Option<usize> {
+    let n = s.values.len();
+    let w = r.width() / n as f32;
+    let at = ((x - r.left()) / w).floor().max(0.0) as usize;
+    let reach = (10.0 / w) as usize;
+    (at.saturating_sub(reach)..(at + reach + 1).min(n))
+        .max_by_key(|i| (s.peaks[*i], std::cmp::Reverse(i.abs_diff(at))))
+}
+
+fn line_text(s: &Scan, i: usize, unit: &str) -> String {
+    let peak = s.peaks[i].map_or_else(|| "—".into(), |v| dbm_text(f64::from(v)));
+    let mut t = format!("{} · {peak} {unit}", mhz_text(s.khz(i)));
+    if s.measure == Measure::Busy {
+        t.push_str(&format!(" · {}", crate::tf!("channel {}", i)));
+    }
+    t
+}
+
+fn line(ui: &mut Ui, r: Rect) -> Ui {
+    let mut u = ui.new_child(
+        UiBuilder::new()
+            .max_rect(r)
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    u.spacing_mut().item_spacing.x = 6.0;
+    u
+}
+
+/// `‹ value ›`; pushes the command made for −1 or +1.
+#[allow(clippy::too_many_arguments)]
+fn stepper(
+    ui: &mut Ui,
+    r: Rect,
+    value: &str,
+    names: [&str; 2],
+    enabled: bool,
+    repeat: bool,
+    make: fn(i32) -> Cmd,
+    out: &mut Vec<Action>,
+) {
+    let mut u = line(ui, r);
+    for (k, name) in names.into_iter().enumerate() {
+        if k == 1 {
+            let size = vec2(r.width() - 2.0 * TOUCH - 12.0, TOUCH);
+            let (m, _) = u.allocate_exact_size(size, Sense::hover());
+            let font = if value.chars().count() > 14 {
+                13.0
+            } else {
+                16.0
+            };
+            u.painter()
+                .text(m.center(), Align2::CENTER_CENTER, value, body(font), TEXT);
+        }
+        let b = u
+            .add_enabled_ui(enabled, |u| {
+                button(u, ["‹", "›"][k], Tone::Normal, vec2(TOUCH, TOUCH))
+            })
+            .inner;
+        b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+        let n = match (enabled, repeat) {
+            (false, _) => 0,
+            (true, true) => widgets::presses(&u, &b),
+            (true, false) => u32::from(b.clicked()),
+        };
+        if n > 0 {
+            out.push(Action::Radio(make([-1, 1][k] * n as i32)));
+        }
+    }
+}
+
+fn controls(ui: &mut Ui, a: Rect, live: &Live, st: &RadioState, out: &mut Vec<Action>) {
+    let d = &live.devices;
+    let radio = st.tab;
+    let get = |x| d.value(radio.subsystem(), x);
+    let log = &d.radios[radio as usize];
+    let full = vec2(a.width(), TOUCH);
+    let at = |y: f32| Rect::from_min_size(pos2(a.left(), y), full);
+    let khz = get(f::FREQUENCY);
+    let settable = !d.passive && khz.is_some();
+    let now = get(f::MODE).unwrap_or(mode::OFF);
+    let mut y = a.top();
+    eyebrow(ui, pos2(a.left(), y), tr("FREQUENCY"), MUTED);
+    let (tag, color) = match (d.passive, get(f::PRESENT), now) {
+        (true, ..) => (tr("RECORDED"), AMBER),
+        (_, Some(0), _) => (tr("NOT FOUND"), ORANGE),
+        (_, Some(1), _) => (tr("FAULT"), ORANGE),
+        (.., mode::LISTEN) => (tr("LISTENING"), MINT),
+        (.., mode::SCAN) => (tr("SCANNING"), MINT),
+        _ => (tr("OFF"), FAINT),
+    };
+    chip(
+        ui,
+        pos2(a.right(), y - 3.0),
+        Align2::RIGHT_TOP,
+        tag,
+        color,
+        false,
+    );
+    y += 24.0;
+    let none = || tr("not reported").to_owned();
+    stepper(
+        ui,
+        at(y),
+        &khz.map_or_else(none, mhz_text),
+        [tr("Lower frequency"), tr("Higher frequency")],
+        settable,
+        true,
+        Cmd::Tune,
+        out,
+    );
+    y += TOUCH + 4.0;
+    if let Some(k) = khz {
+        let next = next_usual(radio, k);
+        let label = crate::tf!("Go to {}", mhz_text(next));
+        let mut u = line(ui, at(y));
+        let r = u.add_enabled_ui(settable, |u| button(u, &label, Tone::Quiet, full));
+        if r.inner.clicked() {
+            out.push(Action::Radio(Cmd::TuneTo(next)));
+        }
+    }
+    y += TOUCH + 8.0;
+    let title = if radio == Radio::Lora {
+        tr("MODULATION")
+    } else {
+        tr("BIT RATE")
+    };
+    eyebrow(ui, pos2(a.left(), y), title, MUTED);
+    y += 18.0;
+    let preset = get(f::PRESET).and_then(|c| preset_name(radio, c));
+    stepper(
+        ui,
+        at(y),
+        preset.unwrap_or(tr("not reported")),
+        [tr("Previous setting"), tr("Next setting")],
+        settable,
+        false,
+        Cmd::Preset,
+        out,
+    );
+    y += TOUCH + 8.0;
+    if let Some(m) = &st.message {
+        y += widgets::paragraph(ui, pos2(a.left(), y), a.width(), m, 13.0, AMBER) + 6.0;
+    }
+
+    let foot = a.bottom() - 2.0 * TOUCH - 6.0;
+    let lost = get(f::LOST).unwrap_or(0);
+    let count = |n: u64| if n > 0 { ORANGE } else { MUTED };
+    let mut facts = Vec::new();
+    if let Some((_, v)) = log.levels.back().filter(|_| now == mode::LISTEN) {
+        let v = format!("{} dBm", dbm_text(f64::from(*v)));
+        facts.push((tr("Level now"), v, TEXT));
+    }
+    facts.push((tr("Damaged"), log.damaged.to_string(), count(log.damaged)));
+    facts.push((
+        tr("Lost in the deck"),
+        lost.to_string(),
+        count(lost.max(0) as u64),
+    ));
+    for (k, v, color) in facts {
+        if y + 18.0 > foot {
+            break;
+        }
+        let p = ui.painter();
+        p.text(pos2(a.left(), y), Align2::LEFT_TOP, k, body(13.0), MUTED);
+        p.text(pos2(a.right(), y), Align2::RIGHT_TOP, v, body(13.0), color);
+        y += 19.0;
+    }
+
+    let mut u = line(ui, at(foot));
+    let half = vec2((a.width() - 6.0) / 2.0, TOUCH);
+    let any = log.total > 0 || log.scan.is_some();
+    for (label, c, enabled) in [
+        ("Clear", Cmd::Clear, any),
+        ("Export CSV", Cmd::Export, log.total > 0),
+    ] {
+        let r = u.add_enabled_ui(enabled, |u| button(u, tr(label), Tone::Quiet, half));
+        if r.inner.clicked() {
+            out.push(Action::Radio(c));
+        }
+    }
+    let mut u = line(ui, at(a.bottom() - TOUCH));
+    let offered = get(f::MODES).unwrap_or(0);
+    for (m, label, tone) in [
+        (mode::LISTEN, tr("Listen"), Tone::Primary),
+        (mode::SCAN, tr("Scan"), Tone::Normal),
+    ] {
+        let on = now == m;
+        let enabled = settable && (on || offered >> m & 1 == 1);
+        let (label, tone) = if on {
+            (tr("Stop"), Tone::Normal)
+        } else {
+            (label, tone)
+        };
+        let r = u.add_enabled_ui(enabled, |u| button(u, label, tone, half));
+        if r.inner.clicked() {
+            out.push(Action::Radio(Cmd::Mode(if on { mode::OFF } else { m })));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_touch_finds_the_peak_beside_it() {
+        let mut peaks = vec![Some(-110); 71];
+        peaks[30] = Some(-60);
+        let s = Scan {
+            measure: Measure::Dbm,
+            first_khz: 863_000,
+            step_khz: 100,
+            values: peaks.clone(),
+            peaks,
+            at_us: 0,
+        };
+        let r = Rect::from_min_size(pos2(0.0, 0.0), vec2(710.0, 100.0));
+        assert_eq!(point(&s, r, 295.0), Some(30));
+        assert_eq!(point(&s, r, 505.0), Some(50), "nothing stronger near");
+        assert_eq!(point(&s, r, 710.0), Some(70), "the right edge");
+    }
+
+    #[test]
+    fn usual_frequencies_go_round() {
+        assert_eq!(next_usual(Radio::Lora, 868_100), 868_300);
+        assert_eq!(next_usual(Radio::Lora, 869_525), 868_100);
+        assert_eq!(fitted("abcdef", 4.0 * CHAR), "abc…");
+        assert_eq!(age_text(59_000_000), "59 s");
+        assert_eq!(age_text(7_300_000_000), "2 h");
+    }
+}

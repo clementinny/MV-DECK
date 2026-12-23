@@ -20,6 +20,7 @@
 //! into the NanoPi. [`SpectrumSource`] is its interface; only the synthetic
 //! source [`SyntheticSpectrum`] exists so far.
 use crate::link::Event;
+use crate::protocol::radio::{Levels, Packet, Radio};
 use crate::protocol::{
     can, capability, channel, command, field, module, state_flag, status, subsystem, Calibration,
     Frame, Message, Quality, Unit,
@@ -370,8 +371,13 @@ impl std::fmt::Display for SetError {
 
 /// Fields that need a reported range before a SET, and where the range is.
 fn range_fields(sub: u8, f: u8) -> Option<(u8, u8, Option<u8>)> {
-    use field::{dc, generator as g, rf};
+    use field::{dc, generator as g, radio, rf};
     match (sub, f) {
+        (_, radio::FREQUENCY) if Radio::from_subsystem(sub).is_some() => Some((
+            radio::FREQUENCY_MIN,
+            radio::FREQUENCY_MAX,
+            Some(radio::FREQUENCY_STEP),
+        )),
         (subsystem::DC_SUPPLY, dc::VOLTAGE_SET) => {
             Some((dc::VOLTAGE_MIN, dc::VOLTAGE_MAX, Some(dc::VOLTAGE_STEP)))
         }
@@ -396,8 +402,10 @@ fn range_fields(sub: u8, f: u8) -> Option<(u8, u8, Option<u8>)> {
 /// Fields that take one of a set of codes, and the field that lists the
 /// codes on offer as a bit set.
 fn choice_field(sub: u8, f: u8) -> Option<u8> {
-    use field::{can, generator as g, meter, rf};
+    use field::{can, generator as g, meter, radio, rf};
     match (sub, f) {
+        (_, radio::MODE) if Radio::from_subsystem(sub).is_some() => Some(radio::MODES),
+        (_, radio::PRESET) if Radio::from_subsystem(sub).is_some() => Some(radio::PRESETS),
         (subsystem::CAN, can::BIT_RATE) => Some(can::BIT_RATES),
         (subsystem::GENERATOR, g::WAVEFORM) => Some(g::WAVEFORMS),
         (subsystem::RF_GENERATOR, rf::LEVEL) => Some(rf::LEVELS),
@@ -417,6 +425,9 @@ fn is_switch(sub: u8, f: u8) -> bool {
     )
 }
 
+/// Unanswered requests up to which the host asks for more state by itself.
+const READS_AT_ONCE: usize = 4;
+
 /// What the host knows about the connected controller.
 #[derive(Clone, Debug, Default)]
 pub struct Devices {
@@ -428,6 +439,8 @@ pub struct Devices {
     pub sensors: BTreeMap<(u8, u8), Sensor>,
     /// CAN frames heard.
     pub can: crate::can::Table,
+    /// What each radio heard, in the order of [`Radio::ALL`].
+    pub radios: [crate::radio::Log; 3],
     /// Correction for the multimeter's readings that arrive uncalibrated.
     pub meter_cal: std::sync::Arc<crate::meter_cal::MeterCal>,
     /// Those readings as received, for taking new calibration points.
@@ -436,6 +449,8 @@ pub struct Devices {
     pub pending: Vec<Pending>,
     pub results: VecDeque<RequestResult>,
     pub requests: RequestStats,
+    /// Subsystems to ask for after a boot, see [`Self::read_next`].
+    to_read: VecDeque<u8>,
     /// Set for a recorded session: nothing is requested, automatically or
     /// by the person.
     pub passive: bool,
@@ -508,6 +523,7 @@ impl Devices {
                 if self.passive {
                     return;
                 }
+                self.to_read.clear();
                 for (cap, sub) in [
                     (capability::DC_SUPPLY, subsystem::DC_SUPPLY),
                     (capability::GENERATOR, subsystem::GENERATOR),
@@ -516,11 +532,15 @@ impl Devices {
                     (capability::MODULES, subsystem::MODULES),
                     (capability::CAN, subsystem::CAN),
                     (capability::POWER, subsystem::POWER),
+                    (capability::RADIO, subsystem::LORA),
+                    (capability::RADIO, subsystem::CC1101),
+                    (capability::RADIO, subsystem::NRF24),
                 ] {
                     if ep.capabilities & cap != 0 {
-                        self.request(now_us, command::GET_STATE, &[sub], None, "read state");
+                        self.to_read.push_back(sub);
                     }
                 }
+                self.read_next(now_us);
             }
             Event::ClockReset => {}
             Event::Data(t) => match &t.message {
@@ -575,6 +595,17 @@ impl Devices {
                         self.can.push(t.aligned_us, f);
                     }
                 }
+                Message::Packet { payload } => {
+                    if let Some(p) = Packet::parse(payload) {
+                        let preset = self.value(p.radio.subsystem(), field::radio::PRESET);
+                        self.radios[p.radio as usize].packet(t.aligned_us, &p, preset);
+                    }
+                }
+                Message::Levels { payload } => {
+                    if let Some(l) = Levels::parse(payload) {
+                        self.radios[l.radio as usize].levels(t.aligned_us, &l);
+                    }
+                }
                 Message::Log { level, text } => {
                     if self.logs.len() == LOG_LINES {
                         self.logs.pop_front();
@@ -607,9 +638,22 @@ impl Devices {
                         Outcome::Refused(*st)
                     };
                     self.finish(p, outcome, now_us);
+                    self.read_next(now_us);
                 }
                 _ => {}
             },
+        }
+    }
+
+    /// Ask for the next subsystems. A few at a time: the controller answers
+    /// each with many frames, and all the requests at once would overflow
+    /// its receive buffer meanwhile.
+    fn read_next(&mut self, now_us: u64) {
+        while self.pending.len() < READS_AT_ONCE {
+            let Some(sub) = self.to_read.pop_front() else {
+                return;
+            };
+            self.request(now_us, command::GET_STATE, &[sub], None, "read state");
         }
     }
 
@@ -703,6 +747,7 @@ impl Devices {
             self.requests.timeouts += 1;
             self.finish(p, Outcome::Timeout, now_us);
         }
+        self.read_next(now_us);
     }
 
     fn finish(&mut self, p: Pending, outcome: Outcome, now_us: u64) {
@@ -1081,6 +1126,64 @@ mod tests {
         assert_eq!(r.devices.can.total, heard);
     }
 
+    #[test]
+    fn radios_hear_only_when_asked_and_only_what_matches() {
+        use crate::protocol::field::{radio as f, radio_mode as mode};
+        use crate::protocol::radio::Measure;
+        let mut r = Rig::new();
+        r.run(1_000_000);
+        for radio in Radio::ALL {
+            let (sub, k) = (radio.subsystem(), radio as usize);
+            let set = |r: &mut Rig, f, v| {
+                r.devices.set(r.now, sub, f, v, "radio").unwrap();
+                r.run(100_000);
+                assert_eq!(r.devices.value(sub, f), Some(v), "{radio:?}");
+            };
+            assert_eq!(r.devices.value(sub, f::MODE), Some(mode::OFF));
+            assert_eq!(r.devices.radios[k].total, 0);
+            set(&mut r, f::MODE, mode::LISTEN);
+            r.run(10_000_000);
+            let heard = r.devices.radios[k].total;
+            assert!(heard >= 3, "{radio:?} heard {heard}");
+            let last = r.devices.radios[k].packets.back().unwrap();
+            assert_eq!(last.preset, Some(radio.presets()[0]));
+            assert!(last.text().is_some());
+            // Another modulation: the same signal is there but unreadable.
+            set(&mut r, f::PRESET, 1);
+            r.run(10_000_000);
+            assert!(r.devices.radios[k].total <= heard + 1, "{radio:?}");
+            set(&mut r, f::MODE, mode::SCAN);
+            r.run(3_000_000);
+            let scan = r.devices.radios[k].scan.clone().unwrap();
+            assert!(scan.values.iter().all(Option::is_some), "{radio:?}");
+            assert_eq!(scan.measure == Measure::Busy, radio == Radio::Nrf24);
+            // The made-up node stands out where it sends.
+            let khz = r.devices.value(sub, f::FREQUENCY).unwrap();
+            let near = (scan.khz(scan.strongest().unwrap().0) - khz).abs();
+            assert!(near <= scan.step_khz, "{radio:?} is {near} kHz off");
+            assert_eq!(
+                r.devices.check_set(sub, f::MODE, 3),
+                Err(SetError::NotOffered)
+            );
+            assert_eq!(
+                r.devices.check_set(sub, f::PRESET, 20),
+                Err(SetError::NotOffered)
+            );
+            assert_eq!(
+                r.devices.check_set(sub, f::LOST, 0),
+                Err(SetError::ReadOnly)
+            );
+        }
+        assert_eq!(r.session.stats.crc_errors, 0);
+        r.dev.reboot();
+        r.now = 0;
+        r.run(1_000_000);
+        for radio in Radio::ALL {
+            let sub = radio.subsystem();
+            assert_eq!(r.devices.value(sub, f::MODE), Some(mode::OFF));
+        }
+    }
+
     use crate::protocol::field::dc;
 
     #[test]
@@ -1102,7 +1205,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 7, "every GET_STATE answered");
+        assert_eq!(d.requests.accepted, 10, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(

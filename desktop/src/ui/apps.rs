@@ -210,6 +210,7 @@ impl Shell {
             subsystem::MULTIMETER => capability::MULTIMETER,
             subsystem::MODULES => capability::MODULES,
             subsystem::CAN => capability::CAN,
+            subsystem::LORA | subsystem::CC1101 | subsystem::NRF24 => capability::RADIO,
             _ => capability::DC_SUPPLY,
         };
         if self.live.running() && self.live.devices.has(cap) {
@@ -303,6 +304,66 @@ impl Shell {
                 self.power.keep_on(&links);
             }
             C::Dismiss => self.power.dismiss(),
+        }
+    }
+
+    pub(super) fn radio_command(&mut self, c: crate::model::RadioCommand) {
+        use crate::model::RadioCommand as C;
+        use field::{radio as f, radio_mode as mode};
+        use mv_deck::radio::{name, tuned};
+        let radio = self.radio.tab;
+        let sub = radio.subsystem();
+        let link = match self.link_index(sub) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        let st = &mut self.radio;
+        st.message = None;
+        let get = |x| link.devices.value(sub, x);
+        let settings: Vec<(u8, i32)> = match c {
+            C::Tab(r) => {
+                (st.tab, st.selected) = (r, None);
+                return;
+            }
+            C::Select(n) => {
+                st.selected = n;
+                return;
+            }
+            C::Clear => {
+                link.devices.radios[radio as usize].clear();
+                st.selected = None;
+                return;
+            }
+            C::Export => {
+                let csv = link.devices.radios[radio as usize].csv();
+                let hardware = link.source.is_hardware();
+                self.save_csv(&name(radio).to_lowercase(), hardware, &csv);
+                return;
+            }
+            C::Mode(m) => vec![(f::MODE, m)],
+            C::Tune(n) => get(f::FREQUENCY)
+                .and_then(|k| tuned(radio, k, n))
+                .map(|k| (f::FREQUENCY, k))
+                .into_iter()
+                .collect(),
+            C::TuneTo(k) => vec![(f::FREQUENCY, k)],
+            C::ListenAt(k) => vec![(f::FREQUENCY, k), (f::MODE, mode::LISTEN)],
+            C::Preset(n) => {
+                let count = get(f::PRESETS).unwrap_or(0).count_ones() as i32;
+                get(f::PRESET)
+                    .filter(|_| count > 0)
+                    .map(|now| (f::PRESET, (now + n).rem_euclid(count)))
+                    .into_iter()
+                    .collect()
+            }
+        };
+        // In order; the first refusal ends them.
+        for (field, v) in settings {
+            if let Err(e) = link.set(sub, field, v, name(radio)) {
+                let why = crate::i18n::td(&e.to_string()).to_owned();
+                st.message = Some(crate::tf!("Not sent: {}.", why));
+                break;
+            }
         }
     }
 

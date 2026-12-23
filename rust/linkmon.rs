@@ -13,7 +13,8 @@
 use mv_deck::can::frame_text;
 use mv_deck::link::{Event, Session};
 use mv_deck::protocol::can::Records;
-use mv_deck::protocol::{Deframer, Message, Unit};
+use mv_deck::protocol::{radio, Deframer, Message, Unit};
+use mv_deck::radio::mhz_text;
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
@@ -91,6 +92,25 @@ fn describe(m: &Message) -> String {
             let frames: Vec<String> = Records::new(records).map(|f| frame_text(&f)).collect();
             format!("CAN {}", frames.join(" "))
         }
+        Message::Packet { payload } => match radio::Packet::parse(payload) {
+            Some(p) => format!(
+                "PACKET {} {} {} bytes {:02X?}",
+                mv_deck::radio::name(p.radio),
+                mhz_text(p.khz as i32),
+                p.length,
+                p.data
+            ),
+            None => "PACKET malformed".into(),
+        },
+        Message::Levels { payload } => match radio::Levels::parse(payload) {
+            Some(l) => format!(
+                "LEVELS {} from {}, {} points",
+                mv_deck::radio::name(l.radio),
+                mhz_text(l.first_khz as i32),
+                l.values.len()
+            ),
+            None => "LEVELS malformed".into(),
+        },
         Message::Unknown { kind, payload } => {
             format!("UNKNOWN type {kind:#04x}, {} bytes", payload.len())
         }

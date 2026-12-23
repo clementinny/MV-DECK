@@ -14,6 +14,7 @@
 use core::fmt;
 
 pub mod can;
+pub mod radio;
 
 /// Wire version carried in every frame. Incompatible changes increment it.
 pub const VERSION: u8 = 1;
@@ -89,6 +90,10 @@ pub mod subsystem {
     pub const CAN: u8 = 6;
     /// The battery and power board, MVZ-PWR.
     pub const POWER: u8 = 7;
+    /// The three radios, listening only. Fields are in [`super::field::radio`].
+    pub const LORA: u8 = 8;
+    pub const CC1101: u8 = 9;
+    pub const NRF24: u8 = 10;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -231,6 +236,33 @@ pub mod field {
         /// Bit n set when bit rate code n is offered.
         pub const BIT_RATES: u8 = 0x13;
     }
+    /// Fields of each radio. There is none for sending.
+    pub mod radio {
+        /// One of [`super::radio_mode`]. Off at boot.
+        pub const MODE: u8 = 0x01;
+        /// Frequency, kHz.
+        pub const FREQUENCY: u8 = 0x02;
+        /// Modulation, an index into [`crate::radio::Radio::presets`].
+        pub const PRESET: u8 = 0x03;
+        /// 0 no answer, 1 it answers but not as this radio should, 2 ready.
+        pub const PRESENT: u8 = 0x04;
+        /// Packets the radio received but the controller could not pass on.
+        pub const LOST: u8 = 0x05;
+        pub const FREQUENCY_MIN: u8 = 0x10;
+        pub const FREQUENCY_MAX: u8 = 0x11;
+        pub const FREQUENCY_STEP: u8 = 0x12;
+        /// Bit n set when preset n is offered.
+        pub const PRESETS: u8 = 0x13;
+        /// Bit n set when mode n is offered. Only 0 while the radio is absent.
+        pub const MODES: u8 = 0x14;
+    }
+    pub mod radio_mode {
+        pub const OFF: i32 = 0;
+        /// Packets at one frequency.
+        pub const LISTEN: i32 = 1;
+        /// Signal levels over the band around it.
+        pub const SCAN: i32 = 2;
+    }
     /// Battery and power board. Its voltage and current arrive as SAMPLE
     /// channels [`super::channel::BATTERY_VOLTAGE`] and
     /// [`super::channel::BATTERY_CURRENT`].
@@ -285,6 +317,8 @@ pub mod capability {
     pub const CAN: u32 = 1 << 9;
     /// Looks for the battery and power board (STATE subsystem 7).
     pub const POWER: u32 = 1 << 10;
+    /// Has the radio subsystems 8 to 10, which only listen.
+    pub const RADIO: u32 = 1 << 11;
 }
 
 /// The I²C modules a controller can check. The same list serves the
@@ -632,6 +666,14 @@ pub enum Message<'a> {
     Can {
         records: &'a [u8],
     },
+    /// A packet a radio heard, as [`radio::Packet`].
+    Packet {
+        packet: radio::Packet<'a>,
+    },
+    /// Signal levels a radio measured, as [`radio::Levels`].
+    Levels {
+        levels: radio::Levels<'a>,
+    },
     Request {
         correlation: u16,
         command: u8,
@@ -670,6 +712,8 @@ impl Message<'_> {
             Self::Report { .. } => 0x11,
             Self::State { .. } => 0x12,
             Self::Can { .. } => 0x13,
+            Self::Packet { .. } => 0x14,
+            Self::Levels { .. } => 0x15,
             Self::Request { .. } => 0x20,
             Self::Ack { .. } => 0x21,
             Self::Log { .. } => 0x30,
@@ -789,6 +833,8 @@ impl<'a> Frame<'a> {
                 w.put(text)?;
             }
             Message::Can { records } => w.put(records)?,
+            Message::Packet { packet } => w.put(packet.write(&mut [0; MAX_PAYLOAD]))?,
+            Message::Levels { levels } => w.put(levels.write(&mut [0; MAX_PAYLOAD]))?,
             Message::Unknown { payload, .. } => w.put(payload)?,
         }
         let len = w.len;
@@ -887,6 +933,12 @@ fn parse(kind: u8, p: &[u8]) -> Result<Message<'_>, FrameError> {
             }
             Message::Can { records: p }
         }
+        0x14 => Message::Packet {
+            packet: radio::Packet::parse(p).ok_or(FrameError::Length { kind })?,
+        },
+        0x15 => Message::Levels {
+            levels: radio::Levels::parse(p).ok_or(FrameError::Length { kind })?,
+        },
         0x20 => {
             if p.len() < 3 {
                 return Err(FrameError::Length { kind });

@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B19, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B20, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 19] = [
+pub const CHECKS: [Check; 20] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -189,6 +189,13 @@ pub const CHECKS: [Check; 19] = [
         title: "Multimeter",
         steps: "With MVZ-DMM connected and its terminals free, open the Multimeter and go through every function. Then resistance: leads shorted, and 100 Ω, 10 kΩ and 1 MΩ of 0.1 %. Continuity with 20 Ω and 40 Ω. Last, 12 V from a supply limited to 0.05 A in resistance mode, then in DC voltage.",
         pass: "LOG reports MVZ-DMM found. Open leads read about 1.5 V with a note. Resistance within 1 % before calibration, 3 % at 1 MΩ. Contact at 20 Ω and not at 40 Ω, within 0.1 s. With 12 V the relay does not close and the app says why; DC voltage reads it within 2 %.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B20",
+        title: "Radio reception",
+        steps: "Fit an antenna on every module. In Radio, open LoRa, CC1101 and nRF24 in turn. Send counted packets from a second module of each kind, 1 m away: LoRa SF7 at 868.1 MHz, 2-GFSK 38.4 kBaud with sync word D391 in the band of the CC1101 module, and 32 bytes to address MVDZ1 at 2476 MHz. Then use Scan while the sender repeats. A second SDR watches all three frequencies during the whole check.",
+        pass: "Every radio is ready within 5 s of start. At least 99 of 100 packets arrive with the right bytes, and Scan shows the peak within one step of the sender. Pulling a module's plug shows NOT FOUND within 6 s and the other two go on. The SDR sees nothing from the deck, and TXEN stays at 0 V.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -510,13 +517,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 17);
+        assert_eq!(again.count(Verdict::Untested), 18);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 18);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 19);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -534,7 +541,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 18 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 19 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

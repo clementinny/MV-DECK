@@ -23,8 +23,8 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("1 … 6", "replay, compare, power, sources, settings"),
     ("7 8 9 0", "DC supply, sensors, generator, spectrum"),
     (
-        "B D K M R T",
-        "bench, diagnostics, CAN, multimeter, RF, terminal",
+        "B D K L M R T",
+        "bench, diagnostics, CAN, radio, multimeter, RF, terminal",
     ),
     ("Esc or F13 (FN)", "home"),
     ("F11", "full screen"),
@@ -122,6 +122,7 @@ pub fn keyboard(input: &mut InputState, focused: bool, pad: bool, typing: bool) 
     key(Key::B, Action::Show(View::Bench), &mut out);
     key(Key::D, Action::Show(View::Diagnostics), &mut out);
     key(Key::K, Action::Show(View::Can), &mut out);
+    key(Key::L, Action::Show(View::Radio), &mut out);
     key(Key::M, Action::Show(View::Meter), &mut out);
     key(Key::R, Action::Show(View::Rf), &mut out);
     key(Key::T, Action::Show(View::Terminal), &mut out);

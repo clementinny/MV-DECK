@@ -389,6 +389,39 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Radio => {
+                let link = self.link_for(capability::RADIO);
+                if !any {
+                    return empty(none);
+                }
+                let logs = &link.devices.radios;
+                let total: u64 = logs.iter().map(|l| l.total).sum();
+                if total == 0 {
+                    return empty(tr("Open it and press Listen or Scan."));
+                }
+                let mut heard: Vec<_> = mv_deck::protocol::radio::Radio::ALL
+                    .into_iter()
+                    .zip(logs)
+                    .flat_map(|(r, l)| l.packets.iter().rev().take(6).map(move |p| (r, p)))
+                    .collect();
+                heard.sort_by_key(|(_, p)| std::cmp::Reverse(p.t_us));
+                Stage {
+                    seam: String::new(),
+                    value: Some((total.to_string(), tr("packets").into())),
+                    color: TEXT,
+                    art: Art::Rows(
+                        heard
+                            .iter()
+                            .take(6)
+                            .map(|(r, p)| {
+                                let text = p.text().unwrap_or_else(|| p.hex());
+                                let text = text.chars().take(24).collect();
+                                (mv_deck::radio::name(*r).to_owned(), text)
+                            })
+                            .collect(),
+                    ),
+                }
+            }
             View::Can => {
                 let link = self.link_for(capability::CAN);
                 if !any {

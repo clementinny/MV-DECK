@@ -6,7 +6,7 @@
 use mv_deck_protocol as wire;
 
 pub use wire::{
-    can, capability, channel, command, crc16, field, level, meter, module, panel_usb, power,
+    can, capability, channel, command, crc16, field, level, meter, module, panel_usb, power, radio,
     state_flag, status, subsystem, Calibration, Device, EncodeError, FrameError, Quality, Unit,
     HEADER_LEN, MAX_BODY, MAX_ENCODED, MAX_PAYLOAD, MAX_WIRE, VERSION,
 };
@@ -69,6 +69,14 @@ pub enum Message {
     /// CAN frames as [`can::Records`].
     Can {
         records: Vec<u8>,
+    },
+    /// The payload of a [`radio::Packet`].
+    Packet {
+        payload: Vec<u8>,
+    },
+    /// The payload of [`radio::Levels`].
+    Levels {
+        payload: Vec<u8>,
     },
     Unknown {
         kind: u8,
@@ -157,6 +165,20 @@ impl Message {
                 text: text.as_bytes(),
             },
             Self::Can { records } => wire::Message::Can { records },
+            Self::Packet { payload } => radio::Packet::parse(payload).map_or(
+                wire::Message::Unknown {
+                    kind: 0x14,
+                    payload,
+                },
+                |packet| wire::Message::Packet { packet },
+            ),
+            Self::Levels { payload } => radio::Levels::parse(payload).map_or(
+                wire::Message::Unknown {
+                    kind: 0x15,
+                    payload,
+                },
+                |levels| wire::Message::Levels { levels },
+            ),
             Self::Unknown { kind, payload } => wire::Message::Unknown {
                 kind: *kind,
                 payload,
@@ -236,6 +258,12 @@ impl From<wire::Message<'_>> for Message {
             wire::Message::Log { level, text } => Self::Log {
                 level,
                 text: String::from_utf8_lossy(text).into_owned(),
+            },
+            wire::Message::Packet { packet } => Self::Packet {
+                payload: packet.write(&mut [0; MAX_PAYLOAD]).to_vec(),
+            },
+            wire::Message::Levels { levels } => Self::Levels {
+                payload: levels.write(&mut [0; MAX_PAYLOAD]).to_vec(),
             },
             wire::Message::Can { records } => Self::Can {
                 records: records.to_vec(),

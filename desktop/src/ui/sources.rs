@@ -93,9 +93,15 @@ pub const CAPABILITIES: &[Capability] = &[
         true,
     ),
     cap(
-        "Radio link tests",
+        "Radio reception",
         "LoRa, CC1101, nRF24",
         &["RF-LORA", "RF-CC1101", "RF-NRF24"],
+        true,
+    ),
+    cap(
+        "Radio link tests",
+        "LoRa, CC1101, nRF24",
+        &["RF-LINK"],
         true,
     ),
     cap(
