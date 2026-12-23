@@ -59,8 +59,6 @@ Ceramic and electrolytic capacitors,1,have,bench,,Values and voltages not checke
 "Transistors, MOSFETs, diodes, LEDs",1,have,bench,,Codes not checked
 "Breadboard, wires, Dupont cables, pin headers",1,have,deck,MAIN J120,Pin headers are used on MVZ-MAIN
 TCA9535PWR,2,cart,buy,DMM U12,One is needed and one is a spare
-ADS1115 module,1,cart,remove,,MVZ-DMM needs the bare chip ADS1115IDGSR
-Hi-Link B0505S-1WR3,2,cart,remove,,Not regulated. UCC12040DVER does this job
 "SMA terminator, 50 ohm, 2 W",1,cart,buy,RF bench,
 "SMA attenuator, 20 dB, 2 W",1,cart,buy,RF bench,Stays on the SDR
 "SMA attenuator, 30 dB, 2 W",1,cart,buy,RF bench,
@@ -68,7 +66,15 @@ Hi-Link B0505S-1WR3,2,cart,remove,,Not regulated. UCC12040DVER does this job
 "SMA cable RG316, 30 cm",1,cart,buy,RF bench,
 Crocodile clip leads,1,cart,buy,DC supply,
 Multimeter probes,1,cart,buy,multimeter,"With shrouded 4 mm plugs, to match the sockets"
-"Banana plugs, 4 mm",1,cart,buy,DC supply,
-"INA226 modules, thought to be R010",2,cart,remove,,The boards carry the chips and their own shunts
 "Panel sockets, 4 mm, shrouded",5,cart,buy,multimeter,"The picture shows the ring gap of a shrouded socket, marked 32 A. Check a probe in it on arrival. The DC supply needs binding posts instead"
-ISO1640BDR,1,found,remove,,Narrow package. ISO1640DWR is the one that fits
+"Fuse holders R3-11, panel, 5 x 20 mm",3,cart,buy,right wall,10 A 250 V. Two are needed
+"Fuse holders in a wire, 5 x 20 mm, AWG 18",3,cart,buy,battery packs,"One for each pack, close to it. One is a spare"
+"Push buttons, 12 mm, springs back, high head",2,cart,buy,on,Check on arrival that the contact is open until pressed
+"Push buttons, 12 mm, springs back, flat head",2,cart,buy,forced off,Check on arrival that the contact is open until pressed
+"EC11 encoders, D shaft, 20 mm",2,cart,buy,MAIN J3,With switch. Count detents and pulses on arrival: with 15 pulses for 30 detents the firmware needs another value
+"Knobs for EC11, 15 x 17 mm, black",2,cart,buy,MAIN J3,The hole is not confirmed. It must be D-shaped
+"Tactile switches, 12 x 12 x 7.3 mm, square stem, pins",10,cart,buy,MAIN J4 and J5,"Left, right, FN and ESC. They go on a piece of prototype board"
+Caps for the tactile switches,15,cart,buy,MAIN J4 and J5,10 black and 5 red
+"Wires, several",1,have,confirm,cables,"Battery and 5 V need AWG 18, or 20 when short. Signals need AWG 24 to 28, stranded"
+"Thermistor, type not known",1,have,confirm,PWR J2,"Must be an NTC of 10 kohm at 25 C. With B 3950 instead of 3435 the charger stops about 3 C early when hot, which is the safe side"
+USB-C plug with two wires,1,have,confirm,NanoPi supply,"Must be a plug, with AWG 20 or thicker. Photo needed"

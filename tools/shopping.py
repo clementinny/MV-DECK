@@ -91,11 +91,13 @@ def lines(table, head, cells):
 
 def render(table):
     out = ["## Superbuy", ""]
-    for title, use in (("Take out of the cart", "remove"), ("Keep in the cart, and buy", "buy")):
-        out += [f"### {title}", "", *lines([r for r in read("owned.csv") if r["use"] == use], ("Item", "Quantity", "Why or where"),
+    for title, use in (("Take out of the cart", "remove"), ("Already in the cart", "buy")):
+        items = [r for r in read("owned.csv") if r["use"] == use]
+        if items:
+            out += [f"### {title}", "", *lines(items, ("Item", "Quantity", "Why or where"),
                                            lambda r: (r["item"], r["quantity"], ". ".join(filter(None, (r["where"], r["note"])))))]
     wall = sorted((r for r in table if r["shop"] == "Superbuy" and r["group"] == "cables and walls"), key=lambda r: (r["priority"], r["part"]))
-    out += ["### Add to the Superbuy cart", "", *lines(wall, ("Part", "Exact kind", "Need", "Buy", "1688 search", "Note"),
+    out += ["### Still to add to the Superbuy cart", "", *lines(wall, ("Part", "Exact kind", "Need", "Buy", "1688 search", "Note"),
                                                        lambda r: tuple(r[k] for k in ("part", "what", "need", "buy", "search_1688", "note")))]
     out += ["## LCSC", "", "Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lcsc-order.csv) can be loaded into its BOM tool. **Order after the independent review.**", ""]
     buy = [r for r in table if r["buy"] and r["shop"] == "LCSC"]
@@ -104,8 +106,8 @@ def render(table):
              "common": "Common resistors and capacitors", "cables and walls": "Fuses, housings and contacts for the cables"}
     for key, title in titles.items():
         part = sorted((r for r in buy if r["group"] == key), key=lambda r: (r["priority"], r["part"]))
-        out += [f"### {title}", "", *lines(part, ("Priority", "Part", "What", "Need", "Buy", "LCSC", "1688 search", "Note"),
-                                           lambda r: tuple(r[k] or "" for k in ("priority", "part", "what", "need", "buy", "lcsc", "search_1688", "note")))]
+        out += [f"### {title}", "", *lines(part, ("Priority", "Part", "What", "Need", "Buy", "LCSC", "Note"),
+                                           lambda r: tuple(r[k] or "" for k in ("priority", "part", "what", "need", "buy", "lcsc", "note")))]
     factory = [r for r in table if r["fitted_by"] == "factory" and r["need"]]
     out += ["### Fitted by the board factory", "", "The factory takes these from its own stock. **Do not buy them yourself.**", "",
             *lines(factory, ("Part", "What", "On each set", "LCSC", "Note"), lambda r: (r["part"], r["what"], r["need"], r["lcsc"], r["note"]))]
