@@ -13,24 +13,20 @@ const POINTS_PER_DETENT: f32 = 40.0;
 /// Shortcut table, also rendered in the help strip.
 pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Space", "play / pause"),
-    ("← →", "step one report"),
+    ("← →  /  ↑ ↓", "step one report / speed"),
     ("[ ] or wheel", "dial: scrub"),
     ("C or F14", "dial: coarse / fine"),
     ("N / P", "next / previous miss"),
     ("Home / End", "start / end"),
-    ("↑ ↓", "speed"),
     ("O", "open CSV"),
     ("1 … 6", "replay, compare, power, sources, settings"),
     ("7 8 9 0", "DC supply, sensors, generator, spectrum"),
-    (
-        "B D K L M R T",
-        "bench, diagnostics, CAN, radio, multimeter, RF, terminal",
-    ),
-    ("Esc or F13 (FN)", "home"),
+    ("A B D E F", "files, bench, diagnostics, timeline, FM"),
+    ("K L M R T", "CAN, radio, multimeter, RF, terminal"),
+    ("Esc / F13 (FN)", "back / home"),
     ("F11", "full screen"),
     ("Tab or ← ↑ → ↓", "move between controls"),
     ("H / I", "this help / explain the controls"),
-    ("Esc", "back"),
 ];
 
 /// Turns wheel motion into whole detents. Mouse wheels report lines; touch
@@ -120,6 +116,7 @@ pub fn keyboard(input: &mut InputState, focused: bool, pad: bool, typing: bool) 
     key(Key::Num8, Action::Show(View::Sensors), &mut out);
     key(Key::Num9, Action::Show(View::Generator), &mut out);
     key(Key::Num0, Action::Show(View::Spectrum), &mut out);
+    key(Key::A, Action::Show(View::Files), &mut out);
     key(Key::B, Action::Show(View::Bench), &mut out);
     key(Key::D, Action::Show(View::Diagnostics), &mut out);
     key(Key::E, Action::Show(View::Timeline), &mut out);

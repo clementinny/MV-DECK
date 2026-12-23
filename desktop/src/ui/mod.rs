@@ -9,6 +9,7 @@ pub mod compare;
 pub mod dashboard;
 pub mod diagnostics;
 pub mod explain;
+pub mod files;
 pub mod fm;
 pub mod generator;
 pub mod home;
@@ -73,6 +74,7 @@ pub struct Shell {
     pub timeline: timeline::TimelineState,
     /// Saves the seconds around an event, on every screen.
     pub events: crate::events::Events,
+    pub files: crate::files::Files,
     pub diag: apps::DiagState,
     /// The bench checklist and its verdicts.
     pub bench: crate::bench::Bench,
@@ -140,6 +142,7 @@ impl Shell {
             fm: crate::fm::FmState::default(),
             timeline: timeline::TimelineState::default(),
             events: crate::events::Events::default(),
+            files: crate::files::Files::default(),
             diag: apps::DiagState::default(),
             bench: crate::bench::Bench::default(),
             meter: meter::MeterState::default(),
@@ -193,6 +196,11 @@ impl Shell {
     }
 
     pub fn act(&mut self, ctx: &egui::Context, a: Action) {
+        let asking = self.app.view == View::Files && self.files.ask != crate::files::Ask::Nothing;
+        if a == Action::Back && asking && !self.app.explaining && !self.app.help_open {
+            // Back first takes the question away.
+            return self.files_command(crate::model::FilesCommand::Cancel);
+        }
         match self.app.apply(a) {
             Effect::SetFullscreen(on) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(on))
@@ -214,6 +222,7 @@ impl Shell {
             Effect::Radio(c) => self.radio_command(c),
             Effect::Fm(c) => self.fm_command(c),
             Effect::Timeline(c) => self.timeline_command(c),
+            Effect::Files(c) => self.files_command(c),
             Effect::Power(c) => self.power_command(c),
             Effect::Bluetooth(c) => match c {
                 crate::model::BluetoothCommand::Power(on) => self.bluetooth.power(on),
@@ -587,6 +596,86 @@ impl Shell {
         }
     }
 
+    /// Session folders that are being written now.
+    fn being_written(&self) -> Vec<PathBuf> {
+        self.links()
+            .filter(|l| l.running())
+            .filter_map(|l| l.log_status().map(|(dir, _, _)| dir))
+            .collect()
+    }
+
+    fn files_command(&mut self, c: crate::model::FilesCommand) {
+        use crate::files::{Ask, Kind};
+        use crate::model::FilesCommand as F;
+        let busy = self.being_written();
+        let f = &mut self.files;
+        let note = match c {
+            F::Place(k) => {
+                f.show_place(usize::from(k));
+                None
+            }
+            F::Touch(k) => {
+                f.touch(usize::from(k));
+                None
+            }
+            F::Move(n) => {
+                f.step(n);
+                None
+            }
+            F::Up => {
+                f.up();
+                None
+            }
+            F::Open => {
+                f.open_folder();
+                None
+            }
+            F::Play | F::Replay => {
+                let session = match f.detail.as_ref().map(|d| &d.kind) {
+                    Some(Kind::Session(log)) => Some(log.clone()),
+                    _ => None,
+                };
+                if let Some(path) = session.or_else(|| f.selected.clone()) {
+                    if c == F::Replay {
+                        self.app.browser_target = crate::model::LoadTarget::Main;
+                        let kind = crate::model::kind_for(&path);
+                        self.load_as(path, kind);
+                    } else if let Some(dir) = path.parent() {
+                        self.play_session(dir.to_owned());
+                    }
+                }
+                None
+            }
+            F::Rename => {
+                f.ask_rename();
+                None
+            }
+            F::SaveName => f.rename(&busy),
+            F::Delete => {
+                f.ask = Ask::Delete;
+                None
+            }
+            F::ConfirmDelete => f.delete(&busy),
+            F::Cancel => {
+                f.ask = Ask::Nothing;
+                None
+            }
+            F::CopyTo(k) => {
+                f.copy(usize::from(k));
+                None
+            }
+            F::Stop => {
+                if let Some(j) = &f.job {
+                    j.stop();
+                }
+                None
+            }
+        };
+        if let Some(note) = note {
+            self.app.notify(note);
+        }
+    }
+
     /// The model owns whether the picker is open; the shell owns its listing.
     fn sync_browser(&mut self) {
         if self.app.browser_open && self.browser.is_none() {
@@ -711,6 +800,16 @@ impl Shell {
         }
         if let Some(note) = self.events.collect(false) {
             self.app.notify(note);
+        }
+        let on_stage = self.app.view == View::Home
+            && crate::model::TILES.get(self.app.tile) == Some(&View::Files);
+        if self.app.view == View::Files || on_stage || self.files.job.is_some() {
+            let root = self.captures_root();
+            if let Some(note) = self.files.update(&root) {
+                self.app.notify(note);
+            }
+            let ms = if self.files.job.is_some() { 100 } else { 500 };
+            ctx.request_repaint_after(std::time::Duration::from_millis(ms));
         }
         if self.events.busy() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
@@ -892,6 +991,10 @@ impl Shell {
                     dir: self.events_dir(),
                 };
                 timeline::show(ui, content, &tl, now, zero, &self.timeline, &saving)
+            }
+            View::Files => {
+                let busy = self.being_written();
+                files::show(ui, content, &mut self.files, &busy)
             }
             View::Diagnostics => {
                 let links: Vec<&Live> = self.links().collect();
@@ -1484,6 +1587,14 @@ impl Shell {
                         .then(|| format!("{} MHz", fm::mhz(self.fm.khz)));
                     st(word, color, value)
                 }
+                View::Files => match &self.files.job {
+                    Some(j) if j.copying => {
+                        let part = format!("{} %", (j.part() * 100.0) as u32);
+                        st("COPYING", AMBER, Some(part))
+                    }
+                    Some(_) => st("DELETING", AMBER, None),
+                    None => st("READY", MINT, None),
+                },
                 View::Timeline => {
                     let (tl, _) = self.timeline_data();
                     if tl.range().is_none() {

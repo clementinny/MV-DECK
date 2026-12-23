@@ -15,8 +15,9 @@ use egui::{
     StrokeKind, Ui, UiBuilder,
 };
 use View::{
-    Bench, Bluetooth, Can, Compare, Dashboard, Diagnostics, Fm, Generator, Home, Live, Meter,
-    Modules, Radio, Replay, Rf, Sensors, Settings, Sources, Spectrum, Supply, Terminal, Timeline,
+    Bench, Bluetooth, Can, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Home, Live,
+    Meter, Modules, Radio, Replay, Rf, Sensors, Settings, Sources, Spectrum, Supply, Terminal,
+    Timeline,
 };
 
 /// What pressing a control does beyond the screen.
@@ -288,6 +289,24 @@ pub const ENTRIES: &[Entry] = &[
     e(&[Can], "Stop searching", Here, "Ends the search and keeps listening at the bit rate being tried."),
     e(&[Can], "Export CSV", Here, EXPORT_TEXT),
     e(&[Can], "Clear", Here, CLEAR_TEXT),
+    // Files.
+    e(&[Files], "Captures", Here, "The captures folder, where the deck keeps sessions, exports and saved events."),
+    e(&[Files], "Stick {}", Here, "Shows what is on this memory stick. There files are only read and copied, never changed or deleted."),
+    e(&[Files], "Up a folder", Here, "Goes to the folder that contains this one."),
+    e(&[Files], "Folder: {}", Here, "Shows how much is in this folder and what can be done with it. Touch it again to go in."),
+    e(&[Files], "File: {}", Here, "Shows what this file is, its first lines and what can be done with it. Nothing is changed."),
+    e(&[Files], "Open", Here, "Goes into the selected folder."),
+    e(&[Files], "Play again", Here, "Stops the source that is running and plays this session as if it were live, in every application. The files stay as they are."),
+    e(&[Files], "Open in Replay", Here, "Loads it into Replay, to go through it report by report. What was loaded there before is replaced on the screen, not on disk."),
+    e(&[Files], "Rename", Here, "Asks for a new name. Nothing changes until you press Save name."),
+    e(&[Files], "New name", Here, "Type the new name here. The ending, and hardware- or simulated- at the beginning, stay."),
+    e(&[Files], "Save name", Here, "Gives the file or folder the new name. A name that is already taken is refused."),
+    e(&[Files], "Delete…", Here, "First of two presses. It says how much would be deleted and asks you to confirm; nothing is deleted yet."),
+    e(&[Files], "Delete for good", Here, "Deletes the selected file, or the folder with everything in it. There is no way back."),
+    e(&[Files], "Cancel", Here, "Leaves everything as it is."),
+    e(&[Files], "Copy to captures", Here, "Copies the selected file or folder from the stick into the captures folder, under imported."),
+    e(&[Files], "Copy to {}", Here, "Copies the selected entry, or this whole folder if none is selected, into MV-DECK on that stick. Nothing there is replaced."),
+    e(&[Files], "Stop copying", Here, "Stops the copy and removes the half-copied part. The original stays."),
     // Timeline.
     e(&[Timeline], "Timeline chart", Here, "Everything that happened, on one time axis. Touch an event to read it; drag to move through time."),
     e(&[Timeline], "Previous event", Here, "Goes to the event before the chosen moment, from any source."),
@@ -380,6 +399,7 @@ pub fn about(v: View) -> &'static str {
         Can => "Listens to a CAN bus, as in cars and machines, and lists each message. It never writes on the bus.",
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
+        Files => "Everything the deck has saved, and memory sticks. Look at a file, play it again, copy it to a stick, rename it or delete it.",
         Timeline => "Everything on one time axis: supply, protections, lost messages, serial, CAN and radio. It shows what happened just before a problem.",
         Sources => "Where the data comes from: a real board, the simulator, a recording or a file.",
         Settings => "Calibration of the supply reading, connection, files, start-up, animations and language.",

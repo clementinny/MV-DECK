@@ -92,7 +92,7 @@ SW-INVENTORY,Software,"This inventory, checked in CI and read by the app",IMPLEM
 SW-EXPLAIN,Software,"An i on every control that says what it does and what a press will do",IMPLEMENTED,M16,,,desktop/src/ui/explain.rs,Texts in English and Romanian
 SW-TIMELINE,Software,"One timeline for power, radio, serial messages and position",IMPLEMENTED,M16,,,rust/timeline.rs desktop/src/ui/timeline.rs,Tried with simulated sources only
 SW-TRIGGER,Software,Triggers: save the seconds around an event,IMPLEMENTED,M16,,,rust/events.rs desktop/src/events.rs,Tried with simulated sources only
-SW-FILES,Software,"File Manager: open, rename, copy and delete captures, with free space shown",PLANNED,M16,,,,A memory stick goes into the second small hub
+SW-FILES,Software,"File Manager: open, rename, copy and delete captures, with free space shown",IMPLEMENTED,M16,,,desktop/src/files.rs desktop/src/places.rs desktop/src/ui/files.rs,A memory stick goes into the second small hub; none tried on the board yet
 SW-JOBS,Software,"Jobs: captures, notes and settings of one repair kept together",PLANNED,M16,,,,Idea
 SW-MAP,Software,Signal strength along a walked route,PLANNED,M20,,,,Idea: works offline
 SW-CALBOOK,Software,Calibration history with date and reference instrument,PLANNED,M17,,,,"Idea; the multimeter keeps dated points, the supply only its factor"
