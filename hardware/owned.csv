@@ -11,14 +11,14 @@ PN532 NFC V3,1,ordered,deck,MAIN J138,Set its switches to I2C
 "NTAG215 tags, for metal",1,ordered,deck,,Test tags
 RDM6300 125 kHz,1,ordered,deck,MAIN J147,
 "USB 3.0 hub, 4 ports",1,ordered,confirm,MAIN J111,Needs a supply input separate from the upstream plug
-"MP1584EN, 3.3 V",1,ordered,return,,MVZ-MAIN has its own 3.3 V converter
-"MP1584EN, adjustable",1,ordered,return,,MVZ-PWR has its own 5 V converters
+"MP1584EN, 3.3 V",1,ordered,bench,,MVZ-MAIN has its own 3.3 V converter
+"MP1584EN, adjustable",1,ordered,bench,,MVZ-PWR has its own 5 V converters
 Vibration motor 1020,1,ordered,deck,DRV2605L,
 DRV2605L,1,ordered,deck,MAIN J137,
 INMP441,1,ordered,deck,MAIN J143,
-MAX3485 module,1,ordered,return,,MVZ-MAIN has the chip
-SN65HVD230 module,1,ordered,return,,MVZ-MAIN has the chip
-MAX3232 module,1,ordered,return,,MVZ-MAIN has the chip
+MAX3485 module,1,ordered,bench,,MVZ-MAIN has the chip
+SN65HVD230 module,1,ordered,bench,,MVZ-MAIN has the chip
+MAX3232 module,1,ordered,bench,,MVZ-MAIN has the chip
 CH343P USB to serial,1,ordered,tool,MAIN J120,Programs the bare ESP32 module on MVZ-MAIN. Set it to 3.3 V
 ADS1115 module,1,ordered,deck,MAIN J135,General purpose inputs. Not the multimeter
 RP2040-Zero,1,ordered,deck,MAIN U14,
@@ -29,11 +29,11 @@ YC-TD-12A 5-way switch,2,ordered,deck,MAIN J2,One is used
 MCP4725,1,ordered,deck,MAIN J136,
 DS3231,1,ordered,deck,MAIN J133,Remove its charging resistor if it holds a CR2032
 AD9833 module,1,ordered,deck,MAIN J124,
-"Level converters, 4 channels",2,ordered,return,,Every line of MVZ-MAIN is already 3.3 V
+"Level converters, 4 channels",2,ordered,bench,,Every line of MVZ-MAIN is already 3.3 V
 ESP32-S3-CAM N16R8,1,ordered,deck,USB hub,Takes the fourth and last port of the hub. No firmware for it yet
 TCA9548A module,1,ordered,bench,,"Keep it: with the ESP32 board you have, it lets the firmware read the TH06 and VL53L0X before MVZ-MAIN exists"
-INA226 module R100,1,ordered,return,,MVZ-DMM has the chip and the shunt
-MCP23017 module,1,ordered,return,,MVZ-MAIN has two chips
+INA226 module R100,1,ordered,bench,,MVZ-DMM has the chip and the shunt
+MCP23017 module,1,ordered,bench,,MVZ-MAIN has two chips
 MLX90614-BCC,1,ordered,deck,MAIN J139,Shares channel 7 with the VL53L0X through a Y cable
 "Nylon spacers, 180 pieces",1,ordered,deck,case,Needed for the floating side of MVZ-DMM
 "ESP32 development board, 38 pins, module marked ESP-32U, with antenna and terminal base",1,have,bench,,"Seen in a photo. MVZ-MAIN needs the bare module, so this one tests the firmware on the bench"
@@ -44,15 +44,15 @@ TH06,1,have,confirm,MAIN J131,Not at hand. Read the chip marking
 VL53L0X,1,have,deck,MAIN J139,
 MAX98357A,1,have,deck,MAIN J144,
 Speaker,1,have,confirm,MAX98357A,4 or 8 ohm and at least 3 W
-EC11 encoder,1,have,bench,,"Not at hand. One of a known kind is bought"
+EC11 encoder,1,have,bench,,Not at hand. One of a known kind is bought
 Analogue joystick,1,have,deck,MAIN J1,Supply it with 3.3 V
-Buttons and main switch,1,have,bench,,"Not at hand. Buttons of a known kind are bought. A switch that stays on does not fit"
+Buttons and main switch,1,have,bench,,Not at hand. Buttons of a known kind are bought. A switch that stays on does not fit
 ADF4351 EVAL Board V1.5,1,have,deck,MAIN J125,"5 V through its round socket, centre positive. 25 MHz oscillator. Wiring in docs/hardware/rf.md"
 "RF amplifier, 5 to 6000 MHz, 20 dB",1,have,later,,Label read: 5 V on the VCC and GND pads. The chip is under the shield. Stays unconnected until MVZ-RF is built
 Great Power pack 7.4 V 3600 mAh,2,have,confirm,PWR J3,"From two lanterns, in good order according to the owner. Two wires, 2S2P. The label states no current limit"
 BMS 2S,1,have,confirm,battery,"Not at hand. It needs a wire to the middle of the pack, which a pack with two wires does not have"
 Buck and boost converters,1,have,bench,,Not in the deck
-Fuses and holders,1,have,bench,,"Values not checked. The right ones are bought"
+Fuses and holders,1,have,bench,,Values not checked. The right ones are bought
 JST-XH crimping tool,1,have,tool,,Check that it also closes VH contacts
 "Arduino kit resistors and capacitors, THT",1,have,bench,,The boards use no THT resistor or capacitor
 Ceramic and electrolytic capacitors,1,have,bench,,Values and voltages not checked
@@ -70,5 +70,5 @@ Crocodile clip leads,1,cart,buy,DC supply,
 Multimeter probes,1,cart,buy,multimeter,"With shrouded 4 mm plugs, to match the sockets"
 "Banana plugs, 4 mm",1,cart,buy,DC supply,
 "INA226 modules, thought to be R010",2,cart,remove,,The boards carry the chips and their own shunts
-"Panel sockets, 4 mm, insulated",1,found,remove,,"Not this listing. Buy the shrouded sockets and the binding posts in the list below"
+"Panel sockets, 4 mm, insulated",1,found,remove,,Not this listing. Buy the shrouded sockets and the binding posts in the list below
 ISO1640BDR,1,found,remove,,Narrow package. ISO1640DWR is the one that fits

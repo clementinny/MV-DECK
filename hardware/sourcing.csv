@@ -52,11 +52,11 @@ ADS1115IDGSR,"16-bit converter, bare chip",buy,factory,C37593,47088,1.177,1,ADS1
 INA226AIDGSR,"Voltage and current monitor, bare chip",buy,factory,C49851,4051,0.661,1,INA226AIDGSR 电流检测芯片,The INA226 modules do not fit these boards
 ISO1640DWR,"Isolator for I2C, wide package",buy,hand,C5216237,54,6.0703,1,ISO1640DWR I2C 数字隔离器 SOIC-16,Not ISO1640BDR: that one is the narrow 8-pin package
 LM7705MM/NOPB,-0.23 V supply,buy,hand,C129980,1922,0.8677,1,LM7705MM/NOPB 负压发生器芯片,
-MAX3232ECPWR,"RS232 transceiver, bare chip",buy,hand,C11317,22698,0.7244,1,MAX3232ECPWR RS232 芯片,The ordered module can go back
-MAX3485ESA+,"RS485 transceiver, bare chip",buy,hand,C18148,33945,1.6133,1,MAX3485ESA+ RS485 芯片,The ordered module can go back
-MCP23017-E/SO,"I/O expander, bare chip, wide SOIC-28",buy,hand,C47023,1690,1.7223,1,MCP23017-E/SO IO 扩展芯片 SOP-28,The ordered module can go back
+MAX3232ECPWR,"RS232 transceiver, bare chip",buy,hand,C11317,22698,0.7244,1,MAX3232ECPWR RS232 芯片,The ordered module stays as a spare
+MAX3485ESA+,"RS485 transceiver, bare chip",buy,hand,C18148,33945,1.6133,1,MAX3485ESA+ RS485 芯片,The ordered module stays as a spare
+MCP23017-E/SO,"I/O expander, bare chip, wide SOIC-28",buy,hand,C47023,1690,1.7223,1,MCP23017-E/SO IO 扩展芯片 SOP-28,The ordered module stays as a spare
 OPA2333AIDGKR,Precision amplifier,buy,hand,C19608,1934,2.546,1,OPA2333AIDGKR 零漂移运放,
-SN65HVD230DR,"CAN transceiver, bare chip",buy,hand,C12084,41610,0.5682,1,SN65HVD230DR CAN 收发器芯片,The ordered module can go back
+SN65HVD230DR,"CAN transceiver, bare chip",buy,hand,C12084,41610,0.5682,1,SN65HVD230DR CAN 收发器芯片,The ordered module stays as a spare
 SN74LVC2G74DCUR,Flip-flop for the latches,buy,factory,C7851,6497,1.1444,1,SN74LVC2G74DCUR D 触发器,
 TCA9535PWR,I/O expander of the multimeter,cart,hand,C130204,14214,1.2747,1,TCA9535PWR IO 扩展芯片 TSSOP-24,One is needed. The second is the spare
 TCA9548APWR,"I2C multiplexer, bare chip",buy,hand,C130026,15568,0.8482,1,TCA9548APWR I2C 多路复用芯片,The ordered module stays for the bench
