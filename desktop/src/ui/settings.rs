@@ -219,6 +219,7 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
                 .desired_width(110.0)
                 .align(Align2::LEFT_CENTER);
             let r = u.add_sized(vec2(110.0, TOUCH), edit);
+            widgets::name(&r, tr("Other shunt value"));
             let enter = r.lost_focus() && u.input(|i| i.key_pressed(egui::Key::Enter));
             if button(u, tr("Set"), Tone::Normal, vec2(64.0, TOUCH)).clicked() || enter {
                 out.push(Action::Settings(Cmd::ShuntFromText));
@@ -372,6 +373,7 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
                 .align(Align2::LEFT_CENTER);
             let w = (u.available_width() - 2.0 * 6.0 - 76.0 - 92.0).max(80.0);
             let r = u.add_sized(vec2(w, TOUCH), edit);
+            widgets::name(&r, tr("Folder path"));
             let enter = r.lost_focus() && u.input(|i| i.key_pressed(egui::Key::Enter));
             if button(u, tr("Use"), Tone::Normal, vec2(76.0, TOUCH)).clicked() || enter {
                 out.push(Action::Settings(Cmd::CapturesFromText));

@@ -134,6 +134,7 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | CAN listening through the ESP32 (M15) | written; check B17 waits for the board |
 | Battery in the header, and a safe shutdown when it is low (M23) | written; check B18 waits for the board |
 | Field timeline over every link and the terminal (M16) | done; tried with simulated sources only |
+| Explanations on every control, in English and Romanian | done |
 | Triggers, fault history on disk and File Manager (M16) | can start |
 | Multimeter driver, against a model of MVZ-DMM A2 | written, with calibration in the application; check B19 and the points themselves wait for the board |
 | LoRa, CC1101 and nRF24 reception behind a transmit guard, and sending of single packets as a build feature (M20) | written; checks B20 and B21 wait for the board |

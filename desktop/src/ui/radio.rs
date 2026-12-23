@@ -727,8 +727,10 @@ fn sender(ui: &mut Ui, a: Rect, live: &Live, st: &mut RadioState, out: &mut Vec<
         .hint_text(tr("text to send"))
         .font(FontId::monospace(14.0))
         .align(Align2::LEFT_CENTER);
-    u.add_sized(full, edit)
+    let r = u
+        .add_sized(full, edit)
         .on_hover_text(tr("# becomes the packet's number"));
+    widgets::name(&r, tr("Message"));
     y += TOUCH + 8.0;
     let left = f64::from(get(f::AIR_LEFT).unwrap_or(0)) / 1e3;
     for (k, v) in [

@@ -127,6 +127,7 @@ fn traffic(ui: &mut Ui, a: Rect, st: &mut TerminalState, out: &mut Vec<Action>) 
         .desired_width(w)
         .align(Align2::LEFT_CENTER);
     let r = u.add_sized(vec2(w, TOUCH), edit);
+    widgets::name(&r, tr("Text to send"));
     let enter = r.lost_focus() && u.input(|i| i.key_pressed(egui::Key::Enter));
     let ending = u.add_enabled_ui(text, |u| {
         button_text(

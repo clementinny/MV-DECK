@@ -83,7 +83,7 @@ pub fn subtitle(v: View) -> &'static str {
     }
 }
 
-fn tile_title(v: View) -> &'static str {
+pub(crate) fn tile_title(v: View) -> &'static str {
     match v {
         View::Dashboard => tr("Replay"),
         View::Live => tr("Power monitor"),

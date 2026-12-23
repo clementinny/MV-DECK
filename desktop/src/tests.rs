@@ -2423,3 +2423,250 @@ fn the_timeline_joins_every_source_on_one_axis() {
     assert_eq!(tl.range().unwrap().1, now);
     let _ = std::fs::remove_dir_all(&data);
 }
+
+fn explained(h: &mut Harness<'static, Shell>) -> Vec<crate::ui::explain::Seen> {
+    h.run_steps(3);
+    h.ctx
+        .with_plugin(|w: &mut crate::ui::explain::Watch| w.seen.clone())
+        .unwrap()
+}
+
+#[test]
+fn every_control_in_every_state_has_an_explanation() {
+    use crate::model::{
+        BluetoothCommand, CanCommand as C, DeviceCommand as D, FmCommand as F, LiveCommand as L,
+        MeterCommand as M, RadioCommand as R, RfCommand as G, RfMeasure, RfTab,
+        TerminalCommand as T,
+    };
+    use crate::ui::explain::{find, Watch};
+    use mv_deck::protocol::subsystem::{DC_SUPPLY, GENERATOR};
+    let mut h = home_harness();
+    h.ctx.add_plugin(Watch {
+        on: true,
+        ..Watch::default()
+    });
+    let mut unknown = Vec::new();
+    let mut used = std::collections::HashSet::new();
+    let mut check = |h: &mut Harness<'static, Shell>, view: View, actions: &[Action]| {
+        h.state_mut().app.apply(Action::Show(view));
+        h.run_steps(2);
+        let ctx = h.ctx.clone();
+        for a in actions {
+            h.state_mut().act(&ctx, *a);
+        }
+        for s in explained(h) {
+            let tile = crate::model::TILES
+                .iter()
+                .any(|v| crate::ui::home::tile_title(*v) == s.label);
+            match find(view, &s.label) {
+                _ if view == View::Home && tile => {}
+                None => unknown.push(format!("{view:?}: {:?}", s.label)),
+                Some(x) => {
+                    // A text for anything must not hide a missing one.
+                    let any = x.name == "{}" && s.label.parse::<f64>().is_err();
+                    if any && !(view == View::Radio && s.label.contains("node")) {
+                        unknown.push(format!("{view:?}: {:?} by {{}}", s.label));
+                    }
+                    used.insert(x.name);
+                }
+            }
+        }
+    };
+    for v in View::EVERY {
+        check(&mut h, v, &[]);
+    }
+    h.state_mut().start_simulation();
+    wait_for(&mut h, 3_000, |s| s.live.recorder.reports.len() > 15);
+    for v in View::EVERY {
+        check(&mut h, v, &[]);
+    }
+    let dev = Action::Device;
+    let answer = || std::thread::sleep(std::time::Duration::from_millis(400));
+    check(&mut h, View::Supply, &[dev(D::ArmOutput)]);
+    check(&mut h, View::Supply, &[dev(D::Output(DC_SUPPLY, true))]);
+    answer();
+    check(&mut h, View::Supply, &[Action::Live(L::TripProtection)]);
+    answer();
+    check(&mut h, View::Supply, &[]);
+    check(&mut h, View::Generator, &[dev(D::Output(GENERATOR, true))]);
+    answer();
+    check(&mut h, View::Generator, &[]);
+    check(&mut h, View::Meter, &[Action::Meter(M::Calibrate)]);
+    let rf = Action::Rf;
+    check(&mut h, View::Rf, &[rf(G::Type(true))]);
+    let ready = [
+        rf(G::Type(false)),
+        rf(G::CableOnly(true)),
+        rf(G::Attenuation(9)),
+    ];
+    check(&mut h, View::Rf, &ready);
+    check(&mut h, View::Rf, &[rf(G::Arm)]);
+    check(&mut h, View::Rf, &[rf(G::Output(true))]);
+    answer();
+    check(&mut h, View::Rf, &[]);
+    check(&mut h, View::Rf, &[rf(G::Tab(RfTab::Sweep))]);
+    answer();
+    check(&mut h, View::Rf, &[rf(G::Tab(RfTab::Component))]);
+    check(&mut h, View::Rf, &[rf(G::Measure(RfMeasure::Cable))]);
+    let radio = Action::Radio;
+    check(&mut h, View::Radio, &[radio(R::Mode(1))]);
+    std::thread::sleep(std::time::Duration::from_millis(1_500));
+    check(&mut h, View::Radio, &[radio(R::Type(true))]);
+    check(&mut h, View::Radio, &[radio(R::Type(false))]);
+    check(&mut h, View::Radio, &[radio(R::Panel)]);
+    check(&mut h, View::Radio, &[radio(R::Arm)]);
+    check(&mut h, View::Radio, &[radio(R::Transmitter(true))]);
+    answer();
+    check(&mut h, View::Radio, &[radio(R::Power(99))]);
+    answer();
+    check(&mut h, View::Radio, &[radio(R::Arm)]);
+    check(&mut h, View::Radio, &[radio(R::Panel), radio(R::Mode(2))]);
+    answer();
+    check(&mut h, View::Radio, &[]);
+    check(&mut h, View::Can, &[Action::Can(C::Find)]);
+    check(&mut h, View::Terminal, &[Action::Terminal(T::Find)]);
+    for _ in 0..4 {
+        check(&mut h, View::Terminal, &[Action::Terminal(T::Ending)]);
+    }
+    let fm = Action::Fm;
+    check(&mut h, View::Fm, &[fm(F::Toggle), fm(F::Keep)]);
+    check(&mut h, View::Fm, &[fm(F::Toggle)]);
+    check(&mut h, View::Spectrum, &[dev(D::PauseSpectrum)]);
+    check(
+        &mut h,
+        View::Bluetooth,
+        &[Action::Bluetooth(BluetoothCommand::Search)],
+    );
+    check(&mut h, View::Live, &[Action::Live(L::ToggleCable)]);
+    check(&mut h, View::Replay, &[Action::TogglePlay]);
+    check(&mut h, View::Replay, &[Action::ToggleFullscreen]);
+    let b = Capture::demo();
+    h.state_mut().app.compare = Some(b);
+    check(&mut h, View::Compare, &[]);
+    unknown.sort();
+    unknown.dedup();
+    assert!(unknown.is_empty(), "{unknown:#?}");
+    // Some states need hardware or a long file. There at least the name must
+    // be one that a view writes, or a misspelt one would go unnoticed.
+    let views = [
+        include_str!("ui/bluetooth.rs"),
+        include_str!("ui/meter_cal.rs"),
+        include_str!("ui/mod.rs"),
+        include_str!("ui/radio.rs"),
+        include_str!("ui/replay.rs"),
+        include_str!("ui/sources.rs"),
+    ];
+    for x in crate::ui::explain::ENTRIES {
+        // Written as numbers with a sign or a unit.
+        let built = ["{} A", "−{}", "+{}"].contains(&x.name);
+        let named = views.iter().any(|v| v.contains(&format!("\"{}\"", x.name)));
+        assert!(used.contains(x.name) || built || named, "{:?}", x.name);
+    }
+}
+
+#[test]
+fn a_touch_explains_instead_of_pressing_but_off_still_works() {
+    use crate::model::DeviceCommand as D;
+    use mv_deck::protocol::{field, subsystem::DC_SUPPLY};
+    let mut h = home_harness();
+    h.state_mut().start_simulation();
+    wait_for(&mut h, 3_000, |s| s.live.recorder.reports.len() > 15);
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    on_screen(&h, "Explain this screen");
+    h.get_by_label("Explain this screen").click();
+    h.run_steps(4);
+    assert!(h.state().app.explaining);
+    h.get_by_label_contains("DC supply. The adjustable power supply.");
+    let output = |h: &Harness<'static, Shell>| {
+        let d = &h.state().live.devices;
+        (
+            d.value(DC_SUPPLY, field::dc::OUTPUT),
+            h.state().drafts.get(DC_SUPPLY, field::dc::VOLTAGE_SET),
+        )
+    };
+    let before = output(&h);
+    // A step key: explained, and the draft does not move.
+    let at = on_screen(&h, "+1 V").center();
+    click_at(&mut h, at);
+    h.run_steps(2);
+    h.get_by_label_contains("+1 V. Moves the new value by this much");
+    assert_eq!(output(&h), before);
+    // The switch: the panel moves away from it, and nothing is armed.
+    let at = on_screen(&h, "Switch output on…").center();
+    click_at(&mut h, at);
+    h.run_steps(2);
+    h.get_by_label_contains("Switch output on…. First of two presses");
+    assert!(!h.state().drafts.armed());
+    // Keys press nothing either; they walk between the controls.
+    for k in [Key::ArrowUp, Key::Enter, Key::Space, Key::O, Key::Num1] {
+        h.key_press(k);
+        h.run_steps(2);
+    }
+    assert_eq!(h.state().app.view, View::Supply);
+    assert!(!h.state().app.browser_open);
+    assert_eq!(output(&h), before);
+    // Switching off is never in the way of reading.
+    let ctx = h.ctx.clone();
+    h.state_mut().act(&ctx, Action::Device(D::ArmOutput));
+    let on = Action::Device(D::Output(DC_SUPPLY, true));
+    h.state_mut().act(&ctx, on);
+    wait_for(&mut h, 3_000, |s| {
+        s.live.devices.value(DC_SUPPLY, field::dc::OUTPUT) == Some(1)
+    });
+    h.run_steps(3);
+    // The text stands at the top now, so the switch is in reach.
+    let at = on_screen(&h, "Switch output off").center();
+    click_at(&mut h, at);
+    wait_for(&mut h, 3_000, |s| {
+        s.live.devices.value(DC_SUPPLY, field::dc::OUTPUT) == Some(0)
+    });
+    assert!(h.state().app.explaining);
+    h.key_press(Key::Escape);
+    h.run_steps(2);
+    assert!(!h.state().app.explaining);
+    assert_eq!(h.state().app.view, View::Supply, "Esc closed only the text");
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn the_pad_reaches_every_control_and_every_text_fits() {
+    use crate::ui::explain::{about, ENTRIES};
+    let mut h = home_harness();
+    h.state_mut().start_simulation();
+    wait_for(&mut h, 3_000, |s| s.live.recorder.reports.len() > 15);
+    for v in View::EVERY {
+        h.state_mut().app.apply(Action::Show(v));
+        h.run_steps(2);
+        h.key_press(Key::I);
+        h.run_steps(3);
+        assert!(h.state().app.explaining, "{v:?}");
+        let left = crate::ui::explain::unreachable(&explained(&mut h));
+        assert!(left.is_empty(), "{v:?}: {left:?}");
+        h.key_press(Key::I);
+        h.run_steps(2);
+        assert!(!h.state().app.explaining, "{v:?}");
+    }
+    h.state_mut().live.stop();
+    // Three lines beside the keys of the panel, in both languages.
+    let width = 1024.0 - 24.0 - 32.0 - 132.0;
+    for lang in [crate::i18n::Lang::En, crate::i18n::Lang::Ro] {
+        crate::i18n::set(lang);
+        let texts = ENTRIES
+            .iter()
+            .map(|x| (crate::i18n::t(x.text), 3))
+            .chain(View::EVERY.map(|v| (about(v), 2)));
+        for (t, lines) in texts {
+            let g = h
+                .ctx
+                .fonts_mut(|f| f.layout(t.to_owned(), theme::body(15.5), theme::TEXT, width));
+            assert!(g.rows.len() <= lines, "{} lines: {t}", g.rows.len());
+        }
+        if lang == crate::i18n::Lang::Ro {
+            for x in ENTRIES {
+                assert_ne!(crate::i18n::t(x.text), x.text, "no Romanian text");
+            }
+        }
+    }
+    crate::i18n::set(crate::i18n::Lang::En);
+}

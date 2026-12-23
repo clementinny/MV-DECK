@@ -121,6 +121,8 @@ pub enum Icon {
     Gear,
     /// Nine squares: the launcher.
     Grid,
+    /// The letter i.
+    Info,
 }
 
 fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
@@ -166,6 +168,13 @@ fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
                 p.line_segment([c + d * 6.0, c + d * 10.0], Stroke::new(3.2, color));
             }
             p.circle_stroke(c, 6.5, Stroke::new(3.0, color));
+        }
+        Icon::Info => {
+            p.circle_stroke(c, 10.0, Stroke::new(2.0, color));
+            let dot = Rect::from_center_size(c - vec2(0.0, 4.6), vec2(2.8, 2.8));
+            p.rect_filled(dot, 0, color);
+            let stem = Rect::from_center_size(c + vec2(0.0, 2.2), vec2(2.8, 7.2));
+            p.rect_filled(stem, 0, color);
         }
         Icon::Grid => {
             for i in 0..3 {
@@ -434,6 +443,12 @@ pub fn announce(ui: &mut Ui, rect: Rect, id: &str, text: &str) {
     let r = ui.interact(rect, ui.scope_id().with(id), Sense::hover());
     let text = text.to_owned();
     r.widget_info(move || egui::WidgetInfo::labeled(egui::Role::Label, true, text.clone()));
+}
+
+/// A name for a text field, for screen readers and the explanations.
+pub fn name(r: &Response, text: &str) {
+    r.ctx
+        .accesskit_node_builder(r.id, |n| n.set_label(text.to_owned()));
 }
 
 /// Capture time for prose: milliseconds below 100 s, else trimmed seconds.
