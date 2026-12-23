@@ -4,8 +4,8 @@
 //! [`Calibration::Synthetic`]. It exists so the host software, the protocol
 //! and the user interface can be exercised before hardware is available.
 use crate::protocol::{
-    capability, channel, command, field, level, module, state_flag, status, subsystem, Calibration,
-    Deframer, Device, Frame, Message, Quality, Unit,
+    can, capability, channel, command, field, level, module, state_flag, status, subsystem,
+    Calibration, Deframer, Device, Frame, Message, Quality, Unit,
 };
 
 pub const SAMPLE_PERIOD_US: u64 = 100_000;
@@ -116,12 +116,28 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::GENERATOR
     | capability::RF_GENERATOR
     | capability::MULTIMETER
-    | capability::MODULES;
+    | capability::MODULES
+    | capability::CAN;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
 /// Module id of the distance sensor, the one that can be unplugged.
 const UNPLUGGABLE: u8 = 16;
+/// The simulated CAN bus: its bit rate code, and how often it is looked at.
+pub const CAN_BUS_RATE: i32 = can::DEFAULT_RATE as i32;
+const CAN_US: u64 = 20_000;
+/// Made-up traffic: identifier, 29-bit, and period in steps of [`CAN_US`].
+/// The identifiers and the data mean nothing.
+const CAN_TRAFFIC: [(u32, bool, u64); 8] = [
+    (0x0C1, false, 1),
+    (0x120, false, 1),
+    (0x1A4, false, 2),
+    (0x2F0, false, 5),
+    (0x3E8, false, 10),
+    (0x5D2, false, 50),
+    (0x18FE_F100, true, 5),
+    (0x18FF_5027, true, 25),
+];
 /// Between two module checks, as in the firmware.
 const MODULE_US: u64 = 50_000;
 
@@ -155,7 +171,24 @@ pub struct SimDevice {
     meter: i32,
     /// Device time of the last valid frame from the host.
     last_host_us: u64,
+    can: Can,
+    /// Never while the CAN listener is off.
+    next_can_us: u64,
 }
+
+/// The simulated CAN listener.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Can {
+    listen: bool,
+    rate: i32,
+    errors: i32,
+}
+
+const CAN_OFF: Can = Can {
+    listen: false,
+    rate: can::DEFAULT_RATE as i32,
+    errors: 0,
+};
 
 const PSU_OFF: Psu = Psu {
     output: false,
@@ -209,6 +242,8 @@ impl SimDevice {
             seen: [0; module::ALL.len()],
             meter: field::meter_function::OFF,
             last_host_us: 0,
+            can: CAN_OFF,
+            next_can_us: u64::MAX,
         };
         d.boot_id = d.random() as u32;
         d
@@ -253,6 +288,8 @@ impl SimDevice {
         self.gen = GEN_OFF;
         self.rf = RF_OFF;
         self.meter = field::meter_function::OFF;
+        self.can = CAN_OFF;
+        self.next_can_us = u64::MAX;
     }
 
     /// Bytes from the host. REQUEST frames are answered on the next
@@ -397,6 +434,16 @@ impl SimDevice {
                     (meter::FUNCTIONS, sim_limits::METER_FUNCTIONS, false),
                 ]
             }
+            subsystem::CAN => {
+                use field::can as c;
+                vec![
+                    (c::LISTEN, i32::from(self.can.listen), true),
+                    (c::BIT_RATE, self.can.rate, true),
+                    (c::LOST, 0, false),
+                    (c::ERRORS, self.can.errors, false),
+                    (c::BIT_RATES, (1 << can::BIT_RATES.len()) - 1, false),
+                ]
+            }
             subsystem::MODULES => module::ALL
                 .iter()
                 .zip(self.seen)
@@ -539,9 +586,55 @@ impl SimDevice {
                 self.checking = Some(0);
                 self.next_module_us = self.now_us + MODULE_US;
             }
+            (subsystem::CAN, field::can::LISTEN) => {
+                if !(0..=1).contains(&v) {
+                    return status::INVALID;
+                }
+                self.can.listen = v == 1;
+                self.can.errors = 0;
+                self.next_can_us = if v == 1 { self.next_can() } else { u64::MAX };
+            }
+            (subsystem::CAN, field::can::BIT_RATE) => {
+                if !(0..can::BIT_RATES.len() as i32).contains(&v) {
+                    return status::INVALID;
+                }
+                self.can.rate = v;
+                self.can.errors = 0;
+            }
             _ => return status::UNSUPPORTED,
         }
         status::OK
+    }
+
+    /// The next moment the simulated bus is looked at.
+    fn next_can(&self) -> u64 {
+        (self.now_us / CAN_US + 1) * CAN_US
+    }
+
+    /// Frames of one [`CAN_US`] step. At a wrong bit rate there are only
+    /// errors, as on a real bus.
+    fn step_can(&mut self, t_us: u64, out: &mut Vec<u8>) {
+        let step = t_us / CAN_US;
+        if self.can.rate != CAN_BUS_RATE {
+            self.can.errors += 2;
+            return;
+        }
+        let mut b = can::Batch::default();
+        for (k, (id, extended, every)) in CAN_TRAFFIC.into_iter().enumerate() {
+            if step % every != k as u64 % every {
+                continue;
+            }
+            let n = step / every;
+            let wave = 2048.0 + 1800.0 * (t_us as f64 / 3e6 + k as f64).sin();
+            let w = (wave as u16).to_be_bytes();
+            let data = [w[0], w[1], 0x40 + k as u8, 0, 0x10, n as u8 & 0x0F, 0, 0xFF];
+            let f = can::CanFrame::new(id, extended, &data[..8 - k % 4]);
+            b.push(&f.expect("the made-up frames are valid"));
+        }
+        if !b.is_empty() {
+            let records = b.records().to_vec();
+            self.frame(Message::Can { records }, out);
+        }
     }
 
     fn answer_requests(&mut self, out: &mut Vec<u8>) {
@@ -590,6 +683,9 @@ impl SimDevice {
                         self.state(args[0], args[1], out);
                         if args[0] == subsystem::DC_SUPPLY {
                             self.state(subsystem::DC_SUPPLY, field::dc::OUTPUT, out);
+                        }
+                        if args[0] == subsystem::CAN {
+                            self.state(subsystem::CAN, field::can::ERRORS, out);
                         }
                         if args[0] == subsystem::RF_GENERATOR {
                             self.state(subsystem::RF_GENERATOR, field::rf::LOCKED, out);
@@ -709,7 +805,8 @@ impl SimDevice {
                 .min(self.next_hello_us)
                 .min(self.next_state_us)
                 .min(self.next_range_us)
-                .min(self.next_module_us);
+                .min(self.next_module_us)
+                .min(self.next_can_us);
             if next > until_us {
                 self.now_us = until_us;
                 return;
@@ -752,6 +849,9 @@ impl SimDevice {
                 self.state(subsystem::GENERATOR, g::OUTPUT, out);
                 self.state(subsystem::RF_GENERATOR, field::rf::OUTPUT, out);
                 self.state(subsystem::RF_GENERATOR, field::rf::LOCKED, out);
+                if self.can.listen {
+                    self.state(subsystem::CAN, field::can::ERRORS, out);
+                }
                 for (f, ..) in self.fields_of(subsystem::MULTIMETER) {
                     self.state(subsystem::MULTIMETER, f, out);
                 }
@@ -773,6 +873,10 @@ impl SimDevice {
                         out,
                     );
                 }
+            }
+            if next == self.next_can_us {
+                self.next_can_us += CAN_US;
+                self.step_can(next, out);
             }
             if next == self.next_module_us {
                 self.next_module_us = u64::MAX;

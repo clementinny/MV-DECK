@@ -6,7 +6,7 @@
 use mv_deck_protocol as wire;
 
 pub use wire::{
-    capability, channel, command, crc16, field, level, module, panel_usb, state_flag, status,
+    can, capability, channel, command, crc16, field, level, module, panel_usb, state_flag, status,
     subsystem, Calibration, Device, EncodeError, FrameError, Quality, Unit, HEADER_LEN, MAX_BODY,
     MAX_ENCODED, MAX_PAYLOAD, MAX_WIRE, VERSION,
 };
@@ -65,6 +65,10 @@ pub enum Message {
     Log {
         level: u8,
         text: String,
+    },
+    /// CAN frames as [`can::Records`].
+    Can {
+        records: Vec<u8>,
     },
     Unknown {
         kind: u8,
@@ -152,6 +156,7 @@ impl Message {
                 level: *level,
                 text: text.as_bytes(),
             },
+            Self::Can { records } => wire::Message::Can { records },
             Self::Unknown { kind, payload } => wire::Message::Unknown {
                 kind: *kind,
                 payload,
@@ -231,6 +236,9 @@ impl From<wire::Message<'_>> for Message {
             wire::Message::Log { level, text } => Self::Log {
                 level,
                 text: String::from_utf8_lossy(text).into_owned(),
+            },
+            wire::Message::Can { records } => Self::Can {
+                records: records.to_vec(),
             },
             wire::Message::Unknown { kind, payload } => Self::Unknown {
                 kind,
@@ -385,6 +393,17 @@ mod tests {
                     },
                 },
                 "04 01 12 03 04 60 e3 16 04 01 02 01 04 40 4b 4c 03 19 ae 00",
+            ),
+            (
+                "CAN frame 0x123 and a remote request for 0x18DA10F1",
+                Frame {
+                    seq: 4,
+                    ticks: 1_600_000,
+                    message: Message::Can {
+                        records: vec![0x23, 1, 0, 0, 2, 0xAB, 0, 0xF1, 0x10, 0xDA, 0xD8, 8],
+                    },
+                },
+                "04 01 13 04 01 03 6a 18 03 23 01 01 03 02 ab 08 f1 10 da d8 08 6f 02 00",
             ),
         ]
     }

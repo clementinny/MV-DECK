@@ -21,8 +21,8 @@
 //! source [`SyntheticSpectrum`] exists so far.
 use crate::link::Event;
 use crate::protocol::{
-    capability, command, field, module, state_flag, status, subsystem, Calibration, Frame, Message,
-    Quality, Unit,
+    can, capability, command, field, module, state_flag, status, subsystem, Calibration, Frame,
+    Message, Quality, Unit,
 };
 use crate::sim::{Faults, SimDevice};
 use std::collections::{BTreeMap, VecDeque};
@@ -390,8 +390,9 @@ fn range_fields(sub: u8, f: u8) -> Option<(u8, u8, Option<u8>)> {
 /// Fields that take one of a set of codes, and the field that lists the
 /// codes on offer as a bit set.
 fn choice_field(sub: u8, f: u8) -> Option<u8> {
-    use field::{generator as g, meter, rf};
+    use field::{can, generator as g, meter, rf};
     match (sub, f) {
+        (subsystem::CAN, can::BIT_RATE) => Some(can::BIT_RATES),
         (subsystem::GENERATOR, g::WAVEFORM) => Some(g::WAVEFORMS),
         (subsystem::RF_GENERATOR, rf::LEVEL) => Some(rf::LEVELS),
         (subsystem::MULTIMETER, meter::FUNCTION) => Some(meter::FUNCTIONS),
@@ -399,13 +400,14 @@ fn choice_field(sub: u8, f: u8) -> Option<u8> {
     }
 }
 
-/// Is this the on/off switch of an output?
-fn is_output(sub: u8, f: u8) -> bool {
+/// Is this an on/off switch?
+fn is_switch(sub: u8, f: u8) -> bool {
     matches!(
         (sub, f),
         (subsystem::DC_SUPPLY, field::dc::OUTPUT)
             | (subsystem::GENERATOR, field::generator::OUTPUT)
             | (subsystem::RF_GENERATOR, field::rf::OUTPUT)
+            | (subsystem::CAN, field::can::LISTEN)
     )
 }
 
@@ -418,6 +420,8 @@ pub struct Devices {
     pub state: BTreeMap<u8, BTreeMap<u8, Field>>,
     /// SAMPLE series by (channel, unit code).
     pub sensors: BTreeMap<(u8, u8), Sensor>,
+    /// CAN frames heard.
+    pub can: crate::can::Table,
     pub logs: VecDeque<(u64, u8, String)>,
     pub pending: Vec<Pending>,
     pub results: VecDeque<RequestResult>,
@@ -500,6 +504,7 @@ impl Devices {
                     (capability::RF_GENERATOR, subsystem::RF_GENERATOR),
                     (capability::MULTIMETER, subsystem::MULTIMETER),
                     (capability::MODULES, subsystem::MODULES),
+                    (capability::CAN, subsystem::CAN),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.request(now_us, command::GET_STATE, &[sub], None, "read state");
@@ -551,6 +556,11 @@ impl Devices {
                         value: *value,
                         valid: *quality == Quality::Valid,
                     });
+                }
+                Message::Can { records } => {
+                    for f in can::Records::new(records) {
+                        self.can.push(t.aligned_us, f);
+                    }
                 }
                 Message::Log { level, text } => {
                     if self.logs.len() == LOG_LINES {
@@ -710,7 +720,7 @@ impl Devices {
                 return Err(SetError::NotOffered);
             }
         }
-        if is_output(sub, f) && !(0..=1).contains(&value) {
+        if is_switch(sub, f) && !(0..=1).contains(&value) {
             return Err(SetError::NotOffered);
         }
         Ok(())
@@ -931,6 +941,66 @@ mod tests {
         }
     }
 
+    #[test]
+    fn can_is_silent_until_asked_and_its_bit_rate_can_be_found() {
+        use crate::can::{Search, Step};
+        use crate::protocol::field::can as c;
+        let mut r = Rig::new();
+        r.run(1_000_000);
+        let sub = subsystem::CAN;
+        assert_eq!(r.devices.value(sub, c::LISTEN), Some(0));
+        assert_eq!(r.devices.can.total, 0, "nothing is heard while off");
+        assert_eq!(
+            r.devices.check_set(sub, c::LISTEN, 2),
+            Err(SetError::NotOffered)
+        );
+        assert_eq!(
+            r.devices.check_set(sub, c::BIT_RATE, 9),
+            Err(SetError::NotOffered)
+        );
+        assert_eq!(
+            r.devices.check_set(sub, c::LOST, 0),
+            Err(SetError::ReadOnly)
+        );
+        // At a wrong rate there are errors and no frames.
+        for (f, v) in [(c::BIT_RATE, 4), (c::LISTEN, 1)] {
+            r.devices.set(r.now, sub, f, v, "can").unwrap();
+        }
+        r.run(2_000_000);
+        assert_eq!(r.devices.can.total, 0);
+        assert!(r.devices.value(sub, c::ERRORS).unwrap() > 0);
+        let mut s = Search::new(r.devices.value(sub, c::BIT_RATES).unwrap());
+        let found = loop {
+            let at = r
+                .devices
+                .field(sub, c::BIT_RATE)
+                .map(|f| (f.value, f.at_us));
+            match s.step(r.now, at, r.devices.can.total) {
+                Step::Set(v) => {
+                    r.devices.set(r.now, sub, c::BIT_RATE, v, "rate").unwrap();
+                }
+                Step::Wait => {}
+                end => break end,
+            }
+            r.run(20_000);
+        };
+        assert_eq!(found, Step::Found(6));
+        r.run(3_000_000);
+        let t = &r.devices.can;
+        assert_eq!(t.rows().len(), 8);
+        let first = t.rows().next().unwrap();
+        assert_eq!(first.last.id, 0x0C1);
+        assert_eq!(first.interval_us, Some(20_000));
+        assert_eq!(r.session.stats.crc_errors, 0);
+        // A new boot stops listening; what was heard stays.
+        let heard = t.total;
+        r.dev.reboot();
+        r.now = 0;
+        r.run(1_000_000);
+        assert_eq!(r.devices.value(sub, c::LISTEN), Some(0));
+        assert_eq!(r.devices.can.total, heard);
+    }
+
     use crate::protocol::field::dc;
 
     #[test]
@@ -952,7 +1022,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 5, "every GET_STATE answered");
+        assert_eq!(d.requests.accepted, 6, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(

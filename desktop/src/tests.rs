@@ -789,6 +789,7 @@ fn launcher_opens_every_application_by_touch_and_pad() {
         "Generator",
         "Spectrum",
         "Terminal",
+        "CAN bus",
         "Diagnostics",
         "Sources",
     ] {
@@ -1311,11 +1312,15 @@ fn romanian_interface_renders_every_view_on_screen() {
         "Monitor alimentare",
         "Sursă DC",
         "Senzori",
-        "Diagnoză",
         "Setări",
     ] {
         assert!(h.query_all_by_label(label).count() > 0, "{label}");
     }
+    // Further down the list.
+    let last = crate::model::TILES.len() - 1;
+    h.state_mut().app.apply(Action::SelectTile(last));
+    h.run_steps(4);
+    assert!(h.query_all_by_label("Diagnoză").count() > 0);
     let ctx = h.ctx.clone();
     h.state_mut()
         .start_source(&ctx, crate::live::SourceSpec::Simulator);
@@ -1392,7 +1397,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 14 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 15 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -1826,4 +1831,42 @@ fn terminal_finds_the_speed_and_decodes_the_simulated_line() {
     h.get_by_label("Close").click();
     h.run_steps(2);
     assert!(!h.state().terminal.running());
+}
+
+#[test]
+fn can_finds_the_bit_rate_and_lists_what_it_hears() {
+    use mv_deck::protocol::field::can as c;
+    let mut h = home_harness();
+    h.key_press(Key::K);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Can);
+    start_simulator_here(&mut h);
+    let get = |s: &Shell, f| s.live.devices.value(6, f);
+    wait_for(&mut h, 2_000, |s| get(s, c::LISTEN) == Some(0));
+    assert_eq!(h.state().live.devices.can.total, 0, "off until asked");
+    // One step down is a wrong rate: errors, and no frame is made up.
+    h.get_by_label("Slower").click();
+    wait_for(&mut h, 2_000, |s| get(s, c::BIT_RATE) == Some(5));
+    h.run_steps(2);
+    h.get_by_label("Listen").click();
+    wait_for(&mut h, 3_000, |s| get(s, c::ERRORS).unwrap_or(0) > 0);
+    assert_eq!(h.state().live.devices.can.total, 0);
+    h.run_steps(2);
+    h.get_by_label("Find the bit rate").click();
+    wait_for(&mut h, 4_000, |s| {
+        s.can.search.is_none() && s.can.message.is_some()
+    });
+    assert_eq!(
+        h.state().can.message.as_deref(),
+        Some("The bus runs at 500 kbit/s.")
+    );
+    wait_for(&mut h, 3_000, |s| s.live.devices.can.rows().len() == 8);
+    h.run_steps(2);
+    h.get_by_label("Stop").click();
+    wait_for(&mut h, 2_000, |s| get(s, c::LISTEN) == Some(0));
+    h.run_steps(2);
+    h.get_by_label("Clear").click();
+    h.run_steps(2);
+    assert_eq!(h.state().live.devices.can.total, 0);
+    h.state_mut().live.stop();
 }

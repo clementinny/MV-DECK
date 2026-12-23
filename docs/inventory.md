@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 46 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 48 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 40 | Agreed, not built. |
+| PLANNED | 38 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -91,11 +91,11 @@ The one list of what the project does and will do. [Architecture, milestones and
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | IO-RS232 | RS232 port | IMPLEMENTED | M15 | HW-22 | B15 | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs) | TX and RX only, no flow control |
 | IO-RS485 | RS485 port with direction control | IMPLEMENTED | M15 | HW-22 | B16 | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs) | Receiver off while sending |
-| IO-CAN | CAN bus, listen-only first | PLANNED | M15 | HW-22 |  |  |  |
+| IO-CAN | CAN bus, listening only | IMPLEMENTED | M15 | HW-22 | B17 | [canbus.rs](../firmware/sensor-esp32/src/canbus.rs), [can.rs](../firmware/drivers/src/can.rs), [can.rs](../rust/can.rs), [can.rs](../desktop/src/ui/can.rs) | About 750 full frames a second at most; lost frames are counted |
 | IO-TERM | Serial terminal: text and hexadecimal, sending, CSV record | IMPLEMENTED | M15 |  |  | [terminal.rs](../rust/terminal.rs), [terminal.rs](../desktop/src/terminal.rs), [terminal.rs](../desktop/src/ui/terminal.rs) | For ports of the computer itself, such as USB serial adapters; tested through a pseudo-terminal |
 | IO-DECODE | Decoders: Modbus RTU and NMEA | IMPLEMENTED | M15 |  |  | [modbus.rs](../rust/modbus.rs), [nmea.rs](../rust/nmea.rs) | Checked against published example frames and sentences, not yet against a real device |
 | IO-AUTOBAUD | Baud rate found by listening | IMPLEMENTED | M15 |  |  | [terminal.rs](../desktop/src/terminal.rs), [terminal.rs](../rust/terminal.rs) | Ten common speeds; tried only on the simulated line |
-| IO-CANRATE | CAN bit rate found by listening | PLANNED | M15 | HW-22 |  |  | Idea |
+| IO-CANRATE | CAN bit rate found by listening | IMPLEMENTED | M15 | HW-22 | B17 | [can.rs](../rust/can.rs), [can.rs](../desktop/src/ui/can.rs) |  |
 
 ## Sensors
 

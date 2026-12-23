@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 pub mod analysis;
+pub mod can;
 pub mod capture;
 pub mod dsp;
 pub mod hal;

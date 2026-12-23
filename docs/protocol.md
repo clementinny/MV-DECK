@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.9, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.10, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -56,6 +56,7 @@ All values are integers. Physical values are in micro-units, so no floating poin
 | 0x10 | SAMPLE | channel u8, unit u8, quality u8, calibration u8, value i32 | 8 |
 | 0x11 | REPORT | link u8, outcome u8 (0 missed, 1 received), node_seq u16 (0xFFFF unknown) | 4 |
 | 0x12 | STATE | subsystem u8, field u8, flags u8, reserved u8 (0), value i32 | 8 |
+| 0x13 | CAN | 1 to 23 records: id u32 (bit 31: 29-bit identifier, bit 30: remote request), len u8 (0 to 8), data (len bytes; none for a remote request) | 5 to 118 |
 | 0x20 | REQUEST | correlation u16, command u8, arguments | 3 + n |
 | 0x21 | ACK | correlation u16, status u8 | 3 |
 | 0x30 | LOG | level u8, UTF-8 text | 1 + n |
@@ -91,13 +92,13 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 | 0x10 | SET | subsystem u8, field u8, value i32 | ACK; if accepted, a STATE frame with the new value |
 | 0x11 | GET_STATE | subsystem u8 | one STATE frame per supported field, then ACK |
 
-RF transmission, RS485 transmit and any other output stay undefined. A controller answers any command it does not implement with ACK 1 (unsupported); today's RP2040 and ESP32 firmware do so for SET and GET_STATE.
+RF transmission, RS485 transmit and any other output stay undefined. A controller answers any command it does not implement with ACK 1 (unsupported); the RP2040 firmware does so for SET and GET_STATE.
 
 **ACK status:** 0 ok, 1 unsupported, 2 invalid arguments, 3 busy, 4 refused as unsafe.
 
 ### Subsystems and STATE fields
 
-A subsystem is something the host can read and, where the controller allows, set: today a DC power supply (subsystem 1), a waveform generator (2), an RF generator (3) and a multimeter (4). **The controller describes itself.** It reports every field it supports with GET_STATE and whenever a value changes. Each STATE frame carries `flags` bit 0, **writable**. The host:
+A subsystem is something the host can read and, where the controller allows, set: today a DC power supply (subsystem 1), a waveform generator (2), an RF generator (3), a multimeter (4), the I²C modules (5) and a CAN listener (6). **The controller describes itself.** It reports every field it supports with GET_STATE and whenever a value changes. Each STATE frame carries `flags` bit 0, **writable**. The host:
 - offers a control only for a field the controller reports as writable;
 - accepts a value only inside the minimum and maximum the controller reports, and on its reported step;
 - offers nothing where nothing is reported.
@@ -130,8 +131,15 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x13 FUNCTIONS | bit n set when function n is offered | |
 | 5 modules | 1 to 16 | One I²C module, numbered as in `protocol::module`. Bits 0 to 7: 0 not checked, 1 found with the expected identity, 2 answers but has no identity to compare, 3 missing, 4 another chip, 5 bus error. Bits 8 to 23: the identity, when bit 24 is set | packed |
 | | 0xFF CHECK | 1 while a check runs, else 0. Writing 1 starts one; the controller also checks at boot | |
+| 6 CAN listener | 0x01 LISTEN | 0 off, 1 listening. Off at boot | |
+| | 0x02 BIT_RATE | code 0 to 8: 33.333, 50, 83.333, 100, 125, 250, 500, 800, 1000 kbit/s. 500 at boot | |
+| | 0x03 LOST | frames received but not passed on, because the link or the queue was full | |
+| | 0x04 ERRORS | errors seen on the bus; they climb when the bit rate is wrong | |
+| | 0x13 BIT_RATES | bit n set when code n is offered | |
 
 Measured DC supply output arrives as SAMPLE channels 8 and 9, and the multimeter's reading as channel 10, not as STATE, so they carry quality and calibration like every other measurement. Channel 10 uses the unit of the selected function: µV, µA, mΩ (unit 6), pF (7) or µW (8). Quality 1, out of range, means an open circuit or an overload. Capability bits 6 and 7 announce the two subsystems.
+
+**CAN** (capability bit 9) only listens: there is no request to send a frame. Setting LISTEN or BIT_RATE starts both counters again, and the controller drops frames of the old bit rate before it reports the new one. LOST and ERRORS are sent with the heartbeat when they changed. Frames keep the order of the bus. A record has no time of its own: the time of the message is when the controller sent it, normally within 10 ms of the frames. At 115 200 baud the link carries about 750 full-length frames a second beside the other traffic; a busier bus shows up in LOST, never silently.
 
 ## Error handling
 
@@ -177,8 +185,9 @@ Wire bytes in hex, delimiter included. Firmware must produce these bytes exactly
 | SAMPLE, seq 1, ticks 100 000: channel 0, µV, valid, synthetic, 3 300 000 | `04 01 10 01 04 a0 86 01 01 02 01 05 03 a0 5a 32 03 e2 62 00` |
 | REPORT, seq 2, ticks 1 400 000: link 0, missed, node_seq unknown | `04 01 11 02 04 c0 5c 15 01 01 05 ff ff 55 23 00` |
 | STATE, seq 3, ticks 1 500 000: DC supply, VOLTAGE_SET, writable, 5 000 000 µV | `04 01 12 03 04 60 e3 16 04 01 02 01 04 40 4b 4c 03 19 ae 00` |
+| CAN, seq 4, ticks 1 600 000: 0x123 with AB 00, then a remote request of length 8 for 29-bit 0x18DA10F1 | `04 01 13 04 01 03 6a 18 03 23 01 01 03 02 ab 08 f1 10 da d8 08 6f 02 00` |
 
-The STATE vector was computed by an independent Python implementation of CRC-16/CCITT-FALSE and COBS, which reproduces the SAMPLE vector above byte for byte, and is checked in both the `no_std` crate and the host tests.
+The STATE and CAN vectors were computed by an independent Python implementation of CRC-16/CCITT-FALSE and COBS, which reproduces the SAMPLE vector above byte for byte, and is checked in both the `no_std` crate and the host tests.
 
 Worked decode of the SAMPLE:
 - **COBS blocks:** `04 [01 10 01]` `04 [a0 86 01]` `01 []` `02 [01]` `05 [03 a0 5a 32]` `03 [e2 62]`, then the delimiter.
@@ -224,3 +233,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.7, wire 1 | 21 Dec 2026 | Generator fields PHASE, AMPLITUDE and OFFSET (HW-07), PROTECTION bit 5 link lost, and the DC output link watchdog P-06 (HW-08). Additive. |
 | draft 0.8, wire 1 | 22 Dec 2026 | RF generator (subsystem 3, capability bit 6, watchdog P-07) and multimeter (subsystem 4, bit 7, channel 10, units 6 to 8), and PROTECTION bit 6, safety cut-off. Additive. |
 | draft 0.9, wire 1 | 22 Dec 2026 | Modules (subsystem 5, capability bit 8). Additive. |
+| draft 0.10, wire 1 | 23 Dec 2026 | CAN message (0x13), CAN listener (subsystem 6, capability bit 9). Additive: older receivers count the message as an unknown type and ignore it. |
