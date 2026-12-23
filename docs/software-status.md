@@ -17,10 +17,10 @@ No application has been validated on real hardware yet. *Simulated* means that t
 | RF bench (ADF4351) | yes | driver only, not wired into any firmware | no | Markings of the board. Generator and amplifier stay off |
 | Spectrum (SDR) | yes, synthetic | yes, through librtlsdr | no | A receiver |
 | Sensors | yes | distance, climate, supply voltage | no | Motion, clock, infrared thermometer |
-| GPS | decoder reads recorded text | no firmware for J115 yet | no | Firmware |
+| GPS | decoder reads recorded text | yes, through the panel firmware at 9600 baud | no | Speed of the real module |
 | NFC, 125 kHz tags | no | presence check for the PN532 only | no | Firmware |
 | LoRa, CC1101, nRF24L01+ | no | no | no | Firmware, and transmit rules first |
-| Serial terminal, Modbus, NMEA | yes | yes, for ports of the computer | no | RS232 and RS485 of MVZ-MAIN need panel firmware |
+| Serial terminal, Modbus, NMEA | yes | yes, for ports of the computer and the deck's RS232 and RS485 | no | MVZ-MAIN, then checks B15 and B16 |
 | CAN | no | no | no | Firmware, listening first |
 | Audio, haptics, infrared | no | no | no | Firmware |
 | Bluetooth | no | yes, through BlueZ | no | The wireless module and its driver |
@@ -53,6 +53,7 @@ No application has been validated on real hardware yet. *Simulated* means that t
 | **Bluetooth** (M22): adapter, power, search and device list through BlueZ; `mv-deck-doctor` recognises the RTL8822CS, a missing driver, missing BlueZ and a blocked radio | `desktop/src/bluetooth.rs`, `desktop/src/ui/bluetooth.rs`, [`rust/hostcheck.rs`](../rust/hostcheck.rs) | Tests on busctl's own output; tried by hand with `busctl` and `bluetoothctl` against a stand-in BlueZ on a private bus. **No real adapter yet.** |
 | **Safety cut-off and multimeter ranges**: PROTECTION bit 6 latches and cannot be cleared while its cause lasts; each multimeter function reports its range | `protocol/`, [`rust/sim.rs`](../rust/sim.rs), `firmware/drivers/src/outputs.rs` | Driver, simulator and UI tests. **Simulator only.** |
 | **RMS calculation** for the multimeter's AC range: 200 ms by the clock, bias removed | `firmware/drivers/src/ads1115.rs` | Within 1 % at 50 and 60 Hz with the converter's rate 10 % off either way. Host test only |
+| **RS232, RS485, GPS and tag reader on the deck** (M15): the panel controller passes them through as USB serial ports, and Terminal shows them by name. RS485 direction, line settings and line errors are handled in the firmware | [`ports.rs`](../firmware/panel-rp2040/src/ports.rs), [`serial.rs`](../firmware/panel-logic/src/serial.rs), [`live.rs`](../desktop/src/live.rs) | Builds for the RP2040. Line rules, transfer buffers, error notes and port names are tested on the computer. **Never run on a board**: checks B15 and B16 |
 | **Serial terminal** (M15): text, hexadecimal, NMEA and Modbus RTU from a serial port of this computer; speed search; sending only on request; CSV record. The launcher list now scrolls, so entries keep their touch size | [`terminal.rs`](../rust/terminal.rs), [`nmea.rs`](../rust/nmea.rs), [`modbus.rs`](../rust/modbus.rs), [`desktop/src/terminal.rs`](../desktop/src/terminal.rs) | Published example sentences and CRCs, random bytes, a pseudo-terminal in both directions, UI test on the simulated line. **No real adapter or device yet**; the speed search was tried only on the simulated line |
 | **Device Manager** (M14): the ESP32 firmware checks 17 I²C modules at boot and on request, one every 50 ms, by reading only; the app shows found, missing, another chip or not fitted, beside the controllers and this computer's devices | [`modules.rs`](../firmware/drivers/src/modules.rs), [`modules.rs`](../desktop/src/ui/modules.rs), [`addresses.csv`](addresses.csv) | Driver tests on a register-level fake, a test that keeps the list equal to the address map, UI test on the simulator. **No real module checked yet.** |
 | **Pad in every application** (M14): the first press enters the controls, arrows move, Enter presses, one Escape leaves | [`desktop/src/ui/mod.rs`](../desktop/src/ui/mod.rs) | UI test that reaches and presses a control without touch |
@@ -121,14 +122,14 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `cd firmware/panel-logic && cargo test --locked` | 8 passed |
 | `cd firmware/drivers && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked` | clean; 35 passed |
 | `cd firmware/sensor-esp32 && cargo clippy --release --features F -- -D warnings` and `cargo build --release --features F` for F in none, `generator`, `dc-supply`, `generator,dc-output-unlocked` | clean, all four build |
-| `cd firmware/panel-rp2040 && cargo build --locked --release`, then `tools/uf2.py` | 24 KB, 95 UF2 blocks |
+| `cd firmware/panel-rp2040 && cargo build --locked --release`, then `tools/uf2.py` | 36 KB, 142 UF2 blocks |
 | `cd firmware/sensor-esp32 && cargo build --locked --release` (esp toolchain 1.100.0.0) | builds; `espflash save-image --chip esp32` writes a 96.5 KB image |
 | `cd rust && cargo build --release --locked --offline` | built |
 | `target/release/replay \| diff -u replay.svg -` | identical |
 | `target/release/fixture 1000000 \| target/release/replay - > report.svg` and grep | `256 of 1000000 samples shown` found |
 | `cd desktop && cargo fmt --check` | clean |
 | `cd desktop && cargo clippy --locked --all-targets -- -D warnings` | clean |
-| `cd desktop && cargo test --locked` | 114 passed, headless, including the pseudo-terminal, two-link, recorded-playback, Romanian and bench checklist tests |
+| `cd desktop && cargo test --locked` | 115 passed, headless, including the pseudo-terminal, two-link, recorded-playback, Romanian and bench checklist tests |
 | `cd desktop && cargo build --release --locked` | built, 9.1 MB |
 | `cargo build --release --locked --target aarch64-unknown-linux-gnu` with `aarch64-linux-gnu-gcc` | built, 7.9 MB, still needs only libc, libm, libgcc_s: librtlsdr is opened at run time. Not run on the target. |
 | `cargo check --release --locked --target x86_64-pc-windows-msvc` | type-checks. Vasi ran an M1 build on Windows and it opened correctly. |
@@ -169,7 +170,7 @@ With the launcher and device applications, 20 s of the simulated stream, Xvfb an
 
 ## Next step
 
-Follow [install.md](install.md) on the board, step by step, and send back the `mv-deck-doctor` report first. Then the bench checklist B1–B14 in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback), recorded in the app's **Bench tests** application; send the saved report.
+Follow [install.md](install.md) on the board, step by step, and send back the `mv-deck-doctor` report first. Then the bench checklist B1–B16 in [firmware.md](firmware.md#bench-checklist), starting with B1 (RP2040 enumerates) and B6 (R76S UART6 loopback), recorded in the app's **Bench tests** application; send the saved report.
 
 ## For Codex
 

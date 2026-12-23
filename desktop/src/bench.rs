@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B14, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B16, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 14] = [
+pub const CHECKS: [Check; 16] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -155,6 +155,20 @@ pub const CHECKS: [Check; 14] = [
         steps: "Before the R010 module is joined to the converter: pass current from an external current-limited source through it into a load, and read both values in DC supply.",
         pass: "INA226 found at 0x41 on channel 1. Both readings agree with a trusted meter; errors and shunt resistance recorded.",
         evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B15",
+        title: "RS232 port",
+        steps: "Join TXD and RXD at the RS232 connector. In Terminal choose RS232 and send text at 9600 and at 115200 baud, with each parity.",
+        pass: "Every text comes back unchanged, once. A scope shows the line at rest while the port is closed.",
+        evidence: Evidence::Panel,
+    },
+    Check {
+        id: "B16",
+        title: "RS485 port",
+        steps: "Connect a USB RS485 adapter to the RS485 connector. Exchange text both ways at 9600 and 115200 baud, then query a Modbus device.",
+        pass: "Nothing is lost in either direction. The direction signal goes low within 0.2 ms of the last stop bit, and stays low with the port closed.",
+        evidence: Evidence::Panel,
     },
 ];
 
@@ -475,13 +489,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 12);
+        assert_eq!(again.count(Verdict::Untested), 14);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 13);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 15);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -499,7 +513,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 13 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 15 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

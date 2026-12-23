@@ -110,7 +110,7 @@ impl Shell {
             had_focus: false,
             notice_since: None,
             live: Live::default(),
-            ports: crate::live::list_ports(),
+            ports: crate::live::link_ports(crate::live::list_ports()),
             wake_ctx: ctx.clone(),
             prefs: settings::SettingsState::default(),
             extra: Vec::new(),
@@ -375,7 +375,7 @@ impl Shell {
                 }
             }
             LiveCommand::RefreshPorts => {
-                self.ports = crate::live::list_ports();
+                self.ports = crate::live::link_ports(crate::live::list_ports());
                 self.app
                     .notify(crate::tf!("{} serial port(s) found", self.ports.len()));
             }

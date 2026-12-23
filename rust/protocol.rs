@@ -6,9 +6,9 @@
 use mv_deck_protocol as wire;
 
 pub use wire::{
-    capability, channel, command, crc16, field, level, module, state_flag, status, subsystem,
-    Calibration, Device, EncodeError, FrameError, Quality, Unit, HEADER_LEN, MAX_BODY, MAX_ENCODED,
-    MAX_PAYLOAD, MAX_WIRE, VERSION,
+    capability, channel, command, crc16, field, level, module, panel_usb, state_flag, status,
+    subsystem, Calibration, Device, EncodeError, FrameError, Quality, Unit, HEADER_LEN, MAX_BODY,
+    MAX_ENCODED, MAX_PAYLOAD, MAX_WIRE, VERSION,
 };
 
 /// COBS-encode `data` and append it to `out`, without a delimiter.

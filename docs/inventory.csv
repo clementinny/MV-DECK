@@ -40,10 +40,10 @@ RF-TXGUARD,Radio,"Transmitters off by default, with region limits and a visible 
 RF-WIFI,Radio,"Wi-Fi networks, channels and signal strength",PLANNED,M22,,,,Linux side
 RF-BT,Radio,"Bluetooth adapter, search and device list",IMPLEMENTED,M22,,,desktop/src/bluetooth.rs desktop/src/ui/bluetooth.rs,Through BlueZ; no real adapter tried
 RF-NFC,Radio,NFC tags with the PN532,PLANNED,M21,,,,Interrupt and reset not drawn; polling
-RF-RFID,Radio,125 kHz tags with the RDM6300,PLANNED,M21,,,,"Receive line only: reads, never writes"
+RF-RFID,Radio,125 kHz tags with the RDM6300,PLANNED,M21,,,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs,"Receive line only: reads, never writes. The raw data has a USB port; the decoder is missing"
 RF-IR,Radio,Infrared receive and transmit for own equipment,PLANNED,M21,,,,
-IO-RS232,Wired interfaces,RS232 port,PLANNED,M15,HW-22,,,"TX and RX only, no flow control"
-IO-RS485,Wired interfaces,RS485 port with direction control,PLANNED,M15,HW-22,,,
+IO-RS232,Wired interfaces,RS232 port,IMPLEMENTED,M15,HW-22,B15,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs,"TX and RX only, no flow control"
+IO-RS485,Wired interfaces,RS485 port with direction control,IMPLEMENTED,M15,HW-22,B16,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs,Receiver off while sending
 IO-CAN,Wired interfaces,"CAN bus, listen-only first",PLANNED,M15,HW-22,,,
 IO-TERM,Wired interfaces,"Serial terminal: text and hexadecimal, sending, CSV record",IMPLEMENTED,M15,,,rust/terminal.rs desktop/src/terminal.rs desktop/src/ui/terminal.rs,"For ports of the computer itself, such as USB serial adapters; tested through a pseudo-terminal"
 IO-DECODE,Wired interfaces,Decoders: Modbus RTU and NMEA,IMPLEMENTED,M15,,,rust/modbus.rs rust/nmea.rs,"Checked against published example frames and sentences, not yet against a real device"
@@ -56,7 +56,7 @@ SEN-MUX,Sensors,TCA9548A with one channel per transaction,IMPLEMENTED,M13,,B8,fi
 SEN-IRTEMP,Sensors,Surface temperature without contact with the MLX90614,PLANNED,M19,,,,Shares channel 7 with the distance sensor
 SEN-IMU,Sensors,Acceleration and rotation with the MPU6500,PLANNED,M19,,,,
 SEN-RTC,Sensors,Time from the DS3231 when there is no network,PLANNED,M19,,,,
-SEN-GPS,Sensors,Position and speed from the MAX-M10S,PLANNED,M19,,,,Only the GPS transmit line is drawn
+SEN-GPS,Sensors,Position and speed from the MAX-M10S,IMPLEMENTED,M19,,,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs rust/terminal.rs,"Shown in Terminal as NMEA. Only the GPS transmit line is drawn. The port expects 9600 baud; check what the module sends"
 SEN-AUDIO,Sensors,Speaker and microphone,PLANNED,M19,,,,
 SEN-HAPTIC,Sensors,Haptic feedback with the DRV2605L,OPTIONAL,M19,HW-27,,,
 PWR-BATTERY,Battery and power,"Battery voltage, current, charge and temperature",PLANNED,M23,HW-18,,,Drawn in MVZ-PWR A2: INA226 and temperature sensor; the pack is not tested

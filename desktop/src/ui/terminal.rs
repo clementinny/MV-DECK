@@ -194,6 +194,11 @@ fn controls(ui: &mut Ui, a: Rect, st: &TerminalState, out: &mut Vec<Action>) {
     let port = st.port.as_deref().map_or(tr("Simulated line"), |p| {
         p.strip_prefix("/dev/").unwrap_or(p)
     });
+    let port = &match st.connector {
+        Some("RFID") => tr("Tag reader").to_owned(),
+        Some(c) => c.to_owned(),
+        None => port.to_owned(),
+    };
     let names = [tr("Previous port"), tr("Next port")];
     stepper(ui, a, y, port, names, Cmd::Port, out);
     y += TOUCH + 8.0;

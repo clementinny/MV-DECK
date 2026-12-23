@@ -1,9 +1,10 @@
 //! MV-DECK ZERO panel controller, RP2040-Zero (U14), hardware revision P03.
 //!
-//! One composite USB device with three interfaces:
+//! One composite USB device:
 //! - HID keyboard: five-way pad, ESC, FN (F13) and encoder push (F14);
 //! - HID mouse: joystick pointer, left and right buttons, encoder wheel;
-//! - CDC ACM: status in wire format version 1 (HELLO, HEARTBEAT, LOG, ACK).
+//! - CDC ACM: status in wire format version 1 (HELLO, HEARTBEAT, LOG, ACK);
+//! - four more CDC ACM ports: RS232, RS485, GPS and the tag reader.
 //!
 //! No input event is ever sent on CDC (protocol P-04). If the MCP23017
 //! stops answering, every key and button is released at once. A watchdog
@@ -14,17 +15,22 @@
 #![no_std]
 #![no_main]
 
+mod ports;
+
 use core::cell::Cell;
 
 use embassy_executor::Spawner;
-use embassy_futures::join::{join, join4};
+use embassy_futures::join::{join, join4, join5};
 use embassy_futures::select::select;
 use embassy_rp::adc::{self, Adc, Channel as AdcChannel};
 use embassy_rp::bind_interrupts;
 use embassy_rp::clocks::RoscRng;
-use embassy_rp::gpio::{Input, Pull};
+use embassy_rp::gpio::{Input, Level, Output, Pull};
 use embassy_rp::i2c::{self, I2c};
-use embassy_rp::peripherals::{I2C1, USB};
+use embassy_rp::peripherals::{I2C1, PIO1, UART0, UART1, USB};
+use embassy_rp::pio::{self, Pio};
+use embassy_rp::pio_programs::uart::{PioUartRx, PioUartRxProgram};
+use embassy_rp::uart;
 use embassy_rp::usb::{self, Driver};
 use embassy_rp::watchdog::Watchdog;
 use embassy_time::{with_timeout, Duration, Instant, Ticker, Timer};
@@ -32,8 +38,10 @@ use embassy_usb::class::cdc_acm::{self, CdcAcmClass};
 use embassy_usb::class::hid::{self, HidBootProtocol, HidSubclass, HidWriter};
 use embassy_usb::Builder;
 use mv_deck_panel_logic as logic;
+use mv_deck_panel_logic::serial::Faults;
 use mv_deck_protocol::{
-    capability, command, heartbeat, level, status, Deframer, Device, Frame, Message, MAX_WIRE,
+    capability, command, heartbeat, level, panel_usb, status, Deframer, Device, Frame, Message,
+    MAX_WIRE,
 };
 use panic_halt as _;
 
@@ -41,12 +49,12 @@ bind_interrupts!(struct Irqs {
     USBCTRL_IRQ => usb::InterruptHandler<USB>;
     I2C1_IRQ => i2c::InterruptHandler<I2C1>;
     ADC_IRQ_FIFO => adc::InterruptHandler;
+    UART0_IRQ => uart::BufferedInterruptHandler<UART0>;
+    UART1_IRQ => uart::BufferedInterruptHandler<UART1>;
+    PIO1_IRQ_0 => pio::InterruptHandler<PIO1>;
 });
 
-/// pid.codes test identifiers. Replace before any device leaves the bench.
-const USB_VID: u16 = 0x1209;
-const USB_PID: u16 = 0x0001;
-const FIRMWARE: [u8; 3] = [0, 1, 0];
+const FIRMWARE: [u8; 3] = [0, 2, 0];
 const HW_REV: u8 = 3;
 
 /// MCP23017 with A0..A2 tied low (assumed; confirm on the board).
@@ -84,7 +92,7 @@ async fn main(_spawner: Spawner) {
     let boot_id = RoscRng.next_u32();
 
     // USB composite: keyboard, mouse, CDC. IADs let Linux bind CDC correctly.
-    let mut config = embassy_usb::Config::new(USB_VID, USB_PID);
+    let mut config = embassy_usb::Config::new(panel_usb::VID, panel_usb::PID);
     config.manufacturer = Some("MV-DECK ZERO");
     config.product = Some("Panel controller");
     config.max_power = 100;
@@ -98,7 +106,8 @@ async fn main(_spawner: Spawner) {
     let mut kb_state = hid::State::new();
     let mut mouse_state = hid::State::new();
     let mut cdc_state = cdc_acm::State::new();
-    let mut config_descriptor = [0; 256];
+    let mut port_states = [(); 4].map(|()| cdc_acm::State::new());
+    let mut config_descriptor = [0; 512];
     let mut bos_descriptor = [0; 256];
     let mut control_buf = [0; 64];
     let mut builder = Builder::new(
@@ -134,7 +143,41 @@ async fn main(_spawner: Spawner) {
         },
     );
     let cdc = CdcAcmClass::new(&mut builder, &mut cdc_state, 64);
+    // The order gives the interface numbers in `panel_usb`.
+    let [st_rs232, st_rs485, st_gps, st_rfid] = &mut port_states;
+    let usb_rs232 = CdcAcmClass::new(&mut builder, st_rs232, 64);
+    let usb_rs485 = CdcAcmClass::new(&mut builder, st_rs485, 64);
+    let usb_gps = CdcAcmClass::new(&mut builder, st_gps, 64);
+    let usb_rfid = CdcAcmClass::new(&mut builder, st_rfid, 64);
     let mut usb = builder.build();
+
+    // Serial ports (P04): RS232 on GP0/GP1, RS485 on GP4/GP5 with its driver
+    // on GP6, GPS on GP14 and the tag reader on GP15.
+    let faults = [Cell::new(Faults::default()), Cell::new(Faults::default())];
+    let Pio {
+        mut common,
+        sm0,
+        sm1,
+        ..
+    } = Pio::new(p.PIO1, Irqs);
+    let program = PioUartRxProgram::new(&mut common);
+    let gps = PioUartRx::new(9_600, &mut common, sm0, p.PIN_14, &program);
+    let rfid = PioUartRx::new(9_600, &mut common, sm1, p.PIN_15, &program);
+    let driver = Output::new(p.PIN_6, Level::Low);
+    let serial = join4(
+        ports::uart_port(p.UART0, p.PIN_0, p.PIN_1, Irqs, None, usb_rs232, &faults[0]),
+        ports::uart_port(
+            p.UART1,
+            p.PIN_4,
+            p.PIN_5,
+            Irqs,
+            Some(driver),
+            usb_rs485,
+            &faults[1],
+        ),
+        ports::listen_port(gps, usb_gps),
+        ports::listen_port(rfid, usb_rfid),
+    );
 
     // Panel inputs (P03): expander on GP2/GP3, encoder on GP12/GP13,
     // joystick on GP26/GP27 with its push on GP28.
@@ -323,6 +366,23 @@ async fn main(_spawner: Spawner) {
                         s.dropped.set(s.dropped.get().wrapping_add(1));
                     }
                 }
+                // Line errors, at most one note per port every five seconds.
+                if n.is_multiple_of(100) {
+                    for (port, cell) in ["RS232", "RS485"].into_iter().zip(&faults) {
+                        let f = cell.take();
+                        if f.any() {
+                            let mut text = [0; 96];
+                            let note = Message::Log {
+                                level: level::WARNING,
+                                text: f.note(port, &mut text),
+                            };
+                            let len = send(note, &mut out);
+                            if write_frame(&mut tx, &out[..len]).await.is_err() {
+                                s.dropped.set(s.dropped.get().wrapping_add(1));
+                            }
+                        }
+                    }
+                }
             }
         };
         let reader = async {
@@ -360,7 +420,7 @@ async fn main(_spawner: Spawner) {
         join(writer, reader).await;
     };
 
-    join4(usb.run(), encoder, inputs, status_link).await;
+    join5(usb.run(), encoder, inputs, status_link, serial).await;
 }
 
 /// Write one encoded frame as 64-byte packets, ending with a short packet.

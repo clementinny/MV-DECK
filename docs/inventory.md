@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 43 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 46 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 43 | Agreed, not built. |
+| PLANNED | 40 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -82,15 +82,15 @@ The one list of what the project does and will do. [Architecture, milestones and
 | RF-WIFI | Wi-Fi networks, channels and signal strength | PLANNED | M22 |  |  |  | Linux side |
 | RF-BT | Bluetooth adapter, search and device list | IMPLEMENTED | M22 |  |  | [bluetooth.rs](../desktop/src/bluetooth.rs), [bluetooth.rs](../desktop/src/ui/bluetooth.rs) | Through BlueZ; no real adapter tried |
 | RF-NFC | NFC tags with the PN532 | PLANNED | M21 |  |  |  | Interrupt and reset not drawn; polling |
-| RF-RFID | 125 kHz tags with the RDM6300 | PLANNED | M21 |  |  |  | Receive line only: reads, never writes |
+| RF-RFID | 125 kHz tags with the RDM6300 | PLANNED | M21 |  |  | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs) | Receive line only: reads, never writes. The raw data has a USB port; the decoder is missing |
 | RF-IR | Infrared receive and transmit for own equipment | PLANNED | M21 |  |  |  |  |
 
 ## Wired interfaces
 
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| IO-RS232 | RS232 port | PLANNED | M15 | HW-22 |  |  | TX and RX only, no flow control |
-| IO-RS485 | RS485 port with direction control | PLANNED | M15 | HW-22 |  |  |  |
+| IO-RS232 | RS232 port | IMPLEMENTED | M15 | HW-22 | B15 | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs) | TX and RX only, no flow control |
+| IO-RS485 | RS485 port with direction control | IMPLEMENTED | M15 | HW-22 | B16 | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs) | Receiver off while sending |
 | IO-CAN | CAN bus, listen-only first | PLANNED | M15 | HW-22 |  |  |  |
 | IO-TERM | Serial terminal: text and hexadecimal, sending, CSV record | IMPLEMENTED | M15 |  |  | [terminal.rs](../rust/terminal.rs), [terminal.rs](../desktop/src/terminal.rs), [terminal.rs](../desktop/src/ui/terminal.rs) | For ports of the computer itself, such as USB serial adapters; tested through a pseudo-terminal |
 | IO-DECODE | Decoders: Modbus RTU and NMEA | IMPLEMENTED | M15 |  |  | [modbus.rs](../rust/modbus.rs), [nmea.rs](../rust/nmea.rs) | Checked against published example frames and sentences, not yet against a real device |
@@ -108,7 +108,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SEN-IRTEMP | Surface temperature without contact with the MLX90614 | PLANNED | M19 |  |  |  | Shares channel 7 with the distance sensor |
 | SEN-IMU | Acceleration and rotation with the MPU6500 | PLANNED | M19 |  |  |  |  |
 | SEN-RTC | Time from the DS3231 when there is no network | PLANNED | M19 |  |  |  |  |
-| SEN-GPS | Position and speed from the MAX-M10S | PLANNED | M19 |  |  |  | Only the GPS transmit line is drawn |
+| SEN-GPS | Position and speed from the MAX-M10S | IMPLEMENTED | M19 |  |  | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs), [terminal.rs](../rust/terminal.rs) | Shown in Terminal as NMEA. Only the GPS transmit line is drawn. The port expects 9600 baud; check what the module sends |
 | SEN-AUDIO | Speaker and microphone | PLANNED | M19 |  |  |  |  |
 | SEN-HAPTIC | Haptic feedback with the DRV2605L | OPTIONAL | M19 | HW-27 |  |  |  |
 

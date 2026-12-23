@@ -1,0 +1,14 @@
+# MV-DECK ZERO panel controller. Interface numbers as in protocol/src/lib.rs, module panel_usb.
+# After 60-serial.rules, which finds the interface number.
+ACTION=="remove", GOTO="mv_deck_end"
+SUBSYSTEM!="tty", GOTO="mv_deck_end"
+ATTRS{idVendor}!="1209", GOTO="mv_deck_end"
+ATTRS{idProduct}!="0001", GOTO="mv_deck_end"
+# ModemManager would write to every new port, and so to the RS232 and RS485 lines.
+ENV{ID_MM_DEVICE_IGNORE}="1", ENV{ID_MM_PORT_IGNORE}="1"
+ENV{ID_USB_INTERFACE_NUM}=="02", SYMLINK+="mv-deck-link"
+ENV{ID_USB_INTERFACE_NUM}=="04", SYMLINK+="mv-deck-rs232"
+ENV{ID_USB_INTERFACE_NUM}=="06", SYMLINK+="mv-deck-rs485"
+ENV{ID_USB_INTERFACE_NUM}=="08", SYMLINK+="mv-deck-gps"
+ENV{ID_USB_INTERFACE_NUM}=="0a", SYMLINK+="mv-deck-rfid"
+LABEL="mv_deck_end"

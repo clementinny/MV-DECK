@@ -1,3 +1,8 @@
+[env]
+# Keyboard, mouse and five serial ports.
+EMBASSY_USB_MAX_INTERFACE_COUNT = "12"
+EMBASSY_USB_MAX_HANDLER_COUNT = "8"
+
 [build]
 target = "thumbv6m-none-eabi"
 

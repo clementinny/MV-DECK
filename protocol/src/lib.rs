@@ -26,6 +26,34 @@ pub const MAX_ENCODED: usize = MAX_BODY + MAX_BODY.div_ceil(254);
 /// Buffer size that always holds one encoded frame and its delimiter.
 pub const MAX_WIRE: usize = MAX_ENCODED + 1;
 
+/// The panel controller on USB: which interface is what. The first interface
+/// of each serial port is the one operating systems report for it.
+pub mod panel_usb {
+    /// pid.codes test identifiers. Replace before any device leaves the bench.
+    pub const VID: u16 = 0x1209;
+    pub const PID: u16 = 0x0001;
+    /// The controller link that carries this protocol.
+    pub const LINK: u8 = 2;
+    pub const RS232: u8 = 4;
+    pub const RS485: u8 = 6;
+    pub const GPS: u8 = 8;
+    pub const RFID: u8 = 10;
+    /// Interfaces in all: keyboard, mouse and five serial ports of two each.
+    pub const COUNT: u8 = 12;
+
+    /// The connector behind a serial port, or `None` for the controller link
+    /// and for anything that is not a serial port.
+    pub fn connector(interface: u8) -> Option<&'static str> {
+        match interface {
+            RS232 => Some("RS232"),
+            RS485 => Some("RS485"),
+            GPS => Some("GPS"),
+            RFID => Some("RFID"),
+            _ => None,
+        }
+    }
+}
+
 /// REQUEST command codes defined in wire version 1.
 pub mod command {
     pub const PING: u8 = 0x01;

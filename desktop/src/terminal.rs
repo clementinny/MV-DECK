@@ -2,7 +2,7 @@
 //! search for its speed. Listening never writes; bytes leave only when the
 //! person presses Send. Opening a port raises its handshake lines, which
 //! restarts some boards.
-use crate::live::{PortState, SerialTransport};
+use crate::live::{Port, PortState, SerialTransport};
 use crate::model::TerminalCommand as Cmd;
 use mv_deck::hal::Transport;
 use mv_deck::modbus;
@@ -55,6 +55,8 @@ pub struct TerminalState {
     pub term: Terminal,
     /// `None` is the simulated line.
     pub port: Option<String>,
+    /// The deck's connector or module behind that port.
+    pub connector: Option<&'static str>,
     pub speed: usize,
     pub parity: usize,
     pub ending: usize,
@@ -71,6 +73,7 @@ impl Default for TerminalState {
         Self {
             term: Terminal::default(),
             port: None,
+            connector: None,
             speed: 0,
             parity: 0,
             ending: 0,
@@ -338,7 +341,7 @@ impl TerminalState {
     }
 
     /// Everything that needs neither files nor the other links.
-    pub fn command(&mut self, c: Cmd, ports: &[String]) -> Option<String> {
+    pub fn command(&mut self, c: Cmd, ports: &[Port]) -> Option<String> {
         // Changing how the port is read opens it again.
         let restart = self.running();
         match c {
@@ -352,11 +355,16 @@ impl TerminalState {
                 let at = self
                     .port
                     .as_ref()
-                    .and_then(|p| ports.iter().position(|q| q == p))
+                    .and_then(|p| ports.iter().position(|q| q.path == *p))
                     .map_or(0, |i| i as i32 + 1);
                 let next = (at + d).rem_euclid(n);
-                self.port = (next > 0).then(|| ports[next as usize - 1].clone());
+                let chosen = (next > 0).then(|| &ports[next as usize - 1]);
+                self.port = chosen.map(|p| p.path.clone());
+                self.connector = chosen.and_then(|p| p.connector);
                 self.term.clear();
+                if self.connector == Some("GPS") {
+                    self.term.set_format(Format::Nmea);
+                }
             }
             Cmd::Speed(d) => {
                 // Shown in ascending order, kept in search order.
@@ -417,6 +425,33 @@ mod tests {
     }
 
     #[test]
+    fn the_decks_ports_go_by_their_connectors() {
+        let usb = |i| Some((0x1209, 0x0001, i));
+        let ports = vec![
+            Port::new("/dev/ttyACM0".into(), usb(Some(2))),
+            Port::new("/dev/ttyACM2".into(), usb(Some(6))),
+            Port::new("/dev/ttyACM3".into(), usb(Some(8))),
+            Port::new("/dev/ttyACM9".into(), usb(None)),
+            Port::new("/dev/ttyUSB0".into(), Some((0x10C4, 0xEA60, Some(6)))),
+        ];
+        assert!(ports[3].deck && !ports[4].deck);
+        assert_eq!(
+            crate::live::link_ports(ports.clone()),
+            ["/dev/ttyACM0", "/dev/ttyACM9", "/dev/ttyUSB0"],
+            "connectors are no controller links"
+        );
+        let mut t = TerminalState::default();
+        let mut seen = Vec::new();
+        for _ in 0..6 {
+            t.command(Cmd::Port(1), &ports);
+            seen.push(t.connector);
+        }
+        assert_eq!(seen, [None, Some("RS485"), Some("GPS"), None, None, None]);
+        assert_eq!(t.port, None, "back at the simulated line");
+        assert_eq!(t.term.format(), Format::Nmea, "chosen for the GPS");
+    }
+
+    #[test]
     fn hexadecimal_input() {
         assert_eq!(parse_hex("01 03 00 0a"), Some(vec![1, 3, 0, 10]));
         assert_eq!(parse_hex("0103000A"), Some(vec![1, 3, 0, 10]));
@@ -462,10 +497,10 @@ mod tests {
         let mut go = far.stdin.take().unwrap();
         let mut path = String::new();
         heard.read_line(&mut path).unwrap();
-        let ports = [path.trim().to_owned()];
+        let ports = [Port::new(path.trim().to_owned(), None)];
         let mut t = TerminalState::default();
         t.command(Cmd::Port(1), &ports);
-        assert_eq!(t.port.as_ref(), Some(&ports[0]));
+        assert_eq!(t.port.as_ref(), Some(&ports[0].path));
         t.command(Cmd::Toggle, &ports);
         wait(&mut t, 5_000, |t| match &t.link {
             Some(Link::Port { state, .. }) => state.open.load(Ordering::Relaxed),
