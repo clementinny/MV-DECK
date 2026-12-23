@@ -331,12 +331,14 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B19.
+    /// Guided bench checklist, B1 to B20.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
     /// CAN bus listener.
     Can,
+    /// LoRa, CC1101 and nRF24, listening.
+    Radio,
     Sources,
     Settings,
 }
@@ -344,7 +346,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 19] = [
+    pub const EVERY: [Self; 20] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -362,6 +364,7 @@ impl View {
         Self::Bench,
         Self::Terminal,
         Self::Can,
+        Self::Radio,
         Self::Sources,
         Self::Settings,
     ];
@@ -385,6 +388,7 @@ impl View {
             Self::Bench => tr("Bench tests"),
             Self::Terminal => tr("Terminal"),
             Self::Can => tr("CAN bus"),
+            Self::Radio => tr("Radio"),
             Self::Sources => tr("Sources"),
             Self::Settings => tr("Settings"),
         }
@@ -410,6 +414,7 @@ impl View {
             Self::Bench => "bench",
             Self::Terminal => "terminal",
             Self::Can => "can",
+            Self::Radio => "radio",
             Self::Sources => "sources",
             Self::Settings => "settings",
         }
@@ -429,7 +434,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 13] = [
+pub const TILES: [View; 14] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -441,6 +446,7 @@ pub const TILES: [View; 13] = [
     View::Sensors,
     View::Terminal,
     View::Can,
+    View::Radio,
     View::Diagnostics,
     View::Sources,
 ];
@@ -503,6 +509,7 @@ pub enum Action {
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
+    Radio(RadioCommand),
     Power(PowerCommand),
 }
 
@@ -512,6 +519,26 @@ pub enum PowerCommand {
     ShutDown,
     KeepOn,
     Dismiss,
+}
+
+/// Requests from the radios' view. There is none for sending.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RadioCommand {
+    Tab(mv_deck::protocol::radio::Radio),
+    /// One of `radio_mode`.
+    Mode(i32),
+    /// This many steps up or down.
+    Tune(i32),
+    /// To a frequency in kHz.
+    TuneTo(i32),
+    /// The same, and listen there.
+    ListenAt(i32),
+    /// Next or previous modulation.
+    Preset(i32),
+    /// Show a packet in full, by its number.
+    Select(Option<u64>),
+    Clear,
+    Export,
 }
 
 /// Requests from the CAN listener.
@@ -641,6 +668,7 @@ pub enum Effect {
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
+    Radio(RadioCommand),
     Power(PowerCommand),
 }
 
@@ -918,6 +946,7 @@ impl App {
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),
             Action::Can(c) => return Effect::Can(c),
+            Action::Radio(c) => return Effect::Radio(c),
             Action::Power(c) => return Effect::Power(c),
             // The pad and the dial move through the checklist.
             Action::Faster | Action::StepBack if self.view == View::Bench => {

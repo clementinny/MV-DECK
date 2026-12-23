@@ -34,9 +34,10 @@ RFB-PART,RF bench,"Component tester: loss, bandwidth and response against a cabl
 RFB-AMP,RF bench,20 dB amplifier with bypass,OPTIONAL,M24,HW-31,,,The app already counts its gain
 RFB-RL,RF bench,Return loss and antenna matching,OPTIONAL,later,,,,Needs a directional bridge
 RF-SDR,Radio,Spectrum and waterfall from an RTL-SDR receiver,IMPLEMENTED,M11,HW-10,,sdr/src/lib.rs desktop/src/sdr.rs,Never run with a receiver; receive only
-RF-LORA,Radio,"LoRa: activity, RSSI, SNR and link tests",PLANNED,M20,,,,
-RF-CC1101,Radio,"CC1101: sub-GHz reception, RSSI and link tests",PLANNED,M20,,,,
-RF-NRF24,Radio,nRF24L01+: link between own devices,PLANNED,M20,,,,Interrupt line not drawn; polling
+RF-LORA,Radio,"LoRa: activity, RSSI and SNR",IMPLEMENTED,M20,,B20,firmware/drivers/src/radio/mod.rs desktop/src/ui/radio.rs,"Listening only; 13 settings: SF7 to SF12 for private networks and LoRaWAN, and Meshtastic LongFast"
+RF-CC1101,Radio,"CC1101: sub-GHz reception and RSSI",IMPLEMENTED,M20,,B20,firmware/drivers/src/radio/mod.rs desktop/src/ui/radio.rs,"Listening only; 2-GFSK packets with one sync word. The band of the module is not known yet"
+RF-NRF24,Radio,"nRF24L01+: own nodes and busy channels",IMPLEMENTED,M20,,B20,firmware/drivers/src/radio/mod.rs desktop/src/ui/radio.rs,"Listening only; interrupt line not drawn, so it is polled"
+RF-LINK,Radio,"Link tests between two devices with LoRa, CC1101 or nRF24L01+",PLANNED,M20,,,,"Needs a transmitter, with rules for band, power and time on the air first"
 RF-TXGUARD,Radio,"Transmitters off by default, with region limits and a visible transmit light",PLANNED,M20,,,,Idea: comes before any transmit code
 RF-WIFI,Radio,"Wi-Fi networks, channels and signal strength",PLANNED,M22,,,,Linux side
 RF-BT,Radio,"Bluetooth adapter, search and device list",IMPLEMENTED,M22,,,desktop/src/bluetooth.rs desktop/src/ui/bluetooth.rs,Through BlueZ; no real adapter tried

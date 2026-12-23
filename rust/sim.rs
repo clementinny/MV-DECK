@@ -3,9 +3,12 @@
 //! Every value it produces is synthetic and marked with
 //! [`Calibration::Synthetic`]. It exists so the host software, the protocol
 //! and the user interface can be exercised before hardware is available.
+use crate::protocol::radio::{
+    Levels, Measure, Packet, Radio, DAMAGED, NO_RSSI, NO_SNR, NRF24_LENGTH,
+};
 use crate::protocol::{
     can, capability, channel, command, field, level, module, state_flag, status, subsystem,
-    Calibration, Deframer, Device, Frame, Message, Quality, Unit,
+    Calibration, Deframer, Device, Frame, Message, Quality, Unit, MAX_PAYLOAD,
 };
 
 pub const SAMPLE_PERIOD_US: u64 = 100_000;
@@ -102,7 +105,8 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::MULTIMETER
     | capability::MODULES
     | capability::CAN
-    | capability::POWER;
+    | capability::POWER
+    | capability::RADIO;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
@@ -125,6 +129,11 @@ const CAN_TRAFFIC: [(u32, bool, u64); 8] = [
     (0x18FE_F100, true, 5),
     (0x18FF_5027, true, 25),
 ];
+/// The simulated radios are looked at this often.
+const RADIO_US: u64 = 100_000;
+/// Made-up nodes, one per radio: frequency in kHz, steps of [`RADIO_US`]
+/// between packets, and signal strength in dBm. They use the first preset.
+const NODES: [(i32, u64, i16); 3] = [(868_100, 25, -88), (433_920, 17, -71), (2_476_000, 10, -60)];
 /// Between two module checks, as in the firmware.
 const MODULE_US: u64 = 50_000;
 
@@ -161,6 +170,8 @@ pub struct SimDevice {
     can: Can,
     /// Never while the CAN listener is off.
     next_can_us: u64,
+    radios: [RadioState; 3],
+    next_radio_us: u64,
     battery: Battery,
     /// Its voltage in µV; it moves towards where the state wants it.
     battery_uv: i32,
@@ -186,6 +197,27 @@ impl Battery {
     }
 }
 const BATTERY_US: u64 = 500_000;
+
+/// One simulated radio's settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct RadioState {
+    mode: i32,
+    khz: i32,
+    preset: i32,
+}
+
+const fn radio_off(khz: i32) -> RadioState {
+    RadioState {
+        mode: field::radio_mode::OFF,
+        khz,
+        preset: 0,
+    }
+}
+const RADIOS_OFF: [RadioState; 3] = [
+    radio_off(NODES[0].0),
+    radio_off(NODES[1].0),
+    radio_off(NODES[2].0),
+];
 
 /// The simulated CAN listener.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -255,6 +287,8 @@ impl SimDevice {
             last_host_us: 0,
             can: CAN_OFF,
             next_can_us: u64::MAX,
+            radios: RADIOS_OFF,
+            next_radio_us: RADIO_US,
             battery: Battery::Normal,
             battery_uv: Battery::Normal.target().0,
             next_battery_us: BATTERY_US,
@@ -305,6 +339,8 @@ impl SimDevice {
         self.meter = field::meter_function::OFF;
         self.can = CAN_OFF;
         self.next_can_us = u64::MAX;
+        self.radios = RADIOS_OFF;
+        self.next_radio_us = RADIO_US;
     }
 
     /// Bytes from the host. REQUEST frames are answered on the next
@@ -490,6 +526,24 @@ impl SimDevice {
                     (p::BOARD, 1, false),
                 ]
             }
+            subsystem::LORA | subsystem::CC1101 | subsystem::NRF24 => {
+                use field::radio as f;
+                let radio = Radio::from_subsystem(sub).expect("one of the three");
+                let (lo, hi, step) = radio.range();
+                let s = self.radios[radio as usize];
+                vec![
+                    (f::FREQUENCY_MIN, lo, false),
+                    (f::FREQUENCY_MAX, hi, false),
+                    (f::FREQUENCY_STEP, step, false),
+                    (f::PRESETS, (1 << radio.presets().len()) - 1, false),
+                    (f::MODES, 0b111, false),
+                    (f::FREQUENCY, s.khz, true),
+                    (f::PRESET, s.preset, true),
+                    (f::LOST, 0, false),
+                    (f::PRESENT, 2, false),
+                    (f::MODE, s.mode, true),
+                ]
+            }
             subsystem::MODULES => module::ALL
                 .iter()
                 .zip(self.seen)
@@ -632,6 +686,18 @@ impl SimDevice {
                 self.checking = Some(0);
                 self.next_module_us = self.now_us + MODULE_US;
             }
+            (sub, f) if Radio::from_subsystem(sub).is_some() => {
+                use field::radio as r;
+                let radio = Radio::from_subsystem(sub).expect("checked");
+                let s = &mut self.radios[radio as usize];
+                match f {
+                    r::MODE if (0..=2).contains(&v) => s.mode = v,
+                    r::FREQUENCY if radio.tunes(v) => s.khz = v,
+                    r::PRESET if (0..radio.presets().len() as i32).contains(&v) => s.preset = v,
+                    r::MODE | r::FREQUENCY | r::PRESET => return status::INVALID,
+                    _ => return status::UNSUPPORTED,
+                }
+            }
             (subsystem::CAN, field::can::LISTEN) => {
                 if !(0..=1).contains(&v) {
                     return status::INVALID;
@@ -650,6 +716,91 @@ impl SimDevice {
             _ => return status::UNSUPPORTED,
         }
         status::OK
+    }
+
+    /// One look at every radio that is on: made-up packets and levels.
+    fn step_radios(&mut self, t_us: u64, out: &mut Vec<u8>) {
+        use field::radio_mode as mode;
+        let step = t_us / RADIO_US;
+        for radio in Radio::ALL {
+            let s = self.radios[radio as usize];
+            let (node, every, dbm) = NODES[radio as usize];
+            let (phase, n) = (step % every, step / every);
+            let nrf = radio == Radio::Nrf24;
+            let mut buf = [0; MAX_PAYLOAD];
+            if s.mode == mode::LISTEN {
+                if phase == 0 && s.khz == node && s.preset == 0 {
+                    let text = format!("node {} t={}.{} C", radio as u8 + 1, 21 + n % 3, n % 10);
+                    let mut data = text.into_bytes();
+                    if nrf {
+                        data.resize(usize::from(NRF24_LENGTH), 0);
+                    }
+                    let mut p = Packet {
+                        radio,
+                        // One in nine arrives damaged where that can be told.
+                        flags: if n % 9 == 8 && !nrf { DAMAGED } else { 0 },
+                        khz: s.khz as u32,
+                        rssi: if nrf {
+                            NO_RSSI
+                        } else {
+                            2 * dbm + self.noise(5) as i16
+                        },
+                        snr: if radio == Radio::Lora {
+                            26 + self.noise(6) as i8
+                        } else {
+                            NO_SNR
+                        },
+                        length: data.len() as u8,
+                        data: &[],
+                    };
+                    p.data = &data;
+                    let payload = p.write(&mut buf).to_vec();
+                    self.frame(Message::Packet { payload }, out);
+                }
+                if step.is_multiple_of(2) && !nrf {
+                    let on = phase < 2 && s.khz == node;
+                    let v = if on { i64::from(dbm) } else { -112 } + self.noise(2);
+                    let l = Levels {
+                        radio,
+                        measure: Measure::Dbm,
+                        first_khz: s.khz as u32,
+                        step_khz: 0,
+                        values: &[v as i8 as u8],
+                    };
+                    let payload = l.write(&mut buf).to_vec();
+                    self.frame(Message::Levels { payload }, out);
+                }
+            }
+            if s.mode == mode::SCAN && step.is_multiple_of(3) {
+                let (first, width, n) = radio.scan(s.khz);
+                let mut values = Vec::with_capacity(n);
+                for k in 0..n as i32 {
+                    let far = (first + k * width - node).abs() / width;
+                    let v = if nrf {
+                        // A made-up Wi-Fi network, and the node.
+                        let wifi = i64::from((k - 12).abs() <= 10) * 34;
+                        let node = i64::from(far == 0) * 60;
+                        (wifi + node + self.noise(6)).max(0)
+                    } else {
+                        let node = i64::from(dbm) - 12 * i64::from(far);
+                        node.max(-112) + self.noise(2)
+                    };
+                    values.push(v as i8 as u8);
+                }
+                let part = if nrf { n / 2 } else { n };
+                for (k, values) in values.chunks(part).enumerate() {
+                    let l = Levels {
+                        radio,
+                        measure: if nrf { Measure::Busy } else { Measure::Dbm },
+                        first_khz: (first + (k * part) as i32 * width) as u32,
+                        step_khz: width as u16,
+                        values,
+                    };
+                    let payload = l.write(&mut buf).to_vec();
+                    self.frame(Message::Levels { payload }, out);
+                }
+            }
+        }
     }
 
     /// The next moment the simulated bus is looked at.
@@ -860,6 +1011,7 @@ impl SimDevice {
                 .min(self.next_range_us)
                 .min(self.next_module_us)
                 .min(self.next_can_us)
+                .min(self.next_radio_us)
                 .min(self.next_battery_us);
             if next > until_us {
                 self.now_us = until_us;
@@ -951,6 +1103,10 @@ impl SimDevice {
             if next == self.next_can_us {
                 self.next_can_us += CAN_US;
                 self.step_can(next, out);
+            }
+            if next == self.next_radio_us {
+                self.next_radio_us += RADIO_US;
+                self.step_radios(next, out);
             }
             if next == self.next_module_us {
                 self.next_module_us = u64::MAX;

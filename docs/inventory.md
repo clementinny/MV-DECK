@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 59 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 62 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 28 | Agreed, not built. |
+| PLANNED | 26 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -76,9 +76,10 @@ The one list of what the project does and will do. [Architecture, milestones and
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | RF-SDR | Spectrum and waterfall from an RTL-SDR receiver | IMPLEMENTED | M11 | HW-10 |  | [lib.rs](../sdr/src/lib.rs), [sdr.rs](../desktop/src/sdr.rs) | Never run with a receiver; receive only |
-| RF-LORA | LoRa: activity, RSSI, SNR and link tests | PLANNED | M20 |  |  |  |  |
-| RF-CC1101 | CC1101: sub-GHz reception, RSSI and link tests | PLANNED | M20 |  |  |  |  |
-| RF-NRF24 | nRF24L01+: link between own devices | PLANNED | M20 |  |  |  | Interrupt line not drawn; polling |
+| RF-LORA | LoRa: activity, RSSI and SNR | IMPLEMENTED | M20 |  | B20 | [mod.rs](../firmware/drivers/src/radio/mod.rs), [radio.rs](../desktop/src/ui/radio.rs) | Listening only; 13 settings: SF7 to SF12 for private networks and LoRaWAN, and Meshtastic LongFast |
+| RF-CC1101 | CC1101: sub-GHz reception and RSSI | IMPLEMENTED | M20 |  | B20 | [mod.rs](../firmware/drivers/src/radio/mod.rs), [radio.rs](../desktop/src/ui/radio.rs) | Listening only; 2-GFSK packets with one sync word. The band of the module is not known yet |
+| RF-NRF24 | nRF24L01+: own nodes and busy channels | IMPLEMENTED | M20 |  | B20 | [mod.rs](../firmware/drivers/src/radio/mod.rs), [radio.rs](../desktop/src/ui/radio.rs) | Listening only; interrupt line not drawn, so it is polled |
+| RF-LINK | Link tests between two devices with LoRa, CC1101 or nRF24L01+ | PLANNED | M20 |  |  |  | Needs a transmitter, with rules for band, power and time on the air first |
 | RF-TXGUARD | Transmitters off by default, with region limits and a visible transmit light | PLANNED | M20 |  |  |  | Idea: comes before any transmit code |
 | RF-WIFI | Wi-Fi networks, channels and signal strength | PLANNED | M22 |  |  |  | Linux side |
 | RF-BT | Bluetooth adapter, search and device list | IMPLEMENTED | M22 |  |  | [bluetooth.rs](../desktop/src/bluetooth.rs), [bluetooth.rs](../desktop/src/ui/bluetooth.rs) | Through BlueZ; no real adapter tried |

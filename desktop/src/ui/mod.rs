@@ -15,6 +15,7 @@ pub mod meter;
 pub mod meter_cal;
 pub mod modules;
 pub mod plate;
+pub mod radio;
 pub mod replay;
 pub mod rf;
 pub mod sensors;
@@ -71,6 +72,7 @@ pub struct Shell {
     pub bluetooth: crate::bluetooth::Bluetooth,
     pub terminal: crate::terminal::TerminalState,
     pub can: can::CanState,
+    pub radio: radio::RadioState,
     /// Watches the battery and shuts the deck down in time.
     pub power: crate::power::PowerGuard,
     frame_ms: f32,
@@ -132,6 +134,7 @@ impl Shell {
             bluetooth: crate::bluetooth::Bluetooth::default(),
             terminal: crate::terminal::TerminalState::default(),
             can: can::CanState::default(),
+            radio: radio::RadioState::default(),
             power: crate::power::PowerGuard::default(),
             frame_ms: 0.0,
             shown: (View::Home, 0.0),
@@ -195,6 +198,7 @@ impl Shell {
             Effect::Rf(c) => self.rf_command(c),
             Effect::Terminal(c) => self.terminal_command(c),
             Effect::Can(c) => self.can_command(c),
+            Effect::Radio(c) => self.radio_command(c),
             Effect::Power(c) => self.power_command(c),
             Effect::Bluetooth(c) => match c {
                 crate::model::BluetoothCommand::Power(on) => self.bluetooth.power(on),
@@ -648,7 +652,7 @@ impl Shell {
             let ms = match self.app.view {
                 _ if self.links().any(Live::urgent) => 50,
                 View::Live | View::Supply | View::Sensors | View::Meter => 50,
-                View::Can => 100,
+                View::Can | View::Radio => 100,
                 _ => 250,
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
@@ -788,6 +792,12 @@ impl Shell {
                 &self.drafts,
             ),
             View::Terminal => terminal::show(ui, content, &mut self.terminal),
+            View::Radio => radio::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::RADIO),
+                &self.radio,
+            ),
             View::Can => can::show(
                 ui,
                 content,
@@ -1372,6 +1382,31 @@ impl Shell {
                     } else {
                         st("CLOSED", FAINT, None)
                     }
+                }
+                View::Radio => {
+                    use mv_deck::protocol::radio::Radio;
+                    let link = self.link_for(capability::RADIO);
+                    if !self.links().any(Live::running) {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    let mode = |r: Radio| link.devices.value(r.subsystem(), field::radio::MODE);
+                    if Radio::ALL.into_iter().all(|r| mode(r).is_none()) {
+                        return st("NOT REPORTED", FAINT, None);
+                    }
+                    if Radio::ALL.into_iter().all(|r| mode(r).unwrap_or(0) == 0) {
+                        return st("OFF", FAINT, None);
+                    }
+                    let n: u64 = link.devices.radios.iter().map(|r| r.total).sum();
+                    let color = if link.source.is_hardware() {
+                        MINT
+                    } else {
+                        AMBER
+                    };
+                    st(
+                        tr(link.source.origin_tag()),
+                        color,
+                        Some(crate::tf!("{} heard", n)),
+                    )
                 }
                 View::Can => {
                     let link = self.link_for(capability::CAN);
