@@ -241,11 +241,19 @@ impl Dmm {
     }
 
     /// Changes when a field does.
-    pub fn state(&self) -> (bool, i32, i32) {
-        (self.present, self.function, self.status)
+    pub fn state(&self) -> (bool, i32, i32, i32) {
+        (self.present, self.function, self.status, self.resistor())
     }
 
-    pub fn fields(&self) -> [(u8, i32, bool); 6] {
+    /// The range resistor in use. Reported before the readings taken with it.
+    fn resistor(&self) -> i32 {
+        match self.function {
+            mf::RESISTANCE | mf::CONTINUITY | mf::CAPACITANCE => self.k as i32,
+            _ => 0,
+        }
+    }
+
+    pub fn fields(&self) -> [(u8, i32, bool); 7] {
         let (lo, hi) = meter::design_range(self.function).unwrap_or((0, 0));
         let open = if self.function == mf::DC_VOLTAGE {
             meter::OPEN_VOLTAGE_UV
@@ -263,6 +271,7 @@ impl Dmm {
             (f::RANGE_MAX, hi, false),
             (f::OPEN_READS, open, false),
             (f::STATUS, self.status, false),
+            (f::RANGE, self.resistor(), false),
             (f::FUNCTION, self.function, self.present),
             (f::FUNCTIONS, offered, false),
         ]
@@ -1048,8 +1057,10 @@ mod tests {
         for ohm in [
             0.0, 1.0, 30.0, 470.0, 4_700.0, 10e3, 56e3, 100e3, 470e3, 1e6,
         ] {
-            let (o, ..) = read(Load::Ohm(ohm), mf::RESISTANCE, 3.0);
+            let (o, _, d) = read(Load::Ohm(ohm), mf::RESISTANCE, 3.0);
             near(o, Unit::Milliohm, ohm * 1e3, 0.005, 20.0);
+            let k = [5e3, 6e4, 6e5].iter().filter(|x| ohm > **x).count() as i32;
+            assert!(d.fields().contains(&(f::RANGE, k, false)), "{ohm}");
         }
         for load in [Load::Open, Load::Ohm(1.5e6)] {
             let (o, ..) = read(load, mf::RESISTANCE, 3.0);
@@ -1191,8 +1202,8 @@ mod tests {
         assert_eq!(d.set(f::FUNCTION, mf::DC_VOLTAGE), status::OK);
         b.dead = true;
         assert!(go(&mut b, &mut d, 0.5).is_empty());
-        assert_eq!(d.state(), (false, mf::OFF, st::READY));
-        assert_eq!(d.fields()[5], (f::FUNCTIONS, 0, false));
+        assert_eq!(d.state(), (false, mf::OFF, st::READY, 0));
+        assert_eq!(d.fields()[6], (f::FUNCTIONS, 0, false));
         assert!(!d.find(&mut b));
         b.dead = false;
         assert!(d.find(&mut b));

@@ -405,12 +405,53 @@ impl Shell {
                 self.meter.stats.reset();
                 self.meter.history.clear();
             }
+            M::Calibrate => {
+                self.meter.panel = super::meter_cal::Panel::new(!self.meter.panel.open);
+            }
+            M::StepReference(by) => self.meter.panel.step(link, by),
+            M::SaveZero | M::SavePoint => {
+                if let Some(cal) = self.meter.panel.take(link, c == M::SaveZero) {
+                    self.set_meter_cal(cal);
+                }
+            }
+            M::ClearPoints => {
+                if let Some(cal) = self.meter.panel.clear(link) {
+                    self.set_meter_cal(cal);
+                }
+            }
             M::Export => {
                 let hardware = link.source.is_hardware();
                 if let Some(csv) = self.meter.csv() {
                     self.save_csv("multimeter", hardware, &csv);
                 }
             }
+        }
+    }
+
+    /// Use a new calibration on every link and keep it on disk. Statistics
+    /// start over: they would mix two corrections.
+    fn set_meter_cal(&mut self, cal: mv_deck::meter_cal::MeterCal) {
+        if let Some(p) = self.meter_cal_path() {
+            if let Err(e) = crate::settings::write_atomic(&p, &cal.to_text()) {
+                self.app
+                    .notify(crate::tf!("Could not save {}: {}", p.display(), e));
+            }
+        }
+        self.share_meter_cal(std::sync::Arc::new(cal));
+        self.meter.stats.reset();
+        self.meter.history.clear();
+    }
+
+    /// Beside the settings file; nowhere when settings are not kept.
+    pub(super) fn meter_cal_path(&self) -> Option<std::path::PathBuf> {
+        let settings = self.prefs.path.as_ref()?;
+        Some(settings.with_file_name("meter-calibration.csv"))
+    }
+
+    pub(super) fn share_meter_cal(&mut self, cal: std::sync::Arc<mv_deck::meter_cal::MeterCal>) {
+        self.live.devices.meter_cal = std::sync::Arc::clone(&cal);
+        for l in &mut self.extra {
+            l.devices.meter_cal = std::sync::Arc::clone(&cal);
         }
     }
 

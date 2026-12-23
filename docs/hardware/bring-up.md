@@ -107,16 +107,16 @@ MVZ-MAIN on J1. Keep the terminals free at first.
 | 0.6 A at the mA terminal for one minute | | No damage. The fuse may stay whole |
 | 2 A at the mA terminal | | The 630 mA fuse opens, F1 does not |
 
-**Calibration**, against a meter that is at least three times better:
+**Calibration**, against a meter that is at least three times better. In the Multimeter press **Calibrate**, save the zero with the leads shorted (open for current), then for each point connect it, set the reference to what the better meter shows and press **Save this point**. The list shows the error left at each point:
 
 | Function | Points | Fitted | Aim, not promised |
 | --- | --- | --- | --- |
 | DC voltage | Shorted, ±1, ±5, ±12 V | Offset and factor | 0.3 % + 5 mV |
 | AC voltage | 1, 3 and 6 V RMS at 50 Hz | Factor, on top of the calculated 0.55 % | 1.5 % + 10 mV |
 | Current | Open, ±10, ±100, ±500 mA | Offset and factor | 0.5 % + 0.1 mA |
-| Resistance | Leads shorted, then 100 Ω, 1, 10, 100 kΩ and 1 MΩ, 0.1 % types | Lead resistance, one factor per range | 0.5 %, and 2 % in the 1 MΩ range |
+| Resistance | Leads shorted, then 100 Ω, 1, 10, 100 kΩ and 1 MΩ, 0.1 % types; 1 kΩ and 100 Ω share a range | Lead resistance, one factor per range | 0.5 %, and 2 % in the 1 MΩ range |
 | Capacitance | 100 nF, 1, 10 and 1000 µF, measured by a reference | One factor per range | 5 % |
-| Continuity | 20 Ω and 40 Ω | Threshold | Sounds at 20, silent at 40, within 100 ms |
+| Continuity | 20 Ω and 40 Ω | None: uses the lowest resistance range | Sounds at 20, silent at 40, within 100 ms |
 | Diode | A 1N4148 against the reference | None | 1 % |
 
 A resistor of 0.1 % is a good reference without another meter.

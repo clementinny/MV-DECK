@@ -464,6 +464,7 @@ impl SimDevice {
                         false,
                     ),
                     (meter::STATUS, field::meter_status::READY, false),
+                    (meter::RANGE, 0, false),
                     (meter::FUNCTION, self.meter, true),
                     (meter::FUNCTIONS, sim_limits::METER_FUNCTIONS, false),
                 ]

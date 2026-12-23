@@ -428,6 +428,10 @@ pub struct Devices {
     pub sensors: BTreeMap<(u8, u8), Sensor>,
     /// CAN frames heard.
     pub can: crate::can::Table,
+    /// Correction for the multimeter's readings that arrive uncalibrated.
+    pub meter_cal: std::sync::Arc<crate::meter_cal::MeterCal>,
+    /// Those readings as received, for taking new calibration points.
+    pub meter_raw: VecDeque<crate::meter_cal::Raw>,
     pub logs: VecDeque<(u64, u8, String)>,
     pub pending: Vec<Pending>,
     pub results: VecDeque<RequestResult>,
@@ -543,6 +547,8 @@ impl Devices {
                     calibration,
                     value,
                 } => {
+                    let (value, calibration) =
+                        self.corrected(t.aligned_us, *channel, *quality, *calibration, *value);
                     let s = self
                         .sensors
                         .entry((*channel, unit.to_u8()))
@@ -550,17 +556,17 @@ impl Devices {
                             channel: *channel,
                             unit: *unit,
                             quality: *quality,
-                            calibration: *calibration,
+                            calibration,
                             points: VecDeque::with_capacity(SENSOR_HISTORY),
                         });
                     s.quality = *quality;
-                    s.calibration = *calibration;
+                    s.calibration = calibration;
                     if s.points.len() == SENSOR_HISTORY {
                         s.points.pop_front();
                     }
                     s.points.push_back(SensorPoint {
                         t_us: t.aligned_us,
-                        value: *value,
+                        value,
                         valid: *quality == Quality::Valid,
                     });
                 }
@@ -604,6 +610,44 @@ impl Devices {
                 }
                 _ => {}
             },
+        }
+    }
+
+    /// The multimeter's readings with the person's calibration. Applied here,
+    /// in the order of arrival, because the range may change with the next
+    /// frame. Readings that carry another state are left as they are, so
+    /// simulated ones are never corrected.
+    fn corrected(
+        &mut self,
+        t_us: u64,
+        channel: u8,
+        quality: Quality,
+        calibration: Calibration,
+        value: i32,
+    ) -> (i32, Calibration) {
+        use field::meter as m;
+        if channel != crate::protocol::channel::METER || calibration != Calibration::Uncalibrated {
+            return (value, calibration);
+        }
+        let sub = subsystem::MULTIMETER;
+        let function = self.value(sub, m::FUNCTION).unwrap_or(0);
+        let range = self.value(sub, m::RANGE).unwrap_or(0).clamp(0, 255) as u8;
+        if self.meter_raw.len() == crate::meter_cal::HISTORY {
+            self.meter_raw.pop_front();
+        }
+        self.meter_raw.push_back(crate::meter_cal::Raw {
+            t_us,
+            function,
+            range,
+            value,
+            quality,
+        });
+        if quality != Quality::Valid {
+            return (value, calibration);
+        }
+        match self.meter_cal.apply(function, range, value) {
+            (v, true) => (v, Calibration::User),
+            (v, false) => (v, calibration),
         }
     }
 

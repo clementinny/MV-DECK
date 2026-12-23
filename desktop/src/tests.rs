@@ -1686,6 +1686,152 @@ fn meter_says_why_there_is_no_reading() {
 }
 
 #[test]
+fn multimeter_is_calibrated_and_remembers_it() {
+    use mv_deck::link::{Event, Timed};
+    use mv_deck::protocol::field::{meter, meter_function as mf};
+    use mv_deck::protocol::{channel, Calibration, Message, Quality, Unit};
+    let dir = temp_settings("meter-cal");
+    let file = dir.join("settings.conf");
+    let mut h = home_harness();
+    h.state_mut().use_settings_file(Some(file.clone()), None);
+    h.key_press(Key::M);
+    h.run_steps(2);
+    // A serial link whose port is missing; the test plays the controller.
+    h.state_mut().live.log_root = None;
+    h.state_mut().live.source = crate::live::SourceSpec::Serial {
+        path: "/nonexistent/meter".into(),
+        baud: 115_200,
+    };
+    h.state_mut().live.start();
+    let send = |h: &mut Harness<'_, Shell>, message| {
+        let live = &mut h.state_mut().live;
+        let now = live.now_us();
+        let t = Timed {
+            device_us: now,
+            host_rx_us: now,
+            aligned_us: now,
+            message,
+        };
+        live.devices.ingest(&Event::Data(t), now);
+    };
+    let state = |h: &mut Harness<'_, Shell>, field, value| {
+        let subsystem = 4;
+        let flags = 0;
+        send(
+            h,
+            Message::State {
+                subsystem,
+                field,
+                flags,
+                value,
+            },
+        );
+    };
+    let read = |h: &mut Harness<'_, Shell>, value: i32| {
+        for _ in 0..8 {
+            send(
+                h,
+                Message::Sample {
+                    channel: channel::METER,
+                    unit: Unit::Milliohm,
+                    quality: Quality::Valid,
+                    calibration: Calibration::Uncalibrated,
+                    value,
+                },
+            );
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        h.run_steps(2);
+    };
+    let shown = |h: &Harness<'_, Shell>| {
+        let s = h.state();
+        let d = s.live.devices.sensor(channel::METER, Unit::Milliohm);
+        (
+            s.meter.stats.last.unwrap().value,
+            d.unwrap().calibration == Calibration::User,
+        )
+    };
+    state(&mut h, meter::FUNCTION, mf::RESISTANCE);
+    read(&mut h, 300);
+    h.get_by_label("Calibrate").click();
+    h.run_steps(2);
+    for name in ["Save zero", "Save this point", "Clear", "Done"] {
+        assert!(on_screen(&h, name).height() >= 46.0, "{name}");
+    }
+    // 0.3 Ω of leads.
+    h.get_by_label("Save zero").click();
+    h.run_steps(2);
+    read(&mut h, 300);
+    assert_eq!(shown(&h), (0, false), "a zero is not a calibration");
+    // 9.95 kΩ is likely a resistor of 10 kΩ. The instrument says 9.99 kΩ.
+    state(&mut h, meter::RANGE, 1);
+    read(&mut h, 9_950_300);
+    assert_eq!(
+        h.state().meter.panel.reference(&h.state().live),
+        Some(10_000_000)
+    );
+    h.get_by_label("−10\nΩ").click();
+    h.run_steps(2);
+    h.get_by_label("Save this point").click();
+    h.run_steps(2);
+    assert_eq!(h.state().meter.panel.error, None);
+    assert_eq!(h.state().meter.stats.count, 0, "statistics start over");
+    read(&mut h, 9_950_300);
+    assert_eq!(shown(&h), (9_990_000, true));
+    // The lowest range has only the zero.
+    state(&mut h, meter::RANGE, 0);
+    read(&mut h, 100_300);
+    assert_eq!(shown(&h), (100_000, false));
+    // A reference 20 % off is refused, and nothing changes.
+    state(&mut h, meter::RANGE, 1);
+    read(&mut h, 9_950_300);
+    for _ in 0..2 {
+        h.get_by_label("+1\nkΩ").click();
+        h.run_steps(2);
+    }
+    h.get_by_label("Save this point").click();
+    h.run_steps(2);
+    let error = h.state().meter.panel.error.clone().unwrap();
+    assert!(error.contains("The limit is 10 %"), "{error}");
+    // Another start of the application has the same correction, and a new
+    // session keeps it.
+    let mut again = home_harness();
+    again.state_mut().use_settings_file(Some(file), None);
+    again.state_mut().live.log_root = None;
+    again.state_mut().live.start();
+    let cal = again.state().live.devices.meter_cal.clone();
+    assert_eq!(cal.apply(mf::RESISTANCE, 1, 9_950_300), (9_990_000, true));
+    again.state_mut().live.stop();
+    // Clearing takes two presses.
+    h.get_by_label("Clear").click();
+    h.run_steps(2);
+    assert!(!h.state().live.devices.meter_cal.is_empty());
+    h.get_by_label("Clear for good").click();
+    h.run_steps(2);
+    assert!(h.state().live.devices.meter_cal.is_empty());
+    h.get_by_label("Done").click();
+    h.run_steps(2);
+    assert!(h.query_by_label("Resistance").is_some());
+    h.state_mut().live.stop();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn simulated_readings_are_not_calibrated() {
+    let mut h = home_harness();
+    h.key_press(Key::M);
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    h.get_by_label("V DC").click();
+    wait_for(&mut h, 3_000, |s| s.meter.stats.count >= 3);
+    h.get_by_label("Calibrate").click();
+    h.run_steps(2);
+    assert!(h.query_by_label("Save this point").is_none());
+    assert!(h.state().live.devices.meter_raw.is_empty());
+    h.state_mut().live.stop();
+}
+
+#[test]
 fn safety_cutoff_stays_latched_while_its_cause_lasts() {
     use mv_deck::protocol::field::{dc, protection};
     let mut h = home_harness();
