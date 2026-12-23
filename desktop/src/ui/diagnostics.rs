@@ -36,6 +36,7 @@ pub fn capability_names(bits: u32) -> Vec<&'static str> {
         (capability::POWER, tr("battery")),
         (capability::MOTION, tr("motion sensor")),
         (capability::FM_TRANSMITTER, tr("FM transmitter")),
+        (capability::CLOCK, tr("clock")),
     ]
     .iter()
     .filter(|(b, _)| bits & b != 0)

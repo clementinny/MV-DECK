@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B26.
+    /// Guided bench checklist, B1 to B27.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -347,6 +347,8 @@ pub enum View {
     Gps,
     /// How the deck lies, from the motion sensor.
     Tilt,
+    /// The deck's own clock.
+    Clock,
     /// Everything heard, on one time axis.
     Timeline,
     /// Captures and memory sticks.
@@ -360,7 +362,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 27] = [
+    pub const EVERY: [Self; 28] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -383,6 +385,7 @@ impl View {
         Self::OnAir,
         Self::Gps,
         Self::Tilt,
+        Self::Clock,
         Self::Timeline,
         Self::Files,
         Self::Jobs,
@@ -414,6 +417,7 @@ impl View {
             Self::OnAir => tr("FM transmitter"),
             Self::Gps => "GPS",
             Self::Tilt => tr("Tilt"),
+            Self::Clock => tr("Clock"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
             Self::Jobs => tr("Jobs"),
@@ -447,6 +451,7 @@ impl View {
             Self::OnAir => "onair",
             Self::Gps => "gps",
             Self::Tilt => "tilt",
+            Self::Clock => "clock",
             Self::Timeline => "timeline",
             Self::Files => "files",
             Self::Jobs => "jobs",
@@ -469,7 +474,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 21] = [
+pub const TILES: [View; 22] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -480,6 +485,7 @@ pub const TILES: [View; 21] = [
     View::Spectrum,
     View::Sensors,
     View::Tilt,
+    View::Clock,
     View::Terminal,
     View::Can,
     View::Radio,
@@ -560,6 +566,8 @@ pub enum Action {
     Gps(GpsCommand),
     Tilt(TiltCommand),
     OnAir(OnAirCommand),
+    /// Give the deck's clock this time.
+    SetClock(crate::clock::Source),
     Timeline(TimelineCommand),
     Files(FilesCommand),
     Jobs(JobsCommand),
@@ -750,6 +758,8 @@ pub enum Effect {
     Gps(GpsCommand),
     Tilt(TiltCommand),
     OnAir(OnAirCommand),
+    /// Give the deck's clock this time.
+    SetClock(crate::clock::Source),
     Timeline(TimelineCommand),
     Files(FilesCommand),
     Jobs(JobsCommand),
@@ -1192,6 +1202,7 @@ impl App {
             Action::Gps(c) => return Effect::Gps(c),
             Action::Tilt(c) => return Effect::Tilt(c),
             Action::OnAir(c) => return Effect::OnAir(c),
+            Action::SetClock(s) => return Effect::SetClock(s),
             Action::Timeline(c) => return Effect::Timeline(c),
             Action::Files(c) => return Effect::Files(c),
             Action::Jobs(c) => return Effect::Jobs(c),

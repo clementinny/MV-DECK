@@ -1453,7 +1453,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 24 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 25 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -3059,6 +3059,7 @@ fn every_control_in_every_state_has_an_explanation() {
     wait_for(&mut h, 8_000, |s| s.gps.fix().is_some());
     check(&mut h, View::Gps, &[]);
     check(&mut h, View::Gps, &[Action::Gps(GpsCommand::Toggle)]);
+    check(&mut h, View::Clock, &[]);
     use crate::model::OnAirCommand as O;
     let onair = Action::OnAir;
     check(&mut h, View::OnAir, &[]);
@@ -3417,6 +3418,44 @@ fn the_transmitter_asks_warns_and_ends_with_the_song() {
         wait_for(&mut h, 3_000, |s| get(s, f::ON) != Some(1) || lose);
     }
     let _ = std::fs::remove_file(song);
+}
+
+#[test]
+fn the_clock_is_compared_and_set_as_a_second_begins() {
+    use mv_deck::protocol::{field, field::clock_status as is, subsystem};
+    let mut h = home_harness();
+    h.state_mut().start_simulation();
+    h.key_press(Key::W);
+    let ahead = |s: &Shell| crate::clock::ahead_ms(&s.live, crate::clock::now_ms());
+    wait_for(&mut h, 5_000, |s| ahead(s).is_some());
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Clock);
+    // The simulated clock is seven seconds wrong and stays so by itself. The
+    // first answer may be up to a second old; the next beat is not.
+    let near = |d: i64, want: i64| (d - want).abs() < 400;
+    wait_for(&mut h, 5_000, |s| ahead(s).is_some_and(|d| near(d, 7_000)));
+    let before = ahead(h.state()).unwrap();
+    assert!(near(before, 7_000), "{before}");
+    h.run_steps(2);
+    on_screen(&h, "This computer: 7 s behind the deck");
+    on_screen(&h, "RUNS");
+    // Without a receiver there is nothing to take from the satellites.
+    h.get_by_label("From the satellites").click();
+    h.run_steps(3);
+    assert!(!h.state().clock.is_waiting());
+    h.get_by_label("From this computer").click();
+    h.run_steps(1);
+    wait_for(&mut h, 5_000, |s| ahead(s).is_some_and(|d| near(d, 0)));
+    let after = ahead(h.state()).unwrap();
+    assert!(near(after, 0), "{after}");
+    h.run_steps(2);
+    on_screen(&h, "This computer: agrees");
+    let d = &h.state().live.devices;
+    let status = d.value(subsystem::CLOCK, field::clock::STATUS);
+    assert_eq!(status, Some(is::RUNS));
+    h.state_mut().live.stop();
+    h.run_steps(2);
+    assert!(h.query_by_label("This computer: agrees").is_none());
 }
 
 /// One port cannot serve two applications, and the second says why.

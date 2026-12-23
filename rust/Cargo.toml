@@ -36,3 +36,7 @@ path = "simstream.rs"
 [[bin]]
 name = "doctor"
 path = "doctor.rs"
+
+[[bin]]
+name = "clock"
+path = "clock.rs"

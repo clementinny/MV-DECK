@@ -57,7 +57,7 @@ pub fn clock(unix: i64) -> (String, String, bool) {
 }
 
 /// A length of time in the largest unit that fits.
-fn span(s: i64) -> String {
+pub(super) fn span(s: i64) -> String {
     match s {
         0..=119 => format!("{s} s"),
         120..=7_199 => format!("{} min", s / 60),

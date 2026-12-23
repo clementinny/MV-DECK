@@ -5,6 +5,7 @@ pub mod bench;
 pub mod bluetooth;
 pub mod can;
 pub mod chart;
+pub mod clock;
 pub mod compare;
 pub mod contact;
 pub mod dashboard;
@@ -92,6 +93,7 @@ pub struct Shell {
     pub gps: crate::gps::Gps,
     pub tilt: tilt::TiltState,
     pub onair: onair::OnAirState,
+    pub clock: crate::clock::ClockState,
     pub can: can::CanState,
     pub radio: radio::RadioState,
     /// Watches the battery and shuts the deck down in time.
@@ -164,6 +166,7 @@ impl Shell {
             gps: crate::gps::Gps::default(),
             tilt: Default::default(),
             onair: Default::default(),
+            clock: Default::default(),
             can: can::CanState::default(),
             radio: radio::RadioState::default(),
             power: crate::power::PowerGuard::default(),
@@ -259,6 +262,7 @@ impl Shell {
             Effect::Gps(c) => self.gps_command(c),
             Effect::Tilt(c) => self.tilt_step(Some(c)),
             Effect::OnAir(c) => self.onair_step(Some(c)),
+            Effect::SetClock(s) => self.clock.ask(s),
             Effect::Timeline(c) => self.timeline_command(c),
             Effect::Files(c) => self.files_command(c),
             Effect::Jobs(c) => self.jobs_command(c),
@@ -843,7 +847,7 @@ impl Shell {
             let ms = match self.app.view {
                 _ if self.links().any(Live::urgent) => 50,
                 View::Live | View::Supply | View::Sensors | View::Meter | View::Tilt => 50,
-                View::Can | View::Radio | View::Timeline => 100,
+                View::Can | View::Radio | View::Timeline | View::Clock => 100,
                 _ => 250,
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
@@ -863,6 +867,20 @@ impl Shell {
         };
         if self.can.update(link) {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        let satellites = self.gps.time_ms();
+        let link = match self.link_index(mv_deck::protocol::subsystem::CLOCK) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        if let Some(note) = self.clock.update(link, satellites) {
+            self.app.notify(note);
+        }
+        if self.clock.is_waiting() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(15));
+        }
+        if self.app.view == View::Clock {
+            self.clock.look_at_chip();
         }
         if self.onair.player.is_some() {
             self.onair_step(None);
@@ -1081,6 +1099,13 @@ impl Shell {
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
             View::Fm => fm::show(ui, content, &self.fm),
             View::Gps => gps::show(ui, content, &self.gps),
+            View::Clock => clock::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::CLOCK),
+                &self.clock,
+                self.gps.time_ms(),
+            ),
             View::OnAir => onair::show(
                 ui,
                 content,
@@ -1645,6 +1670,22 @@ impl Shell {
                     let t = fresh(channel::TEMPERATURE, Unit::MilliCelsius)
                         .map(|x| format!("{:.1} °C", f64::from(x) / 1000.0));
                     st(origin, if sim { AMBER } else { MINT }, t)
+                }
+                View::Clock => {
+                    if !self.links().any(Live::running) {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    let link = self.link_for(capability::CLOCK);
+                    let (word, color) = clock::word(link);
+                    let Some(t) = clock::time(link) else {
+                        return st(word, color, None);
+                    };
+                    let hm = gps::clock(t).1[..5].to_owned();
+                    if link.source.is_hardware() {
+                        st(word, color, Some(hm))
+                    } else {
+                        st(link.source.origin_tag(), AMBER, Some(hm))
+                    }
                 }
                 View::OnAir => {
                     use field::fm as f;

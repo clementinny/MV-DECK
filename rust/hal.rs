@@ -94,8 +94,12 @@ pub struct SimTransport {
 
 impl SimTransport {
     pub fn new(seed: u64) -> Self {
+        let mut dev = SimDevice::new(seed);
+        // A clock that is a little wrong, so that there is something to set.
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        dev.set_clock(now.map_or(0, |d| d.as_micros() as i64) + 7_000_000);
         Self {
-            dev: SimDevice::new(seed),
+            dev,
             boot: Instant::now(),
             offset_us: 0,
             cable: true,
@@ -500,6 +504,7 @@ fn noted(sub: u8, f: u8) -> bool {
     use field::{can, dc, fm, generator as g, meter, power, radio, rf};
     match sub {
         subsystem::FM_TRANSMITTER => matches!(f, fm::ON | fm::FREQUENCY | fm::PRESENT),
+        subsystem::CLOCK => f == field::clock::STATUS,
         subsystem::DC_SUPPLY => {
             matches!(
                 f,
@@ -651,6 +656,7 @@ impl Devices {
                     (capability::RADIO, subsystem::NRF24),
                     (capability::SOUND, subsystem::SOUND),
                     (capability::FM_TRANSMITTER, subsystem::FM_TRANSMITTER),
+                    (capability::CLOCK, subsystem::CLOCK),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.to_read.push_back(sub);
@@ -857,6 +863,19 @@ impl Devices {
                 _ => None,
             },
         })
+    }
+
+    /// The deck's clock: its state, and its time in ms since 1970. The time
+    /// is `None` when the clock has not spoken for 3 s.
+    pub fn clock(&self, now_us: u64) -> Option<(i32, Option<i64>)> {
+        use field::clock as c;
+        let state = self.value(subsystem::CLOCK, c::STATUS)?;
+        let time = self.field(subsystem::CLOCK, c::TIME).and_then(|t| {
+            let since = now_us.saturating_sub(t.at_us);
+            let ms = (crate::protocol::clock::EPOCH + i64::from(t.value)) * 1_000;
+            (since < 3_000_000).then_some(ms + (since / 1_000) as i64)
+        });
+        Some((state, time))
     }
 
     /// The radio that may send now, if any.
@@ -1441,6 +1460,29 @@ mod tests {
     use crate::protocol::field::dc;
 
     #[test]
+    fn the_clock_runs_and_takes_a_new_time() {
+        use crate::protocol::{clock, field::clock as c, field::clock_status as is};
+        let mut r = Rig::new();
+        r.run(2_500_000);
+        let (state, t) = r.devices.clock(r.now).unwrap();
+        assert_eq!(state, is::RUNS);
+        let first = t.unwrap();
+        r.run(2_000_000);
+        let (_, t) = r.devices.clock(r.now).unwrap();
+        assert!((t.unwrap() - first - 2_000).abs() < 60, "{t:?} {first}");
+        let new = clock::PLAUSIBLE + 1_000;
+        r.devices
+            .set(r.now, subsystem::CLOCK, c::TIME, new, "clock")
+            .unwrap();
+        r.run(1_500_000);
+        let (_, t) = r.devices.clock(r.now).unwrap();
+        let ms = t.unwrap() - (clock::EPOCH + i64::from(new)) * 1_000;
+        assert!((1_300..1_600).contains(&ms), "{ms}");
+        // An old time is not carried on by itself.
+        assert_eq!(r.devices.clock(r.now + 4_000_000), Some((is::RUNS, None)));
+    }
+
+    #[test]
     fn the_fm_transmitter_needs_its_box_and_a_host() {
         use crate::protocol::field::fm as f;
         const SUB: u8 = subsystem::FM_TRANSMITTER;
@@ -1489,7 +1531,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 11, "every GET_STATE answered");
+        assert_eq!(d.requests.accepted, 12, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(

@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.18, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.19, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -169,6 +169,9 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x07 AUDIO | the sound at the module, below the most it takes; −128 unknown | dB |
 | | 0x08 TOO_LOUD | 1 while that is too loud | |
 | | 0x10–0x12 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP | kHz |
+| 13 clock | 0x01 TIME | seconds since the start of 2000, UTC. Sent within 20 ms of the moment each second begins, and on GET_STATE, where it can be up to a second old. A SET starts its second when it arrives, so the host sends it as the second begins | s |
+| | 0x02 STATUS | 0 no clock answers, 1 it runs, 2 it had stopped or stands still, so its time is worth nothing until it is set | |
+| | 0x03 TEMPERATURE | inside the chip | m°C |
 | | 0x10–0x12 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP | kHz |
 | | 0x13 PRESETS | bit n set when preset n is offered | |
 | | 0x14 MODES | bit n set when mode n is offered; only off while the radio is not ready | |
@@ -300,3 +303,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.16, wire 1 | 23 Dec 2026 | Panel speaker (subsystem 11, capability bit 12, watchdog P-08). Additive. |
 | draft 0.17, wire 1 | 23 Dec 2026 | MOTION message (0x16) with all six axes of the motion sensor, capability bit 13. Additive: older receivers count the message as an unknown type and ignore it. |
 | draft 0.18, wire 1 | 23 Dec 2026 | FM transmitter (subsystem 12, capability bit 14, watchdog P-09, module 19). Additive. |
+| draft 0.19, wire 1 | 24 Dec 2026 | Clock (subsystem 13, capability bit 15). Additive. |

@@ -14,6 +14,7 @@
 use core::fmt;
 
 pub mod can;
+pub mod clock;
 pub mod onair;
 pub mod radio;
 pub mod tone;
@@ -106,6 +107,8 @@ pub mod subsystem {
     pub const SOUND: u8 = 11;
     /// The FM transmitter. Fields are in [`super::field::fm`].
     pub const FM_TRANSMITTER: u8 = 12;
+    /// The deck's clock. Fields are in [`super::field::clock`].
+    pub const CLOCK: u8 = 13;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -292,6 +295,25 @@ pub mod field {
         pub const MODES: u8 = 0x14;
     }
     /// How a frequency and power stand to the licence-free limits.
+    /// The clock that runs on its own battery.
+    pub mod clock {
+        /// Seconds since the start of 2000, UTC. Sent when each second
+        /// begins, and on GET_STATE. A SET takes effect when it arrives, so
+        /// it is sent as the second begins.
+        pub const TIME: u8 = 0x01;
+        /// One of [`super::clock_status`].
+        pub const STATUS: u8 = 0x02;
+        /// Inside the clock's chip, m°C.
+        pub const TEMPERATURE: u8 = 0x03;
+    }
+    pub mod clock_status {
+        /// No clock answers.
+        pub const MISSING: i32 = 0;
+        pub const RUNS: i32 = 1;
+        /// It had stopped, or stands still: its time is worth nothing until
+        /// it is set.
+        pub const LOST: i32 = 2;
+    }
     /// FM transmitter. Goes off when no host frame arrives for 1 s.
     pub mod fm {
         /// 1 from the start until it is confirmed to be off. Refused as
@@ -394,6 +416,8 @@ pub mod capability {
     pub const MOTION: u32 = 1 << 13;
     /// Has an FM transmitter (STATE subsystem 12).
     pub const FM_TRANSMITTER: u32 = 1 << 14;
+    /// Looks for a clock that runs on battery (STATE subsystem 13).
+    pub const CLOCK: u32 = 1 << 15;
 }
 
 /// The I²C modules a controller can check. The same list serves the

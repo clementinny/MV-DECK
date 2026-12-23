@@ -138,6 +138,24 @@ mv-deck-linkmon /dev/ttyS6
 
 HELLO, then a HEARTBEAT every 0.5 s, LOG lines naming the INA226 and the VL53L0X, and zero CRC and framing errors. That is check B7. Then connect it in the app: **Sources → Connect** on `/dev/ttyS6`. **Send:** the first 30 lines of `linkmon`.
 
+## Time without a network
+
+Set the time zone once; the clocks themselves keep UTC:
+
+```bash
+sudo timedatectl set-timezone Europe/Bucharest
+```
+
+With a network, Linux gets the time by itself. Without one there are two ways to keep it, and either is enough:
+
+- **The DS3231 on the ESP32** (J133), accurate to about a minute a year. The package runs `mv-deck-clock` at every start, before the desktop. It gives the clock's time to Linux unless the network has already done so. The **Clock** application shows and sets it. To see what happened at the last start:
+
+  ```bash
+  journalctl -b -u mv-deck-clock
+  ```
+
+- **The NanoPi's own clock chip**, an HYM8563, which Linux reads by itself. It only needs a 3 V battery with a 2-pin 1.25 mm plug on the board's RTC socket (Molex 53398-0271). Check the polarity against the board's markings before plugging it in. A chip with an ordinary crystal like this one can drift by about a minute a month.
+
 ## 10. Calibration
 
 In MV-DECK ZERO, open **Settings** (the gear button, or key 6) while the ESP32 is streaming:

@@ -14,6 +14,7 @@ pub mod bq25798;
 pub mod can;
 pub mod cutoff;
 pub mod dmm;
+pub mod ds3231;
 pub mod expander;
 pub mod ina226;
 pub mod modules;
