@@ -137,7 +137,7 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | Explanations on every control, in English and Romanian | done |
 | The seconds around an event saved by themselves (M16) | done; tried with simulated sources only |
 | File Manager with memory sticks (M16) | done; no stick tried on the board yet |
-| Jobs (M16) | can start |
+| Jobs (M16) | done; tried with simulated instruments only |
 | Multimeter driver, against a model of MVZ-DMM A2 | written, with calibration in the application; check B19 and the points themselves wait for the board |
 | LoRa, CC1101 and nRF24 reception behind a transmit guard, and sending of single packets as a build feature (M20) | written; checks B20 and B21 wait for the board |
 | FM radio through the RTL-SDR, with search and sound (M20) | written; never run with a receiver |
@@ -150,7 +150,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
 | **M15** | **Wired interfaces**: the terminal and its decoders are done; RS232, RS485 and CAN listening are written | none for the software; HW-22 for the bench |
-| **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, files of the seconds around a fault, and the File Manager are done; jobs remain | none |
+| **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, files of the seconds around a fault, the File Manager and jobs are done | none |
 | **M17** | **Multimeter**: message format, simulator, application, driver and calibration are written; the board remains | MVZ-DMM, check B19 |
 | **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-12 schematic, HW-13 |
 | **M19** | **Field sensors**: motion, clock, GPS, audio with the continuity tone, haptics | HW-27 for haptics |

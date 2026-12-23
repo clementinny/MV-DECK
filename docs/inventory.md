@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 70 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 71 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 21 | Agreed, not built. |
+| PLANNED | 20 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -160,7 +160,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SW-TIMELINE | One timeline for power, radio, serial messages and position | IMPLEMENTED | M16 |  |  | [timeline.rs](../rust/timeline.rs), [timeline.rs](../desktop/src/ui/timeline.rs) | Tried with simulated sources only |
 | SW-TRIGGER | Triggers: save the seconds around an event | IMPLEMENTED | M16 |  |  | [events.rs](../rust/events.rs), [events.rs](../desktop/src/events.rs) | Tried with simulated sources only |
 | SW-FILES | File Manager: open, rename, copy and delete captures, with free space shown | IMPLEMENTED | M16 |  |  | [files.rs](../desktop/src/files.rs), [places.rs](../desktop/src/places.rs), [files.rs](../desktop/src/ui/files.rs) | A memory stick goes into the second small hub; none tried on the board yet |
-| SW-JOBS | Jobs: captures, notes and settings of one repair kept together | PLANNED | M16 |  |  |  | Idea |
+| SW-JOBS | Jobs: captures, notes and settings of one repair kept together | IMPLEMENTED | M16 |  |  | [jobs.rs](../desktop/src/jobs.rs), [jobs.rs](../desktop/src/ui/jobs.rs) | Tried with simulated instruments only |
 | SW-MAP | Signal strength along a walked route | PLANNED | M20 |  |  |  | Idea: works offline |
 | SW-CALBOOK | Calibration history with date and reference instrument | PLANNED | M17 |  |  |  | Idea; the multimeter keeps dated points, the supply only its factor |
 | SW-REFLASH | Controllers updated from the deck itself | PLANNED | later | HW-25 |  |  | Idea |

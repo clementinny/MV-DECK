@@ -2623,6 +2623,165 @@ fn a_session_being_written_is_not_deleted() {
     let _ = std::fs::remove_dir_all(&data);
 }
 
+fn job_notes(h: &Harness<'static, Shell>) -> Vec<String> {
+    let r = h.state().jobs.record.clone().unwrap().unwrap();
+    r.notes.into_iter().map(|n| n.text).collect()
+}
+
+#[test]
+fn a_job_collects_what_is_saved_and_notes() {
+    let mut h = home_harness();
+    let data = std::env::temp_dir().join(format!("mv-deck-jobs-ui-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    let cap = data.join("captures");
+    h.state_mut().prefs.settings.captures_dir = Some(cap.clone());
+    h.state_mut().live.log_root = Some(cap.join("sessions"));
+    h.key_press(Key::J);
+    h.run_steps(2);
+    assert!(h.state().jobs.list.is_empty());
+    // No keyboard is needed: the date is a name.
+    h.get_by_label("New job").click();
+    h.run_steps(2);
+    assert!(!cap.exists(), "asking makes nothing");
+    h.state_mut().jobs.naming = Some("amp hums".into());
+    h.run_steps(2);
+    h.get_by_label("Create and open").click();
+    h.run_steps(2);
+    let job = cap.join("jobs").join("amp hums");
+    assert_eq!(h.state().save_root(), job);
+    // A note, typed and sent with Enter; letters are not shortcuts here.
+    h.get_by_label("Note text").click();
+    h.run_steps(2);
+    h.event(egui::Event::Text("fuse is open".into()));
+    h.run_steps(2);
+    h.key_press(Key::Enter);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Jobs);
+    assert_eq!(job_notes(&h), ["fuse is open"]);
+    // Without an instrument there is nothing to note.
+    h.get_by_label("Note reading").click();
+    h.run_steps(2);
+    assert_eq!(job_notes(&h).len(), 1);
+    h.state_mut().start_simulation();
+    use mv_deck::protocol::{field, subsystem};
+    wait_for(&mut h, 5_000, |s| {
+        let d = &s.live.devices;
+        d.value(subsystem::MULTIMETER, field::meter::FUNCTION)
+            .is_some()
+    });
+    let volts = field::meter_function::DC_VOLTAGE;
+    let ctx = h.ctx.clone();
+    let measure = Action::Meter(crate::model::MeterCommand::Function(volts));
+    h.state_mut().act(&ctx, measure);
+    wait_for(&mut h, 5_000, |s| {
+        s.live.log_status().is_some_and(|l| l.1 > 0) && s.readings_now().is_some()
+    });
+    assert!(h.state().live.log_status().unwrap().0.starts_with(&job));
+    h.state_mut().app.apply(Action::Show(View::Jobs));
+    h.run_steps(2);
+    h.get_by_label("Note reading").click();
+    h.run_steps(2);
+    let note = job_notes(&h)[1].clone();
+    assert!(
+        note.starts_with("Multimeter") && note.contains("(simulated)"),
+        "{note}"
+    );
+    // Touching a note takes it back; emptied, it goes away.
+    h.get_by_label("Note: fuse is open").click();
+    h.run_steps(2);
+    assert_eq!(h.state().jobs.text, "fuse is open");
+    h.state_mut().jobs.text.clear();
+    h.run_steps(2);
+    h.get_by_label("Remove note").click();
+    h.run_steps(2);
+    assert_eq!(job_notes(&h), [note]);
+    // The open job keeps its name; what is in it is shown in Files.
+    h.get_by_label("Show files").click();
+    h.run_steps(3);
+    assert_eq!(h.state().files.dir, job);
+    h.get_by_label("Up a folder").click();
+    h.run_steps(2);
+    assert_eq!(h.state().files.item().unwrap().name, "amp hums");
+    assert!(h.query_by_label("Delete…").is_none());
+    // Closed, the next session goes elsewhere and the running one stays.
+    h.state_mut().app.apply(Action::Show(View::Jobs));
+    h.run_steps(2);
+    h.get_by_label("Close job").click();
+    h.run_steps(2);
+    assert_eq!(h.state().save_root(), cap);
+    assert!(h.state().live.log_status().unwrap().0.starts_with(&job));
+    h.state_mut().live.stop();
+    h.state_mut().start_simulation();
+    wait_for(&mut h, 5_000, |s| {
+        s.live.log_status().is_some_and(|l| l.1 > 0)
+    });
+    let dir = h.state().live.log_status().unwrap().0;
+    assert!(dir.starts_with(cap.join("sessions")), "{dir:?}");
+    h.state_mut().live.stop();
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+#[test]
+fn a_job_gives_its_settings_back_without_sending() {
+    use crate::model::JobsCommand as J;
+    let mut h = home_harness();
+    let data = std::env::temp_dir().join(format!("mv-deck-jobs-set-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    let cap = data.join("captures");
+    h.state_mut().prefs.settings.captures_dir = Some(cap.clone());
+    h.state_mut().live.log_root = None;
+    h.state_mut().start_simulation();
+    wait_for(&mut h, 5_000, |s| s.live.devices.epoch.is_some());
+    let ctx = h.ctx.clone();
+    let act = |h: &mut Harness<'static, Shell>, c| {
+        h.state_mut().act(&ctx, Action::Jobs(c));
+        h.run_steps(2);
+    };
+    h.state_mut().app.apply(Action::Show(View::Jobs));
+    h.run_steps(2);
+    act(&mut h, J::New);
+    act(&mut h, J::Create);
+    let name = h.state().prefs.settings.job.clone().unwrap();
+    assert!(name.starts_with("job-20"), "{name}");
+    let s = h.state_mut();
+    let slow = |t: &crate::terminal::TerminalState| mv_deck::terminal::SPEEDS[t.speed];
+    s.terminal.speed = mv_deck::terminal::SPEEDS
+        .iter()
+        .position(|x| *x == 19_200)
+        .unwrap();
+    s.terminal.parity = 1;
+    s.drafts.dc_voltage = Some(3_300_000);
+    s.drafts.frequency = Some(123_456);
+    act(&mut h, J::KeepSettings);
+    let s = h.state_mut();
+    (s.terminal.speed, s.terminal.parity) = (0, 0);
+    s.drafts = crate::ui::apps::Drafts::default();
+    let sent = s.live.devices.pending.len() + s.live.devices.results.len();
+    act(&mut h, J::UseSettings);
+    let s = h.state();
+    assert_eq!((slow(&s.terminal), s.terminal.parity), (19_200, 1));
+    assert_eq!(s.drafts.dc_voltage, Some(3_300_000));
+    assert_eq!(s.drafts.frequency, Some(123_456));
+    let now = s.live.devices.pending.len() + s.live.devices.results.len();
+    assert_eq!(now, sent, "nothing was sent");
+    assert!(!s.terminal.running());
+    h.state_mut().live.stop();
+    // After a restart the job is still open; one that is gone is not.
+    let conf = data.join("settings.conf");
+    h.state().prefs.settings.save(&conf).unwrap();
+    let mut again = home_harness();
+    again
+        .state_mut()
+        .use_settings_file(Some(conf.clone()), None);
+    assert_eq!(again.state().save_root(), cap.join("jobs").join(&name));
+    std::fs::remove_dir_all(cap.join("jobs")).unwrap();
+    let mut gone = home_harness();
+    gone.state_mut().use_settings_file(Some(conf), None);
+    assert_eq!(gone.state().save_root(), cap);
+    assert_eq!(gone.state().prefs.notes.len(), 1);
+    let _ = std::fs::remove_dir_all(&data);
+}
+
 fn explained(h: &mut Harness<'static, Shell>) -> Vec<crate::ui::explain::Seen> {
     h.run_steps(3);
     h.ctx
@@ -2705,6 +2864,16 @@ fn every_control_in_every_state_has_an_explanation() {
     check(&mut h, View::Files, &[act(Fi::Touch(0))]);
     std::fs::write(files.join("stick").join("a.csv"), "x").unwrap();
     check(&mut h, View::Files, &[act(Fi::Place(1)), act(Fi::Touch(0))]);
+    use crate::model::JobsCommand as J;
+    let act = Action::Jobs;
+    check(&mut h, View::Jobs, &[act(J::New)]);
+    check(&mut h, View::Jobs, &[act(J::Create)]);
+    h.state_mut().jobs.text = "a note".into();
+    check(&mut h, View::Jobs, &[act(J::SaveNote)]);
+    check(&mut h, View::Jobs, &[act(J::KeepSettings), act(J::Edit(0))]);
+    h.state_mut().jobs.text.clear();
+    check(&mut h, View::Jobs, &[]);
+    check(&mut h, View::Jobs, &[act(J::Cancel), act(J::Close)]);
     let _ = std::fs::remove_dir_all(&files);
     check(&mut h, View::Generator, &[dev(D::Output(GENERATOR, true))]);
     answer();
@@ -2769,6 +2938,7 @@ fn every_control_in_every_state_has_an_explanation() {
     let views = [
         include_str!("ui/bluetooth.rs"),
         include_str!("ui/files.rs"),
+        include_str!("ui/jobs.rs"),
         include_str!("ui/meter_cal.rs"),
         include_str!("ui/mod.rs"),
         include_str!("ui/radio.rs"),

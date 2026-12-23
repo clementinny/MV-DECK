@@ -36,6 +36,8 @@ pub struct Settings {
     /// Which events are saved by themselves, and the seconds around them.
     pub event_watch: Watch,
     pub event_seconds: u8,
+    /// The open job, a folder in `jobs` of the captures folder.
+    pub job: Option<String>,
 }
 
 impl Default for Settings {
@@ -54,6 +56,7 @@ impl Default for Settings {
             fm_receiver: false,
             event_watch: Watch::default(),
             event_seconds: SECONDS[1],
+            job: None,
         }
     }
 }
@@ -157,6 +160,10 @@ impl Settings {
                     .filter(|n| SECONDS.contains(n))
                     .map(|n| s.event_seconds = n)
                     .is_some(),
+                // It becomes part of a path, so only a plain name will do.
+                "job" => crate::files::folder_name(value)
+                    .map(|n| s.job = Some(n))
+                    .is_ok(),
                 "motion" => match value {
                     "on" => {
                         s.motion = true;
@@ -200,6 +207,9 @@ impl Settings {
         }
         if let Some(r) = self.correction.shunt_milliohm {
             let _ = writeln!(t, "shunt_milliohm = {r}");
+        }
+        if let Some(j) = &self.job {
+            let _ = writeln!(t, "job = {j}");
         }
         if let Some(d) = &self.captures_dir {
             let _ = writeln!(t, "captures_dir = {}", d.display());
@@ -270,6 +280,7 @@ mod tests {
             fm_receiver: true,
             event_watch: Watch::Problems,
             event_seconds: 25,
+            job: Some("amp hums".into()),
         };
         let (back, notes) = Settings::parse(&s.to_text());
         assert!(notes.is_empty(), "{notes:?}");
@@ -283,13 +294,13 @@ mod tests {
     #[test]
     fn bad_lines_are_skipped_with_notes() {
         let (s, notes) = Settings::parse(
-            "baud = 9600\nsupply_gain = 1.5\nshunt_milliohm = -3\nstart_view = nowhere\nfm_station = 120\nfm_kept = 91.2 x\nevent_save = all\nevent_seconds = 7\nfuture = 1\nnonsense\n\n# fine\nbaud=921600\n",
+            "baud = 9600\nsupply_gain = 1.5\nshunt_milliohm = -3\nstart_view = nowhere\nfm_station = 120\nfm_kept = 91.2 x\nevent_save = all\nevent_seconds = 7\njob = ../up\nfuture = 1\nnonsense\n\n# fine\nbaud=921600\n",
         );
         assert_eq!(s.baud, 921_600);
         assert_eq!(s.correction, Correction::default());
         assert_eq!(s.start_view, View::Home);
-        assert_eq!(notes.len(), 10, "{notes:?}");
-        assert!(notes[8].contains("unknown setting \"future\""));
+        assert_eq!(notes.len(), 11, "{notes:?}");
+        assert!(notes[9].contains("unknown setting \"future\""));
     }
 
     #[test]

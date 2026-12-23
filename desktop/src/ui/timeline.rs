@@ -207,7 +207,7 @@ impl Shell {
     }
 
     pub(super) fn events_dir(&self) -> std::path::PathBuf {
-        self.captures_root().join("events")
+        self.save_root().join("events")
     }
 
     /// Look for an event to save. With `ended` one that waits is saved now,
@@ -239,7 +239,7 @@ impl Shell {
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
-        let dir = self.captures_root().join("timeline");
+        let dir = self.save_root().join("timeline");
         let path = dir.join(format!("timeline-{secs}.csv"));
         let done = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, csv));
         self.app.notify(match done {

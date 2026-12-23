@@ -345,6 +345,8 @@ pub enum View {
     Timeline,
     /// Captures and memory sticks.
     Files,
+    /// Captures, notes and settings of one repair.
+    Jobs,
     Sources,
     Settings,
 }
@@ -352,7 +354,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 23] = [
+    pub const EVERY: [Self; 24] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -374,6 +376,7 @@ impl View {
         Self::Fm,
         Self::Timeline,
         Self::Files,
+        Self::Jobs,
         Self::Sources,
         Self::Settings,
     ];
@@ -401,6 +404,7 @@ impl View {
             Self::Fm => tr("FM radio"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
+            Self::Jobs => tr("Jobs"),
             Self::Sources => tr("Sources"),
             Self::Settings => tr("Settings"),
         }
@@ -430,6 +434,7 @@ impl View {
             Self::Fm => "fm",
             Self::Timeline => "timeline",
             Self::Files => "files",
+            Self::Jobs => "jobs",
             Self::Sources => "sources",
             Self::Settings => "settings",
         }
@@ -449,7 +454,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 17] = [
+pub const TILES: [View; 18] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -465,6 +470,7 @@ pub const TILES: [View; 17] = [
     View::Fm,
     View::Timeline,
     View::Files,
+    View::Jobs,
     View::Diagnostics,
     View::Sources,
 ];
@@ -533,6 +539,7 @@ pub enum Action {
     Fm(FmCommand),
     Timeline(TimelineCommand),
     Files(FilesCommand),
+    Jobs(JobsCommand),
     Power(PowerCommand),
 }
 
@@ -717,6 +724,7 @@ pub enum Effect {
     Fm(FmCommand),
     Timeline(TimelineCommand),
     Files(FilesCommand),
+    Jobs(JobsCommand),
     Power(PowerCommand),
 }
 
@@ -752,6 +760,29 @@ pub enum DeviceCommand {
     RunChecks,
     /// Ask the controller to check its modules again.
     CheckModules,
+}
+
+/// Requests from the jobs. Notes and settings go into the open job.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JobsCommand {
+    /// Ask for the name of a new job, then make and open it.
+    New,
+    Create,
+    Cancel,
+    Select(u16),
+    /// Move the selection.
+    Move(i32),
+    Open,
+    Close,
+    /// Take a note back into the field to change it.
+    Edit(u16),
+    SaveNote,
+    /// Note what the instruments show now.
+    Reading,
+    KeepSettings,
+    UseSettings,
+    /// The job's folder in the file manager.
+    ShowFiles,
 }
 
 /// Requests from the file manager. They are about the selected entry.
@@ -1078,6 +1109,7 @@ impl App {
             Action::Fm(c) => return Effect::Fm(c),
             Action::Timeline(c) => return Effect::Timeline(c),
             Action::Files(c) => return Effect::Files(c),
+            Action::Jobs(c) => return Effect::Jobs(c),
             Action::Power(c) => return Effect::Power(c),
             // The pad and the dial move through the checklist.
             Action::Faster | Action::StepBack if self.view == View::Bench => {
@@ -1096,6 +1128,9 @@ impl App {
             // In the file manager the dial moves through the list.
             Action::Scrub(n) if self.view == View::Files => {
                 return Effect::Files(FilesCommand::Move(n));
+            }
+            Action::Scrub(n) if self.view == View::Jobs => {
+                return Effect::Jobs(JobsCommand::Move(n));
             }
             // On the FM radio the dial tunes and the push key switches it.
             Action::Scrub(n) if self.view == View::Fm => {

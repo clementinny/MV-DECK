@@ -194,6 +194,8 @@ pub struct Files {
     probing: Option<JoinHandle<Vec<Place>>>,
     probed: Option<Instant>,
     listed: Option<Instant>,
+    /// The open job's folder, which must keep its name and its notes.
+    pub held: Option<PathBuf>,
     /// Finds the places. Tests put their own here.
     pub probe: Probe,
 }
@@ -216,6 +218,7 @@ impl Default for Files {
             probing: None,
             probed: None,
             listed: None,
+            held: None,
             probe: Arc::new(crate::places::probe),
         }
     }
@@ -326,6 +329,13 @@ impl Files {
         }
     }
 
+    /// Show a folder inside the captures folder.
+    pub fn show_folder(&mut self, captures: &Path, dir: PathBuf) {
+        self.update(captures);
+        self.show_place(0);
+        self.enter(dir);
+    }
+
     fn enter(&mut self, dir: PathBuf) {
         self.dir = dir;
         self.select(None);
@@ -428,6 +438,10 @@ impl Files {
             return Some(tr(
                 "Only what is inside the captures folder can be changed.",
             ));
+        }
+        let held = |h: &PathBuf| h.starts_with(path) || *path == h.join(crate::jobs::FILE);
+        if self.held.as_ref().is_some_and(held) {
+            return Some(tr("It belongs to the open job. Close the job first."));
         }
         if busy
             .iter()
@@ -672,6 +686,11 @@ fn new_name(old: &str, dir: bool, text: &str) -> Result<String, &'static str> {
         return Err(tr("The name is too long."));
     }
     Ok(name)
+}
+
+/// `text` as the name of a new folder, or why it cannot be one.
+pub fn folder_name(text: &str) -> Result<String, &'static str> {
+    new_name("", true, text)
 }
 
 fn free_name(dir: &Path, name: &str, is_dir: bool) -> PathBuf {
