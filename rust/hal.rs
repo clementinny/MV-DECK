@@ -531,6 +531,8 @@ pub struct Devices {
     pub can: crate::can::Table,
     /// What each radio heard, in the order of [`Radio::ALL`].
     pub radios: [crate::radio::Log; 3],
+    /// The motion sensor.
+    pub motion: crate::motion::Motion,
     /// Correction for the multimeter's readings that arrive uncalibrated.
     pub meter_cal: std::sync::Arc<crate::meter_cal::MeterCal>,
     /// Those readings as received, for taking new calibration points.
@@ -620,6 +622,7 @@ impl Devices {
                 self.note(now_us, Noted::Boot { again });
                 self.epoch = Some(*ep);
                 self.state.clear();
+                self.motion = Default::default();
                 self.heartbeat_flags = 0;
                 if self.passive {
                     return;
@@ -724,6 +727,7 @@ impl Devices {
                         self.radios[l.radio as usize].levels(t.aligned_us, &l);
                     }
                 }
+                Message::Motion { motion } => self.motion.ingest(t.aligned_us, now_us, *motion),
                 Message::Log { level, text } => {
                     if self.logs.len() == LOG_LINES {
                         self.logs.pop_front();

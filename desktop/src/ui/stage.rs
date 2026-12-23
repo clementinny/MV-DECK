@@ -469,6 +469,29 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Tilt => {
+                if !any {
+                    return empty(none);
+                }
+                let link = self.link_for(capability::MOTION);
+                let s = self.tilt.shown(link, &self.prefs.settings);
+                let Some(t) = &s.tilt else {
+                    return empty(tr("The motion sensor sends nothing"));
+                };
+                let mut rows: Vec<(String, String)> = super::tilt::sides(t)
+                    .into_iter()
+                    .map(|(l, v)| (l.to_owned(), v))
+                    .collect();
+                if let Some(v) = s.turned {
+                    rows.push((tr("Turned").into(), super::tilt::turn_text(v)));
+                }
+                Stage {
+                    seam: s.word.into(),
+                    value: Some((format!("{:.1}°", t.total), String::new())),
+                    color: TEXT,
+                    art: Art::Rows(rows),
+                }
+            }
             View::Gps => {
                 let Some(f) = self.gps.fix() else {
                     return empty(tr(

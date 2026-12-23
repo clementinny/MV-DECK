@@ -31,6 +31,7 @@ pub mod spectrum;
 mod stage;
 pub mod supply;
 pub mod terminal;
+pub mod tilt;
 pub mod timeline;
 pub mod trend;
 pub mod widgets;
@@ -88,6 +89,7 @@ pub struct Shell {
     pub bluetooth: crate::bluetooth::Bluetooth,
     pub terminal: crate::terminal::TerminalState,
     pub gps: crate::gps::Gps,
+    pub tilt: tilt::TiltState,
     pub can: can::CanState,
     pub radio: radio::RadioState,
     /// Watches the battery and shuts the deck down in time.
@@ -158,6 +160,7 @@ impl Shell {
             bluetooth: crate::bluetooth::Bluetooth::default(),
             terminal: crate::terminal::TerminalState::default(),
             gps: crate::gps::Gps::default(),
+            tilt: Default::default(),
             can: can::CanState::default(),
             radio: radio::RadioState::default(),
             power: crate::power::PowerGuard::default(),
@@ -235,6 +238,7 @@ impl Shell {
             Effect::Radio(c) => self.radio_command(c),
             Effect::Fm(c) => self.fm_command(c),
             Effect::Gps(c) => self.gps_command(c),
+            Effect::Tilt(c) => self.tilt_step(Some(c)),
             Effect::Timeline(c) => self.timeline_command(c),
             Effect::Files(c) => self.files_command(c),
             Effect::Jobs(c) => self.jobs_command(c),
@@ -814,7 +818,7 @@ impl Shell {
             // are enough to show values and the stale transition.
             let ms = match self.app.view {
                 _ if self.links().any(Live::urgent) => 50,
-                View::Live | View::Supply | View::Sensors | View::Meter => 50,
+                View::Live | View::Supply | View::Sensors | View::Meter | View::Tilt => 50,
                 View::Can | View::Radio | View::Timeline => 100,
                 _ => 250,
             };
@@ -834,6 +838,10 @@ impl Shell {
             None => &mut self.live,
         };
         if self.can.update(link) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        if self.tilt.is_waiting() {
+            self.tilt_step(None);
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         if let Some(note) = self.terminal.poll() {
@@ -1045,6 +1053,13 @@ impl Shell {
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
             View::Fm => fm::show(ui, content, &self.fm),
             View::Gps => gps::show(ui, content, &self.gps),
+            View::Tilt => tilt::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::MOTION),
+                &self.tilt,
+                &self.prefs.settings,
+            ),
             View::Timeline => {
                 let (tl, now) = self.timeline_data();
                 let zero = self.live.started_us.unwrap_or(0) as i64;
@@ -1596,6 +1611,18 @@ impl Shell {
                     let t = fresh(channel::TEMPERATURE, Unit::MilliCelsius)
                         .map(|x| format!("{:.1} °C", f64::from(x) / 1000.0));
                     st(origin, if sim { AMBER } else { MINT }, t)
+                }
+                View::Tilt => {
+                    let link = self.link_for(capability::MOTION);
+                    if !self.links().any(Live::running) {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    let s = self.tilt.shown(link, &self.prefs.settings);
+                    let value = s.tilt.map(|t| format!("{:.1}°", t.total));
+                    if value.is_some() && !link.source.is_hardware() {
+                        return st(link.source.origin_tag(), AMBER, value);
+                    }
+                    st(s.word, s.color, value)
                 }
                 View::Spectrum => {
                     if self.spectrum.source.origin() == mv_deck::hal::Origin::Hardware {

@@ -363,6 +363,8 @@ pub mod capability {
     pub const RADIO: u32 = 1 << 11;
     /// Has a speaker (STATE subsystem 11).
     pub const SOUND: u32 = 1 << 12;
+    /// Looks for the motion sensor and sends MOTION messages from it.
+    pub const MOTION: u32 = 1 << 13;
 }
 
 /// The I²C modules a controller can check. The same list serves the
@@ -674,6 +676,23 @@ impl Device {
     }
 }
 
+/// One reading of the motion sensor, in the axes printed on its module. At
+/// rest the acceleration is 1000 mg upwards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Motion {
+    pub quality: Quality,
+    pub calibration: Calibration,
+    /// X, Y, Z in mg.
+    pub acceleration: [i16; 3],
+    /// About X, Y, Z in 1/50 °/s, right-handed.
+    pub rotation: [i16; 3],
+}
+
+impl Motion {
+    /// Units of [`Self::rotation`] in 1 °/s.
+    pub const PER_DEGREE: i32 = 50;
+}
+
 /// A message. Variable-length fields borrow from the frame buffer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Message<'a> {
@@ -718,6 +737,10 @@ pub enum Message<'a> {
     Levels {
         levels: radio::Levels<'a>,
     },
+    /// All six axes of the motion sensor, read at the same moment.
+    Motion {
+        motion: Motion,
+    },
     Request {
         correlation: u16,
         command: u8,
@@ -758,6 +781,7 @@ impl Message<'_> {
             Self::Can { .. } => 0x13,
             Self::Packet { .. } => 0x14,
             Self::Levels { .. } => 0x15,
+            Self::Motion { .. } => 0x16,
             Self::Request { .. } => 0x20,
             Self::Ack { .. } => 0x21,
             Self::Log { .. } => 0x30,
@@ -879,6 +903,12 @@ impl<'a> Frame<'a> {
             Message::Can { records } => w.put(records)?,
             Message::Packet { packet } => w.put(packet.write(&mut [0; MAX_PAYLOAD]))?,
             Message::Levels { levels } => w.put(levels.write(&mut [0; MAX_PAYLOAD]))?,
+            Message::Motion { motion: m } => {
+                w.put(&[m.quality.to_u8(), m.calibration.to_u8()])?;
+                for v in m.acceleration.into_iter().chain(m.rotation) {
+                    w.put(&v.to_le_bytes())?;
+                }
+            }
             Message::Unknown { payload, .. } => w.put(payload)?,
         }
         let len = w.len;
@@ -983,6 +1013,18 @@ fn parse(kind: u8, p: &[u8]) -> Result<Message<'_>, FrameError> {
         0x15 => Message::Levels {
             levels: radio::Levels::parse(p).ok_or(FrameError::Length { kind })?,
         },
+        0x16 => {
+            need(14)?;
+            let axes = |at: usize| [0, 2, 4].map(|k| u16_at(at + k) as i16);
+            Message::Motion {
+                motion: Motion {
+                    quality: Quality::from_u8(p[0]),
+                    calibration: Calibration::from_u8(p[1]),
+                    acceleration: axes(2),
+                    rotation: axes(8),
+                },
+            }
+        }
         0x20 => {
             if p.len() < 3 {
                 return Err(FrameError::Length { kind });
@@ -1291,6 +1333,32 @@ mod tests {
         let bytes = wire(&f);
         let mut d = Deframer::new();
         d.push(&bytes, |r| assert_eq!(r, Ok(f)));
+    }
+
+    #[test]
+    fn motion_survives_the_wire() {
+        let motion = Motion {
+            quality: Quality::Valid,
+            calibration: Calibration::Uncalibrated,
+            acceleration: [-4000, 3, 1000],
+            rotation: [-25_013, 0, 25_012],
+        };
+        let f = Frame {
+            seq: 7,
+            ticks: 9,
+            message: Message::Motion { motion },
+        };
+        let mut wire = [0u8; MAX_WIRE];
+        let n = f.encode(&mut wire).unwrap();
+        let mut d = Deframer::new();
+        let mut seen = 0;
+        d.push(&wire[..n], |r| {
+            assert_eq!(r, Ok(f));
+            seen += 1;
+        });
+        assert_eq!(seen, 1);
+        // Another length is refused, not guessed.
+        assert!(parse(0x16, &[0; 13]).is_err());
     }
 
     #[test]

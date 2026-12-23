@@ -17,7 +17,7 @@ use egui::{
 use View::{
     Bench, Bluetooth, Can, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Gps, Home, Jobs,
     Live, Meter, Modules, Radio, Replay, Rf, Sensors, Settings, Sources, Spectrum, Supply,
-    Terminal, Timeline,
+    Terminal, Tilt, Timeline,
 };
 
 /// What pressing a control does beyond the screen.
@@ -299,6 +299,12 @@ pub const ENTRIES: &[Entry] = &[
     e(&[Gps], "Stop", Here, "Closes the receiver. The way so far stays until you clear it or close the program."),
     e(&[Gps], "Save track", Here, "Writes the way so far into a GPX file, which map programs open. It shows where you were and when, so think before you share it."),
     e(&[Gps], "Clear track", Here, "Forgets the way so far. Files already saved stay."),
+    // Tilt.
+    e(&[Tilt], "Measure from here", Here, "Keeps the present position as 0° and shows the angle from it, for example between two surfaces. It waits until the deck lies still."),
+    e(&[Tilt], "Measure from level", Here, "Forgets the kept position and shows the angle from level again."),
+    e(&[Tilt], "Turned: start at 0", Here, "Counts the turn to the right or left from this moment."),
+    e(&[Tilt], "Set level", Here, "Keeps the present position as level, for good. First lay the deck on a surface that is surely flat; it waits until the deck lies still."),
+    e(&[Tilt], "Turn the picture 90°", Here, "For a module that sits turned in the deck: press until the bubble goes to the side you lift."),
     // Jobs.
     e(&[Jobs], "New job", Here, "Asks for the name of a new job. Nothing is made yet."),
     e(&[Jobs], "Job: {}", Here, "Shows the notes and settings of this job. It does not open it."),
@@ -426,6 +432,7 @@ pub fn about(v: View) -> &'static str {
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
         Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
+        Tilt => "A spirit level: how the deck lies, in degrees, and how far you have turned it. The bubble goes to the higher side.",
         Jobs => "One folder for each repair: everything captured, your notes and the settings used. Open a job, and what you save goes into it.",
         Files => "Everything the deck has saved, and memory sticks. Look at a file, play it again, copy it to a stick, rename it or delete it.",
         Timeline => "Everything on one time axis: supply, protections, lost messages, serial, CAN and radio. It shows what happened just before a problem.",

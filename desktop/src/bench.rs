@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B24, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B25, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 24] = [
+pub const CHECKS: [Check; 25] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -225,6 +225,13 @@ pub const CHECKS: [Check; 24] = [
         steps: "Antenna fitted, sky side up, outdoors. In GPS press Start and wait up to 5 min. Compare the position with a map and the time with a radio clock. Walk 200 m around a block, then save the track and open it in a map program. Take the antenna off for 1 min and put it back. Then switch on the RF generator on cable, the DC supply under load and the radios, one after another, and watch the signals.",
         pass: "Sentences are readable at 9600 baud and none fails its checksum. The position is within 10 m and the time within 1 s. The track follows the street. Without the antenna no position is shown. No other part of the deck lowers the signals by more than 3 dB.",
         evidence: Evidence::Panel,
+    },
+    Check {
+        id: "B25",
+        title: "Motion sensor and tilt",
+        steps: "Before the MPU is connected, read the marking on its chip and write it down. Open Modules, then Tilt. Lay the deck on a surface checked with a good spirit level and press Set level. Turn it by half a turn on the same spot. Lift the right side, then the far edge; use Turn the picture 90° if the bubble goes the wrong way. Then stand it on the edge of a set square at 30°, 45° and 90°. Last, start Turned at 0, turn the deck once around on the table and leave it for 1 min.",
+        pass: "LOG names the part: WHO_AM_I 0x68 for an MPU6050, 0x70 for an MPU6500. After half a turn the tilt is below 0.5°. The bubble goes to the side that is lifted. The angles are within 1°. Force is 0.95 to 1.05 g at rest in every position. One turn reads 360° ± 10°, and in 1 min at rest it moves by less than 5°.",
+        evidence: Evidence::Sensor,
     },
 ];
 
@@ -545,13 +552,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 22);
+        assert_eq!(again.count(Verdict::Untested), 23);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 23);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 24);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -569,7 +576,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 23 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 24 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

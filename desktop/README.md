@@ -76,6 +76,7 @@ The controls are found in the accessibility tree of the last frame and the texts
 | Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source or an RTL-SDR receiver. |
 | FM radio | Key F. Listens to broadcast stations from 87.5 to 108 MHz through the RTL-SDR, in mono, and plays them on this computer's sound output. Touch the scale to tune, or let **Search** stop at the next station; the dial moves by 0.1 MHz. Up to eight stations are kept, with the volume, for the next start. The sound goes on while another application is open. The simulated band has four made-up stations. It only receives. |
 | GPS | Key G. Position, height, speed, direction and exact time from a satellite receiver, with the satellites it hears and the way so far. The deck's own module is chosen by itself; any serial receiver works, and a simulated one. It only listens. A position disappears when the receiver loses it or is silent for 3 s: an old one is never shown as the present. Time is shown for the time zone of this computer (on the deck: `sudo timedatectl set-timezone Europe/Bucharest`), and the computer's own clock is compared with it. **Save track** writes the last four hours as a GPX file for map programs; such a file shows where you were and when. There is no map in the application. |
+| Tilt | Key V. A spirit level: how the deck lies, in degrees, which side is lower, and the fall in millimetres per metre. The bubble goes to the higher side. **Set level** keeps the present position as level; do it once on a surface that is surely flat, because without it the angle can be up to 5° wrong. **Measure from here** shows the angle from any position, for example between two surfaces. A press waits until the deck lies still, for touching it moves it. **Turned** counts turns around the vertical and slowly drifts, so start it at 0 just before use. **Turn the picture 90°** is for a module that sits turned in the deck. |
 | Timeline | Key E. What every link, the GPS and the serial terminal received, on one time axis: a trace you choose, and lanes for controller events, sensor reports, CAN, radio, serial lines and position. Tap to choose a moment; the list below shows what each lane held closest to it and how far away in time. **Event** and **Problem** step through them: problems are missed reports, restarts, protection trips, missing modules, damaged packets and warnings. Drag to move, − and + change the window from 1 s to 15 min, **Follow** returns to the present. Hatching means that nothing was read then. Each lane goes back as far as its application keeps data: 3 000 readings and reports, 20 000 CAN frames, 2 000 packets per radio, 2 000 serial lines, 14 400 positions. **Saving** opens the events that are saved by themselves (below) and **Export CSV**, which saves all of it in order of time; with a GPS receiver that includes your position. A recorded session played back fills it again, except the terminal's lanes. |
 | Files | Key A. What the deck has saved, newest first, with its size, its first lines and the free space. Sessions play again in every application, captures open in Replay. Copy a file or a folder to a memory stick and back, rename it, or delete it in two presses. Details below. |
 | Jobs | Key J. One folder for each repair. While a job is open, sessions, exports, saved events and reports go into it, beside notes and the settings used. Details below. |
@@ -189,6 +190,8 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 
 ![GPS: position, satellites, time and the way so far, with a simulated receiver](screenshots/gps-1024x600.png)
 
+![Tilt: the spirit level, angles and turns, with a simulated deck](screenshots/tilt-1024x600.png)
+
 ![Timeline: a supply dip and the two reports missed during it, with simulated data](screenshots/timeline-1024x600.png)
 
 ![Diagnostics: this computer, the controller link and this application](screenshots/diagnostics-1024x600.png)
@@ -234,6 +237,7 @@ The hardware abstraction layer behind these applications, and how a real backend
 | E | Timeline |
 | F | FM radio |
 | G | GPS |
+| V | Tilt |
 | B D M R T | Bench tests, Diagnostics, Multimeter, RF bench, Terminal |
 | F13 (panel FN) | Home: the launcher, from anywhere |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
@@ -298,6 +302,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/sound.rs` | Sound output of this computer, and the continuity tone; `src/ui/contact.rs` decides when it sounds |
 | `src/fm.rs` | FM radio: IQ from the receiver or the simulated band, and search; the demodulator is [`../rust/fm.rs`](../rust/fm.rs) |
 | `src/gps.rs` | State of the satellite receiver, over the terminal's port reader; satellites and the GPX file are in [`../rust/gnss.rs`](../rust/gnss.rs), the time zone in [`../sdr/src/zone.rs`](../sdr/src/zone.rs) |
+| `src/ui/tilt.rs` | The spirit level; the direction upwards is worked out in [`../rust/motion.rs`](../rust/motion.rs) |
 | `src/sdr.rs` | RTL-SDR spectrum source on a worker thread, through the `mv-deck-sdr` crate in [`../sdr`](../sdr/) |
 | `src/i18n.rs`, `src/i18n_ro.rs` | Interface language and the Romanian table |
 | `src/input.rs` | Keyboard and wheel mapping |

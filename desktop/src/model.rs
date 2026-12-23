@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B24.
+    /// Guided bench checklist, B1 to B25.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -343,6 +343,8 @@ pub enum View {
     Fm,
     /// Position, time and satellites.
     Gps,
+    /// How the deck lies, from the motion sensor.
+    Tilt,
     /// Everything heard, on one time axis.
     Timeline,
     /// Captures and memory sticks.
@@ -356,7 +358,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 25] = [
+    pub const EVERY: [Self; 26] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -377,6 +379,7 @@ impl View {
         Self::Radio,
         Self::Fm,
         Self::Gps,
+        Self::Tilt,
         Self::Timeline,
         Self::Files,
         Self::Jobs,
@@ -406,6 +409,7 @@ impl View {
             Self::Radio => tr("Radio"),
             Self::Fm => tr("FM radio"),
             Self::Gps => "GPS",
+            Self::Tilt => tr("Tilt"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
             Self::Jobs => tr("Jobs"),
@@ -437,6 +441,7 @@ impl View {
             Self::Radio => "radio",
             Self::Fm => "fm",
             Self::Gps => "gps",
+            Self::Tilt => "tilt",
             Self::Timeline => "timeline",
             Self::Files => "files",
             Self::Jobs => "jobs",
@@ -459,7 +464,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 19] = [
+pub const TILES: [View; 20] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -469,6 +474,7 @@ pub const TILES: [View; 19] = [
     View::Rf,
     View::Spectrum,
     View::Sensors,
+    View::Tilt,
     View::Terminal,
     View::Can,
     View::Radio,
@@ -544,6 +550,7 @@ pub enum Action {
     Radio(RadioCommand),
     Fm(FmCommand),
     Gps(GpsCommand),
+    Tilt(TiltCommand),
     Timeline(TimelineCommand),
     Files(FilesCommand),
     Jobs(JobsCommand),
@@ -732,6 +739,7 @@ pub enum Effect {
     Radio(RadioCommand),
     Fm(FmCommand),
     Gps(GpsCommand),
+    Tilt(TiltCommand),
     Timeline(TimelineCommand),
     Files(FilesCommand),
     Jobs(JobsCommand),
@@ -864,6 +872,19 @@ pub enum GpsCommand {
     Save,
     /// Forget the way so far.
     Clear,
+}
+
+/// Requests from the tilt view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TiltCommand {
+    /// What is level from now on.
+    Level,
+    /// Measure from the present position, or from level again.
+    From,
+    /// Count the turn from here.
+    Zero,
+    /// Turn the picture by a quarter, for a module mounted another way.
+    Turn,
 }
 
 /// Requests from the FM radio view.
@@ -1132,6 +1153,7 @@ impl App {
             Action::Radio(c) => return Effect::Radio(c),
             Action::Fm(c) => return Effect::Fm(c),
             Action::Gps(c) => return Effect::Gps(c),
+            Action::Tilt(c) => return Effect::Tilt(c),
             Action::Timeline(c) => return Effect::Timeline(c),
             Action::Files(c) => return Effect::Files(c),
             Action::Jobs(c) => return Effect::Jobs(c),
@@ -1166,6 +1188,9 @@ impl App {
             Action::Faster if self.view == View::Fm => return Effect::Fm(FmCommand::Volume(1)),
             Action::Slower if self.view == View::Fm => return Effect::Fm(FmCommand::Volume(-1)),
             Action::TogglePlay if self.view == View::Fm => return Effect::Fm(FmCommand::Toggle),
+            Action::TogglePlay if self.view == View::Tilt => {
+                return Effect::Tilt(TiltCommand::From)
+            }
             Action::TogglePlay if self.view == View::Gps => return Effect::Gps(GpsCommand::Toggle),
             // On the RF bench the dial moves only the draft frequency.
             Action::Scrub(n) if self.view == View::Rf => {

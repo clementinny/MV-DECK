@@ -1077,7 +1077,23 @@ fn pty_controller(caps: u32) -> (std::process::Child, String) {
             },
         );
     }
-    for k in 1..600u32 {
+    let motion = caps & mv_deck::protocol::capability::MOTION != 0;
+    // Enough for as long as the feeder lives.
+    for k in 1..if motion { 1500 } else { 600u32 } {
+        if motion {
+            // Standing on its side, with a gyroscope that is 1 °/s wrong.
+            put(
+                k * 100_000,
+                Message::Motion {
+                    motion: mv_deck::protocol::WireMotion {
+                        quality: Quality::Valid,
+                        calibration: Calibration::Uncalibrated,
+                        acceleration: [1000, 0, 0],
+                        rotation: [0, 50, 0],
+                    },
+                },
+            );
+        }
         put(
             k * 100_000,
             Message::Sample {
@@ -1437,7 +1453,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 22 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 23 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -3043,6 +3059,11 @@ fn every_control_in_every_state_has_an_explanation() {
     wait_for(&mut h, 8_000, |s| s.gps.fix().is_some());
     check(&mut h, View::Gps, &[]);
     check(&mut h, View::Gps, &[Action::Gps(GpsCommand::Toggle)]);
+    use crate::model::TiltCommand;
+    check(&mut h, View::Tilt, &[]);
+    check(&mut h, View::Tilt, &[Action::Tilt(TiltCommand::From)]);
+    wait_for(&mut h, 20_000, |s| !s.tilt.is_waiting());
+    check(&mut h, View::Tilt, &[]);
     check(&mut h, View::Spectrum, &[dev(D::PauseSpectrum)]);
     check(
         &mut h,
@@ -3238,6 +3259,68 @@ fn gps_shows_the_position_and_saves_the_way() {
     h.run_steps(2);
     assert!(h.state().gps.line.term.track.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A deck on its side is level once the person says so, and stays so after
+/// a restart; a simulated one never changes that.
+#[test]
+#[cfg(unix)]
+fn tilt_reads_a_sensor_and_keeps_what_is_level() {
+    use mv_deck::protocol::capability;
+    let (mut feeder, path) = pty_controller(capability::STATUS | capability::MOTION);
+    let mut h = home_harness();
+    h.key_press(Key::V);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Tilt);
+    h.get_by_label("Start simulator");
+    let s = h.state_mut();
+    s.live.log_root = None;
+    s.live.source = crate::live::SourceSpec::Serial {
+        path,
+        baud: 115_200,
+    };
+    s.live.start();
+    wait_for(&mut h, 5_000, |s| s.live.devices.motion.still());
+    h.run_steps(2);
+    on_screen(&h, "TILT 90.0°");
+    on_screen(&h, "STILL");
+    h.get_by_label("Measure from here").click();
+    h.run_steps(2);
+    on_screen(&h, "ANGLE FROM THE KEPT POSITION 0.0°");
+    h.get_by_label("Measure from level").click();
+    h.run_steps(2);
+    on_screen(&h, "TILT 90.0°");
+    h.get_by_label("Set level").click();
+    h.run_steps(2);
+    on_screen(&h, "TILT 0.0°");
+    on_screen(&h, "LEVEL");
+    let kept = h.state().prefs.settings.clone();
+    assert!((kept.tilt.up[0] - 1.0).abs() < 1e-3);
+    let (back, _) = crate::settings::Settings::parse(&kept.to_text());
+    assert!((back.tilt.up[0] - 1.0).abs() < 1e-3);
+    // The feed ends, and so does the reading.
+    let _ = feeder.kill();
+    let _ = feeder.wait();
+    wait_for(&mut h, 5_000, |s| {
+        s.live.devices.motion.up(s.live.now_us()).is_none()
+    });
+    h.run_steps(2);
+    assert!(h.query_by_label("TILT 0.0°").is_none());
+
+    // The simulated deck: a press while it moves waits, then keeps its own
+    // level.
+    h.state_mut()
+        .start_source(crate::live::SourceSpec::Simulator);
+    wait_for(&mut h, 15_000, |s| {
+        s.live.devices.motion.up(s.live.now_us()).is_some() && s.live.devices.motion.still()
+    });
+    h.state_mut().app.apply(Action::Show(View::Tilt));
+    h.run_steps(2);
+    on_screen(&h, "STILL");
+    h.get_by_label("Set level").click();
+    h.run_steps(2);
+    on_screen(&h, "LEVEL");
+    assert_eq!(h.state().prefs.settings.tilt, kept.tilt);
 }
 
 /// One port cannot serve two applications, and the second says why.
