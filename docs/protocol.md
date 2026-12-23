@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.10, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.11, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -67,7 +67,7 @@ A receiver counts and ignores unknown types, so new types can be added without a
 
 **Units:** 1 µV, 2 µA, 3 µm, 4 m°C, 5 m%RH (relative humidity). Other codes are shown raw.
 
-**Channels** are numbered per controller. In wire version 1: channel 0 is the supply voltage (µV), channel 1 the load current (µA), channel 2 the VL53L0X distance (µm), channel 3 the voltage across the current shunt (µV, signed), channel 4 the ambient temperature (m°C), channel 5 the relative humidity (m%RH), channel 8 the DC supply's output voltage (µV) and channel 9 its output current (µA). Receivers match both the channel and the unit, so a mismatched sample is never plotted as the wrong quantity.
+**Channels** are numbered per controller. In wire version 1: channel 0 is the supply voltage (µV), channel 1 the load current (µA), channel 2 the VL53L0X distance (µm), channel 3 the voltage across the current shunt (µV, signed), channel 4 the ambient temperature (m°C), channel 5 the relative humidity (m%RH), channel 6 the battery voltage (µV), channel 7 the current out of the battery (µA, negative while it charges), channel 8 the DC supply's output voltage (µV) and channel 9 its output current (µA). Receivers match both the channel and the unit, so a mismatched sample is never plotted as the wrong quantity.
 
 A controller that cannot know its shunt resistance sends channel 3 instead of channel 1. The host turns it into current only after the user enters the resistance, and labels the result as user calibration. If a controller sends channel 1 itself, channel 3 is ignored, so current is never counted twice.
 
@@ -75,7 +75,7 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 
 **Calibration:** 0 uncalibrated, 1 factory, 2 user, 3 synthetic. The user interface shows this state next to every measurement.
 
-**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem, bit 6 an RF generator, bit 7 a multimeter, bit 8 checks its I²C modules. The panel sends 0x3; the radio and sensor controller sends 0x106 without build features; the simulator sends 0x1FE.
+**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem, bit 6 an RF generator, bit 7 a multimeter, bit 8 checks its I²C modules, bit 9 a CAN listener, bit 10 looks for the battery and power board. The panel sends 0x3; the radio and sensor controller sends 0x706 without build features; the simulator sends 0x7FE.
 
 **HEARTBEAT flags:** bit 0 DEGRADED, meaning a peripheral the controller needs is not responding. A LOG frame names it when the condition starts.
 
@@ -129,15 +129,22 @@ So no electrical limit and no control feature is assumed on the host. The number
 | 4 multimeter | 0x01 FUNCTION | 0 off, 1 DC voltage, 2 AC voltage RMS, 3 DC current, 4 resistance, 5 continuity, 6 diode, 7 capacitance, 8 power | |
 | | 0x10, 0x11 | RANGE_MIN, RANGE_MAX of the selected function, sent before FUNCTION when it changes; both 0 when off or not stated | of the reading |
 | | 0x13 FUNCTIONS | bit n set when function n is offered | |
-| 5 modules | 1 to 16 | One I²C module, numbered as in `protocol::module`. Bits 0 to 7: 0 not checked, 1 found with the expected identity, 2 answers but has no identity to compare, 3 missing, 4 another chip, 5 bus error. Bits 8 to 23: the identity, when bit 24 is set | packed |
+| 5 modules | 1 to 18 | One I²C module, numbered as in `protocol::module`. Bits 0 to 7: 0 not checked, 1 found with the expected identity, 2 answers but has no identity to compare, 3 missing, 4 another chip, 5 bus error. Bits 8 to 23: the identity, when bit 24 is set | packed |
 | | 0xFF CHECK | 1 while a check runs, else 0. Writing 1 starts one; the controller also checks at boot | |
 | 6 CAN listener | 0x01 LISTEN | 0 off, 1 listening. Off at boot | |
 | | 0x02 BIT_RATE | code 0 to 8: 33.333, 50, 83.333, 100, 125, 250, 500, 800, 1000 kbit/s. 500 at boot | |
 | | 0x03 LOST | frames received but not passed on, because the link or the queue was full | |
 | | 0x04 ERRORS | errors seen on the bus; they climb when the bit rate is wrong | |
 | | 0x13 BIT_RATES | bit n set when code n is offered | |
+| 7 power | 0x01 BOARD | 1 while the battery meter (0x40) and the charger (0x6B) of MVZ-PWR both answer | |
+| | 0x02 EXTERNAL | 1 while a good charger is connected, −1 not known | |
+| | 0x03 CHARGE | CHG_STAT of the BQ25798: 0 not charging, 1 trickle, 2 pre-charge, 3 fast, 4 taper, 6 top-off, 7 done, −1 not known | |
+| | 0x04 OFF_IN | seconds until the controller switches the whole deck off, 0 for never. Writable only while the board and the expander that carries PWR_OFF both answer | s |
+| | 0x10, 0x11 | OFF_MIN, OFF_MAX of OFF_IN | s |
 
 Measured DC supply output arrives as SAMPLE channels 8 and 9, and the multimeter's reading as channel 10, not as STATE, so they carry quality and calibration like every other measurement. Channel 10 uses the unit of the selected function: µV, µA, mΩ (unit 6), pF (7) or µW (8). Quality 1, out of range, means an open circuit or an overload. Capability bits 6 and 7 announce the two subsystems.
+
+**Switching the deck off.** Channels 6 and 7 are sent twice a second, and only while BOARD is 1: without that board the meter at 0x40 measures something else. The computer decides when to shut down. As its last step, after the file systems are at rest, it sets OFF_IN to 10. When the time is up the controller switches the DC output off and raises PWR_OFF, which clears the power latch. Writing 0 before that calls it off. If the deck is still running 2 s later, the controller lets the line go and says so in a LOG frame. Capability bit 10 announces the subsystem, not the board. The simulator has a battery but nothing to switch off, so OFF_IN is read-only there.
 
 **CAN** (capability bit 9) only listens: there is no request to send a frame. Setting LISTEN or BIT_RATE starts both counters again, and the controller drops frames of the old bit rate before it reports the new one. LOST and ERRORS are sent with the heartbeat when they changed. Frames keep the order of the bus. A record has no time of its own: the time of the message is when the controller sent it, normally within 10 ms of the frames. At 115 200 baud the link carries about 750 full-length frames a second beside the other traffic; a busier bus shows up in LOST, never silently.
 
@@ -234,3 +241,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.8, wire 1 | 22 Dec 2026 | RF generator (subsystem 3, capability bit 6, watchdog P-07) and multimeter (subsystem 4, bit 7, channel 10, units 6 to 8), and PROTECTION bit 6, safety cut-off. Additive. |
 | draft 0.9, wire 1 | 22 Dec 2026 | Modules (subsystem 5, capability bit 8). Additive. |
 | draft 0.10, wire 1 | 23 Dec 2026 | CAN message (0x13), CAN listener (subsystem 6, capability bit 9). Additive: older receivers count the message as an unknown type and ignore it. |
+| draft 0.11, wire 1 | 23 Dec 2026 | Battery and power board (subsystem 7, capability bit 10, channels 6 and 7, module 18). Additive. |

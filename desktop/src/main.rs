@@ -16,6 +16,7 @@ mod inventory;
 mod live;
 mod loader;
 mod model;
+mod power;
 mod rfbench;
 mod sdr;
 mod settings;

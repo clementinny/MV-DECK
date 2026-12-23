@@ -434,6 +434,7 @@ impl Live {
             Command::TripProtection => SimControl::TripProtection,
             Command::TripCutoff => SimControl::TripCutoff,
             Command::ToggleModule => SimControl::ToggleModule,
+            Command::Battery => SimControl::Battery,
             _ => return,
         };
         if !self.source.is_hardware() {
@@ -508,7 +509,6 @@ impl Live {
     }
 
     /// The log writer has closed its files.
-    #[cfg(test)]
     pub fn log_finished(&self) -> bool {
         let writer = self.log.as_ref().and_then(|l| l.writer.as_ref());
         writer.is_none_or(|w| w.is_finished())

@@ -166,6 +166,8 @@ Unplug and replug the receiver, run `mv-deck-doctor` (the `rtl-sdr` lines should
 
 **Settings → Start-up → Full screen at login → On.** It writes `~/.config/autostart/mv-deck.desktop`; **Off** removes it. The Linux desktop stays underneath. **Windowed**, **Quit**, F11 or Esc on the dashboard returns to it.
 
+**Low battery.** With MVZ-PWR fitted, the app shuts Linux down before the battery is empty. That works only while the app is running, so start it at login, and from the deck's own screen: a session over SSH may not be allowed to switch the computer off. The package also installs `/usr/lib/systemd/system-shutdown/mv-deck-poweroff`. After every power-off, not a restart, it asks the ESP32 on `/dev/ttyS6` to cut the deck's power 10 s later. Nothing happens without MVZ-PWR.
+
 ## 14. Small-screen comfort
 
 At 1024 × 600 the LXQt panel and other applications are small for touch. In **Preferences → LXQt Settings → Appearance** raise the font size, and in the panel settings raise its height. MV-DECK ZERO itself is already laid out for this resolution.

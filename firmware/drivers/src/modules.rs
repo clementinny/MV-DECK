@@ -32,6 +32,7 @@ fn check_for(id: u8) -> Check {
         6 | 12 => Check::Register(0x01),
         // The measured temperature: the part has no fixed identity.
         17 => Check::Register(0x07),
+        18 => Check::Id8(0x48, crate::bq25798::PART_MASK, crate::bq25798::PART),
         // Bits 7 to 5 name the part: 7 is the DRV2605L.
         14 => Check::Id8(0x00, 0xE0, 0xE0),
         16 => Check::Id8(0xC0, 0xFF, 0xEE),

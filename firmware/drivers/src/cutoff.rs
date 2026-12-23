@@ -13,6 +13,8 @@ mod pin {
     pub const LATCH_RESET: u8 = 1;
     pub const LATCHED: u8 = 2;
     pub const CAUSE: u8 = 3;
+    /// GPB7, PWR_OFF: high clears the power latch of MVZ-PWR.
+    pub const POWER_OFF: u8 = 15;
 }
 
 pub const CONTROL_LINES: u8 = 0x21;
@@ -52,6 +54,11 @@ impl Cutoff {
     fn strobe<B: I2c>(&mut self, bus: &mut B, pin: u8) -> Result<(), B::Error> {
         self.lines.drive(bus, pin, true)?;
         self.lines.drive(bus, pin, false)
+    }
+
+    /// Ask MVZ-PWR to switch the whole deck off, or stop asking.
+    pub fn power_off<B: I2c>(&mut self, bus: &mut B, off: bool) -> Result<(), B::Error> {
+        self.lines.drive(bus, pin::POWER_OFF, off)
     }
 
     /// (latched, cause still present).

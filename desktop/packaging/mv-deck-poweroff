@@ -1,0 +1,19 @@
+#!/bin/sh
+# Ask the ESP32 to cut the deck's power once Linux has stopped.
+#
+# systemd runs this as the last step of every shutdown, after the file
+# systems are at rest, and passes what comes next. Nothing is sent before a
+# restart, and nothing on any computer other than the deck's NanoPi R76S.
+[ "${1:-}" = poweroff ] || exit 0
+model=${MV_DECK_MODEL:-/proc/device-tree/model}
+port=${MV_DECK_PORT:-/dev/ttyS6}
+grep -q R76S "$model" 2>/dev/null || exit 0
+[ -e "$port" ] || exit 0
+stty -F "$port" 115200 raw -echo 2>/dev/null
+# SET subsystem 7 field 4 (OFF_IN) to 10 seconds, three times in case a frame
+# is damaged. Each one starts the ten seconds again. A test decodes the bytes.
+for _ in 1 2 3; do
+    printf '\000\003\001\040\001\001\001\001\001\007\377\377\020\007\004\012\001\001\003\377\227\000' > "$port"
+    sleep 0.2
+done
+exit 0

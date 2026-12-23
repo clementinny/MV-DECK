@@ -1,6 +1,22 @@
 //! Romanian translations, keyed by the English text. A string missing here
 //! is shown in English. Templates keep their `{}` placeholders in order.
 pub const PAIRS: &[(&str, &str)] = &[
+    // Battery.
+    ("Battery", "Baterie"),
+    ("battery", "baterie"),
+    ("The simulated battery: normal, then empty, then charging", "Bateria simulată: normală, apoi goală, apoi la încărcat"),
+    ("Battery {}", "Baterie {}"),
+    ("simulated or recorded", "simulată sau înregistrată"),
+    ("Battery almost empty", "Baterie aproape goală"),
+    ("Shutting down", "Se oprește"),
+    ("The outputs are off and the logs are saved.", "Ieșirile sunt oprite și jurnalele sunt salvate."),
+    ("Linux did not shut down: {}. Try again, or shut it down by hand.", "Linux nu s-a oprit: {}. Încearcă din nou sau oprește-l manual."),
+    ("The battery is simulated, so nothing was switched off. A real deck would shut down now.", "Bateria e simulată, așa că nu s-a oprit nimic. Un deck real s-ar opri acum."),
+    ("The deck's outputs are off. This program does not run on the deck itself, so this computer stays on. Connect the deck's charger or switch it off.", "Ieșirile deck-ului sunt oprite. Programul nu rulează chiar pe deck, așa că acest calculator rămâne pornit. Pune deck-ul la încărcat sau oprește-l."),
+    ("Shutting down in {} s. Connect the charger to stop it. The DC and RF outputs have been switched off.", "Se oprește în {} s. Pune încărcătorul ca să anulezi. Ieșirile DC și RF au fost oprite."),
+    ("Try again", "Încearcă din nou"),
+    ("Shut down now", "Oprește acum"),
+    ("2 more minutes", "Încă 2 minute"),
     // CAN listener.
     ("CAN listener", "Ascultare CAN"),
     ("Join two USB CAN adapters to each other and to the CAN connector, with 120 Ω at both ends. Send counted frames at 125, 500 and 1000 kbit/s and use Find the bit rate each time.", "Leagă două adaptoare USB CAN între ele și la conectorul CAN, cu 120 Ω la ambele capete. Trimite mesaje numărate la 125, 500 și 1000 kbit/s și folosește Caută viteza de fiecare dată."),
@@ -82,6 +98,7 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("PN532 NFC", "PN532 NFC"),
     ("VL53L0X distance", "VL53L0X distanță"),
     ("MLX90614 infrared thermometer", "MLX90614 termometru infraroșu"),
+    ("BQ25798 battery charger", "BQ25798 încărcător de baterie"),
     // Navigation and applications.
     ("Home", "Acasă"),
     ("APPLICATIONS", "APLICAȚII"),
@@ -650,7 +667,7 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("TPS55289 registers, output locked", "Registrele TPS55289, ieșire blocată"),
     ("Only after the MVZ-PSU-A1 design checks. Flash the build with dc-supply, set a voltage and a limit, then try to switch the output on.", "Doar după verificările de proiectare MVZ-PSU-A1. Încarcă varianta cu dc-supply, setează o tensiune și o limită, apoi încearcă să pornești ieșirea."),
     ("Converter found and output confirmed off. Setpoints accepted, OUTPUT on refused as unsafe, terminals at 0 V.", "Convertor găsit și ieșire confirmată oprită. Setările acceptate, pornirea refuzată ca nesigură, bornele la 0 V."),
-    ("Guided board checks, B1 to B17", "Verificări ghidate ale plăcilor, B1–B17"),
+    ("Guided board checks, B1 to B18", "Verificări ghidate ale plăcilor, B1–B18"),
     ("ANIMATIONS", "ANIMAȚII"),
     ("Full", "Complete"),
     ("None", "Fără"),
