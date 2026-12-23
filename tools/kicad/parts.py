@@ -8,7 +8,7 @@ R0603, C0603 = "Resistor_SMD:R_0603_1608Metric", "Capacitor_SMD:C_0603_1608Metri
 C0805, C1206 = "Capacitor_SMD:C_0805_2012Metric", "Capacitor_SMD:C_1206_3216Metric"
 SAMSUNG = "Samsung Electro-Mechanics"
 CAPS = {
-    "100n": ("100n 50V X7R", C0603, "CL10B104KB8NNNC"),
+    "100n": ("100n 50V X7R", C0603, "CC0603KRX7R9BB104"),
     "1u": ("1u 25V X7R", C0603, "CL10B105KA8NNNC"),
     "10u": ("10u 25V X5R", C0805, "CL21A106KAYNNNE"),
     "22u": ("22u 25V X5R", C0805, "CL21A226MAQNNNE"),
@@ -35,7 +35,7 @@ class Kit:
 
     def c(self, ref, kind, x, y, a, b="GND", rot=0, note=""):
         value, fp, mpn = CAPS[kind]
-        self.s.part("Device:C", ref, value, (x, y), {"1": a, "2": b}, rot, fp=fp, mpn=mpn, maker=SAMSUNG, note=note)
+        self.s.part("Device:C", ref, value, (x, y), {"1": a, "2": b}, rot, fp=fp, mpn=mpn, maker="Yageo" if mpn.startswith("CC") else SAMSUNG, note=note)
 
     def xh(self, ref, title, at, nets, note=""):
         """JST XH wire-to-board header. The wire order is ours, so it does not depend on a module's pinout."""

@@ -2971,7 +2971,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 59.69 59.69 0)
 			(effects
 				(font
@@ -2980,7 +2980,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 59.69 59.69 0)
 			(effects
 				(font

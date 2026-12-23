@@ -132,8 +132,8 @@ Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lc
 
 | Priority | Part | What | Need | Buy | LCSC | Note |
 | --- | --- | --- | --- | --- | --- | --- |
+| 1 | CC0603KRX7R9BB104 | Capacitor 100nF, 50V, X7R, 10 % | 65 | 100 | C14663 |  |
 | 1 | CL10A475KO8NNNC | Capacitor 4.7uF, 16V, X5R, 10 % | 2 | 20 | C19666 |  |
-| 1 | CL10B104KB8NNNC | Capacitor 100nF, 50V, X7R, 10 % | 65 | 100 | C1591 |  |
 | 1 | CL10B105KA8NNNC | Capacitor 1uF, 25V, X7R, 10 % | 8 | 20 | C29936 |  |
 | 1 | CL10B223KB8NNNC | Capacitor 22nF, 50V, X7R, 10 % | 1 | 50 | C21122 |  |
 | 1 | CL10B473KB8NNNC | Capacitor 47nF, 50V, X7R, 10 % | 2 | 100 | C1622 |  |

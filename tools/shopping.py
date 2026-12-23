@@ -32,14 +32,14 @@ def group(code, footprint):
         return "precision"
     if re.match(r"Fuse|D_SM|L_|VSON-8_3|Relay", footprint):
         return "power and protection"
-    if re.match(r"RC|CL|GRM|CC0805", code):
+    if re.match(r"RC|CL|GRM|CC0[68]0", code):
         return "common"
     return "chips and small parts"
 
 
 def quantity(need, price, code, pack=1):
     """How many to buy by hand: small parts get lost, expensive ones are bought as needed. LCSC sells in packs."""
-    if re.match(r"RC|RT|CL|GRM|CC0805|ARG", code):
+    if re.match(r"RC|RT|CL|GRM|CC0[68]0|ARG", code):
         n = max(20, math.ceil(need * 1.2 / 10) * 10)
     elif price < 1:
         n = need + max(1, round(need / 4))

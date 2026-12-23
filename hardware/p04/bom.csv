@@ -1,6 +1,6 @@
 "Refs","Value","MPN","Manufacturer","Footprint","Qty"
 "C10,C11,C17,C18,C20,C21,C23,C54,C72,C73,C77,C78","22u 25V X5R","CL21A226MAQNNNE","Samsung Electro-Mechanics","Capacitor_SMD:C_0805_2012Metric","12"
-"C12,C15,C16,C19,C22,C24,C30,C31,C42,C44,C50,C52,C53,C55-C57,C60-C66,C71,C76","100n 50V X7R","CL10B104KB8NNNC","Samsung Electro-Mechanics","Capacitor_SMD:C_0603_1608Metric","25"
+"C12,C15,C16,C19,C22,C24,C30,C31,C42,C44,C50,C52,C53,C55-C57,C60-C66,C71,C76","100n 50V X7R","CC0603KRX7R9BB104","Yageo","Capacitor_SMD:C_0603_1608Metric","25"
 "C13,C14,C40,C41,C43,C51,C70,C75","10u 25V X5R","CL21A106KAYNNNE","Samsung Electro-Mechanics","Capacitor_SMD:C_0805_2012Metric","8"
 "C25","1u 25V X7R","CL10B105KA8NNNC","Samsung Electro-Mechanics","Capacitor_SMD:C_0603_1608Metric","1"
 "D40","NUP2105L","NUP2105LT1G","onsemi","Package_TO_SOT_SMD:SOT-23","1"

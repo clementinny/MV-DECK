@@ -99,7 +99,7 @@ def battery(p):
     k.r("R14", "160R", 45, 200, "VBAT", "MON2", **kw), k.r("R15", "261R", 45, 215, "TAP", "MON1", **kw)
     k.r("R16", "100R", 45, 230, "TAP", "MONCB", **kw), k.r("R17", "100R", 45, 245, "VBAT", "MONV", **kw)
     for ref, x, y, a, b in (("C32", 90, 205, "MON2", "MON1"), ("C33", 112, 205, "MON1", "GND"), ("C34", 134, 205, "MONV", "GND")):
-        s.part("Device:C", ref, "100n 50V X7R", (x, y), {"1": a, "2": b}, fp=C0603, mpn="CL10B104KB8NNNC", maker=SAMSUNG, **kw)
+        s.part("Device:C", ref, "100n 50V X7R", (x, y), {"1": a, "2": b}, fp=C0603, mpn="CC0603KRX7R9BB104", maker="Yageo", **kw)
     s.part("Device:C", "C35", "330n 25V X7R", (72, 215), {"1": "MONCD", "2": "GND"}, fp=C0603, mpn="CL10B334KA8NNNC", maker=SAMSUNG, **kw)
     s.flag("MONV", (25, 160))
     k.r("R18", "33k", 125, 232, "CELL_OV", "CHG_OFF", **kw)

@@ -1,8 +1,8 @@
 priority,shop,group,part,maker,what,package,need,buy,state,fitted_by,used_on,lcsc,unit_usd,search_1688,note
+1,LCSC,common,CC0603KRX7R9BB104,Yageo,"Capacitor 100nF, 50V, X7R, 10 %",C_0603_1608Metric,65,100,Buy,hand,MAIN:25 PSU:12 DMM:16 PWR:12,C14663,0.0045,贴片电容 0603 100nF 50V X7R,
 2,LCSC,common,CC0805KKX5R8BB475,Yageo,"Capacitor 4.7uF, 25V, X5R, 10 %",C_0805_2012Metric,1,20,Buy,hand,DMM:1,C132173,0.0509,贴片电容 0805 4.7uF 25V X5R,
 1,LCSC,common,CL10A475KO8NNNC,Samsung Electro-Mechanics,"Capacitor 4.7uF, 16V, X5R, 10 %",C_0603_1608Metric,2,20,Buy,hand,PWR:2,C19666,0.0184,贴片电容 0603 4.7uF 16V X5R,
 2,LCSC,common,CL10B103KB8NNNC,Samsung Electro-Mechanics,"Capacitor 10nF, 50V, X7R, 10 %",C_0603_1608Metric,5,50,Buy,hand,PSU:1 DMM:4,C1589,0.0067,贴片电容 0603 10nF 50V X7R,
-1,LCSC,common,CL10B104KB8NNNC,Samsung Electro-Mechanics,"Capacitor 100nF, 50V, X7R, 10 %",C_0603_1608Metric,65,100,Buy,hand,MAIN:25 PSU:12 DMM:16 PWR:12,C1591,0.0056,贴片电容 0603 100nF 50V X7R,
 1,LCSC,common,CL10B105KA8NNNC,Samsung Electro-Mechanics,"Capacitor 1uF, 25V, X7R, 10 %",C_0603_1608Metric,8,20,Buy,hand,MAIN:1 PSU:2 DMM:3 PWR:2,C29936,0.0083,贴片电容 0603 1uF 25V X7R,
 1,LCSC,common,CL10B223KB8NNNC,Samsung Electro-Mechanics,"Capacitor 22nF, 50V, X7R, 10 %",C_0603_1608Metric,1,50,Buy,hand,PWR:1,C21122,0.006,贴片电容 0603 22nF 50V X7R,
 2,LCSC,common,CL10B224KB8NNNC,Samsung Electro-Mechanics,"Capacitor 220nF, 50V, X7R, 10 %",C_0603_1608Metric,2,20,Buy,hand,PSU:2,C64705,0.0089,贴片电容 0603 220nF 50V X7R,

@@ -47,7 +47,7 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 | M6 | DMM | The continuity tone passes through I²C, the ESP32 and the RP2040 | Measure the delay. Below 100 ms is the aim |
 | M7 | PWR, PSU | Coilcraft inductors cost 7 to 22 dollars each | Replaced by parts of the common 7.0 × 6.6 mm size, 0.17 dollars each |
 | M8 | PWR | The DRC warns about one narrow sliver in a copper area on the top, and gives no position | Open. Look for it in the copper drawing |
-| M9 | All | LCSC does not sell four of the parts it lists for assembly, and three had run out | Replaced on 2026-12-23: inductors by cjiang FXL0630 (sheet read, same land pattern), green LED, one capacitor, one resistor and the CAN chip. Stock and pack sizes now come from LCSC's own pages |
+| M9 | All | LCSC does not sell four of the parts it lists for assembly, and four had run out | Replaced on 2026-12-23: inductors by cjiang FXL0630 (sheet read, same land pattern), green LED, two capacitors, one resistor and the CAN chip. Stock and pack sizes now come from LCSC's own pages |
 
 ## Checked and left as it was
 

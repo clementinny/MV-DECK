@@ -1,6 +1,6 @@
 "Refs","Value","MPN","Manufacturer","Footprint","Qty"
 "C1-C8","1n 50V C0G","GRM1555C1H102JA01D","Murata","Capacitor_SMD:C_0402_1005Metric","8"
-"C9,C10","100n 50V X7R","CL10B104KB8NNNC","Samsung Electro-Mechanics","Capacitor_SMD:C_0603_1608Metric","2"
+"C9,C10","100n 50V X7R","CC0603KRX7R9BB104","Yageo","Capacitor_SMD:C_0603_1608Metric","2"
 "C11","10u 25V X5R","CL21A106KAYNNNE","Samsung Electro-Mechanics","Capacitor_SMD:C_0805_2012Metric","1"
 "J1","MVZ-MAIN","B5B-XH-A(LF)(SN)","JST","Connector_JST:JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical","1"
 "J2","GENERATOR IN","SMA-J-P-H-ST-EM1","Samtec","Connector_Coaxial:SMA_Samtec_SMA-J-P-H-ST-EM1_EdgeMount","1"
