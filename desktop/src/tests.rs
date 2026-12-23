@@ -1382,7 +1382,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 16 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 17 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -1621,7 +1621,7 @@ fn meter_shows_the_reported_range() {
         ("A DC", "Design range ±500 mA"),
         ("Resistance", "Design range up to 1 MΩ"),
         ("Capacitance", "Design range 100 nF to 1000 µF"),
-        ("Diode", ""),
+        ("Diode", "Design range up to 2.5 V"),
     ] {
         h.get_by_label(name).click();
         let want = range.to_owned();
@@ -1637,6 +1637,51 @@ fn meter_shows_the_reported_range() {
             .map_or_else(String::new, |r| format!("Design range {r}"));
         assert_eq!(got, want, "{name}");
     }
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn meter_says_why_there_is_no_reading() {
+    use mv_deck::link::{Event, Timed};
+    use mv_deck::protocol::field::{meter, meter_function as mf, meter_status as ms};
+    use mv_deck::protocol::Message;
+    let mut h = home_harness();
+    h.key_press(Key::M);
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    h.get_by_label("Resistance").click();
+    wait_for(&mut h, 3_000, |s| s.meter.stats.count >= 1);
+    // The controller's own words, as the firmware sends them.
+    let tell = |h: &mut Harness<'_, Shell>, field, value| {
+        let live = &mut h.state_mut().live;
+        let now = live.now_us();
+        let message = Message::State {
+            subsystem: 4,
+            field,
+            flags: 0,
+            value,
+        };
+        let t = Timed {
+            device_us: now,
+            host_rx_us: now,
+            aligned_us: now,
+            message,
+        };
+        live.devices.ingest(&Event::Data(t), now);
+    };
+    let word =
+        |h: &Harness<'_, Shell>| crate::ui::meter::outside(&h.state().live.devices, mf::RESISTANCE);
+    assert_eq!(word(&h), "OPEN");
+    tell(&mut h, meter::STATUS, ms::VOLTAGE);
+    h.run_steps(2);
+    assert_eq!(word(&h), "—", "a voltage is not an open circuit");
+    assert!(h.query_by_label("Resistance").is_some());
+    tell(&mut h, meter::FUNCTIONS, 0);
+    h.run_steps(2);
+    assert!(
+        h.query_by_label("Resistance").is_none(),
+        "no functions without the board"
+    );
     h.state_mut().live.stop();
 }
 

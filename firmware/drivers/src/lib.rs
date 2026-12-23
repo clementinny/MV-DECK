@@ -13,6 +13,7 @@ pub mod ads1115;
 pub mod bq25798;
 pub mod can;
 pub mod cutoff;
+pub mod dmm;
 pub mod expander;
 pub mod ina226;
 pub mod modules;

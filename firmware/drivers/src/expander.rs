@@ -90,6 +90,24 @@ impl Expander {
         Ok(())
     }
 
+    /// Set every contact in `mask` at once, so a group such as an address
+    /// never passes through a wrong value.
+    pub fn drive_group<B: I2c>(
+        &mut self,
+        bus: &mut B,
+        mask: u16,
+        levels: u16,
+    ) -> Result<(), B::Error> {
+        let level = self.level & !mask | levels & mask;
+        self.pair(bus, self.map.output, level)?;
+        self.level = level;
+        if self.direction & mask != 0 {
+            self.pair(bus, self.map.direction, self.direction & !mask)?;
+            self.direction &= !mask;
+        }
+        Ok(())
+    }
+
     /// The level on contact `pin`, such as a lock detect or latch output.
     pub fn read<B: I2c>(&self, bus: &mut B, pin: u8) -> Result<bool, B::Error> {
         let mut b = [0u8; 2];

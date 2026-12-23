@@ -42,7 +42,7 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 | M1 | PSU | The over-voltage trip was 0.11 V above the highest setting | Fixed. Now 0.43 V |
 | M2 | PSU | The software can raise the converter's current limit to 1.27 A. The hardware does not stop exactly at 1 A | Accepted. The firmware refuses more than 1 A |
 | M3 | PSU | The LM5050-1 data sheet gives no gate voltage for a supply pin below the input pin | Bench test |
-| M4 | DMM | AC reads 0.55 % low at 50 Hz and 0.80 % low at 60 Hz, because the converter averages | The correction is written and tested off the board. The meter's firmware will use it |
+| M4 | DMM | AC reads 0.55 % low at 50 Hz and 0.80 % low at 60 Hz, because the converter averages | Corrected in the meter's firmware, tested off the board |
 | M5 | DMM | 1 MΩ range: 5 nA of leakage is up to 0.3 %, and the relay contact carries only 1.6 µA | Bench test. The range may have to end at 100 kΩ |
 | M6 | DMM | The continuity tone passes through I²C, the ESP32 and the RP2040 | Measure the delay. Below 100 ms is the aim |
 | M7 | PWR, PSU | Coilcraft inductors cost 7 to 22 dollars each | Replaced by parts of the common 7.0 × 6.6 mm size, 0.17 dollars each |

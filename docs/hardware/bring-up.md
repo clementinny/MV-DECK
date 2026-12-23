@@ -123,7 +123,7 @@ A resistor of 0.1 % is a good reference without another meter.
 
 ## 7. Battery
 
-After its test: check the polarity at the plug with a meter **before** connecting. Full load for ten minutes with a hand near the pack, which must stay below 45 °C. Then discharge until Linux shuts down by itself, which needs software that does not exist yet. Then a full charge under supervision: it has to end at 8.35 to 8.45 V.
+After its test: check the polarity at the plug with a meter **before** connecting. Full load for ten minutes with a hand near the pack, which must stay below 45 °C. Then discharge until Linux shuts down by itself, which the software does at the voltages in check B18; it has not been tried on a board. Then a full charge under supervision: it has to end at 8.35 to 8.45 V.
 
 ## 8. RF, on cables only
 

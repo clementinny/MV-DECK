@@ -2,11 +2,12 @@
 //! deck; each has its own address and shunt (see `docs/addresses.csv`).
 //!
 //! It runs with the part's power-up configuration, continuous shunt and bus
-//! conversion. The only registers written are the alert's, and only on the DC
-//! supply's output meter. Values are uncalibrated: the shunt is the module's
+//! conversion. The registers written are the alert's on the DC supply's
+//! output meter, and the averaging of the multimeter's. Values are uncalibrated: the shunt is the module's
 //! marking, not a measured resistance.
 use embedded_hal::i2c::I2c;
 
+const REG_CONFIG: u8 = 0x00;
 const REG_SHUNT: u8 = 0x01;
 const REG_BUS: u8 = 0x02;
 const REG_MASK: u8 = 0x06;
@@ -32,6 +33,14 @@ pub const SUPPLY_OUTPUT_SHUNT_MILLIOHM: u32 = 10;
 pub struct Ina226 {
     pub address: u8,
 }
+
+/// The multimeter's, on the isolated side, with its shunt of 100 mΩ.
+pub const MULTIMETER_ADDRESS: u8 = 0x44;
+pub const MULTIMETER_SHUNT_MILLIOHM: u32 = 100;
+/// Continuous shunt conversions of 1.1 ms, 128 averaged: a result every
+/// 141 ms, about seven periods at 50 Hz.
+const SHUNT_AVERAGED: u16 = 0x4925;
+pub const AVERAGED_US: u64 = 155_000;
 
 /// Bus and shunt voltage in µV.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,14 +85,24 @@ impl Ina226 {
             && self.read_u16(bus, REG_MASK)? & 0xFC00 == BUS_OVER_LIMIT)
     }
 
+    /// Measure only the shunt from now on, averaged over [`AVERAGED_US`].
+    pub fn average_shunt<B: I2c>(&self, bus: &mut B) -> Result<(), B::Error> {
+        let [h, l] = SHUNT_AVERAGED.to_be_bytes();
+        bus.write(self.address, &[REG_CONFIG, h, l])
+    }
+
+    pub fn shunt_uv<B: I2c>(&self, bus: &mut B) -> Result<i32, B::Error> {
+        let raw = self.read_u16(bus, REG_SHUNT)? as i16;
+        Ok(i32::from(raw) * 5 / 2)
+    }
+
     /// The bus register steps by 1.25 mV; the shunt register is signed and
     /// steps by 2.5 µV.
     pub fn read<B: I2c>(&self, bus: &mut B) -> Result<Reading, B::Error> {
         let bus_raw = self.read_u16(bus, REG_BUS)?;
-        let shunt_raw = self.read_u16(bus, REG_SHUNT)? as i16;
         Ok(Reading {
             bus_uv: i32::from(bus_raw) * BUS_STEP_UV,
-            shunt_uv: i32::from(shunt_raw) * 5 / 2,
+            shunt_uv: self.shunt_uv(bus)?,
         })
     }
 }

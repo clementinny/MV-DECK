@@ -56,9 +56,12 @@ Side 1 of the ISO1640 faces the measuring circuit. It pulls low only to 0.71 V a
 | P07 | SP7 | Spare, on TP1 |
 | P10 to P17 | none | Set as outputs, low |
 
-- **Open leads read about +1.5 V, not zero.** The divider ends at the bias. Terminal voltage = bias + (AIN0 − AIN3) × 10.03. The software must not show an open input as a measured value.
-- In resistance mode the divider stays connected. The firmware must take its 10 MΩ and 1.5 V into account, which matters above about 10 kΩ.
-- Discharge a capacitor before and after each measurement. 1000 µF needs about 12 s to fall to 1 %.
+The driver is written: `firmware/drivers/src/dmm.rs`, tested against a model of this circuit, not on a board.
+
+- **Open leads read about +1.5 V, not zero.** The divider ends at the bias. Terminal voltage = bias + (AIN0 − AIN3) × 10.03. The application says so beside the reading.
+- In resistance mode the divider stays connected. The firmware takes its 10 MΩ and 1.5 V into account, which matters above about 10 kΩ.
+- K1 closes only when the V terminal is between −0.3 and 3.3 V, and opens when the sense or source input leaves −0.05 V to the reference + 0.05 V. It stays open in the voltage, current and power functions.
+- A capacitor is discharged before and after each measurement. 1000 µF needs about 12 s to fall to 1 %.
 - At 860 samples per second there are 17 samples per cycle at 50 Hz. Distorted waveforms are outside the design range.
 
 ## The board
@@ -86,5 +89,5 @@ ERC missed one mistake that a comparison with the data sheet found: the TLV431 h
 5. **INA226 with negative current.** Its ground now sits at −0.23 V, so both inputs stay about 0.18 V above it at −500 mA. The low level it accepts on I²C is then about 0.83 V, only 0.12 V above the highest low level of the ISO1640. Check the bus with an oscilloscope.
 6. **Voltage drop.** The 630 mA fuse adds roughly 0.2 Ω to the 0.1 Ω shunt. Measure the total.
 7. **Noise** from U1 and U5 on the readings is not estimated. Measure it with shorted leads.
-8. **AC reading.** The converter averages over each sample. That lowers the result by about 0.55 % at 50 Hz and 0.80 % at 60 Hz. The firmware has to correct it.
+8. **AC reading.** The converter averages over each sample. That lowers the result by about 0.55 % at 50 Hz and 0.80 % at 60 Hz. The firmware corrects it.
 9. No safety standard has been assessed.

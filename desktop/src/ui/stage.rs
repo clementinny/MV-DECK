@@ -290,7 +290,10 @@ impl Shell {
                         let (v, u) = mv_deck::meter::format(unit, r.value);
                         (v, u.to_owned())
                     } else {
-                        (tr(super::meter::outside(f)).to_owned(), String::new())
+                        (
+                            tr(super::meter::outside(&link.devices, f)).to_owned(),
+                            String::new(),
+                        )
                     }
                 });
                 Stage {

@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B18, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B19, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 18] = [
+pub const CHECKS: [Check; 19] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -182,6 +182,13 @@ pub const CHECKS: [Check; 18] = [
         title: "Battery and shutdown",
         steps: "With a bench supply of 7.4 V and a current limit of 2 A in place of the pack, and nothing on the DC output, start the app on the deck. Compare the battery voltage with a multimeter. Lower the supply to 6.55 V and wait for the countdown; then connect the charger, remove it, and let the countdown end.",
         pass: "Voltage within 1 %, and the current has the right sign. The charger ends the countdown within 3 s. At zero Linux shuts down and closes its logs, and MVZ-PWR switches off about 10 s after Linux has stopped. A restart does not switch anything off.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B19",
+        title: "Multimeter",
+        steps: "With MVZ-DMM connected and its terminals free, open the Multimeter and go through every function. Then resistance: leads shorted, and 100 Ω, 10 kΩ and 1 MΩ of 0.1 %. Continuity with 20 Ω and 40 Ω. Last, 12 V from a supply limited to 0.05 A in resistance mode, then in DC voltage.",
+        pass: "LOG reports MVZ-DMM found. Open leads read about 1.5 V with a note. Resistance within 1 % before calibration, 3 % at 1 MΩ. Contact at 20 Ω and not at 40 Ω, within 0.1 s. With 12 V the relay does not close and the app says why; DC voltage reads it within 2 %.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -503,13 +510,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 16);
+        assert_eq!(again.count(Verdict::Untested), 17);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 17);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 18);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -527,7 +534,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 17 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 18 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));
