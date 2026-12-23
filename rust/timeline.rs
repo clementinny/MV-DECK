@@ -410,6 +410,9 @@ impl Points {
 pub struct Timeline<'a> {
     pub sources: Vec<Source<'a>>,
     pub serial: Option<Serial<'a>>,
+    /// The satellite receiver of the GPS application. Only its positions
+    /// are shown: its sentences would fill the serial lane.
+    pub gps: Option<Serial<'a>>,
 }
 
 impl<'a> Timeline<'a> {
@@ -446,6 +449,16 @@ impl<'a> Timeline<'a> {
                 }
                 Lane::Serial | Lane::Position => {}
             }
+        }
+        if let (Lane::Position, Some(s)) = (lane, &self.gps) {
+            s.terminal.track.iter().for_each(|(t, x)| {
+                f(Item {
+                    t_us: *t as i64 + s.shift_us,
+                    lane,
+                    origin: s.origin,
+                    what: What::Fix(x),
+                });
+            });
         }
         let Some(s) = &self.serial else { return };
         let mut put = |t: u64, what| {
@@ -747,6 +760,7 @@ mod tests {
         let t = Timeline {
             sources: vec![one(&d, &r)],
             serial: None,
+            gps: None,
         };
         let mut seen = Vec::new();
         t.each(Lane::Controller, |i| {
@@ -778,6 +792,7 @@ mod tests {
         let two = Timeline {
             sources: vec![one(&d, &r)],
             serial: None,
+            gps: None,
         };
         let i = two.nearest(Lane::Controller, 9, 0, 9).unwrap();
         assert_eq!((i.mark(), i.t_us), (Mark::Fault, 6));
@@ -810,6 +825,7 @@ mod tests {
                 origin: Origin::Hardware,
                 shift_us: -1_000_000,
             }),
+            gps: None,
         };
         let mut at = -1_000_000;
         let mut order = Vec::new();
@@ -845,6 +861,7 @@ mod tests {
         let t = Timeline {
             sources: vec![one(&d, &r)],
             serial: None,
+            gps: None,
         };
         let p = t.trace(Trace::Supply);
         assert_eq!(p.gap_us, 300_000);
@@ -887,7 +904,19 @@ mod tests {
                 origin: Origin::Simulated,
                 shift_us: 0,
             }),
+            gps: Some(Serial {
+                terminal: &term,
+                origin: Origin::Hardware,
+                shift_us: 5,
+            }),
         };
+        let count = |lane| {
+            let mut n = 0;
+            t.each(lane, |_| n += 1);
+            n
+        };
+        assert_eq!(count(Lane::Position), 4, "of both, each with its origin");
+        assert_eq!(count(Lane::Serial), term.lines.len());
         let miss = t.step(0, true, None, true).unwrap();
         assert_eq!((miss.t_us, miss.text().1.as_str()), (2, "missed"));
         let csv = t.csv();

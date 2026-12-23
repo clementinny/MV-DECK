@@ -5,7 +5,8 @@
 //! absent. All the `unsafe` code of the desktop application lives in this
 //! small crate: each call passes a device pointer this crate owns, and
 //! buffers whose length is passed alongside. The sound output of Windows is
-//! here too for that reason, see `wave`, and one call to Linux, see `pipe`.
+//! here too for that reason, see `wave`, one call to Linux, see `pipe`, and
+//! the question for the time zone, see `zone`.
 use libloading::Library;
 use std::ffi::{c_char, c_int, c_void, CStr};
 use std::fmt;
@@ -18,6 +19,7 @@ use std::time::Duration;
 pub mod pipe;
 #[cfg(windows)]
 pub mod wave;
+pub mod zone;
 
 type Dev = *mut c_void;
 type Callback = unsafe extern "C" fn(*mut u8, u32, *mut c_void);

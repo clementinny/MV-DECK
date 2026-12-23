@@ -111,7 +111,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SEN-IRTEMP | Surface temperature without contact with the MLX90614 | PLANNED | M19 |  |  |  | Shares channel 7 with the distance sensor |
 | SEN-IMU | Acceleration and rotation with the MPU6500 | PLANNED | M19 |  |  |  |  |
 | SEN-RTC | Time from the DS3231 when there is no network | PLANNED | M19 |  |  |  |  |
-| SEN-GPS | Position and speed from the MAX-M10S | IMPLEMENTED | M19 |  |  | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs), [terminal.rs](../rust/terminal.rs) | Shown in Terminal as NMEA. Only the GPS transmit line is drawn. The port expects 9600 baud; check what the module sends |
+| SEN-GPS | Position and time from the MAX-M10S | IMPLEMENTED | M19 |  | B24 | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs), [gnss.rs](../rust/gnss.rs), [gps.rs](../desktop/src/gps.rs) | An application of its own, with satellites and a GPX file; also in Terminal as NMEA. Only the GPS transmit line is drawn. The port expects 9600 baud; check what the module sends |
 | SEN-AUDIO | Speaker and microphone | PLANNED | M19 |  |  |  | The speaker plays only the continuity tone so far |
 | SEN-HAPTIC | Haptic feedback with the DRV2605L | OPTIONAL | M19 | HW-27 |  |  |  |
 

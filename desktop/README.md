@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Desktop application
 
-The handheld's software: a native Rust program for its 1024 × 600 touch display, with no browser or Electron underneath. It also runs as an ordinary Linux window and needs no hardware. It opens on a **launcher** with eighteen applications: Replay (with its Compare tab), Bench tests, Power monitor, DC supply, Multimeter, Generator, RF bench, Spectrum, FM radio, Sensors, Terminal, CAN bus, Radio, Timeline, Files, Jobs, Diagnostics and Sources. The list shows eleven at a time and follows the pad, a finger or the wheel. Settings opens from the gear.
+The handheld's software: a native Rust program for its 1024 × 600 touch display, with no browser or Electron underneath. It also runs as an ordinary Linux window and needs no hardware. It opens on a **launcher** with nineteen applications: Replay (with its Compare tab), Bench tests, Power monitor, DC supply, Multimeter, Generator, RF bench, Spectrum, FM radio, Sensors, Terminal, CAN bus, Radio, Timeline, Files, Jobs, Diagnostics and Sources. The list shows eleven at a time and follows the pad, a finger or the wheel. Settings opens from the gear.
 
 ![The launcher at 1024 × 600 with the simulated controller streaming](screenshots/home-1024x600.png)
 
@@ -75,7 +75,8 @@ The controls are found in the accessibility tree of the last frame and the texts
 | Generator | Key 9. The AD9833 waveform generator, separate from the DC supply: waveform, frequency, step and output switch, with a calculated preview of the shape. |
 | Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source or an RTL-SDR receiver. |
 | FM radio | Key F. Listens to broadcast stations from 87.5 to 108 MHz through the RTL-SDR, in mono, and plays them on this computer's sound output. Touch the scale to tune, or let **Search** stop at the next station; the dial moves by 0.1 MHz. Up to eight stations are kept, with the volume, for the next start. The sound goes on while another application is open. The simulated band has four made-up stations. It only receives. |
-| Timeline | Key E. What every link and the serial terminal received, on one time axis: a trace you choose, and lanes for controller events, sensor reports, CAN, radio, serial lines and position. Tap to choose a moment; the list below shows what each lane held closest to it and how far away in time. **Event** and **Problem** step through them: problems are missed reports, restarts, protection trips, missing modules, damaged packets and warnings. Drag to move, − and + change the window from 1 s to 15 min, **Follow** returns to the present. Hatching means that nothing was read then. Each lane goes back as far as its application keeps data: 3 000 readings and reports, 20 000 CAN frames, 2 000 packets per radio, 2 000 serial lines, 3 600 positions. **Saving** opens the events that are saved by themselves (below) and **Export CSV**, which saves all of it in order of time; with a GPS receiver that includes your position. A recorded session played back fills it again, except the terminal's lanes. |
+| GPS | Key G. Position, height, speed, direction and exact time from a satellite receiver, with the satellites it hears and the way so far. The deck's own module is chosen by itself; any serial receiver works, and a simulated one. It only listens. A position disappears when the receiver loses it or is silent for 3 s: an old one is never shown as the present. Time is shown for the time zone of this computer (on the deck: `sudo timedatectl set-timezone Europe/Bucharest`), and the computer's own clock is compared with it. **Save track** writes the last four hours as a GPX file for map programs; such a file shows where you were and when. There is no map in the application. |
+| Timeline | Key E. What every link, the GPS and the serial terminal received, on one time axis: a trace you choose, and lanes for controller events, sensor reports, CAN, radio, serial lines and position. Tap to choose a moment; the list below shows what each lane held closest to it and how far away in time. **Event** and **Problem** step through them: problems are missed reports, restarts, protection trips, missing modules, damaged packets and warnings. Drag to move, − and + change the window from 1 s to 15 min, **Follow** returns to the present. Hatching means that nothing was read then. Each lane goes back as far as its application keeps data: 3 000 readings and reports, 20 000 CAN frames, 2 000 packets per radio, 2 000 serial lines, 14 400 positions. **Saving** opens the events that are saved by themselves (below) and **Export CSV**, which saves all of it in order of time; with a GPS receiver that includes your position. A recorded session played back fills it again, except the terminal's lanes. |
 | Files | Key A. What the deck has saved, newest first, with its size, its first lines and the free space. Sessions play again in every application, captures open in Replay. Copy a file or a folder to a memory stick and back, rename it, or delete it in two presses. Details below. |
 | Jobs | Key J. One folder for each repair. While a job is open, sessions, exports, saved events and reports go into it, beside notes and the settings used. Details below. |
 | Diagnostics | This computer (the same checks as `mv-deck-doctor`), the controller link with request outcomes and log, and this application's memory and frame interval. |
@@ -186,6 +187,8 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 
 ![FM radio: frequency, scale, kept stations, with simulated stations](screenshots/fm-1024x600.png)
 
+![GPS: position, satellites, time and the way so far, with a simulated receiver](screenshots/gps-1024x600.png)
+
 ![Timeline: a supply dip and the two reports missed during it, with simulated data](screenshots/timeline-1024x600.png)
 
 ![Diagnostics: this computer, the controller link and this application](screenshots/diagnostics-1024x600.png)
@@ -230,6 +233,7 @@ The hardware abstraction layer behind these applications, and how a real backend
 | J | Jobs |
 | E | Timeline |
 | F | FM radio |
+| G | GPS |
 | B D M R T | Bench tests, Diagnostics, Multimeter, RF bench, Terminal |
 | F13 (panel FN) | Home: the launcher, from anywhere |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
@@ -293,6 +297,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/live.rs` | One worker loop for every `Transport` (simulator, `SerialTransport` or a recording), bounded queue, deframer, session, recorder, `Devices`, and the session log in both directions |
 | `src/sound.rs` | Sound output of this computer, and the continuity tone; `src/ui/contact.rs` decides when it sounds |
 | `src/fm.rs` | FM radio: IQ from the receiver or the simulated band, and search; the demodulator is [`../rust/fm.rs`](../rust/fm.rs) |
+| `src/gps.rs` | State of the satellite receiver, over the terminal's port reader; satellites and the GPX file are in [`../rust/gnss.rs`](../rust/gnss.rs), the time zone in [`../sdr/src/zone.rs`](../sdr/src/zone.rs) |
 | `src/sdr.rs` | RTL-SDR spectrum source on a worker thread, through the `mv-deck-sdr` crate in [`../sdr`](../sdr/) |
 | `src/i18n.rs`, `src/i18n_ro.rs` | Interface language and the Romanian table |
 | `src/input.rs` | Keyboard and wheel mapping |

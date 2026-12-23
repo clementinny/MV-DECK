@@ -16,6 +16,9 @@ pub struct Fix {
     pub longitude: Option<f64>,
     pub altitude_m: Option<f64>,
     pub speed_kmh: Option<f64>,
+    /// Direction of movement in degrees from north; receivers leave it out
+    /// when they hardly move.
+    pub course: Option<f64>,
     pub satellites: Option<u32>,
     pub hdop: Option<f64>,
 }
@@ -70,18 +73,43 @@ fn pairs(value: &str) -> Option<(&str, &str, &str)> {
     ok.then(|| (&value[..2], &value[2..4], &value[4..6]))
 }
 
+/// Days from 1970-01-01 to a date (Howard Hinnant's algorithm).
+fn days(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
+}
+
 fn time(value: &str) -> Option<String> {
     pairs(value).map(|(h, m, s)| format!("{h}:{m}:{s}"))
 }
 
 impl Fix {
+    /// Date and time as seconds since 1970, once both are known.
+    pub fn unix(&self) -> Option<i64> {
+        let n = |s: &str, from: usize, to: usize| s.get(from..to)?.parse::<i64>().ok();
+        let (d, t) = (self.date.as_deref()?, self.time.as_deref()?);
+        let (year, month, day) = (n(d, 0, 4)?, n(d, 5, 7)?, n(d, 8, 10)?);
+        let (h, m, s) = (n(t, 0, 2)?, n(t, 3, 5)?, n(t, 6, 8)?);
+        let real = (1..=12).contains(&month) && (1..=31).contains(&day);
+        (real && h < 24 && m < 60 && s <= 60)
+            .then(|| days(year, month, day) * 86_400 + h * 3_600 + m * 60 + s)
+    }
+
     /// Take in the fields of a valid sentence. True when it was one of the
     /// kinds used here: GGA or RMC from any satellite system.
     pub fn update(&mut self, f: &[&str]) -> bool {
         let get = |i: usize| f.get(i).copied().unwrap_or("");
         match f.first().and_then(|a| a.get(a.len().saturating_sub(3)..)) {
             Some("GGA") => {
-                self.time = time(get(1));
+                let now = time(get(1));
+                // It carries no date, so past midnight the old one is wrong.
+                if now < self.time {
+                    self.date = None;
+                }
+                self.time = now;
                 self.latitude = degrees(get(2), get(3));
                 self.longitude = degrees(get(4), get(5));
                 self.valid = !matches!(get(6), "" | "0");
@@ -95,6 +123,7 @@ impl Fix {
                 self.latitude = degrees(get(3), get(4));
                 self.longitude = degrees(get(5), get(6));
                 self.speed_kmh = get(7).parse::<f64>().ok().map(|k| k * 1.852);
+                self.course = get(8).parse().ok();
                 self.date = pairs(get(9)).map(|(d, m, y)| format!("20{y}-{m}-{d}"));
             }
             _ => return false,
@@ -130,6 +159,24 @@ mod tests {
         assert_eq!(fix.time.as_deref(), Some("12:35:19"));
         assert_eq!(fix.date.as_deref(), Some("2094-03-23"));
         assert!((fix.speed_kmh.unwrap() - 41.4848).abs() < 1e-3);
+        assert_eq!(fix.course, Some(84.4));
+    }
+
+    #[test]
+    fn date_and_time_make_one_number() {
+        let mut fix = Fix::default();
+        assert_eq!(fix.unix(), None);
+        fix.update(&["GNRMC", "235959.00", "A", "", "", "", "", "", "", "251226"]);
+        assert_eq!(fix.unix(), Some(1_798_243_199));
+        // A position sentence just after midnight has no date of its own.
+        fix.update(&["GNGGA", "000000.00"]);
+        assert_eq!(fix.unix(), None);
+        fix.update(&["GNRMC", "000000.00", "A", "", "", "", "", "", "", "261226"]);
+        assert_eq!(fix.unix(), Some(1_798_243_200));
+        fix.update(&["GNRMC", "000000", "A", "", "", "", "", "", "", "290228"]);
+        assert_eq!(fix.unix(), Some(1_835_395_200));
+        fix.update(&["GNRMC", "000000", "A", "", "", "", "", "", "", "001326"]);
+        assert_eq!(fix.unix(), None, "no such month");
     }
 
     #[test]

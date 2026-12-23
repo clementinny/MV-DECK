@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B23, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B24, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 23] = [
+pub const CHECKS: [Check; 24] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -217,6 +217,13 @@ pub const CHECKS: [Check; 23] = [
         title: "Tone on the deck's speaker",
         steps: "Panel firmware built with speaker, MVZ-DMM connected, the volume of any other sound off. First measure the amplifier's supply current with the tone off. In Multimeter choose Continuity and touch the probes together 20 times, then hold them for 10 s. Record probe voltage and speaker with a scope. Turn the encoder and press keys during the tone. Last, stop the program while it sounds.",
         pass: "The tone follows every touch within 100 ms and is clean, without clicks or gaps. At the end of the fade BCLK stops. No key press or detent is lost. After the program stops, the tone ends within 1.2 s.",
+        evidence: Evidence::Panel,
+    },
+    Check {
+        id: "B24",
+        title: "GPS under open sky",
+        steps: "Antenna fitted, sky side up, outdoors. In GPS press Start and wait up to 5 min. Compare the position with a map and the time with a radio clock. Walk 200 m around a block, then save the track and open it in a map program. Take the antenna off for 1 min and put it back. Then switch on the RF generator on cable, the DC supply under load and the radios, one after another, and watch the signals.",
+        pass: "Sentences are readable at 9600 baud and none fails its checksum. The position is within 10 m and the time within 1 s. The track follows the street. Without the antenna no position is shown. No other part of the deck lowers the signals by more than 3 dB.",
         evidence: Evidence::Panel,
     },
 ];
@@ -538,13 +545,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 21);
+        assert_eq!(again.count(Verdict::Untested), 22);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 22);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 23);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -562,7 +569,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 22 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 23 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

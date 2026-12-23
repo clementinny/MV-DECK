@@ -283,11 +283,15 @@ impl Shell {
 
     /// Write an export beside the other captures and say where.
     fn save_csv(&mut self, name: &str, hardware: bool, csv: &str) {
+        self.save_text(name, "csv", hardware, csv);
+    }
+
+    fn save_text(&mut self, name: &str, ending: &str, hardware: bool, text: &str) {
         let dir = self.save_root();
         let kind = if hardware { "hardware" } else { "simulated" };
         let secs = crate::bench::unix_now();
-        let path = dir.join(format!("{name}-{kind}-{secs}.csv"));
-        let done = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, csv));
+        let path = dir.join(format!("{name}-{kind}-{secs}.{ending}"));
+        let done = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, text));
         self.app.notify(match done {
             Ok(()) => crate::tf!("Saved {}", path.display()),
             Err(e) => crate::tf!("Could not save {}: {}", path.display(), e),
@@ -582,6 +586,56 @@ impl Shell {
         }
     }
 
+    /// Why this port cannot be opened a second time.
+    fn port_user(
+        &self,
+        path: &str,
+        other: &crate::terminal::TerminalState,
+        name: &str,
+    ) -> Option<String> {
+        let link = self.links().any(|l| {
+            l.running()
+                && matches!(&l.source, crate::live::SourceSpec::Serial { path: p, .. } if p == path)
+        });
+        let busy = other.running() || other.searching().is_some();
+        if link {
+            Some(crate::tf!("{} already carries a controller link", path))
+        } else if busy && other.port.as_deref() == Some(path) {
+            Some(crate::tf!(
+                "{} is open in {}. Close it there first.",
+                path,
+                name
+            ))
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn gps_command(&mut self, c: crate::model::GpsCommand) {
+        use crate::model::GpsCommand as G;
+        let mut ports = Vec::new();
+        if matches!(c, G::Port(_)) {
+            ports = crate::live::list_ports();
+        }
+        let opens = matches!(c, G::Toggle | G::Find) && !self.gps.active();
+        if let Some(path) = self.gps.line.port.clone().filter(|_| opens) {
+            if let Some(why) = self.port_user(&path, &self.terminal, tr("Terminal")) {
+                return self.app.notify(why);
+            }
+        }
+        if c == G::Save {
+            let hardware = self.gps.line.is_hardware();
+            match mv_deck::gnss::gpx(&self.gps.line.term.track, !hardware) {
+                Some(way) => self.save_text("gps", "gpx", hardware, &way),
+                None => self
+                    .app
+                    .notify(tr("No position is known yet, so there is no track")),
+            }
+        } else if let Some(note) = self.gps.command(c, &ports) {
+            self.app.notify(note);
+        }
+    }
+
     pub(super) fn terminal_command(&mut self, c: crate::model::TerminalCommand) {
         use crate::model::TerminalCommand as T;
         let mut ports = Vec::new();
@@ -591,14 +645,9 @@ impl Shell {
         }
         let opens = matches!(c, T::Toggle) && !self.terminal.running() || matches!(c, T::Find);
         if let Some(path) = self.terminal.port.clone().filter(|_| opens) {
-            let taken = self.links().any(|l| {
-                l.running()
-                    && matches!(&l.source, crate::live::SourceSpec::Serial { path: p, .. } if *p == path)
-            });
-            if taken {
-                self.app
-                    .notify(crate::tf!("{} already carries a controller link", path));
-                return;
+            let gps = &self.gps.line;
+            if let Some(why) = self.port_user(&path, gps, "GPS") {
+                return self.app.notify(why);
             }
         }
         if c == T::Export {

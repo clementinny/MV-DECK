@@ -469,6 +469,37 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Gps => {
+                let Some(f) = self.gps.fix() else {
+                    return empty(tr(
+                        "Position, height, speed and exact time from satellites.",
+                    ));
+                };
+                let sats = self.gps.satellites();
+                let mut rows = Vec::new();
+                match super::gps::place(f) {
+                    Some([(lat, ns), (lon, ew)]) => {
+                        rows.push((tr("Position").to_owned(), format!("{lat}° {ns}")));
+                        rows.push((String::new(), format!("{lon}° {ew}")));
+                    }
+                    None => rows.push((tr("Position").to_owned(), tr("No position").to_owned())),
+                }
+                if let Some(u) = f.unix() {
+                    let (day, time, local) = super::gps::clock(u);
+                    let zone = if local { "" } else { " UTC" };
+                    rows.push((tr("Time").to_owned(), format!("{time}{zone}")));
+                    rows.push((String::new(), day));
+                }
+                Stage {
+                    seam: super::gps::word(&self.gps).0.into(),
+                    value: Some((
+                        sats.iter().filter(|s| s.used).count().to_string(),
+                        tr("satellites").into(),
+                    )),
+                    color: TEXT,
+                    art: Art::Rows(rows),
+                }
+            }
             View::Fm => {
                 let st = &self.fm;
                 let (word, _) = super::fm::reception(st);

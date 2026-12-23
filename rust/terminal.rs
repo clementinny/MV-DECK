@@ -1,6 +1,7 @@
 //! Serial terminal: a bounded record of what a port received and what was
 //! sent, shown as text, hexadecimal, NMEA or Modbus. The raw bytes are the
 //! record; lines are made from them again when the format changes.
+use crate::gnss::Sky;
 use crate::modbus::{self, Item, Splitter};
 use crate::nmea::{self, Fix};
 use std::collections::VecDeque;
@@ -12,8 +13,8 @@ pub const LINES: usize = 2_000;
 /// A text line longer than this is broken.
 const WRAP: usize = 160;
 const HEX_ROW: usize = 16;
-/// Positions kept: an hour at one a second.
-pub const TRACK: usize = 3_600;
+/// Positions kept: four hours at one a second.
+pub const TRACK: usize = 14_400;
 /// Silence that ends a Modbus frame, a hex row or an unfinished text line.
 pub const SILENCE_US: u64 = 60_000;
 
@@ -65,6 +66,9 @@ pub struct Terminal {
     pub good: u64,
     pub bad: u64,
     pub fix: Fix,
+    /// When the last sentence with a time or position arrived.
+    pub fix_at: Option<u64>,
+    pub sky: Sky,
     /// Where the receiver said it was, and when; at most one a second while
     /// nothing changes.
     pub track: VecDeque<(u64, Fix)>,
@@ -203,6 +207,11 @@ impl Terminal {
                 && (old.valid, old.latitude, old.longitude) == (f.valid, f.latitude, f.longitude)
         };
         if self.track.back().is_some_and(same) {
+            // The next sentence of the same second adds its height.
+            let last = self.track.back_mut().expect("it was just looked at");
+            if last.1.time == f.time {
+                last.1 = f.clone();
+            }
             return;
         }
         if self.track.len() == TRACK {
@@ -230,7 +239,10 @@ impl Terminal {
                 let kind = match nmea::sentence(&bytes) {
                     Ok(fields) => {
                         if self.fix.update(&fields) {
+                            self.fix_at = Some(t);
                             self.place(t);
+                        } else {
+                            self.sky.update(&fields, t);
                         }
                         Kind::Checked
                     }
@@ -329,6 +341,63 @@ pub fn plausibility(bytes: &[u8]) -> f32 {
 pub const PLAUSIBLE: f32 = 0.95;
 pub const ENOUGH: usize = 24;
 
+/// What a receiver on a small walk around 0°, 0° would send, a quarter of a
+/// second at a time.
+fn receiver(n: u32, s: u32, clock: &str) -> String {
+    // About 37 m around, one round in five minutes.
+    let turn = f64::from(s) * std::f64::consts::TAU / 300.0;
+    let place = |minutes: f64, width: usize, [plus, minus]: [char; 2]| {
+        let side = if minutes < 0.0 { minus } else { plus };
+        format!("{:0width$.5},{side}", minutes.abs())
+    };
+    let lat = place(0.02 * turn.cos(), 10, ['N', 'S']);
+    let lon = place(0.02 * turn.sin(), 11, ['E', 'W']);
+    match n % 4 {
+        1 => {
+            let course = (90.0 + turn.to_degrees()) % 360.0;
+            nmea::encode(&format!(
+                "GNRMC,{clock}.00,A,{lat},{lon},1.51,{course:.1},221226,,,A"
+            ))
+        }
+        2 => nmea::encode(&format!(
+            "GNGGA,{clock}.00,{lat},{lon},1,08,1.1,2.0,M,0.0,M,,"
+        )),
+        3 => [
+            "GNGSA,A,3,02,05,12,25,29,,,,,,,,1.9,1.1,1.5,1",
+            "GNGSA,A,3,03,13,21,,,,,,,,,,1.9,1.1,1.5,3",
+        ]
+        .map(nmea::encode)
+        .concat(),
+        _ => {
+            // Signals waver a little.
+            let w = |base: u32, k: u32| base + (s * (k + 3) / 2) % 4;
+            [
+                format!(
+                    "GPGSV,2,1,07,02,64,292,{},05,38,071,{},12,51,151,{},25,27,226,{},1",
+                    w(43, 0),
+                    w(38, 1),
+                    w(41, 2),
+                    w(34, 3)
+                ),
+                format!(
+                    "GPGSV,2,2,07,29,19,318,{},31,08,022,{},18,03,190,,1",
+                    w(30, 4),
+                    w(17, 5)
+                ),
+                format!(
+                    "GAGSV,1,1,04,03,57,104,{},13,33,348,{},21,28,178,{},26,06,135,{},7",
+                    w(40, 6),
+                    w(36, 7),
+                    w(37, 8),
+                    w(15, 9)
+                ),
+            ]
+            .map(|b| nmea::encode(&b))
+            .concat()
+        }
+    }
+}
+
 /// A made-up serial line at [`SimLine::SPEED`] baud. Read at another speed it
 /// gives nonsense, as a real one does.
 #[derive(Default)]
@@ -349,7 +418,8 @@ impl SimLine {
         self.next_us = now_us + 250_000;
         self.n += 1;
         let n = self.n;
-        let s = n / 4;
+        let s = (n - 1) / 4;
+        // Zero degrees is in the open sea: plainly nobody's position.
         let clock = format!("{:02}{:02}{:02}", 12 + s / 3600 % 12, s / 60 % 60, s % 60);
         let bytes = match format {
             Format::Modbus => {
@@ -359,15 +429,7 @@ impl SimLine {
                 b.extend(modbus::encode(&[1, 4, 4, h, l, 0x01, 0xA4]));
                 b
             }
-            // Zero degrees is in the open sea: plainly nobody's position.
-            Format::Nmea if n.is_multiple_of(2) => nmea::encode(&format!(
-                "GNGGA,{clock},0000.000,N,00000.000,E,1,08,1.1,0.0,M,0.0,M,,"
-            ))
-            .into_bytes(),
-            Format::Nmea => nmea::encode(&format!(
-                "GNRMC,{clock},A,0000.000,N,00000.000,E,000.0,,221226,,"
-            ))
-            .into_bytes(),
+            Format::Nmea => receiver(n, s, &clock).into_bytes(),
             _ => format!("[{:>6}] simulated device: tick {n}\r\n", n * 250).into_bytes(),
         };
         if speed == Self::SPEED {
@@ -455,7 +517,12 @@ mod tests {
                 }
                 if right && f == Format::Nmea {
                     assert!(t.fix.valid);
-                    assert_eq!(t.fix.latitude, Some(0.0));
+                    assert!(t.fix.latitude.unwrap().abs() < 0.001);
+                    assert_eq!(t.track.len(), 2, "{:?}", t.track);
+                    assert!(t.track.iter().all(|(_, f)| f.altitude_m.is_some()));
+                    let sky = t.sky.satellites(2_000_000);
+                    assert_eq!(sky.iter().filter(|s| s.used).count(), 8);
+                    assert!(sky.len() > 8);
                 }
             }
         }

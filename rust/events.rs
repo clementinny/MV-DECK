@@ -236,6 +236,7 @@ mod tests {
                 shift_us: 0,
             }],
             serial: None,
+            gps: None,
         };
         c.poll(&tl, now as i64, watch, 5, ended)
     }

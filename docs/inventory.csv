@@ -59,7 +59,7 @@ SEN-MUX,Sensors,TCA9548A with one channel per transaction,IMPLEMENTED,M13,,B8,fi
 SEN-IRTEMP,Sensors,Surface temperature without contact with the MLX90614,PLANNED,M19,,,,Shares channel 7 with the distance sensor
 SEN-IMU,Sensors,Acceleration and rotation with the MPU6500,PLANNED,M19,,,,
 SEN-RTC,Sensors,Time from the DS3231 when there is no network,PLANNED,M19,,,,
-SEN-GPS,Sensors,Position and speed from the MAX-M10S,IMPLEMENTED,M19,,,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs rust/terminal.rs,"Shown in Terminal as NMEA. Only the GPS transmit line is drawn. The port expects 9600 baud; check what the module sends"
+SEN-GPS,Sensors,Position and time from the MAX-M10S,IMPLEMENTED,M19,,B24,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs rust/gnss.rs desktop/src/gps.rs,"An application of its own, with satellites and a GPX file; also in Terminal as NMEA. Only the GPS transmit line is drawn. The port expects 9600 baud; check what the module sends"
 SEN-AUDIO,Sensors,Speaker and microphone,PLANNED,M19,,,,The speaker plays only the continuity tone so far
 SEN-HAPTIC,Sensors,Haptic feedback with the DRV2605L,OPTIONAL,M19,HW-27,,,
 PWR-BATTERY,Battery and power,Battery voltage and current in the header,IMPLEMENTED,M23,HW-18,B18,firmware/drivers/src/bq25798.rs rust/battery.rs desktop/src/power.rs,"No percentage: the pack is not tested. Battery temperature is not read yet"
