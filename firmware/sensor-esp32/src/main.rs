@@ -884,7 +884,7 @@ fn main() -> ! {
             }
         }
 
-        if cfg!(feature = "fm-transmit") && mux_ok {
+        if cfg!(feature = "fm-transmit") && mux_ok && fm.due(now) {
             let before = fm;
             let said = tca.with(&mut bus, si4713::CHANNEL, |b| {
                 Ok::<_, esp_hal::i2c::master::Error>(fm.step(b, now))

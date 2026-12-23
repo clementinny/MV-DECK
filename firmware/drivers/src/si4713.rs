@@ -212,10 +212,19 @@ impl Fm {
         }
     }
 
-    /// Call every loop. Returns what to log.
-    pub fn step<B: I2c>(&mut self, bus: &mut B, now_us: u64) -> Option<&'static str> {
+    fn unattended(&self, now_us: u64) -> bool {
         let running = !matches!(self.state, State::Off | State::Stopping);
-        if running && now_us.saturating_sub(self.last_host_us) > HOST_US {
+        running && now_us.saturating_sub(self.last_host_us) > HOST_US
+    }
+
+    /// Is there anything to do now? Otherwise the bus is left to the others.
+    pub fn due(&self, now_us: u64) -> bool {
+        now_us >= self.next_us || self.unattended(now_us)
+    }
+
+    /// Call when [`due`](Self::due). Returns what to log.
+    pub fn step<B: I2c>(&mut self, bus: &mut B, now_us: u64) -> Option<&'static str> {
+        if self.unattended(now_us) {
             self.off(now_us);
             return Some("FM transmitter off: no host frame for 1 s");
         }
@@ -419,7 +428,9 @@ mod tests {
                 if self.host {
                     self.fm.host_seen(self.now);
                 }
-                self.said.extend(self.fm.step(&mut self.chip, self.now));
+                if self.fm.due(self.now) {
+                    self.said.extend(self.fm.step(&mut self.chip, self.now));
+                }
             }
         }
 
