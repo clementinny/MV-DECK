@@ -129,8 +129,8 @@ later,LCSC,common,RC0603FR-0735R7L,Yageo,"Resistor 35R7, 1 %, 0.1 W",R_0603_1608
 2,factory,chips and small parts,TPS55289RYQR,Texas Instruments,Converter of the DC supply,Texas_RYQ0021A,1,0,Buy,factory,PSU:1,C5942077,6.0785,TPS55289RYQR 升降压芯片,
 1,factory,chips and small parts,TPS56637RPAR,Texas Instruments,5 V converter 6 A,Texas_RPA0010A,2,0,Buy,factory,PWR:2,C841386,2.4516,TPS56637RPAR 6A 降压芯片,
 1,factory,connectors,TYPE-C-31-M-12,HRO,"USB-C socket, 16 pins",USB_C_HRO_TYPE-C-31-M-12_Edge,1,0,Buy,factory,PWR:1,C165948,0.186,TYPE-C-31-M-12 Type-C 16P 母座,
-2,Superbuy,cables and walls,Fuse 1.6 A fast,,"5 x 20 mm glass, 250 V",,1,10,Buy,hand,case,C142725,,力特 Littelfuse 5x20 保险丝 F1.6A 250V 快断,DC supply output. Littelfuse 021701.6MXP
-2,Superbuy,cables and walls,Fuse 630 mA fast,,"5 x 20 mm glass, 250 V",,1,10,Buy,hand,case,C142814,,力特 Littelfuse 5x20 保险丝 F630mA 250V 快断,Multimeter mA socket. Littelfuse 0217.630MXP
+2,LCSC,cables and walls,Fuse 1.6 A fast,,"5 x 20 mm glass, 250 V",,1,10,Buy,hand,case,C142725,,021701.6MXP 保险丝 5x20 1.6A 快断,DC supply output. Littelfuse 021701.6MXP
+2,LCSC,cables and walls,Fuse 630 mA fast,,"5 x 20 mm glass, 250 V",,1,10,Buy,hand,case,C142814,,0217.630MXP 保险丝 5x20 630mA 快断,Multimeter mA socket. Littelfuse 0217.630MXP
 2,Superbuy,cables and walls,Fuse holder for a panel,,"5 x 20 mm, screw cap, 250 V 10 A",,2,3,Buy,hand,case,,,5x20 保险丝座 面板安装 螺旋,"Screw cap at the front, so that a fuse can be changed from outside"
 2,Superbuy,cables and walls,"4 mm socket, shrouded",,"Panel, insulated, 1000 V CAT III marking, 10 A",,3,4,Buy,hand,case,,,4mm 香蕉插座 面板 全绝缘 护套式,"V red, COM black, mA another colour"
 2,Superbuy,cables and walls,"Binding post, 4 mm",,"Panel, insulated, 10 A",,2,2,Buy,hand,case,,,4mm 接线柱 面板 红黑 10A,DC supply plus and minus. Another shape than the multimeter sockets
@@ -150,7 +150,7 @@ later,LCSC,common,RC0603FR-0735R7L,Yageo,"Resistor 35R7, 1 %, 0.1 W",R_0603_1608
 1,Superbuy,cables and walls,EC11 encoder with switch,,"20 detents and 20 pulses, D shaft 6 mm, 15 or 20 mm long, M7 thread and nut",,1,2,Buy,hand,case,,,EC11 编码器 20定位 20脉冲 带开关 D轴 20mm 带螺母,Not 30 detents with 15 pulses: the firmware expects 4 edges for each detent
 1,Superbuy,cables and walls,Knob for EC11,,"6 mm D hole, aluminium, 20 to 25 mm wide",,1,1,Buy,hand,case,,,EC11 旋钮帽 铝合金 6mm D型孔,Graphite or black
 1,Superbuy,cables and walls,Tactile switch with cap,,"12 x 12 x 7.3 mm, square stem, with caps",,4,10,Buy,hand,case,,,轻触开关 12x12x7.3 带帽 方头,"Left, right, FN and ESC. They go on a piece of prototype board"
-1,Superbuy,cables and walls,Fuse 4 A slow,,"5 x 20 mm glass, T4A 250 V",,2,10,Buy,hand,case,,,力特 Littelfuse 5x20 保险丝 T4A 250V 慢断,One in the plus wire of each battery pack
+1,LCSC,cables and walls,Fuse 4 A slow,,"5 x 20 mm glass, T4A 250 V",,2,5,Buy,hand,case,C142750,,0218004.MXP 保险丝 5x20 4A 慢断,One in the plus wire of each battery pack. Littelfuse 0218004.MXP
 1,Superbuy,cables and walls,Fuse holder in a wire,,"5 x 20 mm, with AWG 18 wire or thicker",,2,3,Buy,hand,case,,,5x20 保险丝盒 带线 18AWG,"One for each battery pack, close to the pack"
 3,Superbuy,cables and walls,"IPEX to SMA cable, 15 cm",,SMA socket for a panel,,4,5,Buy,hand,case,,,IPEX 转 SMA 母 面板 15cm,"LoRa, CC1101, nRF24 and GPS. Check the socket on each module first"
 3,Superbuy,cables and walls,BNC socket with cable,,"Panel, 50 ohm, 15 cm",,1,1,Buy,hand,case,,,BNC 母座 面板 带线,AD9833 output

@@ -101,7 +101,7 @@ def render(table):
     buy = [r for r in table if r["buy"] and r["shop"] == "LCSC"]
     titles = {"power and protection": "Power and protection: buy exactly these", "precision": "Precision: buy exactly these",
              "chips and small parts": "Chips and small parts to solder by hand", "connectors": "Connectors",
-             "common": "Common resistors and capacitors", "cables and walls": "Housings and contacts for the cables"}
+             "common": "Common resistors and capacitors", "cables and walls": "Fuses, housings and contacts for the cables"}
     for key, title in titles.items():
         part = sorted((r for r in buy if r["group"] == key), key=lambda r: (r["priority"], r["part"]))
         out += [f"### {title}", "", *lines(part, ("Priority", "Part", "What", "Need", "Buy", "LCSC", "1688 search", "Note"),
