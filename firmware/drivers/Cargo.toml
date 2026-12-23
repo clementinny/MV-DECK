@@ -8,6 +8,10 @@ description = "MV-DECK ZERO device drivers and output safety logic for the ESP32
 [lib]
 path = "src/lib.rs"
 
+[features]
+# Let the radios send, inside the limits of `mv_deck_protocol::transmit`.
+transmit = []
+
 [dependencies]
 embedded-hal = "1.0"
 mv-deck-protocol = { path = "../../protocol" }

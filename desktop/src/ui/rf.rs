@@ -228,7 +228,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &RfState) -> Vec<Action> {
                     ),
                     vec2(w, TOUCH),
                 );
-                let label = p.map_or_else(|| "—".into(), dbm);
+                let label = p.map_or_else(|| "—".into(), mv_deck::radio::power_text);
                 let ok = free && offered & (1 << k) != 0;
                 if choice(ui, r, &label, now == Some(k), ok) {
                     act(Cmd::Level(k));
@@ -262,6 +262,15 @@ fn generator(
     let d = &live.devices;
     let a = widgets::card(ui, rect);
     eyebrow(ui, a.left_top(), tr("FREQUENCY"), MUTED);
+    if let Some(t) = &st.typed {
+        match widgets::keypad(ui, a, t, st.message.as_deref()) {
+            Some(widgets::Pad::Key(c)) => act(Cmd::Key(c)),
+            Some(widgets::Pad::Cancel) => act(Cmd::Type(false)),
+            Some(widgets::Pad::Take) => act(Cmd::Typed),
+            None => {}
+        }
+        return;
+    }
     let reported = d.value(SUB, rf::FREQUENCY);
     let draft = st.khz.or(reported);
     let changed = draft != reported;
@@ -275,6 +284,10 @@ fn generator(
         if changed { AMBER } else { TEXT },
     );
     widgets::announce(ui, r, "rf-frequency", &format!("{text} MHz"));
+    let type_key = Rect::from_min_size(pos2(a.right() - 150.0, a.top() - 6.0), vec2(150.0, TOUCH));
+    if key(ui, type_key, tr("Type it…"), free, false) > 0 {
+        act(Cmd::Type(true));
+    }
     let mut y = a.top() + 154.0;
     let w = a.width() / STEPS.len() as f32;
     for (k, (_, label)) in STEPS.iter().enumerate() {

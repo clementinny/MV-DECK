@@ -1382,7 +1382,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 18 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 19 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -2104,6 +2104,99 @@ fn radio_listens_scans_and_never_starts_by_itself() {
     h.get_by_label("Clear").click();
     h.run_steps(2);
     assert!(log(h.state()).scan.is_none());
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn a_packet_is_sent_only_after_two_presses_and_the_power_starts_low() {
+    use mv_deck::protocol::field::radio as f;
+    let mut h = home_harness();
+    h.key_press(Key::L);
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    let get = |s: &Shell, x| s.live.devices.value(s.radio.tab.subsystem(), x);
+    wait_for(&mut h, 3_000, |s| get(s, f::ARMED) == Some(0));
+    h.run_steps(2);
+    h.get_by_label("Transmit").click();
+    h.run_steps(2);
+    on_screen(&h, "2 dBm · 1.6 mW");
+    h.get_by_label("More power").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::POWER_PERCENT) == Some(2));
+    h.run_steps(2);
+    on_screen(&h, "5 dBm · 3.2 mW");
+    assert!(h.query_by_label("Send").is_none(), "off at first");
+    h.get_by_label("Switch transmitter on…").click();
+    h.run_steps(2);
+    assert_eq!(get(h.state(), f::ARMED), Some(0), "one press is not enough");
+    h.get_by_label("Yes, on").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::ARMED) == Some(1));
+    h.run_steps(2);
+    h.get_by_label("Send").click();
+    let log = |s: &Shell| s.live.devices.radios[0].clone();
+    wait_for(&mut h, 3_000, |s| log(s).sent == 1);
+    assert_eq!(
+        log(h.state()).packets[0].text().as_deref(),
+        Some("MV-DECK 1")
+    );
+    h.run_steps(2);
+    h.get_by_label("MV-DECK 1").click();
+    h.run_steps(2);
+    // Into a band that needs a licence: warned, and asked twice.
+    h.get_by_label("868.1 MHz").click();
+    h.run_steps(2);
+    for c in ["9", "1", "5"] {
+        h.get_by_label(c).click();
+        h.run_steps(2);
+    }
+    h.get_by_label("Take it").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::FREQUENCY) == Some(915_000));
+    h.run_steps(2);
+    let notice = h.state().app.notice.clone().unwrap().text;
+    assert_eq!(notice, "BAND NOT PERMITTED");
+    assert!(h.query_by_label("Send").is_none());
+    h.get_by_label("Allow it…").click();
+    h.run_steps(2);
+    assert_eq!(get(h.state(), f::ARMED), Some(1));
+    h.get_by_label("Yes, allow").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::ARMED) == Some(2));
+    h.run_steps(2);
+    h.get_by_label("Send").click();
+    wait_for(&mut h, 3_000, |s| log(s).sent == 2);
+    h.get_by_label("Higher frequency").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::ARMED) == Some(1));
+    // Closing the panel switches the transmitter off.
+    h.get_by_label("Transmit").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::ARMED) == Some(0));
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn any_frequency_of_the_generator_can_be_typed() {
+    use mv_deck::protocol::{field::rf, subsystem::RF_GENERATOR as SUB};
+    let mut h = home_harness();
+    h.state_mut().app.view = View::Rf;
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    let khz = |s: &Shell| s.live.devices.value(SUB, rf::FREQUENCY);
+    wait_for(&mut h, 3_000, |s| khz(s).is_some());
+    h.run_steps(2);
+    let keys = |h: &mut Harness<'_, Shell>, text: &str| {
+        for c in text.chars() {
+            h.get_by_label(&c.to_string()).click();
+            h.run_steps(2);
+        }
+    };
+    h.get_by_label("Type it…").click();
+    h.run_steps(2);
+    keys(&mut h, "20");
+    h.get_by_label("Take it").click();
+    h.run_steps(2);
+    assert!(h.state().rf.typed.is_some(), "below the reported range");
+    keys(&mut h, "05.125");
+    h.get_by_label("Take it").click();
+    h.run_steps(2);
+    h.get_by_label("Apply frequency").click();
+    wait_for(&mut h, 2_000, |s| khz(s) == Some(2_005_125));
     h.state_mut().live.stop();
 }
 

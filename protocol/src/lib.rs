@@ -15,6 +15,7 @@ use core::fmt;
 
 pub mod can;
 pub mod radio;
+pub mod transmit;
 
 /// Wire version carried in every frame. Incompatible changes increment it.
 pub const VERSION: u8 = 1;
@@ -68,6 +69,11 @@ pub mod command {
     /// Arguments: subsystem u8. The device sends one STATE frame for every
     /// field it supports in that subsystem, then the ACK.
     pub const GET_STATE: u8 = 0x11;
+    /// Arguments: subsystem u8 of a radio, then 1 to 60 bytes. Sends them as
+    /// one packet. Refused with UNSAFE unless that radio is ARMED, and with
+    /// BUSY while a packet is on the air or its time is used up. A PACKET
+    /// with the SENT flag follows when the radio has finished.
+    pub const TRANSMIT: u8 = 0x12;
 }
 
 /// STATE subsystems. A device reports only the subsystems and fields it
@@ -248,6 +254,24 @@ pub mod field {
         pub const PRESENT: u8 = 0x04;
         /// Packets the radio received but the controller could not pass on.
         pub const LOST: u8 = 0x05;
+        /// May this radio send? 0 no, 1 inside the licence-free limits, 2
+        /// also outside them, which the person has confirmed. Changing
+        /// frequency, modulation or power turns 2 back into 1. Present only
+        /// in a controller built to send. Off at boot; one radio at a time.
+        pub const ARMED: u8 = 0x06;
+        /// Packets sent since boot.
+        pub const SENT: u8 = 0x07;
+        /// Time on the air still allowed now, ms.
+        pub const AIR_LEFT: u8 = 0x08;
+        /// Nominal power at the antenna in 0.01 dBm, or `i32::MIN` where
+        /// this frequency and modulation may not be sent.
+        pub const POWER: u8 = 0x09;
+        /// The power asked for, 1 to 100 % of the most the radio can do.
+        /// The chip's next lower step is used, see `POWER`.
+        pub const POWER_PERCENT: u8 = 0x0A;
+        /// How these settings stand to the licence-free limits, a code of
+        /// [`super::radio_rule`]. Read only.
+        pub const RULE: u8 = 0x0B;
         pub const FREQUENCY_MIN: u8 = 0x10;
         pub const FREQUENCY_MAX: u8 = 0x11;
         pub const FREQUENCY_STEP: u8 = 0x12;
@@ -255,6 +279,16 @@ pub mod field {
         pub const PRESETS: u8 = 0x13;
         /// Bit n set when mode n is offered. Only 0 while the radio is absent.
         pub const MODES: u8 = 0x14;
+    }
+    /// How a frequency and power stand to the licence-free limits.
+    pub mod radio_rule {
+        pub const PERMITTED: i32 = 0;
+        /// Outside every licence-free band.
+        pub const BAND: i32 = 1;
+        /// Stronger than the band allows.
+        pub const POWER: i32 = 2;
+        /// The deck never sends with these settings.
+        pub const NEVER: i32 = 3;
     }
     pub mod radio_mode {
         pub const OFF: i32 = 0;

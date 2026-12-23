@@ -322,7 +322,8 @@ impl Shell {
         let get = |x| link.devices.value(sub, x);
         let settings: Vec<(u8, i32)> = match c {
             C::Tab(r) => {
-                (st.tab, st.selected) = (r, None);
+                (st.tab, st.selected, st.armed_until) = (r, None, None);
+                st.typed = None;
                 return;
             }
             C::Select(n) => {
@@ -340,6 +341,82 @@ impl Shell {
                 self.save_csv(&name(radio).to_lowercase(), hardware, &csv);
                 return;
             }
+            C::Panel => {
+                st.panel = !st.panel;
+                st.armed_until = None;
+                // Closing the panel must not leave a transmitter on.
+                match link.devices.armed().filter(|_| !st.panel) {
+                    Some(r) => {
+                        let _ = link.set(r.subsystem(), f::ARMED, 0, "transmitter off");
+                        return;
+                    }
+                    None => return,
+                }
+            }
+            C::Arm => {
+                st.armed_until = Some(Instant::now() + ARM_FOR);
+                return;
+            }
+            C::CancelArm => {
+                st.armed_until = None;
+                return;
+            }
+            C::Transmitter(on) => {
+                let allowed = !on || st.armed_until.take().is_some_and(|t| Instant::now() < t);
+                if !allowed {
+                    return;
+                }
+                vec![(f::ARMED, i32::from(on))]
+            }
+            C::Confirm => {
+                let allowed = st.armed_until.take().is_some_and(|t| Instant::now() < t);
+                if !allowed {
+                    return;
+                }
+                vec![(f::ARMED, 2)]
+            }
+            C::Type(open) => {
+                st.typed = open.then(String::new);
+                return;
+            }
+            C::Key(c) => {
+                if let Some(t) = &mut st.typed {
+                    crate::rfbench::press(t, c);
+                }
+                return;
+            }
+            C::Typed => {
+                // To the nearest step this radio can be set to.
+                let (lo, _, step) = radio.range();
+                let khz = st
+                    .typed
+                    .as_deref()
+                    .and_then(crate::rfbench::typed_khz)
+                    .map(|k| lo + (k - lo + step / 2).div_euclid(step) * step)
+                    .filter(|k| radio.tunes(*k));
+                let Some(k) = khz else {
+                    let ranges = super::radio::ranges(radio);
+                    st.message = Some(crate::tf!("This radio covers {} MHz.", ranges));
+                    return;
+                };
+                st.typed = None;
+                vec![(f::FREQUENCY, k)]
+            }
+            C::Send => {
+                let data = st.packet();
+                match link.send_packet(radio, &data) {
+                    Ok(_) => st.number += 1,
+                    Err(e) => {
+                        let why = crate::i18n::td(&e.to_string()).to_owned();
+                        st.message = Some(crate::tf!("Not sent: {}.", why));
+                    }
+                }
+                return;
+            }
+            C::Power(n) => get(f::POWER_PERCENT)
+                .map(|v| (f::POWER_PERCENT, (v + n).clamp(1, 100)))
+                .into_iter()
+                .collect(),
             C::Mode(m) => vec![(f::MODE, m)],
             C::Tune(n) => get(f::FREQUENCY)
                 .and_then(|k| tuned(radio, k, n))
@@ -357,13 +434,33 @@ impl Shell {
                     .collect()
             }
         };
+        // Where the person is going, seen from the licence-free limits.
+        let rule = |changes: &[(u8, i32)]| {
+            let v = |x| {
+                let new = changes.iter().rev().find(|c| c.0 == x).map(|c| c.1);
+                new.or(get(x))
+            };
+            let (khz, preset) = (v(f::FREQUENCY)?, v(f::PRESET)?);
+            let percent = v(f::POWER_PERCENT)?;
+            Some(mv_deck::protocol::transmit::rule(
+                radio, khz, preset, percent,
+            ))
+        };
+        let sends = st.panel || link.devices.armed() == Some(radio);
+        let (before, after) = (rule(&[]), rule(&settings));
+        let warning = after
+            .filter(|r| sends && before != after && *r != field::radio_rule::PERMITTED)
+            .map(super::radio::rule_name);
         // In order; the first refusal ends them.
         for (field, v) in settings {
             if let Err(e) = link.set(sub, field, v, name(radio)) {
                 let why = crate::i18n::td(&e.to_string()).to_owned();
                 st.message = Some(crate::tf!("Not sent: {}.", why));
-                break;
+                return;
             }
+        }
+        if let Some(w) = warning {
+            self.app.notify(tr(w).to_owned());
         }
     }
 
@@ -580,6 +677,27 @@ impl Shell {
             R::ApplyFrequency => {
                 if let Some(v) = st.khz.take() {
                     st.message = send(link, rf::FREQUENCY, v, "RF frequency");
+                }
+            }
+            R::Type(open) => st.typed = open.then(String::new),
+            R::Key(c) => {
+                if let Some(t) = &mut st.typed {
+                    crate::rfbench::press(t, c);
+                }
+            }
+            R::Typed => {
+                let (Some(t), Some((lo, hi))) = (&st.typed, limits) else {
+                    return;
+                };
+                match crate::rfbench::typed_khz(t).filter(|k| (lo..=hi).contains(k)) {
+                    Some(k) => (st.khz, st.typed) = (Some(k), None),
+                    None => {
+                        st.message = Some(crate::tf!(
+                            "Type a frequency from {} to {} MHz.",
+                            super::rf::mhz(lo),
+                            super::rf::mhz(hi)
+                        ));
+                    }
                 }
             }
             R::Level(k) => {

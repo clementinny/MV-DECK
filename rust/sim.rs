@@ -4,7 +4,10 @@
 //! [`Calibration::Synthetic`]. It exists so the host software, the protocol
 //! and the user interface can be exercised before hardware is available.
 use crate::protocol::radio::{
-    Levels, Measure, Packet, Radio, DAMAGED, NO_RSSI, NO_SNR, NRF24_LENGTH,
+    Levels, Measure, Packet, Radio, DAMAGED, NO_RSSI, NO_SNR, NRF24_LENGTH, SENT,
+};
+use crate::protocol::transmit::{
+    airtime_us, longest, power_cdbm, rule, Air, TRANSMIT_POWER_PERCENT,
 };
 use crate::protocol::{
     can, capability, channel, command, field, level, module, state_flag, status, subsystem,
@@ -172,6 +175,8 @@ pub struct SimDevice {
     next_can_us: u64,
     radios: [RadioState; 3],
     next_radio_us: u64,
+    /// The packet on the air, and when it ends.
+    sending: Option<(Radio, u64, Vec<u8>)>,
     battery: Battery,
     /// Its voltage in µV; it moves towards where the state wants it.
     battery_uv: i32,
@@ -204,6 +209,22 @@ struct RadioState {
     mode: i32,
     khz: i32,
     preset: i32,
+    armed: bool,
+    /// Also outside the licence-free limits.
+    confirmed: bool,
+    percent: i32,
+    sent: i32,
+    air: Air,
+}
+
+impl RadioState {
+    fn power(&self, radio: Radio) -> Option<i32> {
+        power_cdbm(radio, self.khz, self.preset, self.percent)
+    }
+
+    fn rule(&self, radio: Radio) -> i32 {
+        rule(radio, self.khz, self.preset, self.percent)
+    }
 }
 
 const fn radio_off(khz: i32) -> RadioState {
@@ -211,6 +232,11 @@ const fn radio_off(khz: i32) -> RadioState {
         mode: field::radio_mode::OFF,
         khz,
         preset: 0,
+        armed: false,
+        confirmed: false,
+        percent: TRANSMIT_POWER_PERCENT as i32,
+        sent: 0,
+        air: Air::new(0),
     }
 }
 const RADIOS_OFF: [RadioState; 3] = [
@@ -289,6 +315,7 @@ impl SimDevice {
             next_can_us: u64::MAX,
             radios: RADIOS_OFF,
             next_radio_us: RADIO_US,
+            sending: None,
             battery: Battery::Normal,
             battery_uv: Battery::Normal.target().0,
             next_battery_us: BATTERY_US,
@@ -341,6 +368,7 @@ impl SimDevice {
         self.next_can_us = u64::MAX;
         self.radios = RADIOS_OFF;
         self.next_radio_us = RADIO_US;
+        self.sending = None;
     }
 
     /// Bytes from the host. REQUEST frames are answered on the next
@@ -542,6 +570,16 @@ impl SimDevice {
                     (f::LOST, 0, false),
                     (f::PRESENT, 2, false),
                     (f::MODE, s.mode, true),
+                    (f::SENT, s.sent, false),
+                    (
+                        f::AIR_LEFT,
+                        (s.air.left_us(self.now_us) / 1_000) as i32,
+                        false,
+                    ),
+                    (f::POWER, s.power(radio).unwrap_or(i32::MIN), false),
+                    (f::POWER_PERCENT, s.percent, true),
+                    (f::RULE, s.rule(radio), false),
+                    (f::ARMED, i32::from(s.armed) + i32::from(s.confirmed), true),
                 ]
             }
             subsystem::MODULES => module::ALL
@@ -689,13 +727,39 @@ impl SimDevice {
             (sub, f) if Radio::from_subsystem(sub).is_some() => {
                 use field::radio as r;
                 let radio = Radio::from_subsystem(sub).expect("checked");
+                let on_air = self.sending.as_ref().is_some_and(|x| x.0 == radio);
                 let s = &mut self.radios[radio as usize];
                 match f {
+                    r::ARMED if v == 0 => {
+                        (s.armed, s.confirmed) = (false, false);
+                        if on_air {
+                            self.sending = None;
+                        }
+                    }
+                    r::ARMED if v == 1 && s.power(radio).is_some() => {
+                        for other in &mut self.radios {
+                            (other.armed, other.confirmed) = (false, false);
+                        }
+                        self.radios[radio as usize].armed = true;
+                        self.sending = None;
+                    }
+                    r::ARMED if v == 2 && s.power(radio).is_some() => {
+                        if !s.armed {
+                            return status::UNSAFE;
+                        }
+                        s.confirmed = true;
+                    }
+                    _ if on_air => return status::BUSY,
+                    r::POWER_PERCENT if (1..=100).contains(&v) => s.percent = v,
+                    r::ARMED | r::POWER_PERCENT => return status::INVALID,
                     r::MODE if (0..=2).contains(&v) => s.mode = v,
                     r::FREQUENCY if radio.tunes(v) => s.khz = v,
                     r::PRESET if (0..radio.presets().len() as i32).contains(&v) => s.preset = v,
                     r::MODE | r::FREQUENCY | r::PRESET => return status::INVALID,
                     _ => return status::UNSUPPORTED,
+                }
+                if matches!(f, r::POWER_PERCENT | r::FREQUENCY | r::PRESET) {
+                    self.radios[radio as usize].confirmed = false;
                 }
             }
             (subsystem::CAN, field::can::LISTEN) => {
@@ -718,14 +782,85 @@ impl SimDevice {
         status::OK
     }
 
+    /// Start sending a packet. Returns the ACK status.
+    fn transmit(&mut self, args: &[u8]) -> u8 {
+        let Some((sub, data)) = args.split_first() else {
+            return status::INVALID;
+        };
+        let Some(radio) = Radio::from_subsystem(*sub) else {
+            return status::INVALID;
+        };
+        let now = self.now_us;
+        let s = &mut self.radios[radio as usize];
+        if !s.armed {
+            return status::UNSAFE;
+        }
+        if self.sending.is_some() {
+            return status::BUSY;
+        }
+        if data.is_empty() || data.len() > longest(radio) || s.power(radio).is_none() {
+            return status::INVALID;
+        }
+        if s.rule(radio) != field::radio_rule::PERMITTED && !s.confirmed {
+            return status::UNSAFE;
+        }
+        let us = airtime_us(radio, s.preset, data.len());
+        if !s.air.spend(us, now) {
+            return status::BUSY;
+        }
+        self.sending = Some((radio, now + u64::from(us), data.to_vec()));
+        status::OK
+    }
+
+    /// Finish a packet, and switch the transmitter off without a host.
+    fn step_sending(&mut self, t_us: u64, out: &mut Vec<u8>) {
+        let Some(radio) = Radio::ALL
+            .into_iter()
+            .find(|r| self.radios[*r as usize].armed)
+        else {
+            return;
+        };
+        if t_us.saturating_sub(self.last_host_us) > LINK_TIMEOUT_US {
+            let s = &mut self.radios[radio as usize];
+            (s.armed, s.confirmed) = (false, false);
+            self.sending = None;
+            self.state(radio.subsystem(), field::radio::ARMED, out);
+            return;
+        }
+        if let Some((_, _, data)) = self.sending.take_if(|x| t_us >= x.1) {
+            let s = &mut self.radios[radio as usize];
+            s.sent += 1;
+            let p = Packet {
+                radio,
+                flags: SENT,
+                khz: s.khz as u32,
+                rssi: NO_RSSI,
+                snr: NO_SNR,
+                length: data.len() as u8,
+                data: &data,
+            };
+            let payload = p.write(&mut [0; MAX_PAYLOAD]).to_vec();
+            self.frame(Message::Packet { payload }, out);
+            self.state(radio.subsystem(), field::radio::SENT, out);
+        }
+        if (t_us / RADIO_US).is_multiple_of(10) {
+            self.state(radio.subsystem(), field::radio::AIR_LEFT, out);
+        }
+    }
+
     /// One look at every radio that is on: made-up packets and levels.
     fn step_radios(&mut self, t_us: u64, out: &mut Vec<u8>) {
         use field::radio_mode as mode;
+        self.step_sending(t_us, out);
         let step = t_us / RADIO_US;
         for radio in Radio::ALL {
             let s = self.radios[radio as usize];
             let (node, every, dbm) = NODES[radio as usize];
             let (phase, n) = (step % every, step / every);
+            if self.sending.as_ref().is_some_and(|x| x.0 == radio) {
+                // One antenna: it hears nothing while it sends.
+                continue;
+            }
             let nrf = radio == Radio::Nrf24;
             let mut buf = [0; MAX_PAYLOAD];
             if s.mode == mode::LISTEN {
@@ -864,6 +999,13 @@ impl SimDevice {
                     self.hello(out);
                     status::OK
                 }
+                command::TRANSMIT => {
+                    let st = self.transmit(&args);
+                    if let Some(&sub) = args.first() {
+                        self.state(sub, field::radio::AIR_LEFT, out);
+                    }
+                    st
+                }
                 command::GET_STATE => match args.first() {
                     Some(&sub) if !self.fields_of(sub).is_empty() => {
                         let fields: Vec<u8> = self.fields_of(sub).iter().map(|x| x.0).collect();
@@ -887,6 +1029,15 @@ impl SimDevice {
                         self.state(args[0], args[1], out);
                         if args[0] == subsystem::DC_SUPPLY {
                             self.state(subsystem::DC_SUPPLY, field::dc::OUTPUT, out);
+                        }
+                        if Radio::from_subsystem(args[0]).is_some() {
+                            use field::radio as f;
+                            for r in Radio::ALL {
+                                self.state(r.subsystem(), f::ARMED, out);
+                            }
+                            for x in [f::POWER, f::RULE, f::AIR_LEFT] {
+                                self.state(args[0], x, out);
+                            }
                         }
                         if args[0] == subsystem::CAN {
                             self.state(subsystem::CAN, field::can::ERRORS, out);

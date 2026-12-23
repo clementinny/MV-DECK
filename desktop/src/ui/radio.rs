@@ -1,5 +1,5 @@
-//! The three radios: packets at one frequency, or a scan of the band.
-//! Nothing here can send: the protocol has no request for it.
+//! The three radios: packets at one frequency, or a scan of the band. A
+//! controller built for it can also send single packets, see `sender`.
 use super::widgets::{self, button, chip, eyebrow, Tone};
 use crate::i18n::t as tr;
 use crate::live::Live;
@@ -7,6 +7,7 @@ use crate::model::{Action, RadioCommand as Cmd};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, FontId, Rect, Sense, Stroke, Ui, UiBuilder};
 use mv_deck::protocol::capability;
+use mv_deck::protocol::field::radio_rule as is;
 use mv_deck::protocol::field::{radio as f, radio_mode as mode};
 use mv_deck::protocol::radio::{Measure, Radio, NRF24_ADDRESS};
 use mv_deck::radio::{mhz_text, name, preset_name, usual, Heard, Scan};
@@ -25,6 +26,22 @@ pub struct RadioState {
     /// Packet shown in full, by its number since the list was cleared.
     pub selected: Option<u64>,
     pub message: Option<String>,
+    /// The panel for sending is open.
+    pub panel: bool,
+    pub armed_until: Option<std::time::Instant>,
+    /// The frequency being typed, in MHz.
+    pub typed: Option<String>,
+    /// The message to send; `#` stands for its number.
+    pub text: String,
+    pub number: u32,
+}
+
+impl RadioState {
+    /// The bytes that Send would transmit now.
+    pub fn packet(&self) -> Vec<u8> {
+        let number = self.number.to_string();
+        self.text.replace('#', &number).into_bytes()
+    }
 }
 
 impl Default for RadioState {
@@ -33,6 +50,11 @@ impl Default for RadioState {
             tab: Radio::Lora,
             selected: None,
             message: None,
+            panel: false,
+            armed_until: None,
+            typed: None,
+            text: "MV-DECK #".into(),
+            number: 1,
         }
     }
 }
@@ -43,11 +65,29 @@ pub fn next_usual(r: Radio, khz: i32) -> i32 {
     all.iter().copied().find(|k| *k > khz).unwrap_or(all[0])
 }
 
+/// How settings stand to the licence-free limits, for chips and notices.
+pub fn rule_name(rule: i32) -> &'static str {
+    match rule {
+        is::BAND => "BAND NOT PERMITTED",
+        is::POWER => "POWER ABOVE THE LIMIT",
+        _ => "NEVER SENT HERE",
+    }
+}
+
+/// The frequencies a radio can be set to, MHz.
+pub fn ranges(r: Radio) -> &'static str {
+    match r {
+        Radio::Lora => "850–930",
+        Radio::Cc1101 => "300–348, 387–464, 779–928",
+        Radio::Nrf24 => "2400–2525",
+    }
+}
+
 pub fn dbm_text(v: f64) -> String {
     format!("{v:.0}").replace('-', "−")
 }
 
-pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &RadioState) -> Vec<Action> {
+pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &mut RadioState) -> Vec<Action> {
     let d = &live.devices;
     if !live.running() {
         return widgets::missing(
@@ -81,15 +121,37 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &RadioState) -> Vec<Action
     }
     let mut x = area.right();
     let y = area.top() + TOUCH / 2.0;
-    let c = chip(
-        ui,
-        pos2(x, y),
-        Align2::RIGHT_CENTER,
-        tr("LISTENS ONLY"),
-        MUTED,
-        false,
-    );
-    x = c.left() - 8.0;
+    let can_send = d.value(st.tab.subsystem(), f::ARMED).is_some();
+    if can_send {
+        let size = vec2(130.0, TOUCH);
+        let rect = Rect::from_min_size(pos2(x - size.x, area.top()), size);
+        let mut u = ui.new_child(UiBuilder::new().max_rect(rect));
+        if widgets::toggle(&mut u, tr("Transmit"), st.panel, size).clicked() {
+            out.push(Action::Radio(Cmd::Panel));
+        }
+        x = rect.left() - 8.0;
+        if let Some(r) = d.armed() {
+            let what = crate::tf!("{} CAN SEND", name(r).to_uppercase());
+            let c = chip(ui, pos2(x, y), Align2::RIGHT_CENTER, &what, AMBER, true);
+            x = c.left() - 8.0;
+        }
+        let rule = d.value(st.tab.subsystem(), f::RULE).unwrap_or(0);
+        if rule != is::PERMITTED && (st.panel || d.armed() == Some(st.tab)) {
+            let what = tr(rule_name(rule));
+            let c = chip(ui, pos2(x, y), Align2::RIGHT_CENTER, what, ORANGE, true);
+            x = c.left() - 8.0;
+        }
+    } else {
+        let c = chip(
+            ui,
+            pos2(x, y),
+            Align2::RIGHT_CENTER,
+            tr("LISTENS ONLY"),
+            MUTED,
+            false,
+        );
+        x = c.left() - 8.0;
+    }
     if !live.source.is_hardware() {
         let tag = tr(live.source.origin_tag());
         chip(ui, pos2(x, y), Align2::RIGHT_CENTER, tag, AMBER, false);
@@ -103,7 +165,20 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &RadioState) -> Vec<Action
     } else {
         packets(ui, a, live, st, &mut out);
     }
-    controls(ui, widgets::card(ui, right), live, st, &mut out);
+    let a = widgets::card(ui, right);
+    if let Some(t) = &st.typed {
+        let cmd = match widgets::keypad(ui, a, t, st.message.as_deref()) {
+            Some(widgets::Pad::Key(c)) => Some(Cmd::Key(c)),
+            Some(widgets::Pad::Cancel) => Some(Cmd::Type(false)),
+            Some(widgets::Pad::Take) => Some(Cmd::Typed),
+            None => None,
+        };
+        out.extend(cmd.map(Action::Radio));
+    } else if can_send && st.panel {
+        sender(ui, a, live, st, &mut out);
+    } else {
+        controls(ui, a, live, st, &mut out);
+    }
     out
 }
 
@@ -159,10 +234,13 @@ fn nothing_heard(live: &Live, r: Radio) -> String {
 
 fn packets(ui: &mut Ui, a: Rect, live: &Live, st: &RadioState, out: &mut Vec<Action>) {
     let log = &live.devices.radios[st.tab as usize];
-    let title = match log.total {
+    let mut title = match log.total {
         1 => tr("1 PACKET").to_owned(),
         n => crate::tf!("{} PACKETS", n),
     };
+    if log.sent > 0 {
+        title = format!("{title} · {}", crate::tf!("{} SENT", log.sent));
+    }
     eyebrow(ui, a.left_top(), &title, MUTED);
     let head = a.top() + 26.0;
     let has_level = st.tab != Radio::Nrf24;
@@ -178,7 +256,7 @@ fn packets(ui: &mut Ui, a: Rect, live: &Live, st: &RadioState, out: &mut Vec<Act
             p.text(pos2(a.left() + x, head), align, text, body(11.5), FAINT);
         }
     }
-    let first = log.total - log.packets.len() as u64;
+    let first = log.dropped;
     let chosen = st.selected.and_then(|n| {
         log.packets
             .get(usize::try_from(n.checked_sub(first)?).ok()?)
@@ -232,7 +310,11 @@ fn row(ui: &Ui, r: Rect, h: &Heard, now: u64, lit: bool) {
         p.rect_filled(r, 0, CARD_HI);
     }
     let y = r.center().y;
-    let ink = if h.damaged { ORANGE } else { TEXT };
+    let ink = match (h.sent, h.damaged) {
+        (true, _) => AMBER,
+        (_, true) => ORANGE,
+        _ => TEXT,
+    };
     let (left, right) = (Align2::LEFT_CENTER, Align2::RIGHT_CENTER);
     p.hline(r.x_range(), r.bottom(), Stroke::new(1.0, GRID));
     let ago = age_text(now.saturating_sub(h.t_us));
@@ -269,6 +351,9 @@ fn full(ui: &mut Ui, r: Rect, h: &Heard) {
     facts.extend(h.preset.map(str::to_owned));
     if usize::from(h.length) > h.data.len() {
         facts.push(crate::tf!("first {} bytes shown", h.data.len()));
+    }
+    if h.sent {
+        facts.push(tr("sent by the deck").into());
     }
     if h.damaged {
         facts.push(tr("checksum wrong").into());
@@ -441,6 +526,22 @@ fn stepper(
     }
 }
 
+/// The frequency between its two keys; touching it opens the number keys.
+fn frequency(ui: &mut Ui, r: Rect, khz: Option<i32>, settable: bool, out: &mut Vec<Action>) {
+    let names = [tr("Lower frequency"), tr("Higher frequency")];
+    stepper(ui, r, "", names, settable, true, Cmd::Tune, out);
+    let mid = r.shrink2(vec2(TOUCH + 6.0, 0.0));
+    let text = khz.map_or_else(|| tr("not reported").to_owned(), mhz_text);
+    let mut u = ui.new_child(UiBuilder::new().max_rect(mid));
+    let b = u.add_enabled_ui(settable, |u| {
+        widgets::button_text(u, &text, 16.0, Tone::Normal, mid.size())
+    });
+    let b = b.inner.on_hover_text(tr("Touch it to type any frequency"));
+    if b.clicked() {
+        out.push(Action::Radio(Cmd::Type(true)));
+    }
+}
+
 fn controls(ui: &mut Ui, a: Rect, live: &Live, st: &RadioState, out: &mut Vec<Action>) {
     let d = &live.devices;
     let radio = st.tab;
@@ -470,17 +571,7 @@ fn controls(ui: &mut Ui, a: Rect, live: &Live, st: &RadioState, out: &mut Vec<Ac
         false,
     );
     y += 24.0;
-    let none = || tr("not reported").to_owned();
-    stepper(
-        ui,
-        at(y),
-        &khz.map_or_else(none, mhz_text),
-        [tr("Lower frequency"), tr("Higher frequency")],
-        settable,
-        true,
-        Cmd::Tune,
-        out,
-    );
+    frequency(ui, at(y), khz, settable, out);
     y += TOUCH + 4.0;
     if let Some(k) = khz {
         let next = next_usual(radio, k);
@@ -541,10 +632,10 @@ fn controls(ui: &mut Ui, a: Rect, live: &Live, st: &RadioState, out: &mut Vec<Ac
 
     let mut u = line(ui, at(foot));
     let half = vec2((a.width() - 6.0) / 2.0, TOUCH);
-    let any = log.total > 0 || log.scan.is_some();
+    let any = !log.packets.is_empty() || log.scan.is_some();
     for (label, c, enabled) in [
         ("Clear", Cmd::Clear, any),
-        ("Export CSV", Cmd::Export, log.total > 0),
+        ("Export CSV", Cmd::Export, !log.packets.is_empty()),
     ] {
         let r = u.add_enabled_ui(enabled, |u| button(u, tr(label), Tone::Quiet, half));
         if r.inner.clicked() {
@@ -567,6 +658,158 @@ fn controls(ui: &mut Ui, a: Rect, live: &Live, st: &RadioState, out: &mut Vec<Ac
         let r = u.add_enabled_ui(enabled, |u| button(u, label, tone, half));
         if r.inner.clicked() {
             out.push(Action::Radio(Cmd::Mode(if on { mode::OFF } else { m })));
+        }
+    }
+}
+
+/// Sending one packet at a time: power, message and the switch.
+fn sender(ui: &mut Ui, a: Rect, live: &Live, st: &mut RadioState, out: &mut Vec<Action>) {
+    let d = &live.devices;
+    let radio = st.tab;
+    let get = |x| d.value(radio.subsystem(), x);
+    let full = vec2(a.width(), TOUCH);
+    let at = |y: f32| Rect::from_min_size(pos2(a.left(), y), full);
+    let armed = get(f::ARMED) >= Some(1);
+    let rule = get(f::RULE).unwrap_or(is::NEVER);
+    let sure = rule == is::PERMITTED || get(f::ARMED) == Some(2);
+    let mut y = a.top();
+    eyebrow(ui, pos2(a.left(), y), tr("NOMINAL POWER"), MUTED);
+    let (tag, color) = if armed {
+        (tr("ON"), AMBER)
+    } else {
+        (tr("OFF"), FAINT)
+    };
+    let c = pos2(a.right(), y - 3.0);
+    chip(ui, c, Align2::RIGHT_TOP, tag, color, armed);
+    y += 24.0;
+    let percent = get(f::POWER_PERCENT).unwrap_or(1);
+    stepper(
+        ui,
+        at(y),
+        &format!("{percent} %"),
+        [tr("Less power"), tr("More power")],
+        !d.passive,
+        true,
+        Cmd::Power,
+        out,
+    );
+    y += TOUCH + 4.0;
+    let power = get(f::POWER).filter(|p| *p != i32::MIN);
+    let (text, color) = match power {
+        Some(p) if rule == is::POWER => (mv_deck::radio::power_text(p), ORANGE),
+        Some(p) => (mv_deck::radio::power_text(p), TEXT),
+        None => (tr("never sent").to_owned(), ORANGE),
+    };
+    let r = ui.painter().text(
+        pos2(a.center().x, y),
+        Align2::CENTER_TOP,
+        &text,
+        strong(17.0),
+        color,
+    );
+    widgets::announce(ui, r, "radio-power", &text);
+    y += 24.0;
+    frequency(ui, at(y), get(f::FREQUENCY), !d.passive, out);
+    y += TOUCH + 8.0;
+    let packet = st.packet();
+    let most = mv_deck::protocol::transmit::longest(radio);
+    eyebrow(ui, pos2(a.left(), y), tr("MESSAGE"), MUTED);
+    ui.painter().text(
+        pos2(a.right(), y),
+        Align2::RIGHT_TOP,
+        crate::tf!("{} of {} bytes", packet.len(), most),
+        body(12.0),
+        if packet.len() > most { ORANGE } else { FAINT },
+    );
+    y += 20.0;
+    let mut u = ui.new_child(UiBuilder::new().max_rect(at(y)));
+    let edit = egui::TextEdit::singleline(&mut st.text)
+        .hint_text(tr("text to send"))
+        .font(FontId::monospace(14.0))
+        .align(Align2::LEFT_CENTER);
+    u.add_sized(full, edit)
+        .on_hover_text(tr("# becomes the packet's number"));
+    y += TOUCH + 8.0;
+    let left = f64::from(get(f::AIR_LEFT).unwrap_or(0)) / 1e3;
+    for (k, v) in [
+        (tr("Sent"), get(f::SENT).unwrap_or(0).to_string()),
+        (tr("Time on the air left"), format!("{left:.1} s")),
+    ] {
+        let p = ui.painter();
+        p.text(pos2(a.left(), y), Align2::LEFT_TOP, k, body(13.0), MUTED);
+        p.text(pos2(a.right(), y), Align2::RIGHT_TOP, v, body(13.0), TEXT);
+        y += 19.0;
+    }
+    let confirm = st
+        .armed_until
+        .is_some_and(|t| std::time::Instant::now() < t);
+    let check = d.check_send(radio, &packet);
+    use mv_deck::hal::SetError as E;
+    let khz = get(f::FREQUENCY).unwrap_or(0);
+    let limit = mv_deck::protocol::transmit::limit_cdbm(radio, khz);
+    let limit = limit.map_or(String::new(), mv_deck::radio::power_text);
+    let mut note = match (&st.message, &check, rule) {
+        (Some(m), ..) => m.clone(),
+        _ if confirm && !armed => {
+            tr("Is this radio's own antenna connected? Without one the radio can be damaged.")
+                .into()
+        }
+        (_, Err(e), _) if matches!(e, E::Airtime | E::Length | E::Recording) => {
+            crate::tf!("Not possible now: {}.", crate::i18n::td(&e.to_string()))
+        }
+        (.., is::PERMITTED) => crate::tf!("Allowed here without a licence, up to {}.", limit),
+        (.., is::BAND) => {
+            tr("Not a licence-free band. Sending here needs a licence, or a cable with an attenuator instead of the antenna.").into()
+        }
+        (.., is::POWER) => crate::tf!("Stronger than the {} allowed here without a licence.", limit),
+        _ if !mv_deck::protocol::transmit::preset_sends(radio, get(f::PRESET).unwrap_or(0)) => {
+            tr("LoRaWAN and Meshtastic settings only listen: other people's networks would receive the packets.").into()
+        }
+        _ => tr("Emergency services use this frequency. The deck never sends here.").into(),
+    };
+    if armed && confirm && st.message.is_none() {
+        note = format!("{note} {}", tr("You answer for what is sent."));
+    }
+    let color = match rule {
+        _ if st.message.is_some() || confirm && !armed => AMBER,
+        is::PERMITTED => MUTED,
+        _ => ORANGE,
+    };
+    widgets::paragraph(ui, pos2(a.left(), y + 4.0), a.width(), &note, 13.0, color);
+
+    let half = vec2((a.width() - 6.0) / 2.0, TOUCH);
+    let mut u = line(ui, at(a.bottom() - TOUCH));
+    let off = (
+        tr("Switch off"),
+        Cmd::Transmitter(false),
+        Tone::Normal,
+        true,
+    );
+    let cancel = (tr("Cancel"), Cmd::CancelArm, Tone::Normal, true);
+    let keys = match (armed, confirm) {
+        (true, _) if sure => vec![(tr("Send"), Cmd::Send, Tone::Primary, check.is_ok()), off],
+        (true, true) => vec![
+            (tr("Yes, allow"), Cmd::Confirm, Tone::Primary, true),
+            cancel,
+        ],
+        (true, false) => {
+            let ok = check == Err(E::NotConfirmed);
+            vec![(tr("Allow it…"), Cmd::Arm, Tone::Primary, ok), off]
+        }
+        (_, true) => vec![
+            (tr("Yes, on"), Cmd::Transmitter(true), Tone::Primary, true),
+            cancel,
+        ],
+        _ => {
+            let ok = !d.passive && power.is_some() && get(f::PRESENT) == Some(2);
+            vec![(tr("Switch transmitter on…"), Cmd::Arm, Tone::Primary, ok)]
+        }
+    };
+    let size = if keys.len() == 1 { full } else { half };
+    for (label, c, tone, enabled) in keys {
+        let r = u.add_enabled_ui(enabled, |u| button(u, label, tone, size));
+        if r.inner.clicked() {
+            out.push(Action::Radio(c));
         }
     }
 }

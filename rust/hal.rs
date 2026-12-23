@@ -353,6 +353,16 @@ pub enum SetError {
     NotOffered,
     /// A recorded session takes no commands.
     Recording,
+    /// The radio is not switched to transmitting.
+    NotArmed,
+    /// Outside the licence-free limits, and the person has not confirmed it.
+    NotConfirmed,
+    /// The frequency or modulation may not be sent.
+    NotAllowed,
+    /// An empty packet, or one that is too long.
+    Length,
+    /// Too little is left of the permitted time on the air.
+    Airtime,
 }
 
 impl std::fmt::Display for SetError {
@@ -365,6 +375,11 @@ impl std::fmt::Display for SetError {
             Self::NotAligned { step } => write!(f, "not a multiple of the reported step {step}"),
             Self::NotOffered => write!(f, "not offered by the controller"),
             Self::Recording => write!(f, "a recorded session takes no commands"),
+            Self::NotArmed => write!(f, "the transmitter is off"),
+            Self::NotConfirmed => write!(f, "it needs your confirmation"),
+            Self::NotAllowed => write!(f, "the deck never sends with this frequency or setting"),
+            Self::Length => write!(f, "the message is empty or too long"),
+            Self::Airtime => write!(f, "the permitted time on the air is used up, wait a little"),
         }
     }
 }
@@ -422,7 +437,7 @@ fn is_switch(sub: u8, f: u8) -> bool {
             | (subsystem::GENERATOR, field::generator::OUTPUT)
             | (subsystem::RF_GENERATOR, field::rf::OUTPUT)
             | (subsystem::CAN, field::can::LISTEN)
-    )
+    ) || f == field::radio::ARMED && Radio::from_subsystem(sub).is_some()
 }
 
 /// Unanswered requests up to which the host asks for more state by itself.
@@ -719,14 +734,22 @@ impl Devices {
         })
     }
 
-    /// True while a DC or RF output is on and this host keeps it alive.
+    /// The radio that may send now, if any.
+    pub fn armed(&self) -> Option<Radio> {
+        let on = |r: &Radio| self.value(r.subsystem(), field::radio::ARMED) >= Some(1);
+        Radio::ALL.into_iter().find(on)
+    }
+
+    /// True while a DC or RF output or a transmitter is on and this host
+    /// keeps it alive.
     pub fn keeps_alive(&self) -> bool {
         !self.passive
             && (self.value(subsystem::DC_SUPPLY, field::dc::OUTPUT) == Some(1)
-                || self.value(subsystem::RF_GENERATOR, field::rf::OUTPUT) == Some(1))
+                || self.value(subsystem::RF_GENERATOR, field::rf::OUTPUT) == Some(1)
+                || self.armed().is_some())
     }
 
-    /// Expire requests that got no answer, and keep a DC or RF output
+    /// Expire requests that got no answer, and keep an output or transmitter
     /// alive with a PING every [`KEEPALIVE_US`].
     pub fn tick(&mut self, now_us: u64) {
         if self.keeps_alive() {
@@ -845,10 +868,54 @@ impl Devices {
                 return Err(SetError::NotOffered);
             }
         }
-        if is_switch(sub, f) && !(0..=1).contains(&value) {
+        if f == field::radio::POWER_PERCENT
+            && Radio::from_subsystem(sub).is_some()
+            && !(1..=100).contains(&value)
+        {
+            return Err(SetError::OutOfRange { min: 1, max: 100 });
+        }
+        // A transmitter also has 2: outside the licence-free limits.
+        let most = 1 + i32::from(f == field::radio::ARMED && Radio::from_subsystem(sub).is_some());
+        if is_switch(sub, f) && !(0..=most).contains(&value) {
             return Err(SetError::NotOffered);
         }
         Ok(())
+    }
+
+    /// Could this packet be sent now?
+    pub fn check_send(&self, radio: Radio, data: &[u8]) -> Result<(), SetError> {
+        use crate::protocol::transmit::{airtime_us, longest};
+        use field::radio as f;
+        let get = |x| self.value(radio.subsystem(), x);
+        if self.passive {
+            return Err(SetError::Recording);
+        }
+        let armed = get(f::ARMED).ok_or(SetError::Unknown)?;
+        if data.is_empty() || data.len() > longest(radio) {
+            return Err(SetError::Length);
+        }
+        if get(f::POWER).is_none_or(|v| v == i32::MIN) {
+            return Err(SetError::NotAllowed);
+        }
+        if armed == 0 {
+            return Err(SetError::NotArmed);
+        }
+        if armed != 2 && get(f::RULE) != Some(field::radio_rule::PERMITTED) {
+            return Err(SetError::NotConfirmed);
+        }
+        let us = airtime_us(radio, get(f::PRESET).unwrap_or(0), data.len());
+        if i64::from(get(f::AIR_LEFT).unwrap_or(0)) * 1_000 < i64::from(us) {
+            return Err(SetError::Airtime);
+        }
+        Ok(())
+    }
+
+    /// Check and queue one packet for a radio that is armed.
+    pub fn send_packet(&mut self, now_us: u64, radio: Radio, data: &[u8]) -> Result<u16, SetError> {
+        self.check_send(radio, data)?;
+        let mut args = vec![radio.subsystem()];
+        args.extend(data);
+        Ok(self.request(now_us, command::TRANSMIT, &args, None, "send packet"))
     }
 
     /// Check and queue a SET. Returns the correlation number.
@@ -1124,6 +1191,67 @@ mod tests {
         r.run(1_000_000);
         assert_eq!(r.devices.value(sub, c::LISTEN), Some(0));
         assert_eq!(r.devices.can.total, heard);
+    }
+
+    #[test]
+    fn a_radio_sends_only_when_armed_and_is_kept_armed_by_the_host() {
+        use crate::protocol::field::{radio as f, radio_rule as rule};
+        let mut r = Rig::new();
+        r.run(1_000_000);
+        let sub = Radio::Lora.subsystem();
+        let send = |r: &mut Rig| r.devices.send_packet(r.now, Radio::Lora, b"MV-DECK 1");
+        let set = |r: &mut Rig, f, v| r.devices.set(r.now, sub, f, v, "radio").map(|_| ());
+        assert_eq!(send(&mut r), Err(SetError::NotArmed));
+        assert_eq!(r.devices.value(sub, f::POWER), Some(200), "1 % at first");
+        set(&mut r, f::POWER_PERCENT, 16).unwrap();
+        r.run(200_000);
+        assert_eq!(r.devices.value(sub, f::POWER), Some(1_400));
+        assert_eq!(r.devices.value(sub, f::RULE), Some(rule::PERMITTED));
+        let refused = SetError::OutOfRange { min: 1, max: 100 };
+        assert_eq!(set(&mut r, f::POWER_PERCENT, 101), Err(refused));
+        set(&mut r, f::ARMED, 1).unwrap();
+        r.run(5_000_000);
+        assert_eq!(r.devices.armed(), Some(Radio::Lora), "kept alive");
+        send(&mut r).unwrap();
+        r.run(500_000);
+        let log = &r.devices.radios[0];
+        assert_eq!((log.total, log.sent), (0, 1));
+        assert!(log.packets[0].sent);
+        assert_eq!(r.devices.value(sub, f::SENT), Some(1));
+        // Outside the limits each new setting needs a confirmation.
+        for (field, v, why) in [
+            (f::FREQUENCY, 915_000, rule::BAND),
+            (f::POWER_PERCENT, 100, rule::BAND),
+            (f::FREQUENCY, 868_100, rule::POWER),
+        ] {
+            set(&mut r, field, v).unwrap();
+            r.run(200_000);
+            assert_eq!(r.devices.value(sub, f::RULE), Some(why));
+            assert_eq!(r.devices.value(sub, f::ARMED), Some(1));
+            assert_eq!(send(&mut r), Err(SetError::NotConfirmed));
+            set(&mut r, f::ARMED, 2).unwrap();
+            r.run(200_000);
+            assert_eq!(r.devices.armed(), Some(Radio::Lora));
+            send(&mut r).unwrap();
+            r.run(500_000);
+        }
+        set(&mut r, f::POWER_PERCENT, 16).unwrap();
+        // The deck does not send into other people's networks at all.
+        set(&mut r, f::PRESET, 7).unwrap();
+        r.run(200_000);
+        assert_eq!(send(&mut r), Err(SetError::NotAllowed));
+        // SF12: one second a packet, and then the hour's share is used up.
+        set(&mut r, f::PRESET, 5).unwrap();
+        r.run(200_000);
+        let mut n = 0;
+        while send(&mut r).is_ok() {
+            r.run(1_500_000);
+            n += 1;
+        }
+        assert_eq!((n, send(&mut r)), (3, Err(SetError::Airtime)));
+        assert_eq!(r.devices.radios[0].sent, 7);
+        let no = r.devices.check_send(Radio::Lora, &[0; 61]);
+        assert_eq!(no, Err(SetError::Length));
     }
 
     #[test]

@@ -33,6 +33,15 @@ struct Bench {
     address: Vec<u8>,
     enabled: bool,
     payloads: Vec<[u8; 32]>,
+    // Sending
+    /// What went on the air: power code and bytes.
+    aired: Vec<(Radio, u8, Vec<u8>)>,
+    transmit: bool,
+    /// The radio never says that it finished.
+    stuck: bool,
+    power: u8,
+    strong: bool,
+    loaded: Vec<u8>,
 }
 
 const RX: u8 = 5;
@@ -45,6 +54,10 @@ impl Bench {
             nrf: vec![0; 0x20],
             ..Self::default()
         }
+    }
+
+    fn air(&mut self, radio: Radio) {
+        self.aired.push((radio, self.power, self.loaded.clone()));
     }
 
     fn sx1262(&mut self, b: &mut [u8]) {
@@ -61,8 +74,20 @@ impl Bench {
                 let broken = u8::from(!self.calibrated) << 5;
                 b[1..].copy_from_slice(&[status, 0, broken]);
             }
-            0x0D => self.registers.copy_from_slice(&b[3..5]),
-            0x1D => b[4..6].copy_from_slice(&self.registers),
+            0x0D if b[1] == 0x07 => self.registers.copy_from_slice(&b[3..5]),
+            0x0D if b[2] == 0x89 => assert_eq!(b[3] & 4, 4),
+            0x0D => assert_eq!(b[3], 0x1F),
+            0x1D if b[1] == 0x07 => b[4..6].copy_from_slice(&self.registers),
+            0x1D => b[4] = 1,
+            0x95 => self.strong = b[1..] == [4, 7, 0, 1],
+            0x8E => self.power = b[1] | u8::from(self.strong) << 7,
+            0x0E => self.loaded = b[2..].to_vec(),
+            0x83 => {
+                assert!(self.transmit && !self.receive, "antenna switch");
+                self.lora_mode = 6;
+                self.air(Radio::Lora);
+                self.irq = u8::from(!self.stuck);
+            }
             0x12 => b[1..].copy_from_slice(&[status, 0, self.irq]),
             0x02 => self.irq &= !b[2],
             0x13 => b[1..].copy_from_slice(&[status, self.lora_packet.len() as u8, 0x20]),
@@ -92,6 +117,17 @@ impl Bench {
                 self.fifo.clear();
                 self.overflow = false;
             }
+            0x3B => self.loaded.clear(),
+            0x3E => self.power = b[1],
+            0x7F => {
+                assert_eq!(usize::from(b[1]), b.len() - 2);
+                self.loaded = b[2..].to_vec();
+            }
+            0x35 => {
+                self.cc_mode = if self.stuck { 19 } else { 1 };
+                self.air(Radio::Cc1101);
+            }
+            0xF5 => b[1] = self.cc_mode,
             0xF0 => b[1] = 0,
             0xF1 => b[1] = 0x14,
             0xF4 => b[1] = 0xC4,
@@ -114,7 +150,9 @@ impl Bench {
             // Channels 20 to 22 are busy.
             0x09 => b[1] = u8::from(self.enabled && (20..=22).contains(&self.nrf[5])),
             0x00..=0x1F => b[1] = self.nrf[register],
-            0x2A => self.address = b[1..].to_vec(),
+            0x2A | 0x30 => self.address = b[1..].to_vec(),
+            0x27 => self.nrf[7] &= !b[1],
+            0xA0 => self.loaded = b[1..].to_vec(),
             0x20..=0x3F => self.nrf[register] = b[1],
             0x61 => b[1..].copy_from_slice(&self.payloads.remove(0)),
             _ => {}
@@ -148,7 +186,16 @@ impl Lines for Bench {
                 self.reset = high;
             }
             Output::LoraReceive => self.receive = high,
-            Output::Nrf24Enable => self.enabled = high,
+            Output::Nrf24Enable => {
+                self.enabled = high;
+                if high && self.nrf[0] & 3 == 2 {
+                    self.power = self.nrf[6] >> 1 & 3;
+                    self.air(Radio::Nrf24);
+                    self.nrf[7] |= u8::from(!self.stuck) << 5;
+                }
+            }
+            #[cfg(feature = "transmit")]
+            Output::LoraTransmit => self.transmit = high,
         }
     }
 
@@ -199,7 +246,8 @@ fn run(r: &mut Radios<Bench>, us: u64) -> (Vec<Got>, Vec<Radio>) {
 }
 
 fn field(r: &mut Radios<Bench>, radio: Radio, f: u8) -> i32 {
-    r.fields(radio).iter().find(|x| x.0 == f).unwrap().1
+    let now = r.lines().now;
+    r.fields(radio, now).iter().find(|x| x.0 == f).unwrap().1
 }
 
 fn packets(got: Vec<Got>) -> Vec<Got> {
@@ -219,7 +267,8 @@ fn the_radios_are_found_and_stay_off() {
         assert_eq!(field(&mut r, radio, f::MODE), mode::OFF);
     }
     let b = r.lines();
-    assert!(!b.receive && !b.enabled);
+    assert!(!b.receive && !b.enabled && !b.transmit);
+    assert_eq!(b.aired, []);
     assert_ne!(b.lora_mode, RX);
     assert_eq!((b.cc_mode, b.nrf[0]), (0, 0x08));
 }
@@ -406,5 +455,215 @@ fn settings_that_do_not_exist_are_refused() {
         (Radio::Cc1101, f::FREQUENCY, 868_300, status::OK),
     ] {
         assert_eq!(r.set(radio, f, v, 0), want, "{radio:?} {f} {v}");
+    }
+}
+
+#[cfg(feature = "transmit")]
+mod sending {
+    use super::*;
+    use mv_deck_protocol::field::radio_rule as rule;
+    use mv_deck_protocol::radio::SENT;
+
+    /// Run with a host that is heard all the time.
+    fn attended(r: &mut Radios<Bench>, us: u64) -> Vec<Got> {
+        let mut got = Vec::new();
+        for _ in 0..us / 100_000 {
+            let now = r.lines().now;
+            r.host_seen(now);
+            got.extend(run(r, 100_000).0);
+        }
+        got
+    }
+
+    fn ready() -> Radios<Bench> {
+        let mut r = Radios::new(Bench::all());
+        run(&mut r, 100_000);
+        r
+    }
+
+    fn set(r: &mut Radios<Bench>, radio: Radio, f: u8, v: i32) -> u8 {
+        let now = r.lines().now;
+        r.set(radio, f, v, now)
+    }
+
+    fn send(r: &mut Radios<Bench>, radio: Radio, data: &[u8]) -> u8 {
+        let now = r.lines().now;
+        r.send(radio, data, now)
+    }
+
+    #[test]
+    fn each_radio_sends_once_at_the_chosen_power_and_listens_again() {
+        let mut r = ready();
+        for (radio, one, most) in [
+            // Bit 7 marks the amplifier's strong setting.
+            (Radio::Lora, 10, 22 | 0x80),
+            (Radio::Cc1101, 0x34, 0xC0),
+            (Radio::Nrf24, 0, 3),
+        ] {
+            assert_eq!(set(&mut r, radio, f::MODE, mode::LISTEN), status::OK);
+            assert_eq!(send(&mut r, radio, b"hi"), status::UNSAFE, "not armed");
+            assert_eq!(set(&mut r, radio, f::ARMED, 1), status::OK);
+            for (percent, code) in [(1, one), (100, most)] {
+                assert_eq!(set(&mut r, radio, f::POWER_PERCENT, percent), status::OK);
+                r.lines().aired.clear();
+                if field(&mut r, radio, f::RULE) != rule::PERMITTED {
+                    assert_eq!(send(&mut r, radio, b"hi"), status::UNSAFE);
+                    assert_eq!(set(&mut r, radio, f::ARMED, 2), status::OK);
+                }
+                assert_eq!(send(&mut r, radio, b"hi"), status::OK);
+                assert_eq!(send(&mut r, radio, b"hi"), status::BUSY);
+                assert_eq!(set(&mut r, radio, f::FREQUENCY, 0), status::BUSY);
+                let sent: Vec<Got> = packets(attended(&mut r, 300_000));
+                assert!(
+                    matches!(&sent[..], [Got::Packet(_, SENT, _, _, 2, d)] if d == b"hi"),
+                    "{sent:?}"
+                );
+                let b = r.lines();
+                assert_eq!(b.aired.len(), 1);
+                let (who, power, data) = &b.aired[0];
+                assert_eq!((*who, *power, &data[..2]), (radio, code, &b"hi"[..]));
+                assert!(!b.transmit);
+            }
+            assert_eq!(field(&mut r, radio, f::SENT), 2);
+            assert_eq!(field(&mut r, radio, f::MODE), mode::LISTEN);
+        }
+        let b = r.lines();
+        assert!(b.receive && b.enabled);
+        assert_eq!((b.lora_mode, b.cc_mode, b.nrf[0]), (RX, RX, 0x0F));
+        let mut address = b.address.clone();
+        address.reverse();
+        assert_eq!(address, NRF24_ADDRESS);
+    }
+
+    #[test]
+    fn one_radio_is_armed_and_not_without_a_host() {
+        let mut r = ready();
+        assert_eq!(field(&mut r, Radio::Lora, f::ARMED), 0, "at the start");
+        assert_eq!(field(&mut r, Radio::Lora, f::POWER_PERCENT), 1);
+        assert_eq!(field(&mut r, Radio::Lora, f::POWER), 200);
+        assert_eq!(set(&mut r, Radio::Lora, f::ARMED, 1), status::OK);
+        assert_eq!(set(&mut r, Radio::Cc1101, f::ARMED, 1), status::OK);
+        assert_eq!(field(&mut r, Radio::Lora, f::ARMED), 0);
+        attended(&mut r, 5_000_000);
+        assert_eq!(field(&mut r, Radio::Cc1101, f::ARMED), 1);
+        run(&mut r, 1_200_000);
+        assert_eq!(field(&mut r, Radio::Cc1101, f::ARMED), 0, "no host");
+        // SF12: the host goes away while the packet is on the air.
+        assert_eq!(set(&mut r, Radio::Lora, f::PRESET, 5), status::OK);
+        assert_eq!(set(&mut r, Radio::Lora, f::ARMED, 1), status::OK);
+        assert_eq!(send(&mut r, Radio::Lora, &[7; 60]), status::OK);
+        assert!(r.lines().transmit);
+        run(&mut r, 1_200_000);
+        assert!(!r.lines().transmit);
+        assert_eq!(r.lines().lora_mode, 2);
+        assert_eq!(field(&mut r, Radio::Lora, f::SENT), 0);
+        // Forgotten for five minutes.
+        assert_eq!(set(&mut r, Radio::Lora, f::ARMED, 1), status::OK);
+        attended(&mut r, 301_000_000);
+        assert_eq!(field(&mut r, Radio::Lora, f::ARMED), 0);
+    }
+
+    #[test]
+    fn outside_the_limits_every_new_setting_has_to_be_confirmed() {
+        let mut r = ready();
+        for (radio, fld, v, why) in [
+            (Radio::Lora, f::FREQUENCY, 915_000, rule::BAND),
+            (Radio::Lora, f::POWER_PERCENT, 100, rule::POWER),
+            (Radio::Cc1101, f::FREQUENCY, 315_000, rule::BAND),
+            (Radio::Nrf24, f::FREQUENCY, 2_500_000, rule::BAND),
+        ] {
+            let before = field(&mut r, radio, fld);
+            assert_eq!(set(&mut r, radio, f::ARMED, 2), status::UNSAFE, "first 1");
+            assert_eq!(set(&mut r, radio, f::ARMED, 1), status::OK);
+            assert_eq!(set(&mut r, radio, fld, v), status::OK);
+            assert_eq!(field(&mut r, radio, f::RULE), why);
+            assert_eq!(send(&mut r, radio, b"x"), status::UNSAFE);
+            assert_eq!(set(&mut r, radio, f::ARMED, 2), status::OK);
+            assert_eq!(send(&mut r, radio, b"x"), status::OK);
+            attended(&mut r, 300_000);
+            assert_eq!(field(&mut r, radio, f::ARMED), 2, "for the next packet");
+            // The same value again also counts as a change.
+            assert_eq!(set(&mut r, radio, fld, v), status::OK);
+            assert_eq!(field(&mut r, radio, f::ARMED), 1);
+            assert_eq!(set(&mut r, radio, fld, before), status::OK);
+            assert_eq!(set(&mut r, radio, f::ARMED, 0), status::OK);
+        }
+        assert_eq!(r.lines().aired.len(), 4);
+    }
+
+    #[test]
+    fn some_settings_are_never_sent() {
+        let mut r = ready();
+        for (radio, fld, v) in [
+            (Radio::Lora, f::PRESET, 7),
+            (Radio::Cc1101, f::FREQUENCY, 390_000),
+            (Radio::Cc1101, f::FREQUENCY, 406_050),
+        ] {
+            let before = field(&mut r, radio, fld);
+            assert_eq!(set(&mut r, radio, f::ARMED, 1), status::OK);
+            assert_eq!(set(&mut r, radio, fld, v), status::OK);
+            assert_eq!(field(&mut r, radio, f::RULE), rule::NEVER);
+            assert_eq!(field(&mut r, radio, f::POWER), i32::MIN);
+            assert_eq!(set(&mut r, radio, f::ARMED, 2), status::INVALID);
+            assert_eq!(send(&mut r, radio, b"x"), status::INVALID);
+            assert_eq!(set(&mut r, radio, f::ARMED, 0), status::OK);
+            assert_eq!(set(&mut r, radio, f::ARMED, 1), status::INVALID);
+            assert_eq!(set(&mut r, radio, fld, before), status::OK);
+        }
+        assert_eq!(set(&mut r, Radio::Nrf24, f::ARMED, 1), status::OK);
+        for data in [&[][..], &[0; 33]] {
+            assert_eq!(send(&mut r, Radio::Nrf24, data), status::INVALID);
+        }
+        for v in [0, 101, -1] {
+            let st = set(&mut r, Radio::Lora, f::POWER_PERCENT, v);
+            assert_eq!(st, status::INVALID);
+        }
+        assert_eq!(r.lines().aired, []);
+    }
+
+    #[test]
+    fn the_time_on_the_air_runs_out() {
+        let mut r = ready();
+        assert_eq!(set(&mut r, Radio::Lora, f::PRESET, 5), status::OK);
+        assert_eq!(set(&mut r, Radio::Lora, f::ARMED, 1), status::OK);
+        let mut sent = 0;
+        while send(&mut r, Radio::Lora, b"MV-DECK 1") == status::OK {
+            attended(&mut r, 1_300_000);
+            sent += 1;
+        }
+        assert_eq!(sent, 3, "of 0.99 s each");
+        assert_eq!(r.lines().aired.len(), 3);
+        assert!(field(&mut r, Radio::Lora, f::AIR_LEFT) < 991);
+        assert_eq!(field(&mut r, Radio::Lora, f::ARMED), 1);
+        attended(&mut r, 130_000_000);
+        assert_eq!(send(&mut r, Radio::Lora, b"MV-DECK 1"), status::OK);
+    }
+
+    #[test]
+    fn a_radio_that_never_finishes_is_stopped() {
+        for radio in Radio::ALL {
+            let mut r = ready();
+            r.lines().stuck = true;
+            assert_eq!(set(&mut r, radio, f::ARMED, 1), status::OK);
+            assert_eq!(send(&mut r, radio, b"hi"), status::OK);
+            let got = packets(attended(&mut r, 400_000));
+            assert_eq!(got, [], "{radio:?} claimed a packet");
+            assert_eq!(field(&mut r, radio, f::ARMED), 0);
+            assert_eq!(field(&mut r, radio, f::SENT), 0);
+            let b = r.lines();
+            assert!(!b.transmit && !b.enabled);
+            assert_ne!(b.cc_mode, 19);
+            assert_ne!(b.lora_mode, 6);
+        }
+    }
+
+    #[test]
+    fn an_unplugged_radio_does_not_stay_armed() {
+        let mut r = ready();
+        assert_eq!(set(&mut r, Radio::Lora, f::ARMED, 1), status::OK);
+        r.lines().present[0] = false;
+        assert_eq!(send(&mut r, Radio::Lora, b"hi"), status::BUSY);
+        assert_eq!(field(&mut r, Radio::Lora, f::ARMED), 0);
+        assert!(!r.lines().transmit);
     }
 }
