@@ -389,6 +389,28 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Timeline => {
+                let (tl, now) = self.timeline_data();
+                if tl.range().is_none() {
+                    return empty(tr("Start a source, or open a port in Terminal."));
+                }
+                let mut rows = Vec::new();
+                let mut at = now + 1;
+                while let Some(i) = tl
+                    .step(at, false, Some(mv_deck::timeline::Lane::Controller), false)
+                    .filter(|_| rows.len() < 5)
+                {
+                    let (what, value) = super::timeline::words(&i);
+                    rows.push((what, value.chars().take(40).collect()));
+                    at = i.t_us;
+                }
+                Stage {
+                    seam: String::new(),
+                    value: Some((tl.problems().to_string(), tr("problems").into())),
+                    color: TEXT,
+                    art: Art::Rows(rows),
+                }
+            }
             View::Fm => {
                 let st = &self.fm;
                 let (word, _) = super::fm::reception(st);

@@ -26,6 +26,7 @@ pub mod spectrum;
 mod stage;
 pub mod supply;
 pub mod terminal;
+pub mod timeline;
 pub mod trend;
 pub mod widgets;
 
@@ -66,6 +67,7 @@ pub struct Shell {
     pub drafts: apps::Drafts,
     pub spectrum: apps::SpectrumState,
     pub fm: crate::fm::FmState,
+    pub timeline: timeline::TimelineState,
     pub diag: apps::DiagState,
     /// The bench checklist and its verdicts.
     pub bench: crate::bench::Bench,
@@ -130,6 +132,7 @@ impl Shell {
             drafts: apps::Drafts::default(),
             spectrum: apps::SpectrumState::default(),
             fm: crate::fm::FmState::default(),
+            timeline: timeline::TimelineState::default(),
             diag: apps::DiagState::default(),
             bench: crate::bench::Bench::default(),
             meter: meter::MeterState::default(),
@@ -203,6 +206,7 @@ impl Shell {
             Effect::Can(c) => self.can_command(c),
             Effect::Radio(c) => self.radio_command(c),
             Effect::Fm(c) => self.fm_command(c),
+            Effect::Timeline(c) => self.timeline_command(c),
             Effect::Power(c) => self.power_command(c),
             Effect::Bluetooth(c) => match c {
                 crate::model::BluetoothCommand::Power(on) => self.bluetooth.power(on),
@@ -660,7 +664,7 @@ impl Shell {
             let ms = match self.app.view {
                 _ if self.links().any(Live::urgent) => 50,
                 View::Live | View::Supply | View::Sensors | View::Meter => 50,
-                View::Can | View::Radio => 100,
+                View::Can | View::Radio | View::Timeline => 100,
                 _ => 250,
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
@@ -691,6 +695,8 @@ impl Shell {
         if self.terminal.running() || self.terminal.searching().is_some() {
             let ms = if self.app.view == View::Terminal {
                 50
+            } else if self.app.view == View::Timeline {
+                100
             } else {
                 250
             };
@@ -849,6 +855,11 @@ impl Shell {
             }
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
             View::Fm => fm::show(ui, content, &self.fm),
+            View::Timeline => {
+                let (tl, now) = self.timeline_data();
+                let zero = self.live.started_us.unwrap_or(0) as i64;
+                timeline::show(ui, content, &tl, now, zero, &self.timeline)
+            }
             View::Diagnostics => {
                 let links: Vec<&Live> = self.links().collect();
                 diagnostics::show(ui, content, &self.diag, &links, self.frame_ms)
@@ -1422,6 +1433,16 @@ impl Shell {
                         .on()
                         .then(|| format!("{} MHz", fm::mhz(self.fm.khz)));
                     st(word, color, value)
+                }
+                View::Timeline => {
+                    let (tl, _) = self.timeline_data();
+                    if tl.range().is_none() {
+                        return st("EMPTY", FAINT, None);
+                    }
+                    match tl.problems() {
+                        0 => st("NO PROBLEMS", MINT, None),
+                        n => st("PROBLEMS", ORANGE, Some(n.to_string())),
+                    }
                 }
                 View::Radio => {
                     use mv_deck::protocol::radio::Radio;

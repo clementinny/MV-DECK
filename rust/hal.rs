@@ -443,6 +443,69 @@ fn is_switch(sub: u8, f: u8) -> bool {
 /// Unanswered requests up to which the host asks for more state by itself.
 const READS_AT_ONCE: usize = 4;
 
+/// Notes kept.
+pub const NOTES: usize = 1_000;
+
+/// Something that happened at the controller, kept for the timeline.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Note {
+    pub t_us: u64,
+    pub what: Noted,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Noted {
+    /// The controller started; `again` when it had already run in this
+    /// session.
+    Boot {
+        again: bool,
+    },
+    /// Its clock went backwards without a start being reported.
+    ClockReset,
+    /// A setting or status took another value.
+    Changed {
+        sub: u8,
+        field: u8,
+        value: i32,
+    },
+    Log {
+        level: u8,
+        text: String,
+    },
+}
+
+/// Is a change of this field worth a note? Counters and limits are not.
+fn noted(sub: u8, f: u8) -> bool {
+    use field::{can, dc, generator as g, meter, power, radio, rf};
+    match sub {
+        subsystem::DC_SUPPLY => {
+            matches!(
+                f,
+                dc::OUTPUT | dc::VOLTAGE_SET | dc::CURRENT_SET | dc::MODE | dc::PROTECTION
+            )
+        }
+        subsystem::GENERATOR => matches!(f, g::OUTPUT | g::FREQUENCY | g::WAVEFORM),
+        subsystem::RF_GENERATOR => matches!(f, rf::OUTPUT | rf::FREQUENCY | rf::LOCKED),
+        subsystem::MULTIMETER => f == meter::FUNCTION,
+        subsystem::MODULES => f != module::CHECK,
+        subsystem::CAN => matches!(f, can::LISTEN | can::BIT_RATE),
+        subsystem::POWER => matches!(f, power::BOARD | power::EXTERNAL | power::OFF_IN),
+        _ if Radio::from_subsystem(sub).is_some() => {
+            matches!(
+                f,
+                radio::MODE | radio::FREQUENCY | radio::PRESENT | radio::ARMED
+            )
+        }
+        _ => false,
+    }
+}
+
+/// Fields worth a note even in the first report after a start, unless 0.
+fn noted_at_once(sub: u8, f: u8) -> bool {
+    (sub, f) == (subsystem::DC_SUPPLY, field::dc::PROTECTION)
+        || is_switch(sub, f) && sub != subsystem::CAN
+}
+
 /// What the host knows about the connected controller.
 #[derive(Clone, Debug, Default)]
 pub struct Devices {
@@ -461,6 +524,8 @@ pub struct Devices {
     /// Those readings as received, for taking new calibration points.
     pub meter_raw: VecDeque<crate::meter_cal::Raw>,
     pub logs: VecDeque<(u64, u8, String)>,
+    /// Starts, changes and log lines, oldest first.
+    pub notes: VecDeque<Note>,
     pub pending: Vec<Pending>,
     pub results: VecDeque<RequestResult>,
     pub requests: RequestStats,
@@ -527,11 +592,20 @@ impl Devices {
         std::mem::take(&mut self.outbox)
     }
 
+    fn note(&mut self, t_us: u64, what: Noted) {
+        if self.notes.len() == NOTES {
+            self.notes.pop_front();
+        }
+        self.notes.push_back(Note { t_us, what });
+    }
+
     /// Process one link event at host time `now_us`.
     pub fn ingest(&mut self, e: &Event, now_us: u64) {
         match e {
             Event::Epoch(ep) => {
                 // A new boot: everything the old one reported is void.
+                let again = self.epoch.is_some();
+                self.note(now_us, Noted::Boot { again });
                 self.epoch = Some(*ep);
                 self.state.clear();
                 self.heartbeat_flags = 0;
@@ -557,7 +631,7 @@ impl Devices {
                 }
                 self.read_next(now_us);
             }
-            Event::ClockReset => {}
+            Event::ClockReset => self.note(now_us, Noted::ClockReset),
             Event::Data(t) => match &t.message {
                 Message::Heartbeat { flags, .. } => self.heartbeat_flags = *flags,
                 Message::State {
@@ -566,6 +640,22 @@ impl Devices {
                     flags,
                     value,
                 } => {
+                    let before = self.value(*subsystem, *field);
+                    if noted(*subsystem, *field)
+                        && match before {
+                            Some(v) => v != *value,
+                            None => *value != 0 && noted_at_once(*subsystem, *field),
+                        }
+                    {
+                        self.note(
+                            t.aligned_us,
+                            Noted::Changed {
+                                sub: *subsystem,
+                                field: *field,
+                                value: *value,
+                            },
+                        );
+                    }
                     self.state.entry(*subsystem).or_default().insert(
                         *field,
                         Field {
@@ -626,6 +716,13 @@ impl Devices {
                         self.logs.pop_front();
                     }
                     self.logs.push_back((now_us, *level, text.clone()));
+                    self.note(
+                        t.aligned_us,
+                        Noted::Log {
+                            level: *level,
+                            text: text.clone(),
+                        },
+                    );
                 }
                 Message::Ack {
                     correlation,

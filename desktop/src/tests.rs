@@ -2,7 +2,7 @@
 use crate::model::{Action, Capture, LoadError, SourceKind, View};
 use crate::theme;
 use crate::ui::Shell;
-use egui::{vec2, Key, Rect};
+use egui::{pos2, vec2, Key, Rect};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 
@@ -2324,4 +2324,102 @@ fn fm_radio_plays_searches_and_remembers_its_stations() {
     assert_eq!((kept.fm_khz, kept.fm_volume), (98_600, 11));
     assert_eq!(kept.fm_favourites, [95_600]);
     let _ = std::fs::remove_file(&file);
+}
+
+#[test]
+fn the_timeline_joins_every_source_on_one_axis() {
+    use mv_deck::timeline::Lane;
+    let data = std::env::temp_dir().join(format!("mv-deck-timeline-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    let mut h = home_harness();
+    h.state_mut().prefs.settings.captures_dir = Some(data.clone());
+    h.key_press(Key::E);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Timeline);
+    on_screen(&h, "Start simulator");
+    start_simulator_here(&mut h);
+    wait_for(&mut h, 5_000, |s| s.live.recorder.reports.len() > 5);
+    // A serial line opened later has a clock of its own.
+    h.state_mut().terminal.start();
+    wait_for(&mut h, 5_000, |s| s.terminal.term.lines.len() > 2);
+    h.state_mut()
+        .live
+        .command(crate::model::LiveCommand::TripProtection);
+    wait_for(&mut h, 5_000, |s| {
+        s.live.devices.value(
+            mv_deck::protocol::subsystem::DC_SUPPLY,
+            mv_deck::protocol::field::dc::PROTECTION,
+        ) > Some(0)
+    });
+    h.run_steps(2);
+    let (now, trip, line) = {
+        let (tl, now) = h.state().timeline_data();
+        let trip = tl
+            .step(now + 1, false, Some(Lane::Controller), true)
+            .unwrap();
+        let line = tl.step(now + 1, false, Some(Lane::Serial), false).unwrap();
+        (now, trip.t_us, line.t_us)
+    };
+    assert!((now - trip).abs() < 3_000_000 && (now - line).abs() < 3_000_000);
+    on_screen(&h, "LATEST");
+    // Stepping back over the problems reaches the trip and stops the chart.
+    for _ in 0..40 {
+        if h.state().timeline.at == Some(trip) {
+            break;
+        }
+        h.get_by_label("Previous problem").click();
+        h.run_steps(2);
+    }
+    assert_eq!(h.state().timeline.at, Some(trip));
+    assert!(h.state().timeline.end.is_some());
+    assert!(h
+        .query_by_label_contains("DC supply protection: over-current")
+        .is_some());
+    // A tap in a lane takes its nearest event, and stepping stays in it.
+    let plot = on_screen(&h, "Timeline chart");
+    click_at(&mut h, pos2(plot.right() - 40.0, plot.top() + 122.0 + 40.0));
+    assert_eq!(h.state().timeline.lane, Some(Lane::Reports));
+    let before = h.state().timeline.at.unwrap();
+    h.get_by_label("Previous event").click();
+    h.run_steps(2);
+    let after = h.state().timeline.at.unwrap();
+    assert!(after < before);
+    {
+        let (tl, _) = h.state().timeline_data();
+        assert_eq!(
+            tl.nearest(Lane::Reports, after, after, after).unwrap().t_us,
+            after
+        );
+    }
+    // The dial moves the moment; Follow goes back to the present.
+    h.key_press(Key::OpenBracket);
+    h.run_steps(2);
+    assert_eq!(h.state().timeline.at, Some(after - 300_000));
+    h.get_by_label("Longer time").click();
+    h.run_steps(2);
+    on_screen(&h, "1 min");
+    h.get_by_label("Follow").click();
+    h.run_steps(2);
+    assert_eq!(h.state().timeline.end, None);
+    h.get_by_label("Other trace").click();
+    h.run_steps(2);
+    assert_ne!(h.state().timeline.trace, mv_deck::timeline::Trace::Supply);
+    h.get_by_label("Export CSV").click();
+    h.run_steps(2);
+    let file = std::fs::read_dir(data.join("timeline"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap();
+    let csv = std::fs::read_to_string(file.path()).unwrap();
+    assert!(csv.contains(",CONTROLLER,simulated,DC supply protection,\"over-current\""));
+    assert!(csv.contains(",SERIAL,simulated,Received,"));
+    assert!(!csv.contains(",hardware,"));
+    // What was kept stays after both have stopped.
+    h.state_mut().live.stop();
+    h.state_mut().terminal.stop();
+    h.run_steps(2);
+    let (tl, now) = h.state().timeline_data();
+    assert_eq!(tl.range().unwrap().1, now);
+    let _ = std::fs::remove_dir_all(&data);
 }

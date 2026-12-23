@@ -121,6 +121,7 @@ pub fn keyboard(input: &mut InputState, focused: bool, pad: bool, typing: bool) 
     key(Key::Num0, Action::Show(View::Spectrum), &mut out);
     key(Key::B, Action::Show(View::Bench), &mut out);
     key(Key::D, Action::Show(View::Diagnostics), &mut out);
+    key(Key::E, Action::Show(View::Timeline), &mut out);
     key(Key::F, Action::Show(View::Fm), &mut out);
     key(Key::K, Action::Show(View::Can), &mut out);
     key(Key::L, Action::Show(View::Radio), &mut out);

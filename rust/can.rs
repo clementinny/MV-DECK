@@ -84,6 +84,11 @@ impl Table {
         self.rows.values()
     }
 
+    /// The latest frames with their times, oldest first.
+    pub fn frames(&self) -> impl ExactSizeIterator<Item = &(u64, CanFrame)> {
+        self.log.iter()
+    }
+
     /// Frames kept for export.
     pub fn logged(&self) -> usize {
         self.log.len()

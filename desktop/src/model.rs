@@ -341,6 +341,8 @@ pub enum View {
     Radio,
     /// Broadcast FM through the SDR receiver.
     Fm,
+    /// Everything heard, on one time axis.
+    Timeline,
     Sources,
     Settings,
 }
@@ -348,7 +350,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 21] = [
+    pub const EVERY: [Self; 22] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -368,6 +370,7 @@ impl View {
         Self::Can,
         Self::Radio,
         Self::Fm,
+        Self::Timeline,
         Self::Sources,
         Self::Settings,
     ];
@@ -393,6 +396,7 @@ impl View {
             Self::Can => tr("CAN bus"),
             Self::Radio => tr("Radio"),
             Self::Fm => tr("FM radio"),
+            Self::Timeline => tr("Timeline"),
             Self::Sources => tr("Sources"),
             Self::Settings => tr("Settings"),
         }
@@ -420,6 +424,7 @@ impl View {
             Self::Can => "can",
             Self::Radio => "radio",
             Self::Fm => "fm",
+            Self::Timeline => "timeline",
             Self::Sources => "sources",
             Self::Settings => "settings",
         }
@@ -439,7 +444,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 15] = [
+pub const TILES: [View; 16] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -453,6 +458,7 @@ pub const TILES: [View; 15] = [
     View::Can,
     View::Radio,
     View::Fm,
+    View::Timeline,
     View::Diagnostics,
     View::Sources,
 ];
@@ -517,6 +523,7 @@ pub enum Action {
     Can(CanCommand),
     Radio(RadioCommand),
     Fm(FmCommand),
+    Timeline(TimelineCommand),
     Power(PowerCommand),
 }
 
@@ -699,6 +706,7 @@ pub enum Effect {
     Can(CanCommand),
     Radio(RadioCommand),
     Fm(FmCommand),
+    Timeline(TimelineCommand),
     Power(PowerCommand),
 }
 
@@ -734,6 +742,29 @@ pub enum DeviceCommand {
     RunChecks,
     /// Ask the controller to check its modules again.
     CheckModules,
+}
+
+/// Requests from the timeline. Times are µs on the main link's clock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TimelineCommand {
+    /// To the next event or problem, or the one before.
+    Step {
+        forward: bool,
+        problems: bool,
+    },
+    /// Move the chosen moment by fiftieths of the window.
+    Move(i32),
+    /// Choose this moment, and the lane it was touched in.
+    Pick(i64, Option<mv_deck::timeline::Lane>),
+    /// Move the window.
+    Pan(i64),
+    /// Longer (+1) or shorter (−1).
+    Zoom(i32),
+    /// Draw another quantity.
+    Trace,
+    /// Follow the present, or stand still.
+    Follow,
+    Export,
 }
 
 /// Requests from the FM radio view.
@@ -997,6 +1028,7 @@ impl App {
             Action::Can(c) => return Effect::Can(c),
             Action::Radio(c) => return Effect::Radio(c),
             Action::Fm(c) => return Effect::Fm(c),
+            Action::Timeline(c) => return Effect::Timeline(c),
             Action::Power(c) => return Effect::Power(c),
             // The pad and the dial move through the checklist.
             Action::Faster | Action::StepBack if self.view == View::Bench => {
@@ -1004,6 +1036,13 @@ impl App {
             }
             Action::Slower | Action::StepForward if self.view == View::Bench => {
                 return Effect::Bench(BenchCommand::Move(1));
+            }
+            // On the timeline the dial moves the chosen moment.
+            Action::Scrub(n) if self.view == View::Timeline => {
+                return Effect::Timeline(TimelineCommand::Move(n));
+            }
+            Action::TogglePlay if self.view == View::Timeline => {
+                return Effect::Timeline(TimelineCommand::Follow);
             }
             // On the FM radio the dial tunes and the push key switches it.
             Action::Scrub(n) if self.view == View::Fm => {
