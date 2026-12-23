@@ -70,6 +70,8 @@ pub struct Shell {
     pub bluetooth: crate::bluetooth::Bluetooth,
     pub terminal: crate::terminal::TerminalState,
     pub can: can::CanState,
+    /// Watches the battery and shuts the deck down in time.
+    pub power: crate::power::PowerGuard,
     frame_ms: f32,
     /// The view on screen and when it appeared, for the entrance animation.
     shown: (View, f64),
@@ -129,6 +131,7 @@ impl Shell {
             bluetooth: crate::bluetooth::Bluetooth::default(),
             terminal: crate::terminal::TerminalState::default(),
             can: can::CanState::default(),
+            power: crate::power::PowerGuard::default(),
             frame_ms: 0.0,
             shown: (View::Home, 0.0),
             picked: (0, 0.0),
@@ -191,6 +194,7 @@ impl Shell {
             Effect::Rf(c) => self.rf_command(c),
             Effect::Terminal(c) => self.terminal_command(c),
             Effect::Can(c) => self.can_command(c),
+            Effect::Power(c) => self.power_command(c),
             Effect::Bluetooth(c) => match c {
                 crate::model::BluetoothCommand::Power(on) => self.bluetooth.power(on),
                 crate::model::BluetoothCommand::Search => self.bluetooth.search(),
@@ -572,7 +576,10 @@ impl Shell {
         self.sync_browser();
 
         let mut enter_controls = false;
-        let mut actions = if self.app.help_open {
+        let mut actions = if self.power.asks() {
+            // The battery panel takes every key and the pad.
+            Vec::new()
+        } else if self.app.help_open {
             ctx.input_mut(|i| {
                 let mut a = Vec::new();
                 if i.consume_key(Modifiers::NONE, Key::Escape)
@@ -613,6 +620,15 @@ impl Shell {
         self.live.poll();
         for l in &mut self.extra {
             l.poll();
+        }
+        {
+            let mut links: Vec<&mut Live> = std::iter::once(&mut self.live)
+                .chain(&mut self.extra)
+                .collect();
+            self.power.update(&mut links);
+        }
+        if self.power.asks() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
         if self.links().any(Live::running) {
             // Rolling charts move at 20 Hz; elsewhere four updates a second
@@ -848,6 +864,10 @@ impl Shell {
             plate::tear(ui.painter(), bar, torn);
         }
         self.boot_plate(ui, full, now);
+        if self.power.asks() {
+            // Nothing behind the panel reacts, the dial included.
+            actions = power_overlay(ui, full, &self.power);
+        }
         for a in actions {
             self.act(&ctx, a);
         }
@@ -1026,11 +1046,15 @@ impl Shell {
             actions.push(Action::Show(View::Settings));
         }
 
+        let mut anchor = pos2(ru.min_rect().left() - 10.0, bar.center().y);
+        if let Some(b) = self.power.shown {
+            let r = self.battery_chip(ui, anchor, b);
+            anchor.x = r.left() - 8.0;
+        }
         // The badge names where the data on screen comes from.
         let Some((prefix, name, filled, short)) = self.badge() else {
             return actions;
         };
-        let anchor = pos2(ru.min_rect().left() - 10.0, bar.center().y);
         let tabs_end = tu.min_rect().right() + 10.0;
         // Shorten the file name until the badge fits beside the tabs; at
         // worst show only the kind of source, which must always be visible.
@@ -1052,6 +1076,38 @@ impl Shell {
         // Screen readers get the whole badge even when the chip is shortened.
         widgets::announce(ui, r, "source-badge", &full);
         actions
+    }
+
+    /// Battery voltage, with a plus while it charges. Amber when it is not
+    /// measured, as everywhere.
+    fn battery_chip(&self, ui: &mut Ui, at: egui::Pos2, b: crate::power::Shown) -> Rect {
+        use mv_deck::battery::State;
+        let r = b.reading;
+        let volts = format!("{:.2} V", f64::from(r.uv) / 1e6);
+        let sign = if r.external == Some(true) { "+ " } else { "" };
+        let low = matches!(
+            self.power.state(),
+            State::Low | State::Countdown { .. } | State::Shutdown
+        );
+        let color = match (low, b.hardware) {
+            (true, _) => ORANGE,
+            (_, true) => MINT,
+            _ => AMBER,
+        };
+        let text = format!("{sign}{volts}");
+        let rect = chip(ui, at, Align2::RIGHT_CENTER, &text, color, low);
+        let mut spoken = crate::tf!("Battery {}", volts);
+        if let Some(ua) = r.ua {
+            spoken += &format!(" · {:.2} A", f64::from(ua) / 1e6);
+        }
+        if !b.hardware {
+            spoken += " · ";
+            spoken += tr("simulated or recorded");
+        }
+        widgets::announce(ui, rect, "battery", &spoken);
+        ui.interact(rect, ui.scope_id().with("battery-chip"), Sense::hover())
+            .on_hover_text(spoken);
+        rect
     }
 
     /// The source badge for the current view: prefix, file name, filled,
@@ -1629,6 +1685,96 @@ const HANDHELD: &[(&str, &str)] = &[
     ("ESC key (J5)", "back or cancel"),
     ("Joystick (J1)", "pointer, after calibration"),
 ];
+
+/// The battery panel. It covers every application, because the deck is about
+/// to switch off.
+fn power_overlay(ui: &mut Ui, full: Rect, st: &crate::power::PowerGuard) -> Vec<Action> {
+    use crate::model::PowerCommand as P;
+    use crate::power::Off;
+    use mv_deck::battery::State;
+    let mut out = Vec::new();
+    egui::Area::new(egui::Id::unique("mv-deck-battery"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(full.min)
+        .show(ui.ctx(), |ui| {
+            ui.set_min_size(full.size());
+            ui.painter()
+                .rect_filled(full, 0, Color32::from_black_alpha(200));
+            let _ = ui.interact(full, ui.scope_id().with("scrim"), Sense::click());
+            let layer = ui.layer_id();
+            ui.ctx().memory_mut(|m| m.set_modal_layer(layer));
+            let dlg = Rect::from_center_size(full.center(), vec2(540.0, 250.0));
+            let a = widgets::card(ui, dlg);
+            let (title, text) = st.words();
+            let r = ui
+                .painter()
+                .text(a.min, Align2::LEFT_TOP, &title, display(30.0), ORANGE);
+            widgets::announce(ui, r, "battery-title", &title);
+            if let Some(b) = st.shown {
+                ui.painter().text(
+                    a.right_top(),
+                    Align2::RIGHT_TOP,
+                    format!("{:.2} V", f64::from(b.reading.uv) / 1e6),
+                    display(30.0),
+                    if b.hardware { TEXT } else { AMBER },
+                );
+                if !b.hardware {
+                    let at = pos2(a.right(), a.top() + 40.0);
+                    chip(ui, at, Align2::RIGHT_TOP, tr("SIMULATED"), AMBER, true);
+                }
+            }
+            widgets::paragraph(
+                ui,
+                pos2(a.left(), a.top() + 72.0),
+                a.width(),
+                &text,
+                16.0,
+                TEXT,
+            );
+            let critical = matches!(st.state(), State::Countdown { critical: true, .. });
+            let buttons: &[(&str, P, Tone)] = match &st.off {
+                Some(Off::Closing(_) | Off::Asked) => &[],
+                Some(Off::Failed(_)) => &[
+                    ("Try again", P::ShutDown, Tone::Primary),
+                    ("Close", P::Dismiss, Tone::Normal),
+                ],
+                Some(Off::NotHere { .. }) => &[("Close", P::Dismiss, Tone::Primary)],
+                None if critical => &[("Shut down now", P::ShutDown, Tone::Primary)],
+                None => &[
+                    ("Shut down now", P::ShutDown, Tone::Primary),
+                    ("2 more minutes", P::KeepOn, Tone::Normal),
+                ],
+            };
+            let row = Rect::from_min_max(pos2(a.left(), a.bottom() - TOUCH), a.max);
+            let mut u = ui.new_child(
+                UiBuilder::new()
+                    .max_rect(row)
+                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
+            );
+            let mut held = false;
+            let mut last = None;
+            for (label, c, tone) in buttons {
+                let r = button(&mut u, tr(label), *tone, vec2(200.0, TOUCH));
+                if r.clicked() {
+                    out.push(Action::Power(*c));
+                }
+                held |= r.has_focus();
+                last = Some((r, *c));
+            }
+            // The pad starts on the last button, which never switches off
+            // while there is a choice. Escape presses it.
+            if let Some((r, c)) = last {
+                if !held {
+                    r.request_focus();
+                }
+                let esc = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+                if esc && c != P::ShutDown {
+                    out.push(Action::Power(c));
+                }
+            }
+        });
+    out
+}
 
 fn help_overlay(ui: &mut Ui, full: Rect) -> Vec<Action> {
     let mut actions = Vec::new();

@@ -10,12 +10,14 @@
 pub mod ad9833;
 pub mod adf4351;
 pub mod ads1115;
+pub mod bq25798;
 pub mod can;
 pub mod cutoff;
 pub mod expander;
 pub mod ina226;
 pub mod modules;
 pub mod outputs;
+pub mod power;
 pub mod tca9548a;
 pub mod th06;
 pub mod tps55289;

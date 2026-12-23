@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 48 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 50 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 38 | Agreed, not built. |
+| PLANNED | 36 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -116,11 +116,11 @@ The one list of what the project does and will do. [Architecture, milestones and
 
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PWR-BATTERY | Battery voltage, current, charge and temperature | PLANNED | M23 | HW-18 |  |  | Drawn in MVZ-PWR A2: INA226 and temperature sensor; the pack is not tested |
+| PWR-BATTERY | Battery voltage and current in the header | IMPLEMENTED | M23 | HW-18 | B18 | [bq25798.rs](../firmware/drivers/src/bq25798.rs), [battery.rs](../rust/battery.rs), [power.rs](../desktop/src/power.rs) | No percentage: the pack is not tested. Battery temperature is not read yet |
 | PWR-CHARGE | USB-C charging and BMS state | PLANNED | M23 | HW-18 |  |  |  |
 | PWR-RUNTIME | Remaining time from measured consumption | PLANNED | M23 | HW-18 |  | [power.py](../tools/power.py) | Only a calculator with assumed values exists |
 | PWR-SAVE | Unused modules and radios switched off | PLANNED | M23 | HW-18 |  |  |  |
-| PWR-SAFE | Clean shutdown and DC output off on low battery | PLANNED | M23 | HW-18, HW-12 |  |  | Idea |
+| PWR-SAFE | Clean shutdown and outputs off on low battery | IMPLEMENTED | M23 | HW-18, HW-12 | B18 | [battery.rs](../rust/battery.rs), [power.rs](../desktop/src/power.rs), [power.rs](../firmware/drivers/src/power.rs), [mv-deck-poweroff](../desktop/packaging/mv-deck-poweroff) | Only while the app runs; voltages provisional until the pack is tested |
 
 ## Controls
 

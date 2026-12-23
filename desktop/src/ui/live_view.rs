@@ -723,6 +723,12 @@ fn controls(ui: &mut Ui, bar: Rect, live: &Live) -> Vec<Action> {
                     tr("Disconnect or reconnect the simulated cable"),
                     96.0,
                 ),
+                (
+                    tr("Battery"),
+                    LiveCommand::Battery,
+                    tr("The simulated battery: normal, then empty, then charging"),
+                    96.0,
+                ),
             ] {
                 if button(u, label, Tone::Normal, vec2(wide, h))
                     .on_hover_text(tip)

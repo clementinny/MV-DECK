@@ -1382,7 +1382,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 15 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 16 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -1886,5 +1886,51 @@ fn the_screen_is_drawn_no_more_often_than_needed() {
     h.state_mut().app.apply(Action::Show(View::Live));
     h.run_steps(8);
     assert_eq!(next_frame_ms(&h), 50, "charts move at 20 a second");
+    h.state_mut().live.stop();
+}
+
+/// Drains the simulated battery until the panel appears.
+fn empty_battery(h: &mut Harness<'_, Shell>) {
+    use mv_deck::battery::State;
+    h.state_mut().live.log_root = None;
+    h.state_mut().start_simulation();
+    wait_for(h, 3_000, |s| s.power.state() == State::Good);
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    let live = &mut h.state_mut().live;
+    live.command(crate::model::LiveCommand::Battery);
+    wait_for(h, 25_000, |s| {
+        matches!(s.power.state(), State::Countdown { .. })
+    });
+    h.run_steps(2);
+}
+
+#[test]
+fn an_empty_battery_asks_first_and_a_simulated_one_switches_nothing_off() {
+    use crate::power::Off;
+    let mut h = home_harness();
+    h.state_mut().power.deck = true;
+    h.state_mut().power.shutdown = Box::new(|| panic!("a simulated battery"));
+    empty_battery(&mut h);
+    h.get_by_label("Battery almost empty");
+    on_screen(&h, "Shut down now");
+    // The keys and the pad stay in the panel.
+    h.key_press(egui::Key::T);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Supply);
+    h.key_press(egui::Key::ArrowUp);
+    h.run_steps(2);
+    assert!(h.state().power.asks());
+    h.key_press(egui::Key::Escape);
+    h.run_steps(2);
+    assert!(!h.state().power.asks(), "put off");
+    h.state_mut().power.dismiss();
+    wait_for(&mut h, 20_000, |s| s.power.asks());
+    h.run_steps(2);
+    h.get_by_label("Shut down now").click();
+    h.run_steps(2);
+    assert_eq!(h.state().power.off, Some(Off::NotHere { simulated: true }));
+    h.get_by_label("Close").click();
+    h.run_steps(2);
+    assert_eq!(h.state().power.off, None);
     h.state_mut().live.stop();
 }

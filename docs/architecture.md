@@ -132,12 +132,13 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | Serial terminal with NMEA and Modbus decoders, for the computer's own ports (M15) | done; no real adapter tried yet |
 | The deck's RS232 and RS485 through the panel controller (M15) | written; needs the board |
 | CAN listening through the ESP32 (M15) | written; check B17 waits for the board |
+| Battery in the header, and a safe shutdown when it is low (M23) | written; check B18 waits for the board |
 | Field timeline, triggers and File Manager (M16) | can start |
 | Multimeter driver; RF generator and watchdog pulse in the ESP32 firmware | waits for the circuits and contact numbers |
 
 ## Milestones
 
-M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B17) goes ahead of everything below.
+M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B18) goes ahead of everything below.
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
@@ -149,7 +150,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M20** | **Radio**: transmit guard, then LoRa, CC1101 and nRF24 reception and link tests, signal map | none |
 | **M21** | **Tags and infrared**: NFC, 125 kHz, infrared | none |
 | **M22** | **Wireless diagnostics**: Bluetooth is done on the software side; Wi-Fi networks and channels follow | the module on the board |
-| **M23** | **Battery and power**: battery state, remaining time, power saving, safe shutdown | HW-18, HW-23 |
+| **M23** | **Battery and power**: battery voltage and current, and the safe shutdown, are written; remaining time and power saving follow | HW-18, HW-23 |
 | **M24** | **RF bench**: generator, sweep and component tester are done on the simulator; the firmware follows the wiring | HW-30, HW-31 |
 
 M16 needs no decision and can start now.

@@ -292,6 +292,20 @@ impl Shell {
         });
     }
 
+    pub(super) fn power_command(&mut self, c: crate::model::PowerCommand) {
+        use crate::model::PowerCommand as C;
+        let mut links: Vec<&mut Live> = std::iter::once(&mut self.live)
+            .chain(&mut self.extra)
+            .collect();
+        match c {
+            C::ShutDown => self.power.stop(&mut links),
+            C::KeepOn => {
+                self.power.keep_on(&links);
+            }
+            C::Dismiss => self.power.dismiss(),
+        }
+    }
+
     pub(super) fn can_command(&mut self, c: crate::model::CanCommand) {
         use super::can::SUB;
         use crate::model::CanCommand as C;

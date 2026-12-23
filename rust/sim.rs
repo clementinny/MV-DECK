@@ -117,10 +117,13 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::RF_GENERATOR
     | capability::MULTIMETER
     | capability::MODULES
-    | capability::CAN;
+    | capability::CAN
+    | capability::POWER;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
+/// Internal marker: report the power board again.
+const POWER_CHANGED: u8 = 0xFE;
 /// Module id of the distance sensor, the one that can be unplugged.
 const UNPLUGGABLE: u8 = 16;
 /// The simulated CAN bus: its bit rate code, and how often it is looked at.
@@ -174,7 +177,31 @@ pub struct SimDevice {
     can: Can,
     /// Never while the CAN listener is off.
     next_can_us: u64,
+    battery: Battery,
+    /// Its voltage in µV; it moves towards where the state wants it.
+    battery_uv: i32,
+    next_battery_us: u64,
 }
+
+/// The simulated battery, one step further with every press.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Battery {
+    Normal,
+    Empty,
+    Charging,
+}
+
+impl Battery {
+    /// Voltage it settles at, and current out of it.
+    fn target(self) -> (i32, i32) {
+        match self {
+            Self::Normal => (7_620_000, 1_400_000),
+            Self::Empty => (6_520_000, 1_650_000),
+            Self::Charging => (7_900_000, -900_000),
+        }
+    }
+}
+const BATTERY_US: u64 = 500_000;
 
 /// The simulated CAN listener.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -244,6 +271,9 @@ impl SimDevice {
             last_host_us: 0,
             can: CAN_OFF,
             next_can_us: u64::MAX,
+            battery: Battery::Normal,
+            battery_uv: Battery::Normal.target().0,
+            next_battery_us: BATTERY_US,
         };
         d.boot_id = d.random() as u32;
         d
@@ -282,6 +312,7 @@ impl SimDevice {
         self.next_range_us = RANGE_PERIOD_US;
         self.checking = Some(0);
         self.next_module_us = MODULE_US;
+        self.next_battery_us = BATTERY_US;
         self.seen = [0; module::ALL.len()];
         self.requests.clear();
         self.psu = PSU_OFF;
@@ -335,6 +366,15 @@ impl SimDevice {
     /// modules notices.
     pub fn toggle_module(&mut self) {
         self.unplugged = !self.unplugged;
+    }
+
+    pub fn next_battery(&mut self) {
+        self.battery = match self.battery {
+            Battery::Normal => Battery::Empty,
+            Battery::Empty => Battery::Charging,
+            Battery::Charging => Battery::Normal,
+        };
+        self.requests.push((u16::MAX, POWER_CHANGED, Vec::new()));
     }
 
     /// What a check of module `k` finds: the parts drawn in revision P03
@@ -442,6 +482,17 @@ impl SimDevice {
                     (c::LOST, 0, false),
                     (c::ERRORS, self.can.errors, false),
                     (c::BIT_RATES, (1 << can::BIT_RATES.len()) - 1, false),
+                ]
+            }
+            subsystem::POWER => {
+                use field::power as p;
+                let charging = self.battery == Battery::Charging;
+                vec![
+                    (p::EXTERNAL, i32::from(charging), false),
+                    (p::CHARGE, if charging { 3 } else { 0 }, false),
+                    // There is nothing here that could be switched off.
+                    (p::OFF_IN, 0, false),
+                    (p::BOARD, 1, false),
                 ]
             }
             subsystem::MODULES => module::ALL
@@ -656,6 +707,12 @@ impl SimDevice {
                     self.state(subsystem::DC_SUPPLY, field::dc::OUTPUT, out);
                     continue;
                 }
+                POWER_CHANGED => {
+                    for (f, ..) in self.fields_of(subsystem::POWER) {
+                        self.state(subsystem::POWER, f, out);
+                    }
+                    continue;
+                }
                 command::PING => status::OK,
                 command::GET_HELLO => {
                     self.hello(out);
@@ -806,7 +863,8 @@ impl SimDevice {
                 .min(self.next_state_us)
                 .min(self.next_range_us)
                 .min(self.next_module_us)
-                .min(self.next_can_us);
+                .min(self.next_can_us)
+                .min(self.next_battery_us);
             if next > until_us {
                 self.now_us = until_us;
                 return;
@@ -869,6 +927,26 @@ impl SimDevice {
                             quality: Quality::Valid,
                             calibration: Calibration::Synthetic,
                             value: v as i32,
+                        },
+                        out,
+                    );
+                }
+            }
+            if next == self.next_battery_us {
+                self.next_battery_us += BATTERY_US;
+                let (uv, ua) = self.battery.target();
+                self.battery_uv += (uv - self.battery_uv).clamp(-100_000, 100_000);
+                for (ch, unit, value) in [
+                    (channel::BATTERY_VOLTAGE, Unit::Microvolt, self.battery_uv),
+                    (channel::BATTERY_CURRENT, Unit::Microamp, ua),
+                ] {
+                    self.frame(
+                        Message::Sample {
+                            channel: ch,
+                            unit,
+                            quality: Quality::Valid,
+                            calibration: Calibration::Synthetic,
+                            value,
                         },
                         out,
                     );

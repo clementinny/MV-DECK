@@ -87,6 +87,8 @@ pub mod subsystem {
     pub const MODULES: u8 = 5;
     /// CAN listener. Frames arrive as CAN messages, see [`super::can`].
     pub const CAN: u8 = 6;
+    /// The battery and power board, MVZ-PWR.
+    pub const POWER: u8 = 7;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -208,6 +210,22 @@ pub mod field {
         /// Bit n set when bit rate code n is offered.
         pub const BIT_RATES: u8 = 0x13;
     }
+    /// Battery and power board. Its voltage and current arrive as SAMPLE
+    /// channels [`super::channel::BATTERY_VOLTAGE`] and
+    /// [`super::channel::BATTERY_CURRENT`].
+    pub mod power {
+        /// 1 while the board's battery meter and charger both answer.
+        pub const BOARD: u8 = 0x01;
+        /// 1 while a good charger is connected, −1 not known.
+        pub const EXTERNAL: u8 = 0x02;
+        /// Charge state of the BQ25798 (CHG_STAT), −1 not known.
+        pub const CHARGE: u8 = 0x03;
+        /// Seconds until the controller switches the whole deck off, 0 for
+        /// never. The deck's computer sets it as the last thing it does.
+        pub const OFF_IN: u8 = 0x04;
+        pub const OFF_MIN: u8 = 0x10;
+        pub const OFF_MAX: u8 = 0x11;
+    }
     /// Waveform codes.
     pub mod waveform {
         pub const SINE: i32 = 0;
@@ -244,6 +262,8 @@ pub mod capability {
     pub const MODULES: u32 = 1 << 8;
     /// Listens on a CAN bus (STATE subsystem 6) and sends CAN messages.
     pub const CAN: u32 = 1 << 9;
+    /// Looks for the battery and power board (STATE subsystem 7).
+    pub const POWER: u32 = 1 << 10;
 }
 
 /// The I²C modules a controller can check. The same list serves the
@@ -301,7 +321,7 @@ pub mod module {
     pub const MUX: u8 = 1;
 
     use Place::{Channel, Isolated, Main};
-    pub const ALL: [Module; 17] = [
+    pub const ALL: [Module; 18] = [
         m(MUX, "TCA9548A multiplexer", Main, 0x70, true),
         m(2, "TPS55289 DC supply converter", Main, 0x75, false),
         m(3, "MCP23017 control lines", Main, 0x21, false),
@@ -319,6 +339,7 @@ pub mod module {
         m(15, "PN532 NFC", Channel(6), 0x24, true),
         m(16, "VL53L0X distance", Channel(7), 0x29, true),
         m(17, "MLX90614 infrared thermometer", Channel(7), 0x5A, false),
+        m(18, "BQ25798 battery charger", Channel(1), 0x6B, false),
     ];
 
     /// Status in the low byte, then a 16-bit identity when one was read.
@@ -332,6 +353,12 @@ pub mod module {
             (value >> 24 & 1 == 1).then_some((value >> 8) as u16),
         )
     }
+}
+
+/// Limits of the switch-off delay, field [`field::power::OFF_IN`].
+pub mod power {
+    pub const OFF_MIN_S: i32 = 3;
+    pub const OFF_MAX_S: i32 = 60;
 }
 
 /// SAMPLE channel numbers used by MV-DECK ZERO controllers. Receivers
@@ -350,6 +377,10 @@ pub mod channel {
     pub const TEMPERATURE: u8 = 4;
     /// Relative humidity, m%RH.
     pub const HUMIDITY: u8 = 5;
+    /// Battery voltage, µV. Sent only while the power board answers.
+    pub const BATTERY_VOLTAGE: u8 = 6;
+    /// Current out of the battery, µA; negative while it charges.
+    pub const BATTERY_CURRENT: u8 = 7;
     /// DC supply output voltage, µV.
     pub const DC_VOLTAGE: u8 = 8;
     /// DC supply output current, µA.

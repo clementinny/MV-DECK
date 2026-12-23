@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B17.
+    /// Guided bench checklist, B1 to B18.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -503,6 +503,15 @@ pub enum Action {
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
+    Power(PowerCommand),
+}
+
+/// Answers to the panel shown when the battery is almost empty.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PowerCommand {
+    ShutDown,
+    KeepOn,
+    Dismiss,
 }
 
 /// Requests from the CAN listener.
@@ -625,6 +634,7 @@ pub enum Effect {
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
+    Power(PowerCommand),
 }
 
 /// Requests from the DC supply, generator, spectrum and diagnostics views.
@@ -725,6 +735,8 @@ pub enum LiveCommand {
     TripProtection,
     TripCutoff,
     ToggleModule,
+    /// The simulated battery goes from normal to empty to charging.
+    Battery,
     /// Start the simulated controller without leaving the current view.
     SimulateHere,
 }
@@ -899,6 +911,7 @@ impl App {
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),
             Action::Can(c) => return Effect::Can(c),
+            Action::Power(c) => return Effect::Power(c),
             // The pad and the dial move through the checklist.
             Action::Faster | Action::StepBack if self.view == View::Bench => {
                 return Effect::Bench(BenchCommand::Move(-1));

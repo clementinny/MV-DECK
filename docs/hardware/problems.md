@@ -26,7 +26,7 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 | I6 | DMM | Blown input fuse meant soldering | Fixed. A replaceable 630 mA fuse is on the right wall, the soldered one is a backup |
 | I7 | PWR | 3.5 A limit from an untested battery | Fixed. 2.4 A, and 3.5 A by changing R24 after the test |
 | I8 | PWR | A battery connected the wrong way round while USB power is present is stopped only by the fuse F1 | Open. Use a connector that fits one way, and check the polarity with a meter before the first connection |
-| I9 | PWR | After U5 opens at 6.2 V, the battery recovers and the deck may start again and again. The gap between off and on is 0.44 V | Open. Linux has to shut down at about 6.6 V, and the latch then stays off |
+| I9 | PWR | After U5 opens at 6.2 V, the battery recovers and the deck may start again and again. The gap between off and on is 0.44 V | Open. Linux has to shut down at about 6.6 V, and the latch then stays off. The app and the ESP32 firmware now do this; not tried on a board (check B18) |
 | I15 | PWR | If the pack disappears while USB power charges it, the charger's output may swing up and down, by its data sheet | Open. Bench test. Do not run the deck without a pack |
 | I16 | PWR | With the 2.4 A limit, 12 W from the DC supply does not fit beside normal use, and the NanoPi at full load fits only above 7.5 V | Open. [Numbers](power.md). The software must limit both |
 | I10 | MAIN | Lines of expander U26 keep their state when only the program of the ESP32 restarts, including the RF generator and the amplifier | Fixed in firmware: every build returns the expander to rest at its start. Not run on hardware. The DC supply is also covered by its watchdog |

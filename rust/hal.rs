@@ -21,8 +21,8 @@
 //! source [`SyntheticSpectrum`] exists so far.
 use crate::link::Event;
 use crate::protocol::{
-    can, capability, command, field, module, state_flag, status, subsystem, Calibration, Frame,
-    Message, Quality, Unit,
+    can, capability, channel, command, field, module, state_flag, status, subsystem, Calibration,
+    Frame, Message, Quality, Unit,
 };
 use crate::sim::{Faults, SimDevice};
 use std::collections::{BTreeMap, VecDeque};
@@ -41,6 +41,8 @@ pub enum Origin {
 /// Fault injection, accepted only by simulated transports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SimControl {
+    /// Go on from a normal battery to an empty one, to a charger, and back.
+    Battery,
     Reboot,
     Faults(Faults),
     /// Plug (true) or unplug (false) the simulated cable.
@@ -138,6 +140,7 @@ impl Transport for SimTransport {
             SimControl::TripProtection => self.dev.trip_protection(),
             SimControl::TripCutoff => self.dev.trip_cutoff(),
             SimControl::ToggleModule => self.dev.toggle_module(),
+            SimControl::Battery => self.dev.next_battery(),
         }
         true
     }
@@ -378,6 +381,9 @@ fn range_fields(sub: u8, f: u8) -> Option<(u8, u8, Option<u8>)> {
         (subsystem::GENERATOR, g::FREQUENCY) => {
             Some((g::FREQUENCY_MIN, g::FREQUENCY_MAX, Some(g::FREQUENCY_STEP)))
         }
+        (subsystem::POWER, field::power::OFF_IN) => {
+            Some((field::power::OFF_MIN, field::power::OFF_MAX, None))
+        }
         (subsystem::RF_GENERATOR, rf::FREQUENCY) => Some((
             rf::FREQUENCY_MIN,
             rf::FREQUENCY_MAX,
@@ -505,6 +511,7 @@ impl Devices {
                     (capability::MULTIMETER, subsystem::MULTIMETER),
                     (capability::MODULES, subsystem::MODULES),
                     (capability::CAN, subsystem::CAN),
+                    (capability::POWER, subsystem::POWER),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.request(now_us, command::GET_STATE, &[sub], None, "read state");
@@ -598,6 +605,30 @@ impl Devices {
                 _ => {}
             },
         }
+    }
+
+    /// The battery as last measured; `None` without the power board.
+    pub fn battery(&self) -> Option<crate::battery::Reading> {
+        use field::power as p;
+        if self.value(subsystem::POWER, p::BOARD) != Some(1) {
+            return None;
+        }
+        let v = self.sensor(channel::BATTERY_VOLTAGE, Unit::Microvolt)?;
+        let v = v.last().filter(|p| p.valid)?;
+        let i = self
+            .sensor(channel::BATTERY_CURRENT, Unit::Microamp)
+            .and_then(Sensor::last)
+            .filter(|p| p.valid);
+        Some(crate::battery::Reading {
+            at_us: v.t_us,
+            uv: v.value,
+            ua: i.map(|p| p.value),
+            external: match self.value(subsystem::POWER, p::EXTERNAL) {
+                Some(0) => Some(false),
+                Some(1) => Some(true),
+                _ => None,
+            },
+        })
     }
 
     /// True while a DC or RF output is on and this host keeps it alive.
@@ -1027,7 +1058,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 6, "every GET_STATE answered");
+        assert_eq!(d.requests.accepted, 7, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(
@@ -1402,5 +1433,47 @@ mod tests {
         assert!(frames > 3, "{frames}");
         assert!(t.simulate(SimControl::Cable(false)));
         assert!(t.write(&[0]).is_err(), "unplugged cable refuses writes");
+    }
+
+    #[test]
+    fn the_battery_empties_and_a_missing_reading_is_no_battery() {
+        use crate::battery::{Guard, State};
+        let mut dev = SimDevice::new(3);
+        let mut d = Devices::default();
+        assert_eq!(d.battery(), None);
+        let mut session = crate::link::Session::default();
+        let mut deframer = crate::protocol::Deframer::default();
+        let mut guard = Guard::default();
+        let mut run = |dev: &mut SimDevice, d: &mut Devices, from: u64, to: u64| {
+            let mut state = guard.state();
+            for k in from * 10..to * 10 {
+                let now = k * 100_000;
+                let mut bytes = Vec::new();
+                dev.receive(&d.take_outbox());
+                dev.advance(now, &mut bytes);
+                deframer.push(&bytes, |r| {
+                    session.frame(r.unwrap(), now, |e| d.ingest(&e, now));
+                });
+                d.tick(now);
+                state = guard.update(now, d.battery());
+            }
+            state
+        };
+        assert_eq!(run(&mut dev, &mut d, 0, 5), State::Good);
+        let b = d.battery().unwrap();
+        assert_eq!((b.external, b.ua), (Some(false), Some(1_400_000)));
+        dev.next_battery();
+        assert!(matches!(
+            run(&mut dev, &mut d, 5, 30),
+            State::Countdown { .. }
+        ));
+        dev.next_battery();
+        assert_eq!(run(&mut dev, &mut d, 30, 32), State::External);
+        // Nothing here can be switched off, so nothing is offered.
+        use field::power::OFF_IN;
+        assert_eq!(
+            d.check_set(subsystem::POWER, OFF_IN, 10),
+            Err(SetError::ReadOnly)
+        );
     }
 }

@@ -44,7 +44,9 @@ use esp_hal::rng::Rng;
 use esp_hal::time::{Instant, Rate};
 use esp_hal::uart::{Config as UartConfig, Uart};
 use esp_hal::Blocking;
+use mv_deck_drivers::bq25798;
 use mv_deck_drivers::ina226::{self, Ina226};
+use mv_deck_drivers::power::{Act, Power};
 use mv_deck_drivers::{cutoff, cutoff::Cutoff, modules::Survey, outputs, tca9548a::Mux, th06};
 use mv_deck_protocol::{
     capability, channel, command, heartbeat, level, module, state_flag, status, subsystem,
@@ -60,7 +62,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     esp_hal::system::software_reset()
 }
 
-const FIRMWARE: [u8; 3] = [0, 2, 0];
+const FIRMWARE: [u8; 3] = [0, 3, 0];
 const HW_REV: u8 = 3;
 const BAUD: u32 = 115_200;
 
@@ -89,6 +91,8 @@ const SAMPLE_US: u64 = 100_000;
 const HEARTBEAT_US: u64 = 500_000;
 const HELLO_US: u64 = 5_000_000;
 const REPROBE_US: u64 = 5_000_000;
+/// Battery readings; the host averages them.
+const BATTERY_US: u64 = 500_000;
 /// Between two module checks; the whole list takes under a second.
 const MODULE_US: u64 = 50_000;
 
@@ -319,6 +323,7 @@ fn main() -> ! {
             | capability::SAMPLES
             | capability::MODULES
             | capability::CAN
+            | capability::POWER
             | if cfg!(feature = "generator") {
                 capability::GENERATOR
             } else {
@@ -402,6 +407,8 @@ fn main() -> ! {
 
     let mut mux_ok = false;
     let mut ina_ok = false;
+    let mut power = Power::default();
+    let mut next_battery = BATTERY_US;
     // The default wait of 500 ms would hold up the loop for as long as the
     // independent watchdog allows (HW-12). A range takes about 33 ms.
     let mut tof = Vl53l0x::default();
@@ -446,6 +453,17 @@ fn main() -> ! {
                         "INA226 not found on channel 1"
                     },
                 );
+            }
+            // The builds without the DC supply use the expander for PWR_OFF.
+            if !cfg!(feature = "dc-supply") && !cutoff_ok {
+                cutoff_ok = cutoff.release(&mut bus).is_ok();
+            }
+            if ina_ok && !power.board {
+                power.board =
+                    select(&mut bus, CH_INA226) && bq25798::identify(&mut bus) == Ok(true);
+                if power.board {
+                    link.log(level::INFO, "MVZ-PWR found: battery meter and charger");
+                }
             }
             if cfg!(feature = "dc-supply") && mux_ok && !output_meter_ok {
                 output_meter_ok = identify_ina226(&mut bus, &OUTPUT_METER);
@@ -539,7 +557,9 @@ fn main() -> ! {
                                 changed = Some(subsystem::GENERATOR);
                                 status::OK
                             }
-                            Some(&sub @ (subsystem::MODULES | subsystem::CAN)) => {
+                            Some(
+                                &sub @ (subsystem::MODULES | subsystem::CAN | subsystem::POWER),
+                            ) => {
                                 changed = Some(sub);
                                 status::OK
                             }
@@ -597,6 +617,11 @@ fn main() -> ! {
                                 changed = Some(subsystem::CAN);
                                 st
                             }
+                            Some((subsystem::POWER, f, v)) => {
+                                let st = power.set(f, v, now);
+                                changed = Some(subsystem::POWER);
+                                st
+                            }
                             Some(_) => status::UNSUPPORTED,
                             None => status::INVALID,
                         },
@@ -611,6 +636,9 @@ fn main() -> ! {
                         }
                         Some(subsystem::CAN) => {
                             send_fields(&mut link, subsystem::CAN, &can.settings.fields())
+                        }
+                        Some(subsystem::POWER) => {
+                            send_fields(&mut link, subsystem::POWER, &power.fields(now))
                         }
                         Some(subsystem::MODULES) => {
                             for (id, value) in survey.fields() {
@@ -662,6 +690,67 @@ fn main() -> ! {
                     value,
                 });
             }
+        }
+        // The battery, only while the whole power board answers: without it
+        // the meter at 0x40 measures something else.
+        let before = power.clone();
+        power.line = cutoff_ok;
+        if !ina_ok {
+            power.lost();
+        }
+        if power.board && now >= next_battery {
+            next_battery = now + BATTERY_US;
+            let charger = select(&mut bus, CH_INA226)
+                .then(|| bq25798::status(&mut bus).ok())
+                .flatten();
+            match (charger, read_ina226(&mut bus, &DECK_METER)) {
+                (Some(c), Some(r)) => {
+                    power.external = Some(c.external);
+                    power.charge = Some(c.charge);
+                    let ua = r.current_ua(ina226::DECK_SHUNT_MILLIOHM);
+                    for (ch, unit, value) in [
+                        (channel::BATTERY_VOLTAGE, Unit::Microvolt, Some(r.bus_uv)),
+                        (channel::BATTERY_CURRENT, Unit::Microamp, ua),
+                    ] {
+                        link.send(Message::Sample {
+                            channel: ch,
+                            unit,
+                            quality: if value.is_some() {
+                                Quality::Valid
+                            } else {
+                                Quality::SensorError
+                            },
+                            calibration: Calibration::Uncalibrated,
+                            value: value.unwrap_or(0),
+                        });
+                    }
+                }
+                _ => {
+                    power.lost();
+                    link.log(level::WARNING, "MVZ-PWR stopped answering");
+                }
+            }
+        }
+        match power.step(now) {
+            Act::Nothing => {}
+            Act::Cut => {
+                if supply.output {
+                    supply.set(mv_deck_protocol::field::dc::OUTPUT, 0, now);
+                    apply_supply(&mut bus, &converter, &mut supply, &mut link);
+                }
+                link.log(level::INFO, "Switching the deck off");
+                cutoff_ok = cutoff.power_off(&mut bus, true).is_ok();
+                if !cutoff_ok {
+                    power.retry(now);
+                }
+            }
+            Act::Release => {
+                cutoff_ok = cutoff.power_off(&mut bus, false).is_ok();
+                link.log(level::WARNING, "The power stayed on: PWR_OFF had no effect");
+            }
+        }
+        if power != before {
+            send_fields(&mut link, subsystem::POWER, &power.fields(now));
         }
         if cfg!(feature = "dc-supply") && now >= next_pulse {
             next_pulse = now + cutoff::PULSE_US;

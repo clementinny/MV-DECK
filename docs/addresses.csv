@@ -8,6 +8,7 @@ isolated,0x49,ADS1115 multimeter,MVZ-DMM,decided
 channel 0,0x40,TH06 temperature and humidity,U31,drawn
 channel 1,0x40,INA226 deck supply,U32,drawn
 channel 1,0x41,INA226 R010 on the DC supply output,MVZ-PSU,decided
+channel 1,0x6B,BQ25798 battery charger,MVZ-PWR,decided
 channel 2,0x68,DS3231 clock,U33,drawn
 channel 3,0x68,MPU6500 motion,U34,drawn
 channel 4,0x48,ADS1115,U35,drawn
