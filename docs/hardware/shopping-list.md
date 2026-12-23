@@ -39,7 +39,6 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | Part | Exact kind | Need | Buy | 1688 search | Note |
 | --- | --- | --- | --- | --- | --- |
 | Flux and solder wick | No-clean gel, 2 mm wick | 1 | 1 | 免洗助焊膏 吸锡带 2mm | For the parts with 0.65 mm pitch |
-| Temperature sensor 103AT-2 | NTC 10 kohm at 25 C, B 3435, 1 % | 1 | 2 | 103AT-2 NTC 10K B3435 1% 热敏电阻 | Only if the owner's thermistor is not a 10 kohm NTC. Without it the battery does not charge. Not in stock at LCSC on the check date |
 | USB-C plug with wires | Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm | 1 | 2 | Type-C 公头 两线 5A 供电线 20AWG | Only if the owner's plug has thin wires. NanoPi supply. Measure 5 V and its polarity first |
 | BNC socket with cable | Panel, 50 ohm, 15 cm | 1 | 1 | BNC 母座 面板 带线 | AD9833 output |
 | HDMI cable, right angle | Flat, 20 to 30 cm | 1 | 1 | HDMI 弯头 软排线 30cm | Choose the direction after measuring |
@@ -54,64 +53,64 @@ Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lc
 
 | Priority | Part | What | Need | Buy | LCSC | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 0452005.MRL | Fuse 5 A slow, 125 V | 1 | 2 | C66503 |  |
-| 1 | BLM21SP601SN1D | Ferrite bead 600 ohm | 1 | 2 | C3716677 |  |
-| 1 | MWSA0603S-1R0MT | Inductor 1.0 uH, 12 A | 1 | 2 | C112125 |  |
-| 1 | MWSA0603S-3R3MT | Inductor 3.3 uH, 8.5 A | 2 | 3 | C408446 |  |
-| 1 | SMBJ10A | Surge clamp 10 V, one way | 2 | 3 | C353406 | A, not CA |
-| 1 | SMBJ18A | Surge clamp 18 V, one way | 1 | 2 | C353379 | A, not CA |
-| 1 | SRN6045TA-2R2Y | Inductor 2.2 uH | 1 | 2 | C1332316 |  |
-| 2 | 0451003.MRL | Fuse 3 A fast, 125 V | 1 | 2 | C13982 |  |
-| 2 | 0451005.MRL | Fuse 5 A fast, 125 V | 1 | 2 | C48467 |  |
-| 2 | 0452004.MRL | Fuse 4 A slow, 125 V | 1 | 2 | C99551 |  |
+| 1 | 0452005.MRL | Fuse 5 A slow, 125 V | 1 | 5 | C66503 |  |
+| 1 | BLM21SP601SN1D | Ferrite bead 600 ohm | 1 | 5 | C3716677 |  |
+| 1 | FXL0630-1R0-M | Inductor 1.0 uH, 12 A | 1 | 5 | C167216 |  |
+| 1 | FXL0630-3R3-M | Inductor 3.3 uH, 8.5 A | 2 | 5 | C167219 |  |
+| 1 | SMBJ10A | Surge clamp 10 V, one way | 2 | 10 | C353406 | A, not CA |
+| 1 | SMBJ18A | Surge clamp 18 V, one way | 1 | 10 | C353379 | A, not CA |
+| 1 | SRN6045TA-2R2Y | Inductor 2.2 uH | 1 | 5 | C1332316 |  |
+| 2 | 0451003.MRL | Fuse 3 A fast, 125 V | 1 | 5 | C13982 |  |
+| 2 | 0451005.MRL | Fuse 5 A fast, 125 V | 1 | 5 | C48467 |  |
+| 2 | 0452004.MRL | Fuse 4 A slow, 125 V | 1 | 5 | C99551 |  |
+| 2 | FXL0630-4R7-M | Inductor 4.7 uH, 6 A | 1 | 5 | C167220 |  |
 | 2 | G6K-2F-Y DC5 | Signal relay 5 V | 1 | 2 | C326376 |  |
-| 2 | MWSA0604S-4R7MT | Inductor 4.7 uH, 7 A | 1 | 2 | C408457 |  |
-| 2 | S3BB-13-F | Diode 3 A 100 V | 2 | 3 | C110514 |  |
-| 2 | SMBJ12A | Surge clamp 12 V, one way | 1 | 2 | C353398 | A, not CA |
+| 2 | S3BB-13-F | Diode 3 A 100 V | 2 | 5 | C110514 |  |
+| 2 | SMBJ12A | Surge clamp 12 V, one way | 1 | 10 | C353398 | A, not CA |
 
 ### Precision: buy exactly these
 
 | Priority | Part | What | Need | Buy | LCSC | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | WSL2512R0100FEA | Shunt 10m, 1 %, 1 W | 2 | 3 | C844901 | Cheap ones drift. Buy this maker |
+| 1 | WSL2512R0100FEA | Shunt 10m, 1 %, 1 W | 2 | 5 | C844901 | Cheap ones drift. Buy this maker |
+| 2 | ARG03BTC1004 | Resistor 1M, 0.1 %, 0.1 W | 2 | 20 | C335092 |  |
 | 2 | OPA2333AIDGKR | Precision amplifier | 2 | 2 | C19608 |  |
 | 2 | REF3030AIDBZR | 3.0 V reference | 1 | 2 | C38423 |  |
 | 2 | RT0603BRD07100KL | Resistor 100k, 0.1 %, 0.1 W | 1 | 20 | C122538 |  |
 | 2 | RT0603BRD0710KL | Resistor 10k, 0.1 %, 0.1 W | 2 | 20 | C95204 |  |
-| 2 | RT0603BRD071ML | Resistor 1M, 0.1 %, 0.1 W | 2 | 20 | C326730 |  |
 | 2 | RT0603BRD07309KL | Resistor 309k, 0.1 %, 0.1 W | 1 | 20 | C861311 |  |
 | 2 | RT0603BRD07499RL | Resistor 499R, 0.1 %, 0.1 W | 1 | 20 | C861432 |  |
 | 2 | TLV431ACDBZR | Shunt regulator | 1 | 2 | C165142 | Another pin order than TL431 |
-| 2 | WSL2512R0500FEA | Shunt 50m, 1 %, 1 W | 1 | 2 | C413486 | Cheap ones drift. Buy this maker |
+| 2 | WSL2512R0500FEA | Shunt 50m, 1 %, 1 W | 1 | 5 | C413486 | Cheap ones drift. Buy this maker |
 | 2 | WSL2512R1000FEA | Shunt 100m, 1 %, 1 W | 1 | 2 | C844904 | Cheap ones drift. Buy this maker |
 
 ### Chips and small parts to solder by hand
 
 | Priority | Part | What | Need | Buy | LCSC | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 150060VS75000 | LED green | 4 | 5 | C6848499 | Any green 0603 LED will do |
-| 1 | 2N7002-7-F | N-channel MOSFET, small | 2 | 3 | C85049 |  |
-| 1 | AO3400A | N-channel MOSFET, 30 V | 1 | 2 | C20917 |  |
+| 1 | 2N7002-7-F | N-channel MOSFET, small | 2 | 10 | C85049 |  |
+| 1 | AO3400A | N-channel MOSFET, 30 V | 1 | 5 | C20917 |  |
 | 1 | ESP32-WROOM-32U-N4 | Controller module | 1 | 1 | C328062 | The bare metal module. Yours is a development board and stays on the bench |
+| 1 | LTST-C191KGKT | LED yellow-green | 4 | 50 | C125098 | Any yellow-green 0603 LED for about 2 V will do |
 | 1 | MAX3232ECPWR | RS232 transceiver, bare chip | 1 | 2 | C11317 | The ordered module stays as a spare |
 | 1 | MAX3485ESA+ | RS485 transceiver, bare chip | 1 | 2 | C18148 | The ordered module stays as a spare |
 | 1 | MCP23017-E/SO | I/O expander, bare chip, wide SOIC-28 | 2 | 3 | C47023 | The ordered module stays as a spare |
-| 1 | NUP2105LT1G | CAN surge protection | 1 | 2 | C14486 |  |
-| 1 | SM712-02HTG | RS485 surge protection | 1 | 2 | C5449363 |  |
-| 1 | SN65HVD230DR | CAN transceiver, bare chip | 1 | 2 | C12084 | The ordered module stays as a spare |
-| 1 | SN74LVC1G17DBVR | Schmitt buffer | 2 | 3 | C19829662 |  |
+| 1 | NUP2105LT1G | CAN surge protection | 1 | 10 | C14486 |  |
+| 1 | SM712-02HTG | RS485 surge protection | 1 | 10 | C5449363 |  |
+| 1 | SN65HVD230QDR | CAN transceiver, bare chip | 1 | 1 | C16468 | The ordered module stays as a spare |
+| 1 | SN74LVC1G17DBVR | Schmitt buffer | 2 | 10 | C19829662 |  |
 | 1 | TCA9548APWR | I2C multiplexer, bare chip | 1 | 2 | C130026 | The ordered module stays for the bench |
-| 1 | TPS2051CDBVR | Power switch 0.5 A | 1 | 2 | C129581 |  |
-| 1 | TPS2069CDBVR | Power switch 1.5 A | 2 | 3 | C181752 | Low stock |
-| 1 | TPS563201DDCR | 3.3 V converter | 1 | 2 | C116592 |  |
-| 1 | TPS70933DBVR | 3.3 V regulator, 30 V input | 1 | 2 | C89347 |  |
-| 2 | 1N4148W-7-F | Small diode | 1 | 2 | C83528 |  |
-| 2 | BAV199,215 | Low leakage double diode | 2 | 3 | C40919 | Not BAV99: it leaks more |
+| 1 | TPS2051CDBVR | Power switch 0.5 A | 1 | 5 | C129581 |  |
+| 1 | TPS2069CDBVR | Power switch 1.5 A | 2 | 5 | C181752 | Low stock |
+| 1 | TPS563201DDCR | 3.3 V converter | 1 | 10 | C116592 |  |
+| 1 | TPS70933DBVR | 3.3 V regulator, 30 V input | 1 | 5 | C89347 |  |
+| 2 | 1N4148W-7-F | Small diode | 1 | 20 | C83528 |  |
+| 2 | BAV199,215 | Low leakage double diode | 2 | 20 | C40919 | Not BAV99: it leaks more |
 | 2 | ISO1640DWR | Isolator for I2C, wide package | 1 | 1 | C5216237 | Not ISO1640BDR: that one is the narrow 8-pin package |
 | 2 | LM5050MK-1/NOPB | Ideal diode controller | 1 | 2 | C129323 |  |
 | 2 | LM7705MM/NOPB | -0.23 V supply | 1 | 2 | C129980 |  |
-| 2 | SN74LVC1G04DBVR | Inverter | 1 | 2 | C7827 |  |
-| 2 | TLV75533PDBVR | 3.3 V regulator | 1 | 2 | C404027 |  |
+| 2 | SN74LVC1G04DBVR | Inverter | 1 | 10 | C7827 |  |
+| 2 | TLV75533PDBVR | 3.3 V regulator | 1 | 5 | C404027 |  |
 | 2 | TMUX1108PWR | 8-way analogue switch | 1 | 1 | C1021800 |  |
 | 2 | TPS3700DDCR | Window comparator | 1 | 2 | C33002 |  |
 | 2 | TPSI3050DWZR | Isolated gate driver | 1 | 1 | C17227641 |  |
@@ -122,79 +121,79 @@ Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lc
 | Priority | Part | What | Need | Buy | LCSC | Note |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 1725669 | Screw terminal, 3 ways, 2.54 mm | 3 | 4 | C5288763 |  |
-| 1 | B12B-XH-A(LF)(SN) | Header JST XH 2.50 mm, 12 ways | 3 | 4 | C158027 | Such kits usually stop at 5 ways. Check yours first |
-| 1 | B2P-VH(LF)(SN) | Header JST VH 3.96 mm, 2 ways | 7 | 9 | C160315 |  |
-| 1 | B4P-VH(LF)(SN) | Header JST VH 3.96 mm, 4 ways | 2 | 3 | C160317 |  |
+| 1 | B12B-XH-A(LF)(SN) | Header JST XH 2.50 mm, 12 ways | 3 | 5 | C158027 | Such kits usually stop at 5 ways. Check yours first |
+| 1 | B2P-VH(LF)(SN) | Header JST VH 3.96 mm, 2 ways | 7 | 10 | C160315 |  |
+| 1 | B4P-VH(LF)(SN) | Header JST VH 3.96 mm, 4 ways | 2 | 5 | C160317 |  |
 | 1 | B6B-XH-A(LF)(SN) | Header JST XH 2.50 mm, 6 ways | 8 | 10 | C144397 | Such kits usually stop at 5 ways. Check yours first |
-| 1 | B8B-XH-A(LF)(SN) | Header JST XH 2.50 mm, 8 ways | 3 | 4 | C157972 | Such kits usually stop at 5 ways. Check yours first |
-| 2 | B3P-VH(LF)(SN) | Header JST VH 3.96 mm, 3 ways | 1 | 2 | C160316 |  |
+| 1 | B8B-XH-A(LF)(SN) | Header JST XH 2.50 mm, 8 ways | 3 | 5 | C157972 | Such kits usually stop at 5 ways. Check yours first |
+| 2 | B3P-VH(LF)(SN) | Header JST VH 3.96 mm, 3 ways | 1 | 5 | C160316 |  |
 
 ### Common resistors and capacitors
 
 | Priority | Part | What | Need | Buy | LCSC | Note |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | CL10A475KO8NNNC | Capacitor 4.7uF, 16V, X5R, 10 % | 2 | 20 | C19666 |  |
-| 1 | CL10B104KB8NNNC | Capacitor 100nF, 50V, X7R, 10 % | 65 | 80 | C1591 |  |
+| 1 | CL10B104KB8NNNC | Capacitor 100nF, 50V, X7R, 10 % | 65 | 100 | C1591 |  |
 | 1 | CL10B105KA8NNNC | Capacitor 1uF, 25V, X7R, 10 % | 8 | 20 | C29936 |  |
-| 1 | CL10B223KB8NNNC | Capacitor 22nF, 50V, X7R, 10 % | 1 | 20 | C21122 |  |
-| 1 | CL10B473KB8NNNC | Capacitor 47nF, 50V, X7R, 10 % | 2 | 20 | C1622 |  |
-| 1 | CL10C102JB8NNNC | Capacitor 1nF, 50V, C0G, 5 % | 2 | 20 | C163508 |  |
+| 1 | CL10B223KB8NNNC | Capacitor 22nF, 50V, X7R, 10 % | 1 | 50 | C21122 |  |
+| 1 | CL10B473KB8NNNC | Capacitor 47nF, 50V, X7R, 10 % | 2 | 100 | C1622 |  |
+| 1 | CL10C102JB8NNNC | Capacitor 1nF, 50V, C0G, 5 % | 2 | 100 | C163508 |  |
 | 1 | CL10C151JB8NNNC | Capacitor 150pF, 50V, C0G, 5 % | 2 | 20 | C37298 |  |
-| 1 | CL10C331JB8NNNC | Capacitor 330pF, 50V, C0G, 5 % | 2 | 20 | C1664 |  |
+| 1 | CL10C331JB8NNNC | Capacitor 330pF, 50V, C0G, 5 % | 2 | 50 | C1664 |  |
 | 1 | CL21A106KAYNNNE | Capacitor 10uF, 25V, X5R, 10 % | 27 | 40 | C15850 |  |
 | 1 | CL21A226MAQNNNE | Capacitor 22uF, 25V, X5R, 20 % | 14 | 20 | C45783 |  |
 | 1 | CL32B226KAJNNNE | Capacitor 22uF, 25V, X7R, 10 % | 17 | 30 | C309062 |  |
-| 1 | RC0603FR-07100KL | Resistor 100k, 1 %, 0.1 W | 14 | 20 | C14675 |  |
-| 1 | RC0603FR-07100RL | Resistor 100R, 1 %, 0.1 W | 2 | 20 | C105588 |  |
-| 1 | RC0603FR-0710KL | Resistor 10k, 1 %, 0.1 W | 63 | 80 | C98220 |  |
-| 1 | RC0603FR-0710RL | Resistor 10R, 1 %, 0.1 W | 7 | 20 | C109318 |  |
-| 1 | RC0603FR-07127KL | Resistor 127k, 1 %, 0.1 W | 1 | 20 | C245905 |  |
-| 1 | RC0603FR-071KL | Resistor 1k, 1 %, 0.1 W | 11 | 20 | C22548 |  |
-| 1 | RC0603FR-0720KL | Resistor 20k, 1 %, 0.1 W | 3 | 20 | C105575 |  |
-| 1 | RC0603FR-072K2L | Resistor 2k2, 1 %, 0.1 W | 6 | 20 | C114662 |  |
-| 1 | RC0603FR-0730K1L | Resistor 30k1, 1 %, 0.1 W | 1 | 20 | C137745 |  |
-| 1 | RC0603FR-0733K2L | Resistor 33k2, 1 %, 0.1 W | 1 | 20 | C185338 |  |
-| 1 | RC0603FR-0733RL | Resistor 33R, 1 %, 0.1 W | 2 | 20 | C108661 |  |
-| 1 | RC0603FR-0745K3L | Resistor 45k3, 1 %, 0.1 W | 1 | 20 | C245971 |  |
-| 1 | RC0603FR-0747KL | Resistor 47k, 1 %, 0.1 W | 1 | 20 | C105579 |  |
-| 1 | RC0603FR-074K7L | Resistor 4k7, 1 %, 0.1 W | 4 | 20 | C99782 |  |
-| 1 | RC0603FR-075K23L | Resistor 5k23, 1 %, 0.1 W | 1 | 20 | C23068 | Yageo's is nearly sold out. 0603WAF5231T5E from UNI-ROYAL is the same value |
-| 1 | RC0603FR-076K04L | Resistor 6k04, 1 %, 0.1 W | 1 | 20 | C141680 |  |
-| 1 | RC0603FR-0773K2L | Resistor 73k2, 1 %, 0.1 W | 1 | 20 | C163420 |  |
-| 1 | RC0603FR-0775KL | Resistor 75k, 1 %, 0.1 W | 2 | 20 | C114636 |  |
-| 1 | RC0603FR-077K5L | Resistor 7k5, 1 %, 0.1 W | 1 | 20 | C114634 |  |
-| 1 | RC1206FR-07120RL | Resistor 120R, 1 %, 0.25 W | 2 | 20 | C114928 |  |
-| 1 | RC1206FR-0782RL | Resistor 82R, 1 %, 0.25 W | 2 | 20 | C488989 |  |
-| 2 | CL10B103KB8NNNC | Capacitor 10nF, 50V, X7R, 10 % | 5 | 20 | C1589 |  |
+| 1 | RC0603FR-07100KL | Resistor 100k, 1 %, 0.1 W | 14 | 100 | C14675 |  |
+| 1 | RC0603FR-07100RL | Resistor 100R, 1 %, 0.1 W | 2 | 100 | C105588 |  |
+| 1 | RC0603FR-0710KL | Resistor 10k, 1 %, 0.1 W | 63 | 100 | C98220 |  |
+| 1 | RC0603FR-0710RL | Resistor 10R, 1 %, 0.1 W | 7 | 100 | C109318 |  |
+| 1 | RC0603FR-07127KL | Resistor 127k, 1 %, 0.1 W | 1 | 100 | C245905 |  |
+| 1 | RC0603FR-071KL | Resistor 1k, 1 %, 0.1 W | 11 | 100 | C22548 |  |
+| 1 | RC0603FR-0720KL | Resistor 20k, 1 %, 0.1 W | 3 | 100 | C105575 |  |
+| 1 | RC0603FR-072K2L | Resistor 2k2, 1 %, 0.1 W | 6 | 100 | C114662 |  |
+| 1 | RC0603FR-0730K1L | Resistor 30k1, 1 %, 0.1 W | 1 | 100 | C137745 |  |
+| 1 | RC0603FR-0733K2L | Resistor 33k2, 1 %, 0.1 W | 1 | 100 | C185338 |  |
+| 1 | RC0603FR-0733RL | Resistor 33R, 1 %, 0.1 W | 2 | 100 | C108661 |  |
+| 1 | RC0603FR-0745K3L | Resistor 45k3, 1 %, 0.1 W | 1 | 100 | C245971 |  |
+| 1 | RC0603FR-0747KL | Resistor 47k, 1 %, 0.1 W | 1 | 100 | C105579 |  |
+| 1 | RC0603FR-074K7L | Resistor 4k7, 1 %, 0.1 W | 4 | 100 | C99782 |  |
+| 1 | RC0603FR-075K23L | Resistor 5k23, 1 %, 0.1 W | 1 | 100 | C23068 | Yageo's is nearly sold out. 0603WAF5231T5E from UNI-ROYAL is the same value |
+| 1 | RC0603FR-076K04L | Resistor 6k04, 1 %, 0.1 W | 1 | 100 | C141680 |  |
+| 1 | RC0603FR-0773K2L | Resistor 73k2, 1 %, 0.1 W | 1 | 100 | C163420 |  |
+| 1 | RC0603FR-0775KL | Resistor 75k, 1 %, 0.1 W | 2 | 100 | C114636 |  |
+| 1 | RC0603FR-077K5L | Resistor 7k5, 1 %, 0.1 W | 1 | 100 | C114634 |  |
+| 1 | RC1206FR-07120RL | Resistor 120R, 1 %, 0.25 W | 2 | 100 | C114928 |  |
+| 1 | RC1206FR-0782RL | Resistor 82R, 1 %, 0.25 W | 2 | 100 | C488989 |  |
+| 2 | CC0805KKX5R8BB475 | Capacitor 4.7uF, 25V, X5R, 10 % | 1 | 20 | C132173 |  |
+| 2 | CL10B103KB8NNNC | Capacitor 10nF, 50V, X7R, 10 % | 5 | 50 | C1589 |  |
 | 2 | CL10B224KB8NNNC | Capacitor 220nF, 50V, X7R, 10 % | 2 | 20 | C64705 |  |
-| 2 | CL10C101JB8NNNC | Capacitor 100pF, 50V, C0G, 5 % | 3 | 20 | C14858 |  |
-| 2 | CL21A475KAQNNNE | Capacitor 4.7uF, 25V, X5R, 10 % | 1 | 20 | C1779 |  |
-| 2 | GRM1885C1H562JA01D | Capacitor 5.6nF, 50V, C0G, 5 % | 1 | 20 | C440183 |  |
-| 2 | RC0603FR-0718KL | Resistor 18k, 1 %, 0.1 W | 1 | 20 | C114610 |  |
-| 2 | RC0603FR-0724K9L | Resistor 24k9, 1 %, 0.1 W | 1 | 20 | C137761 |  |
-| 2 | RC0603FR-0725K5L | Resistor 25k5, 1 %, 0.1 W | 1 | 20 | C273793 |  |
-| 2 | RC0603FR-073K3L | Resistor 3k3, 1 %, 0.1 W | 2 | 20 | C108078 |  |
-| 2 | RC0603FR-07499RL | Resistor 499R, 1 %, 0.1 W | 1 | 20 | C137714 |  |
-| 2 | RC0603FR-0749K9L | Resistor 49k9, 1 %, 0.1 W | 1 | 20 | C114624 |  |
-| 2 | RC0603FR-077K32L | Resistor 7k32, 1 %, 0.1 W | 1 | 20 | C23101 | Yageo's is nearly sold out. 0603WAF7321T5E from UNI-ROYAL is the same value |
-| 2 | RC1206FR-071K1L | Resistor 1k1, 1 %, 0.25 W | 2 | 20 | C137377 |  |
-| 2 | RC1206FR-073M01L | Resistor 3M01, 1 %, 0.25 W | 3 | 20 | C488770 |  |
+| 2 | CL10C101JB8NNNC | Capacitor 100pF, 50V, C0G, 5 % | 3 | 100 | C14858 |  |
+| 2 | GRM1885C1H562JA01D | Capacitor 5.6nF, 50V, C0G, 5 % | 1 | 50 | C440183 |  |
+| 2 | RC0603FR-0718KL | Resistor 18k, 1 %, 0.1 W | 1 | 100 | C114610 |  |
+| 2 | RC0603FR-0724K9L | Resistor 24k9, 1 %, 0.1 W | 1 | 100 | C137761 |  |
+| 2 | RC0603FR-0725K5L | Resistor 25k5, 1 %, 0.1 W | 1 | 100 | C273793 |  |
+| 2 | RC0603FR-073K3L | Resistor 3k3, 1 %, 0.1 W | 2 | 100 | C108078 |  |
+| 2 | RC0603FR-07499RL | Resistor 499R, 1 %, 0.1 W | 1 | 100 | C137714 |  |
+| 2 | RC0603FR-0749K9L | Resistor 49k9, 1 %, 0.1 W | 1 | 100 | C114624 |  |
+| 2 | RC0603FR-077K32L | Resistor 7k32, 1 %, 0.1 W | 1 | 100 | C23101 | Yageo's is nearly sold out. 0603WAF7321T5E from UNI-ROYAL is the same value |
+| 2 | RC1206FR-071K1L | Resistor 1k1, 1 %, 0.25 W | 2 | 100 | C137377 |  |
+| 2 | RC1206FR-073M01L | Resistor 3M01, 1 %, 0.25 W | 3 | 50 | C488770 |  |
 
 ### Fuses, housings and contacts for the cables
 
 | Priority | Part | What | Need | Buy | LCSC | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Contacts SVH-21T-P1.1 | JST VH, AWG 18 to 22 | 25 | 40 | C160349 |  |
-| 1 | Contacts SXH-001T-P0.6 | JST XH, AWG 22 to 28 | 173 | 250 | C140573 | Less what the kit holds |
+| 1 | Contacts SVH-21T-P1.1 | JST VH, AWG 18 to 22 | 25 | 100 | C160349 |  |
+| 1 | Contacts SXH-001T-P0.6 | JST XH, AWG 22 to 28 | 173 | 300 | C140573 | Less what the kit holds |
 | 1 | Fuse 4 A slow | 5 x 20 mm glass, T4A 250 V | 2 | 5 | C142750 | One in the plus wire of each battery pack. Littelfuse 0218004.MXP |
 | 1 | Housing VHR-2N | JST VH 3.96 mm, 2 ways | 7 | 10 | C595405 | VHR-2N-BK is the black version |
-| 1 | Housing VHR-4N | JST VH 3.96 mm, 4 ways | 2 | 3 | C157898 |  |
-| 1 | Housing XHP-12 | JST XH 2.50 mm, 12 ways | 3 | 4 | C157888 |  |
-| 1 | Housing XHP-6 | JST XH 2.50 mm, 6 ways | 7 | 10 | C144405 |  |
-| 1 | Housing XHP-8 | JST XH 2.50 mm, 8 ways | 3 | 4 | C144407 |  |
+| 1 | Housing VHR-4N | JST VH 3.96 mm, 4 ways | 2 | 10 | C157898 |  |
+| 1 | Housing XHP-12 | JST XH 2.50 mm, 12 ways | 3 | 10 | C157888 |  |
+| 1 | Housing XHP-6 | JST XH 2.50 mm, 6 ways | 7 | 20 | C144405 |  |
+| 1 | Housing XHP-8 | JST XH 2.50 mm, 8 ways | 3 | 20 | C144407 |  |
 | 2 | Fuse 1.6 A fast | 5 x 20 mm glass, 250 V | 1 | 10 | C142725 | DC supply output. Littelfuse 021701.6MXP |
 | 2 | Fuse 630 mA fast | 5 x 20 mm glass, 250 V | 1 | 10 | C142814 | Multimeter mA socket. Littelfuse 0217.630MXP |
-| 2 | Housing VHR-3N | JST VH 3.96 mm, 3 ways | 1 | 2 | C157899 |  |
+| 2 | Housing VHR-3N | JST VH 3.96 mm, 3 ways | 1 | 10 | C157899 |  |
 
 ### Fitted by the board factory
 
@@ -215,7 +214,7 @@ The factory takes these from its own stock. **Do not buy them yourself.**
 | TPS56637RPAR | 5 V converter 6 A | 2 | C841386 |  |
 | TYPE-C-31-M-12 | USB-C socket, 16 pins | 1 | C165948 |  |
 
-At the shop's prices of 2026-12-22, the electronic parts to buy cost about **92 US dollars**, and the factory's parts about **30 dollars for each set**. Boards, assembly fees, delivery, taxes, cables and wall parts are not included.
+At the shop's prices of 2026-12-23, the electronic parts to buy cost about **123 US dollars**, and the factory's parts about **30 dollars for each set**. Boards, assembly fees, delivery, taxes, cables and wall parts are not included.
 <!-- list:end -->
 
 ## Decisions

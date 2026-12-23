@@ -7628,7 +7628,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "CL21A475KAQNNNE"
+		(property "MPN" "CC0805KKX5R8BB475"
 			(at 209.55 240.03 0)
 			(effects
 				(font
@@ -7637,7 +7637,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 209.55 240.03 0)
 			(effects
 				(font

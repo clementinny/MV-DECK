@@ -7344,7 +7344,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "MWSA0603S-1R0MT"
+		(property "MPN" "FXL0630-1R0-M"
 			(at 214.63 170.18 90)
 			(effects
 				(font
@@ -7353,7 +7353,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Sunlord"
+		(property "Manufacturer" "cjiang"
 			(at 214.63 170.18 90)
 			(effects
 				(font
@@ -11679,7 +11679,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "150060VS75000"
+		(property "MPN" "LTST-C191KGKT"
 			(at 309.88 245.11 0)
 			(effects
 				(font
@@ -11688,7 +11688,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Würth Elektronik"
+		(property "Manufacturer" "Lite-On"
 			(at 309.88 245.11 0)
 			(effects
 				(font

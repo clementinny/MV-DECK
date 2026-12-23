@@ -1917,7 +1917,7 @@
 				)
 			)
 		)
-		(property "MPN" "150060VS75000"
+		(property "MPN" "LTST-C191KGKT"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -1929,7 +1929,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Würth Elektronik"
+		(property "Manufacturer" "Lite-On"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -8044,7 +8044,7 @@
 				)
 			)
 		)
-		(property "Value" "4.7u 7A"
+		(property "Value" "4.7u 6A"
 			(at 0 4.25 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -8080,7 +8080,7 @@
 				)
 			)
 		)
-		(property "MPN" "MWSA0604S-4R7MT"
+		(property "MPN" "FXL0630-4R7-M"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -8092,7 +8092,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Sunlord"
+		(property "Manufacturer" "cjiang"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -8104,7 +8104,7 @@
 				)
 			)
 		)
-		(property "Note" "30 mOhm. Highest calculated peak 3.1 A"
+		(property "Note" "33 mOhm at most. Highest calculated peak 3.1 A"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)

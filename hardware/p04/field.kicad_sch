@@ -5906,7 +5906,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "SN65HVD230DR"
+		(property "Value" "SN65HVD230QDR"
 			(at 70.85 224.2 0)
 			(effects
 				(font
@@ -5942,7 +5942,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "SN65HVD230DR"
+		(property "MPN" "SN65HVD230QDR"
 			(at 80.01 236.22 0)
 			(effects
 				(font

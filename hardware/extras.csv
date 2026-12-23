@@ -1,15 +1,15 @@
 item,spec,need,buy,priority,shop,lcsc,search_1688,note
 Fuse 1.6 A fast,"5 x 20 mm glass, 250 V",1,10,2,LCSC,C142725,021701.6MXP 保险丝 5x20 1.6A 快断,DC supply output. Littelfuse 021701.6MXP
 Fuse 630 mA fast,"5 x 20 mm glass, 250 V",1,10,2,LCSC,C142814,0217.630MXP 保险丝 5x20 630mA 快断,Multimeter mA socket. Littelfuse 0217.630MXP
-Temperature sensor 103AT-2,"NTC 10 kohm at 25 C, B 3435, 1 %",1,2,1,Superbuy,C5346323,103AT-2 NTC 10K B3435 1% 热敏电阻,Only if the owner's thermistor is not a 10 kohm NTC. Without it the battery does not charge. Not in stock at LCSC on the check date
-Housing XHP-6,"JST XH 2.50 mm, 6 ways",7,10,1,LCSC,C144405,XH2.54 胶壳 6P,
-Housing XHP-8,"JST XH 2.50 mm, 8 ways",3,4,1,LCSC,C144407,XH2.54 胶壳 8P,
-Housing XHP-12,"JST XH 2.50 mm, 12 ways",3,4,1,LCSC,C157888,XH2.54 胶壳 12P,
-Contacts SXH-001T-P0.6,"JST XH, AWG 22 to 28",173,250,1,LCSC,C140573,XH2.54 端子,Less what the kit holds
+Temperature sensor 103AT-2,"NTC 10 kohm at 25 C, B 3435, 1 %",0,0,1,Superbuy,C5346323,103AT-2 NTC 10K B3435 1% 热敏电阻,"Only if the owner's thermistor is not a 10 kohm NTC. Without it the battery does not charge. Not in stock at LCSC on the check date"
+Housing XHP-6,"JST XH 2.50 mm, 6 ways",7,20,1,LCSC,C144405,XH2.54 胶壳 6P,
+Housing XHP-8,"JST XH 2.50 mm, 8 ways",3,20,1,LCSC,C144407,XH2.54 胶壳 8P,
+Housing XHP-12,"JST XH 2.50 mm, 12 ways",3,10,1,LCSC,C157888,XH2.54 胶壳 12P,
+Contacts SXH-001T-P0.6,"JST XH, AWG 22 to 28",173,300,1,LCSC,C140573,XH2.54 端子,Less what the kit holds
 Housing VHR-2N,"JST VH 3.96 mm, 2 ways",7,10,1,LCSC,C595405,VH3.96 胶壳 2P,VHR-2N-BK is the black version
-Housing VHR-3N,"JST VH 3.96 mm, 3 ways",1,2,2,LCSC,C157899,VH3.96 胶壳 3P,
-Housing VHR-4N,"JST VH 3.96 mm, 4 ways",2,3,1,LCSC,C157898,VH3.96 胶壳 4P,
-Contacts SVH-21T-P1.1,"JST VH, AWG 18 to 22",25,40,1,LCSC,C160349,VH3.96 端子,
+Housing VHR-3N,"JST VH 3.96 mm, 3 ways",1,10,2,LCSC,C157899,VH3.96 胶壳 3P,
+Housing VHR-4N,"JST VH 3.96 mm, 4 ways",2,10,1,LCSC,C157898,VH3.96 胶壳 4P,
+Contacts SVH-21T-P1.1,"JST VH, AWG 18 to 22",25,100,1,LCSC,C160349,VH3.96 端子,
 USB-C plug with wires,"Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm",1,2,1,Superbuy,,Type-C 公头 两线 5A 供电线 20AWG,Only if the owner's plug has thin wires. NanoPi supply. Measure 5 V and its polarity first
 Fuse 4 A slow,"5 x 20 mm glass, T4A 250 V",2,5,1,LCSC,C142750,0218004.MXP 保险丝 5x20 4A 慢断,One in the plus wire of each battery pack. Littelfuse 0218004.MXP
 "IPEX to SMA cable, 15 cm",SMA socket for a panel,4,5,3,Superbuy,,IPEX 转 SMA 母 面板 15cm,"LoRa, CC1101, nRF24 and GPS. Check the socket on each module first"

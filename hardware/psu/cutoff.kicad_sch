@@ -6488,7 +6488,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "150060VS75000"
+		(property "MPN" "LTST-C191KGKT"
 			(at 350.52 240.03 0)
 			(effects
 				(font
@@ -6497,7 +6497,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Würth Elektronik"
+		(property "Manufacturer" "Lite-On"
 			(at 350.52 240.03 0)
 			(effects
 				(font

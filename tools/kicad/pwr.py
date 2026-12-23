@@ -52,7 +52,7 @@ def charger(p):
         "TS": "TS", "GND": "GND", "PMID": "PMID", "BTST1": "BT1", "SW1": "SW1", "SW2": "SW2", "BTST2": "BT2", "STAT": "STAT",
         "REGN": "REGN", "SYS": "SYS", "BAT": "VBAT", "SDRV": "SDRV", "BATP": "BATP"}, mpn="BQ25798RQMR", maker=TI)
     s.part("Device:L", "L1", "1.0u", (215, 170), {"1": "SW1", "2": "SW2"}, 90, fp="Inductor_SMD:L_Sunlord_MWSA0603S",
-           mpn="MWSA0603S-1R0MT", maker="Sunlord", note="For 1.5 MHz, as set by R3")
+           mpn="FXL0630-1R0-M", maker="cjiang", note="For 1.5 MHz, as set by R3")
     cap(s, "C10", "47n 50V X7R", "CL10B473KB8NNNC", 215, 190, "BT1", "SW1", rot=90), cap(s, "C11", "47n 50V X7R", "CL10B473KB8NNNC", 215, 207, "BT2", "SW2", rot=90)
     for i in range(3):
         k.c(f"C{12 + i}", "10u", 260 + i * 18, 170, "PMID")
@@ -66,7 +66,7 @@ def charger(p):
     k.r("R4", "5k23", 40, 221, "REGN", "TS"), k.r("R5", "30k1", 40, 238, "TS", "GND"), k.r("R6", "100R", 40, 255, "VBAT", "BATP")
     k.r("R7", "2k2", 260, 245, "REGN", "LED_A")
     s.part("Device:LED", "D2", "CHARGING", (310, 245), {"1": "STAT", "2": "LED_A"}, 180, fp="LED_SMD:LED_0603_1608Metric",
-           mpn="150060VS75000", maker="Würth Elektronik")
+           mpn="LTST-C191KGKT", maker="Lite-On")
     k.xh("J2", "NTC 10k", (365, 245), ["TS", "GND"], note="103AT-2 on the cells")
     s.flag("GND", (110, 262)), s.flag("USB_VBUS", (70, 118)), s.flag("VIN", (380, 118))
 
@@ -145,14 +145,14 @@ def rails(p):
         k.c(f"C{b + 2}", "100n", 79, y + 40, "VSW")
         k.c(f"C{b + 3}", "100n", 175, y + 30, bt, sw, rot=90)
         s.part("Device:L", f"L{2 + n}", "3.3u", (215, y + 30), {"1": sw, "2": net}, 90, fp="Inductor_SMD:L_Sunlord_MWSA0603S",
-               mpn="MWSA0603S-3R3MT", maker="Sunlord")
+               mpn="FXL0630-3R3-M", maker="cjiang")
         for i in range(3):
             cap(s, f"C{b + 4 + i}", "22u 25V X7R", "CL32B226KAJNNNE", 250 + i * 22, y + 40, net, fp=C1210)
         k.r(f"R{r}", "75k", 175, y + 50, net, fb), k.r(f"R{r + 1}", "10k", 175, y + 67, fb, "GND"), k.r(f"R{r + 2}", "20k", 215, y + 50, net, ff)
         cap(s, f"C{b + 7}", "150p 50V C0G", "CL10C151JB8NNNC", 225, y + 67, ff, fb, rot=90)
         k.r(f"R{r + 3}", "2k2", 325, y + 60, net, f"LED{n + 1}")
         s.part("Device:LED", f"D{4 + n}", "5V", (365, y + 60), {"1": "GND", "2": f"LED{n + 1}"}, 180, fp="LED_SMD:LED_0603_1608Metric",
-               mpn="150060VS75000", maker="Würth Elektronik")
+               mpn="LTST-C191KGKT", maker="Lite-On")
     s.part("Connector_Generic:Conn_01x02", "J6", "NANOPI 5V", (355, 45), {"1": "+5V_NP", "2": "GND"}, fp=VH2, mpn="B2P-VH(LF)(SN)", maker="JST",
            note="Cable to a USB-C plug, wires of at least 0.75 mm2")
     s.part("Connector_Generic:Conn_01x04", "J7", "MVZ-MAIN 5V", (355, 135), {"1": "+5V_MAIN", "2": "+5V_MAIN", "3": "GND", "4": "GND"},

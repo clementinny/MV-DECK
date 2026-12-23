@@ -26988,7 +26988,7 @@
 				)
 			)
 		)
-		(property "Value" "SN65HVD230DR"
+		(property "Value" "SN65HVD230QDR"
 			(at 0 3.4 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -27024,7 +27024,7 @@
 				)
 			)
 		)
-		(property "MPN" "SN65HVD230DR"
+		(property "MPN" "SN65HVD230QDR"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)

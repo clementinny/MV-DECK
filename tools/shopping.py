@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HW, DOC = ROOT / "hardware", ROOT / "docs/hardware/shopping-list.md"
 OUT = HW / "shopping-list.csv"
 ORDER = HW / "lcsc-order.csv"
-CHECKED = "2026-12-22"
+CHECKED = "2026-12-23"
 START, END = "<!-- list:start -->\n", "<!-- list:end -->\n"
 BUILD = ("MAIN", "PSU", "DMM", "PWR")  # MVZ-RF is not ordered for the first prototype
 FIELDS = ["priority", "shop", "group", "part", "maker", "what", "package", "need", "buy", "state", "fitted_by", "used_on", "lcsc", "unit_usd", "search_1688", "note"]
@@ -28,22 +28,24 @@ def read(name):
 def group(code, footprint):
     if re.match(r"JST|Pin|Terminal|USB_C|SMA_", footprint):
         return "connectors"
-    if re.match(r"RT0603|REF30|WSL|OPA2333|TLV431", code):
+    if re.match(r"RT0603|ARG|REF30|WSL|OPA2333|TLV431", code):
         return "precision"
     if re.match(r"Fuse|D_SM|L_|VSON-8_3|Relay", footprint):
         return "power and protection"
-    if re.match(r"RC|CL|GRM", code):
+    if re.match(r"RC|CL|GRM|CC0805", code):
         return "common"
     return "chips and small parts"
 
 
-def quantity(need, price, code):
-    """How many to buy by hand: small parts get lost, expensive ones are bought as needed."""
-    if re.match(r"RC|RT|CL|GRM", code):
-        return max(20, math.ceil(need * 1.2 / 10) * 10)
-    if price < 1:
-        return need + max(1, round(need / 4))
-    return need + (price < 2.5)
+def quantity(need, price, code, pack=1):
+    """How many to buy by hand: small parts get lost, expensive ones are bought as needed. LCSC sells in packs."""
+    if re.match(r"RC|RT|CL|GRM|CC0805|ARG", code):
+        n = max(20, math.ceil(need * 1.2 / 10) * 10)
+    elif price < 1:
+        n = need + max(1, round(need / 4))
+    else:
+        n = need + (price < 2.5)
+    return math.ceil(n / pack) * pack
 
 
 def rows():
@@ -58,12 +60,12 @@ def rows():
         used = " ".join(f"{b}:{r[b]}" for b in BUILD if r[b] != "0")
         optional = not need
         price = float(s["price_usd"])
-        buy = 0 if optional or s["state"] in ("have", "ordered") else 0 if s["fit"] == "factory" else 2 if s["state"] == "cart" else quantity(need, price, r["MPN"])
+        buy = 0 if optional or s["state"] in ("have", "ordered") else 0 if s["fit"] == "factory" else 2 if s["state"] == "cart" else quantity(need, price, r["MPN"], int(s["min_qty"]))
         out.append(dict(zip(FIELDS, (
             "later" if optional else 1 if r["MAIN"] != "0" or r["PWR"] != "0" else 2, "factory" if s["fit"] == "factory" else "Superbuy" if s["state"] == "cart" else "LCSC", group(r["MPN"], r["Footprint"]), r["MPN"], r["Manufacturer"],
             s["what"], r["Footprint"], need, buy, "MVZ-RF only" if optional else STATES[s["state"]], s["fit"], used or "RF", s["lcsc"],
             s["price_usd"], s["search_1688"], s["note"]))))
-    for r in read("extras.csv"):
+    for r in (x for x in read("extras.csv") if int(x["buy"])):
         out.append(dict(zip(FIELDS, (int(r["priority"]), r["shop"], "cables and walls", r["item"], "", r["spec"], "", int(r["need"]), int(r["buy"]), "Buy", "hand", "case", r["lcsc"], "",
                                      r["search_1688"], r["note"]))))
     return out

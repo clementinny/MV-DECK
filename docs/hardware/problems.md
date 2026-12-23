@@ -45,9 +45,9 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 | M4 | DMM | AC reads 0.55 % low at 50 Hz and 0.80 % low at 60 Hz, because the converter averages | The correction is written and tested off the board. The meter's firmware will use it |
 | M5 | DMM | 1 MΩ range: 5 nA of leakage is up to 0.3 %, and the relay contact carries only 1.6 µA | Bench test. The range may have to end at 100 kΩ |
 | M6 | DMM | The continuity tone passes through I²C, the ESP32 and the RP2040 | Measure the delay. Below 100 ms is the aim |
-| M7 | PWR, PSU | Coilcraft inductors cost 7 to 22 dollars each | Replaced by Sunlord parts of 0.11 to 0.21 dollars |
+| M7 | PWR, PSU | Coilcraft inductors cost 7 to 22 dollars each | Replaced by parts of the common 7.0 × 6.6 mm size, 0.17 dollars each |
 | M8 | PWR | The DRC warns about one narrow sliver in a copper area on the top, and gives no position | Open. Look for it in the copper drawing |
-| M9 | All | The makers' sheets of the Sunlord inductors could not be opened from here. The values come from the shop's data | Read them before ordering |
+| M9 | All | LCSC does not sell four of the parts it lists for assembly, and three had run out | Replaced on 2026-12-23: inductors by cjiang FXL0630 (sheet read, same land pattern), green LED, one capacitor, one resistor and the CAN chip. Stock and pack sizes now come from LCSC's own pages |
 
 ## Checked and left as it was
 

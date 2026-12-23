@@ -59,7 +59,7 @@ Run `python3 tools/psu_design.py`. The formulas come from the data sheets.
 | Item | Value |
 | --- | --- |
 | Switching frequency, inductor | 400 kHz, 4.7 µH |
-| Inductor peak at 6 V in, 12 V and 1 A out | 3.1 A. The shop's data for the inductor gives 7 A and 9 A for heating and saturation |
+| Inductor peak at 6 V in, 12 V and 1 A out | 3.1 A. The maker's sheet for the inductor gives at least 5.5 A for heating and 7.5 A for saturation |
 | Loop, five operating points, 30 and 60 µF effective | Crossover 6 to 24 kHz, phase margin 71 to 102° |
 | Watchdog | 422 / 488 / 559 ms |
 | Over-voltage trip | 12.61 / 12.76 / 12.91 V |
@@ -95,7 +95,7 @@ The project library holds four symbols that KiCad lacks, drawn from TI's pin tab
 4. **Capacitance.** The effective value under DC bias is assumed to be 30 to 60 µF.
 5. **An outside source on the output.** The 1.6 A fuse on the right wall should open before F2. Their published melting values are close enough that a very strong source may open both. Test with a current-limited supply only.
 6. **Not isolated.** The output's negative terminal is the deck's ground.
-7. **Codes.** Every code exists in the LCSC catalogue with the expected value and package. The makers' data sheets of the passive parts were not all read. The one for the Sunlord inductor could not be opened from here.
+7. **Codes.** Every code exists in the LCSC catalogue with the expected value and package. The makers' data sheets of the passive parts were not all read. The one for the inductor was: its land pattern equals the footprint.
 8. **C16 is a place without a part.** TI shows a filter capacitor on the current measurement but gives no value.
 9. **Copper at pin 7.** About 2.3 A reaches it through a short 0.25 mm neck on top and three 0.3 mm vias from below. Measure its temperature at full load.
 10. No simulation of the layout was run, and EMI is not estimated.

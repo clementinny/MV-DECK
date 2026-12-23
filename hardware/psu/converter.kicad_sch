@@ -5441,7 +5441,7 @@
 				)
 			)
 		)
-		(property "Value" "4.7u 7A"
+		(property "Value" "4.7u 6A"
 			(at 275.59 141.38 90)
 			(effects
 				(font
@@ -5476,7 +5476,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "MWSA0604S-4R7MT"
+		(property "MPN" "FXL0630-4R7-M"
 			(at 275.59 144.78 90)
 			(effects
 				(font
@@ -5485,7 +5485,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Sunlord"
+		(property "Manufacturer" "cjiang"
 			(at 275.59 144.78 90)
 			(effects
 				(font
@@ -5494,7 +5494,7 @@
 				(hide yes)
 			)
 		)
-		(property "Note" "30 mOhm. Highest calculated peak 3.1 A"
+		(property "Note" "33 mOhm at most. Highest calculated peak 3.1 A"
 			(at 275.59 144.78 90)
 			(effects
 				(font
