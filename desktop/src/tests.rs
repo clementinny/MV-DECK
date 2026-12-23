@@ -2279,3 +2279,49 @@ fn an_empty_battery_asks_first_and_a_simulated_one_switches_nothing_off() {
     assert_eq!(h.state().power.off, None);
     h.state_mut().live.stop();
 }
+
+#[test]
+fn fm_radio_plays_searches_and_remembers_its_stations() {
+    let file = std::env::temp_dir().join(format!("mv-deck-fm-{}.conf", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    let mut h = home_harness();
+    h.state_mut().use_settings_file(Some(file.clone()), None);
+    h.key_press(Key::F);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Fm);
+    assert!(!h.state().fm.on(), "silent until asked");
+    on_screen(&h, "95.6 MHz");
+    h.get_by_label("Listen").click();
+    wait_for(&mut h, 8_000, |s| s.fm.status.quality.is_some());
+    h.run_steps(2);
+    let word = crate::ui::fm::reception(&h.state().fm).0;
+    assert_eq!(word, "GOOD RECEPTION");
+    h.get_by_label("Keep 95.6").click();
+    h.run_steps(2);
+    on_screen(&h, "Forget 95.6");
+    h.get_by_label("Search up").click();
+    wait_for(&mut h, 20_000, |s| {
+        s.fm.khz == 98_500 && !s.fm.status.seeking
+    });
+    // The dial of the deck tunes, and only here.
+    h.state_mut().app.apply(Action::Show(View::Home));
+    h.run_steps(2);
+    assert!(h.state().fm.on(), "it plays on behind another view");
+    h.key_press(Key::F);
+    h.run_steps(2);
+    h.key_press(Key::CloseBracket);
+    h.run_steps(2);
+    wait_for(&mut h, 2_000, |s| s.fm.khz == 98_600);
+    h.run_steps(2);
+    h.get_by_label("Louder").click();
+    h.run_steps(2);
+    on_screen(&h, "55 %");
+    h.get_by_label("Stop").click();
+    h.run_steps(2);
+    assert!(!h.state().fm.on());
+    let (kept, notes) = crate::settings::Settings::load(&file);
+    assert!(notes.is_empty(), "{notes:?}");
+    assert_eq!((kept.fm_khz, kept.fm_volume), (98_600, 11));
+    assert_eq!(kept.fm_favourites, [95_600]);
+    let _ = std::fs::remove_file(&file);
+}

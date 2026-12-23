@@ -8,8 +8,13 @@
 use libloading::Library;
 use std::ffi::{c_char, c_int, c_void, CStr};
 use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::Duration;
 
 type Dev = *mut c_void;
+type Callback = unsafe extern "C" fn(*mut u8, u32, *mut c_void);
 
 /// Names tried in order on this platform.
 pub fn library_names() -> &'static [&'static str] {
@@ -43,6 +48,13 @@ impl fmt::Display for SdrError {
             ),
             Self::Symbol(s) => write!(f, "librtlsdr has no {s}"),
             Self::NoDevice => write!(f, "no RTL-SDR receiver found"),
+            // libusb's codes for an access problem and a claimed interface.
+            Self::Call("rtlsdr_open", -3) => {
+                write!(f, "no permission to use the RTL-SDR; librtlsdr's udev rules are missing")
+            }
+            Self::Call("rtlsdr_open", -6) => {
+                write!(f, "another program or a TV driver is using the RTL-SDR")
+            }
             Self::Call(name, code) => write!(f, "{name} failed with code {code}"),
         }
     }
@@ -63,6 +75,8 @@ struct Api {
     set_gain: unsafe extern "C" fn(Dev, c_int) -> c_int,
     reset: unsafe extern "C" fn(Dev) -> c_int,
     read_sync: unsafe extern "C" fn(Dev, *mut c_void, c_int, *mut c_int) -> c_int,
+    read_async: unsafe extern "C" fn(Dev, Callback, *mut c_void, u32, u32) -> c_int,
+    cancel_async: unsafe extern "C" fn(Dev) -> c_int,
     tuner: unsafe extern "C" fn(Dev) -> c_int,
 }
 
@@ -111,6 +125,8 @@ fn bind(lib: Library) -> Result<Loaded, SdrError> {
         set_gain: sym!("rtlsdr_set_tuner_gain"),
         reset: sym!("rtlsdr_reset_buffer"),
         read_sync: sym!("rtlsdr_read_sync"),
+        read_async: sym!("rtlsdr_read_async"),
+        cancel_async: sym!("rtlsdr_cancel_async"),
         tuner: sym!("rtlsdr_get_tuner_type"),
     };
     Ok(Loaded { api, _lib: lib })
@@ -165,7 +181,8 @@ impl Loaded {
     }
 }
 
-/// An open receiver. Used from one thread at a time.
+/// An open receiver. Used from one thread at a time; see [`Stream`] for the
+/// one exception.
 pub struct RtlSdr {
     lib: Loaded,
     dev: Dev,
@@ -186,7 +203,7 @@ impl RtlSdr {
     }
 
     /// Tune. The tuner decides what it can reach; a refusal is an error.
-    pub fn set_center_freq(&mut self, hz: u32) -> Result<(), SdrError> {
+    pub fn set_center_freq(&self, hz: u32) -> Result<(), SdrError> {
         // SAFETY: `dev` is open.
         let r = unsafe { (self.lib.api.set_freq)(self.dev, hz) };
         self.check("rtlsdr_set_center_freq", r)
@@ -259,6 +276,106 @@ impl Drop for RtlSdr {
         unsafe {
             (self.lib.api.close)(self.dev);
         }
+    }
+}
+
+/// Takes a block of IQ. Runs on the stream's thread and must not wait.
+pub type Sink = Box<dyn FnMut(&[u8]) + Send>;
+
+/// Buffers the library keeps queued, so that no sample is lost between two
+/// blocks. Reading with [`RtlSdr::read`] leaves gaps.
+const QUEUED: u32 = 12;
+
+struct Shared(RtlSdr);
+
+// SAFETY: while the stream's thread is inside rtlsdr_read_async, the owner
+// calls only rtlsdr_set_center_freq and rtlsdr_cancel_async. librtlsdr's own
+// rtl_fm and rtl_tcp do the same from a second thread. The owner's calls
+// cannot overlap, because they take `&mut Stream`.
+unsafe impl Sync for Shared {}
+
+struct Context {
+    sink: Sink,
+    stop: Arc<AtomicBool>,
+    dev: Dev,
+    cancel: unsafe extern "C" fn(Dev) -> c_int,
+}
+
+unsafe extern "C" fn deliver(buf: *mut u8, len: u32, ctx: *mut c_void) {
+    // SAFETY: `ctx` is the `Context` that outlives rtlsdr_read_async, which
+    // calls this function from one thread, one block at a time.
+    let ctx = unsafe { &mut *ctx.cast::<Context>() };
+    if ctx.stop.load(Ordering::Relaxed) {
+        // SAFETY: `dev` is open while the stream's thread runs.
+        unsafe { (ctx.cancel)(ctx.dev) };
+    } else if !buf.is_null() {
+        // SAFETY: the library passes `len` valid bytes for this call.
+        (ctx.sink)(unsafe { std::slice::from_raw_parts(buf, len as usize) });
+    }
+}
+
+/// A receiver that delivers samples without gaps from its own thread.
+/// Dropping it stops the thread and closes the receiver.
+pub struct Stream {
+    sdr: Arc<Shared>,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<c_int>>,
+}
+
+impl RtlSdr {
+    /// Deliver IQ to `sink` in blocks of `len` bytes, a multiple of 512.
+    pub fn stream(self, len: u32, sink: Sink) -> std::io::Result<Stream> {
+        assert!(len > 0 && len.is_multiple_of(512));
+        let sdr = Arc::new(Shared(self));
+        let stop = Arc::new(AtomicBool::new(false));
+        let (shared, stopped) = (Arc::clone(&sdr), Arc::clone(&stop));
+        let thread = std::thread::Builder::new()
+            .name("rtlsdr-stream".into())
+            .spawn(move || {
+                let Shared(sdr) = &*shared;
+                let mut ctx = Context {
+                    sink,
+                    stop: stopped,
+                    dev: sdr.dev,
+                    cancel: sdr.lib.api.cancel_async,
+                };
+                let ctx = std::ptr::from_mut(&mut ctx).cast();
+                // SAFETY: `dev` is open; `ctx` lives until the call returns.
+                unsafe {
+                    (sdr.lib.api.reset)(sdr.dev);
+                    (sdr.lib.api.read_async)(sdr.dev, deliver, ctx, QUEUED, len)
+                }
+            })?;
+        Ok(Stream {
+            sdr,
+            stop,
+            thread: Some(thread),
+        })
+    }
+}
+
+impl Stream {
+    pub fn set_center_freq(&mut self, hz: u32) -> Result<(), SdrError> {
+        self.sdr.0.set_center_freq(hz)
+    }
+
+    /// Delivery ended by itself, as when the receiver is unplugged.
+    pub fn ended(&self) -> bool {
+        self.thread.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+}
+
+impl Drop for Stream {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        let Some(t) = self.thread.take() else { return };
+        // The library ignores a cancel that comes before reading started.
+        while !t.is_finished() {
+            // SAFETY: `dev` is open until the last `Arc` is gone.
+            unsafe { (self.sdr.0.lib.api.cancel_async)(self.sdr.0.dev) };
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let _ = t.join();
     }
 }
 

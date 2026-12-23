@@ -37,7 +37,7 @@ Architecture: $arch
 Maintainer: MV-DECK ZERO project <noreply@users.noreply.github.com>
 Installed-Size: $size
 Depends: libc6, libgcc-s1, libxkbcommon0, libxkbcommon-x11-0 | libwayland-client0, libgl1 | libegl1
-Recommends: librtlsdr2 | librtlsdr0, bluez
+Recommends: librtlsdr2 | librtlsdr0, bluez, pulseaudio-utils | alsa-utils
 Section: electronics
 Priority: optional
 Homepage: https://github.com/clementinny/MV-DECK-ZERO

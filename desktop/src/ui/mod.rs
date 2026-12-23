@@ -8,6 +8,7 @@ pub mod chart;
 pub mod compare;
 pub mod dashboard;
 pub mod diagnostics;
+pub mod fm;
 pub mod generator;
 pub mod home;
 pub mod live_view;
@@ -64,6 +65,7 @@ pub struct Shell {
     /// Values being edited in the device applications.
     pub drafts: apps::Drafts,
     pub spectrum: apps::SpectrumState,
+    pub fm: crate::fm::FmState,
     pub diag: apps::DiagState,
     /// The bench checklist and its verdicts.
     pub bench: crate::bench::Bench,
@@ -127,6 +129,7 @@ impl Shell {
             extra: Vec::new(),
             drafts: apps::Drafts::default(),
             spectrum: apps::SpectrumState::default(),
+            fm: crate::fm::FmState::default(),
             diag: apps::DiagState::default(),
             bench: crate::bench::Bench::default(),
             meter: meter::MeterState::default(),
@@ -199,6 +202,7 @@ impl Shell {
             Effect::Terminal(c) => self.terminal_command(c),
             Effect::Can(c) => self.can_command(c),
             Effect::Radio(c) => self.radio_command(c),
+            Effect::Fm(c) => self.fm_command(c),
             Effect::Power(c) => self.power_command(c),
             Effect::Bluetooth(c) => match c {
                 crate::model::BluetoothCommand::Power(on) => self.bluetooth.power(on),
@@ -225,6 +229,10 @@ impl Shell {
         self.prefs.autostart = autostart;
         crate::i18n::set(self.prefs.settings.language);
         self.apply_settings();
+        let s = &self.prefs.settings;
+        (self.fm.khz, self.fm.volume) = (s.fm_khz, s.fm_volume);
+        self.fm.receiver = s.fm_receiver;
+        self.fm.favourites.clone_from(&s.fm_favourites);
         if let Some(Ok(text)) = self.meter_cal_path().map(std::fs::read_to_string) {
             let (cal, skipped) = mv_deck::meter_cal::MeterCal::parse(&text);
             self.share_meter_cal(std::sync::Arc::new(cal));
@@ -675,6 +683,11 @@ impl Shell {
         if let Some(note) = self.terminal.poll() {
             self.app.notify(note);
         }
+        self.fm.poll();
+        if self.fm.on() {
+            let ms = if self.app.view == View::Fm { 50 } else { 500 };
+            ctx.request_repaint_after(std::time::Duration::from_millis(ms));
+        }
         if self.terminal.running() || self.terminal.searching().is_some() {
             let ms = if self.app.view == View::Terminal {
                 50
@@ -835,6 +848,7 @@ impl Shell {
                 sensors::show(ui, content, &self.live, &links)
             }
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
+            View::Fm => fm::show(ui, content, &self.fm),
             View::Diagnostics => {
                 let links: Vec<&Live> = self.links().collect();
                 diagnostics::show(ui, content, &self.diag, &links, self.frame_ms)
@@ -1145,6 +1159,17 @@ impl Shell {
         ) {
             return None;
         }
+        if v == View::Fm {
+            if let Some(name) = &self.fm.status.name {
+                let short = tr("RTL-SDR").to_owned();
+                return Some((tr("RTL-SDR · ").into(), name.clone(), false, short));
+            }
+            if self.fm.receiver {
+                return None;
+            }
+            let s = tr("SIMULATED").to_owned();
+            return Some((s.clone(), String::new(), true, s));
+        }
         if v == View::Spectrum {
             if self.spectrum.source.origin() == mv_deck::hal::Origin::Hardware {
                 return Some((
@@ -1385,6 +1410,18 @@ impl Shell {
                     } else {
                         st("CLOSED", FAINT, None)
                     }
+                }
+                View::Fm => {
+                    let (word, color) = fm::reception(&self.fm);
+                    let color = match color {
+                        MINT if !self.fm.receiver => AMBER,
+                        c => c,
+                    };
+                    let value = self
+                        .fm
+                        .on()
+                        .then(|| format!("{} MHz", fm::mhz(self.fm.khz)));
+                    st(word, color, value)
                 }
                 View::Radio => {
                     use mv_deck::protocol::radio::Radio;

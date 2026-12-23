@@ -27,10 +27,16 @@ pub struct Settings {
     pub language: crate::i18n::Lang,
     /// Backdrop sweep and entrance animations. Off saves CPU.
     pub motion: bool,
+    /// FM radio: last station, volume steps, kept stations and source.
+    pub fm_khz: i32,
+    pub fm_volume: u8,
+    pub fm_favourites: Vec<i32>,
+    pub fm_receiver: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
+        let fm = crate::fm::FmState::default();
         Self {
             baud: BAUDS[0],
             correction: Correction::default(),
@@ -38,6 +44,10 @@ impl Default for Settings {
             start_view: View::Home,
             language: crate::i18n::Lang::En,
             motion: true,
+            fm_khz: fm.khz,
+            fm_volume: fm.volume,
+            fm_favourites: Vec::new(),
+            fm_receiver: false,
         }
     }
 }
@@ -60,6 +70,12 @@ pub fn config_root() -> Option<PathBuf> {
     } else {
         env("XDG_CONFIG_HOME").or_else(|| env("HOME").map(|h| h.join(".config")))
     }
+}
+
+/// A frequency of the FM band in MHz, as kHz.
+fn station(text: &str) -> Option<i32> {
+    let khz = (text.parse::<f64>().ok()? * 1e3).round() as i32;
+    (crate::fm::clamp_khz(khz) == khz).then_some(khz)
 }
 
 impl Settings {
@@ -107,6 +123,27 @@ impl Settings {
                     .map(|l| s.language = l)
                     .is_some(),
                 "start_view" => View::from_key(value).map(|v| s.start_view = v).is_some(),
+                "fm_station" => station(value).map(|k| s.fm_khz = k).is_some(),
+                "fm_volume" => value
+                    .parse()
+                    .ok()
+                    .filter(|v| *v <= crate::fm::VOLUME_MAX)
+                    .map(|v| s.fm_volume = v)
+                    .is_some(),
+                "fm_kept" => {
+                    let all: Option<Vec<i32>> = value.split_whitespace().map(station).collect();
+                    all.filter(|l| l.len() <= crate::fm::FAVOURITES)
+                        .map(|l| s.fm_favourites = l)
+                        .is_some()
+                }
+                "fm_source" => match value {
+                    "rtl-sdr" => {
+                        s.fm_receiver = true;
+                        true
+                    }
+                    "simulated" => true,
+                    _ => false,
+                },
                 "motion" => match value {
                     "on" => {
                         s.motion = true;
@@ -136,6 +173,13 @@ impl Settings {
         let _ = writeln!(t, "start_view = {}", self.start_view.key());
         let _ = writeln!(t, "language = {}", self.language.key());
         let _ = writeln!(t, "motion = {}", if self.motion { "on" } else { "off" });
+        let mhz = |k: &i32| format!("{:.1}", f64::from(*k) / 1e3);
+        let kept: Vec<String> = self.fm_favourites.iter().map(mhz).collect();
+        let source = ["simulated", "rtl-sdr"][usize::from(self.fm_receiver)];
+        let _ = writeln!(t, "fm_station = {}", mhz(&self.fm_khz));
+        let _ = writeln!(t, "fm_volume = {}", self.fm_volume);
+        let _ = writeln!(t, "fm_kept = {}", kept.join(" "));
+        let _ = writeln!(t, "fm_source = {source}");
         if let Some(g) = self.correction.supply_gain {
             let _ = writeln!(t, "supply_gain = {g}");
         }
@@ -205,6 +249,10 @@ mod tests {
             start_view: View::Live,
             language: crate::i18n::Lang::Ro,
             motion: false,
+            fm_khz: 104_300,
+            fm_volume: 7,
+            fm_favourites: vec![91_200, 104_300],
+            fm_receiver: true,
         };
         let (back, notes) = Settings::parse(&s.to_text());
         assert!(notes.is_empty(), "{notes:?}");
@@ -218,13 +266,13 @@ mod tests {
     #[test]
     fn bad_lines_are_skipped_with_notes() {
         let (s, notes) = Settings::parse(
-            "baud = 9600\nsupply_gain = 1.5\nshunt_milliohm = -3\nstart_view = nowhere\nfuture = 1\nnonsense\n\n# fine\nbaud=921600\n",
+            "baud = 9600\nsupply_gain = 1.5\nshunt_milliohm = -3\nstart_view = nowhere\nfm_station = 120\nfm_kept = 91.2 x\nfuture = 1\nnonsense\n\n# fine\nbaud=921600\n",
         );
         assert_eq!(s.baud, 921_600);
         assert_eq!(s.correction, Correction::default());
         assert_eq!(s.start_view, View::Home);
-        assert_eq!(notes.len(), 6, "{notes:?}");
-        assert!(notes[4].contains("unknown setting \"future\""));
+        assert_eq!(notes.len(), 8, "{notes:?}");
+        assert!(notes[6].contains("unknown setting \"future\""));
     }
 
     #[test]

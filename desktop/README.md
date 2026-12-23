@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Desktop application
 
-The handheld's software: a native Rust program for its 1024 × 600 touch display, with no browser or Electron underneath. It also runs as an ordinary Linux window and needs no hardware. It opens on a **launcher** with twelve applications: Replay (with its Compare tab), Bench tests, Power monitor, DC supply, Multimeter, Generator, RF bench, Spectrum, Sensors, Terminal, Diagnostics and Sources. The list shows eleven at a time and follows the pad, a finger or the wheel. Settings opens from the gear.
+The handheld's software: a native Rust program for its 1024 × 600 touch display, with no browser or Electron underneath. It also runs as an ordinary Linux window and needs no hardware. It opens on a **launcher** with fifteen applications: Replay (with its Compare tab), Bench tests, Power monitor, DC supply, Multimeter, Generator, RF bench, Spectrum, FM radio, Sensors, Terminal, CAN bus, Radio, Diagnostics and Sources. The list shows eleven at a time and follows the pad, a finger or the wheel. Settings opens from the gear.
 
 ![The launcher at 1024 × 600 with the simulated controller streaming](screenshots/home-1024x600.png)
 
@@ -65,7 +65,8 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 | DC supply | Key 7. The programmable DC supply as its controller reports it: measured voltage, current and power, output state, regulation mode and protection, setpoints and output switch. Details below. |
 | Sensors | Key 8. Every sensor channel the controller sends, with calibration, quality, age and a 60 s sparkline. |
 | Generator | Key 9. The AD9833 waveform generator, separate from the DC supply: waveform, frequency, step and output switch, with a calculated preview of the shape. |
-| Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source until an RTL-SDR backend exists. |
+| Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source or an RTL-SDR receiver. |
+| FM radio | Key F. Listens to broadcast stations from 87.5 to 108 MHz through the RTL-SDR, in mono, and plays them on this computer's sound output. Touch the scale to tune, or let **Search** stop at the next station; the dial moves by 0.1 MHz. Up to eight stations are kept, with the volume, for the next start. The sound goes on while another application is open. The simulated band has four made-up stations. It only receives. |
 | Diagnostics | This computer (the same checks as `mv-deck-doctor`), the controller link with request outcomes and log, and this application's memory and frame interval. |
 | Multimeter | Key M. Large reading with minimum, average, maximum and hold, a 60 s trend and CSV export, for the functions the controller offers: DC and AC voltage, DC current, resistance, continuity, diode, capacitance and power. The ESP32 firmware has a driver for MVZ-DMM, not yet tried on a board; the simulator has a multimeter with made-up readings. **Calibrate** takes a zero and points against a trusted meter, for each range; the corrected reading is marked USER. Low-voltage circuits only, never the mains. |
 | Terminal | Key T. One serial port of this computer, such as a USB serial adapter, or a simulated line. **Text**, **Hex**, **NMEA** (position, satellites and speed; only sentences with a correct checksum) and **Modbus** RTU (requests and answers; only frames with a correct CRC). Changing the format shows the same bytes again. **Find the speed** listens at ten common speeds, up to 12 s, and keeps the one that gives readable data; the device must be sending. Nothing is sent unless you press Send or Enter: text with a chosen ending, or bytes in hexadecimal, with the CRC added in Modbus. The last 256 KiB are kept and **Export CSV** saves them with their times; with a GPS receiver that file contains your position. Opening a port restarts some boards, because it raises DTR. The deck's own RS232 and RS485 connectors, GPS and tag reader appear by name once the panel controller is plugged in. GPS switches to NMEA by itself; for the tag reader only the raw bytes are shown. CAN does not appear here yet. |
@@ -154,6 +155,8 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 
 ![Spectrum: synthetic sweeps, peak hold and waterfall](screenshots/spectrum-1024x600.png)
 
+![FM radio: frequency, scale, kept stations, with simulated stations](screenshots/fm-1024x600.png)
+
 ![Diagnostics: this computer, the controller link and this application](screenshots/diagnostics-1024x600.png)
 
 The hardware abstraction layer behind these applications, and how a real backend is added, is described in [docs/hal.md](../docs/hal.md).
@@ -167,6 +170,8 @@ The hardware abstraction layer behind these applications, and how a real backend
 **Recorded sessions.** Every live session keeps what the controller sent (`link-NNNN.bin`) and, beside it, what the app sent (`tx-NNNN.bin`; read it with `mv-deck-linkmon --frames`). **Sources → Recorded session → Play…**, or `--play DIR`, plays a session folder back with its original timing through every application. Everything is labelled **RECORDED** and read-only: the DC supply and generator show the settings as they were recorded instead of controls, and nothing is ever sent.
 
 ![A recorded DC supply session played back: settings as recorded, no controls](screenshots/supply-recorded-1024x600.png)
+
+**Sound of the FM radio.** It goes to the first of `pacat` (package `pulseaudio-utils`, also with PipeWire), `aplay` (`alsa-utils`) and `ffplay` (`ffmpeg`) that can play it, so to the output chosen in the system, Bluetooth included. Only one part of the program can hold the receiver: starting the radio takes it from Spectrum, and the other way round.
 
 **RTL-SDR.** In Spectrum, **RTL-SDR** switches from the synthetic source to a real receiver through librtlsdr (`sudo apt install librtlsdr2`, or `librtlsdr0` on older releases). The library is loaded only when asked for, so the app runs without it and says what is missing. The receiver runs at 2.048 MS/s with automatic gain. Levels are dB relative to its full scale and are uncalibrated. The tuner decides which frequencies it accepts. `mv-deck-doctor` checks for the library and for the DVB-T driver that would claim the receiver first.
 
@@ -190,6 +195,7 @@ The hardware abstraction layer behind these applications, and how a real backend
 | O | Open CSV |
 | 1 2 3 4 5 6 | Dashboard, Replay, Compare, Power monitor, Sources, Settings |
 | 7 8 9 0 | DC supply, Sensors, Generator, Spectrum |
+| F | FM radio |
 | B D M R T | Bench tests, Diagnostics, Multimeter, RF bench, Terminal |
 | F13 (panel FN) | Home: the launcher, from anywhere |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
@@ -250,6 +256,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/model.rs` | Application state, views, launcher entries, actions and playback clock. No GUI types. |
 | `src/loader.rs` | Worker-thread CSV loading with progress and cancellation |
 | `src/live.rs` | One worker loop for every `Transport` (simulator, `SerialTransport` or a recording), bounded queue, deframer, session, recorder, `Devices`, and the session log in both directions |
+| `src/fm.rs` | FM radio: IQ from the receiver or the simulated band, search, and the sound program; the demodulator is [`../rust/fm.rs`](../rust/fm.rs) |
 | `src/sdr.rs` | RTL-SDR spectrum source on a worker thread, through the `mv-deck-sdr` crate in [`../sdr`](../sdr/) |
 | `src/i18n.rs`, `src/i18n_ro.rs` | Interface language and the Romanian table |
 | `src/input.rs` | Keyboard and wheel mapping |

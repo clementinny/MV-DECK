@@ -339,6 +339,8 @@ pub enum View {
     Can,
     /// LoRa, CC1101 and nRF24, listening.
     Radio,
+    /// Broadcast FM through the SDR receiver.
+    Fm,
     Sources,
     Settings,
 }
@@ -346,7 +348,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 20] = [
+    pub const EVERY: [Self; 21] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -365,6 +367,7 @@ impl View {
         Self::Terminal,
         Self::Can,
         Self::Radio,
+        Self::Fm,
         Self::Sources,
         Self::Settings,
     ];
@@ -389,6 +392,7 @@ impl View {
             Self::Terminal => tr("Terminal"),
             Self::Can => tr("CAN bus"),
             Self::Radio => tr("Radio"),
+            Self::Fm => tr("FM radio"),
             Self::Sources => tr("Sources"),
             Self::Settings => tr("Settings"),
         }
@@ -415,6 +419,7 @@ impl View {
             Self::Terminal => "terminal",
             Self::Can => "can",
             Self::Radio => "radio",
+            Self::Fm => "fm",
             Self::Sources => "sources",
             Self::Settings => "settings",
         }
@@ -434,7 +439,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 14] = [
+pub const TILES: [View; 15] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -447,6 +452,7 @@ pub const TILES: [View; 14] = [
     View::Terminal,
     View::Can,
     View::Radio,
+    View::Fm,
     View::Diagnostics,
     View::Sources,
 ];
@@ -510,6 +516,7 @@ pub enum Action {
     Terminal(TerminalCommand),
     Can(CanCommand),
     Radio(RadioCommand),
+    Fm(FmCommand),
     Power(PowerCommand),
 }
 
@@ -691,6 +698,7 @@ pub enum Effect {
     Terminal(TerminalCommand),
     Can(CanCommand),
     Radio(RadioCommand),
+    Fm(FmCommand),
     Power(PowerCommand),
 }
 
@@ -726,6 +734,25 @@ pub enum DeviceCommand {
     RunChecks,
     /// Ask the controller to check its modules again.
     CheckModules,
+}
+
+/// Requests from the FM radio view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FmCommand {
+    /// Listen or stop.
+    Toggle,
+    /// To this frequency, kHz.
+    Tune(i32),
+    /// By this many steps of 0.1 MHz.
+    Step(i32),
+    /// Search down (−1) or up (1).
+    Seek(i32),
+    /// Louder or quieter by this many steps.
+    Volume(i32),
+    /// Keep this station, or forget it.
+    Keep,
+    /// The RTL-SDR (true) or the simulated band.
+    Receiver(bool),
 }
 
 /// Requests from the Settings view. Text fields are read from the view's
@@ -969,6 +996,7 @@ impl App {
             Action::Terminal(c) => return Effect::Terminal(c),
             Action::Can(c) => return Effect::Can(c),
             Action::Radio(c) => return Effect::Radio(c),
+            Action::Fm(c) => return Effect::Fm(c),
             Action::Power(c) => return Effect::Power(c),
             // The pad and the dial move through the checklist.
             Action::Faster | Action::StepBack if self.view == View::Bench => {
@@ -977,6 +1005,15 @@ impl App {
             Action::Slower | Action::StepForward if self.view == View::Bench => {
                 return Effect::Bench(BenchCommand::Move(1));
             }
+            // On the FM radio the dial tunes and the push key switches it.
+            Action::Scrub(n) if self.view == View::Fm => {
+                return Effect::Fm(FmCommand::Step(n));
+            }
+            Action::StepBack if self.view == View::Fm => return Effect::Fm(FmCommand::Seek(-1)),
+            Action::StepForward if self.view == View::Fm => return Effect::Fm(FmCommand::Seek(1)),
+            Action::Faster if self.view == View::Fm => return Effect::Fm(FmCommand::Volume(1)),
+            Action::Slower if self.view == View::Fm => return Effect::Fm(FmCommand::Volume(-1)),
+            Action::TogglePlay if self.view == View::Fm => return Effect::Fm(FmCommand::Toggle),
             // On the RF bench the dial moves only the draft frequency.
             Action::Scrub(n) if self.view == View::Rf => {
                 return Effect::Rf(RfCommand::Nudge(n));
