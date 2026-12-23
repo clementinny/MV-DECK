@@ -15,7 +15,7 @@ The central page for the whole device. Start here, then follow the links.
 | NanoPi R76S, Linux | Screen, applications, recording, spectrum processing, Wi-Fi | everything below |
 | ESP32-WROOM-32U (U20) | I²C sensors through the TCA9548A, DC supply converter, generator, SPI radios, CAN | NanoPi over UART6 |
 | RP2040-Zero (U14) | Keys, dial, joystick, RS232, RS485, GPS, RFID, infrared, audio | NanoPi over USB |
-| USB hub (U11) | Touchscreen, RP2040, RTL-SDR, one free port | NanoPi's USB-A port |
+| USB hub (U11) | Touchscreen, RP2040, RTL-SDR, and a second small hub: camera and three free ports | NanoPi's USB-A port |
 | Multimeter board, isolated | INA226 R100, ADS1115 and its own control lines, behind an ISO1640 and an isolated supply | ESP32 over I²C |
 | RF bench, external boards | ADF4351 generator, optional amplifier, attenuators, RTL-SDR as the receiver | ESP32 for control, USB for the receiver |
 
@@ -44,7 +44,7 @@ Taken on 22 December 2026, in two rounds. They settle the direction. **Nothing b
 | HW-19 | Wi-Fi 5 and Bluetooth 5.0 on the M.2 SDIO module "AC200". FriendlyELEC's wiki names one supported SDIO module, the **RTL8822CS** | Read the chip on the board |
 | HW-20 | NanoPi R76S with 4 GB RAM and 64 GB eMMC | |
 | HW-21 | The Core1262-HF needs RXEN and TXEN, so **GPIO26 is not free**. The module's switch takes one line high to receive and the other to transmit, its TCXO runs at 1.8 V, and DIO2 goes to a module pin only | |
-| HW-24 | The camera stays: the ESP32-S3-CAM takes the hub's fourth port and no pins. All four ports are then in use. Its firmware comes after the first boards work | Which image sensor the module carries |
+| HW-24 | The camera stays: the ESP32-S3-CAM takes no pins. It hangs on a second small hub in the main hub's fourth port, beside three free ports. Its firmware comes after the first boards work | Which image sensor the module carries |
 | HW-30 | ADF4351: LE, CE and lock detect through the expander at 0x21, a pull-down on CE, SPI shared one transfer at a time | Contacts: below; the `rf-generator` firmware uses them. The board has a 25 MHz oscillator and a 5 V input, read from photos; [wiring](hardware/rf.md#the-adf4351-board) |
 | HW-31 | 20 and 30 dB attenuators and a 50 Ω terminator are being bought. The amplifier stays, with a bypass. The −20 dBm limit applies to the estimated level at the SDR's input, after attenuation, and does not replace physical protection | |
 

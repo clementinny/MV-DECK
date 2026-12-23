@@ -16,7 +16,7 @@ This is a proposal for the inside of the case, not a finished case. Nine of the 
 | MVZ-DMM | rear | 100 × 50 × 20 | 162, 55, 4 | drawn | Sockets at the right wall. Depth with plugs is an estimate |
 | Battery 2S2P | rear | 70 × 80 × 22 | 2, 66, 2 | estimate | Four 18650 cells side by side with their protection board. Measure the pack |
 | NanoPi R76S | rear | 58 × 60.5 × 20 | 101, 89.5, 4 | drawing | Network sockets at the bottom wall. Outline from FriendlyElec's DXF, depth is an estimate |
-| USB hub | rear | 85 × 36 × 18 | 175, 110, 4 | estimate | Model not chosen |
+| USB hub | rear | 85 × 36 × 18 | 175, 110, 4 | estimate | Model not chosen. |
 | RF box | middle | 86 × 134 × 24 | 2, 14, 29 | estimate | Closed metal box: ADF4351 board, amplifier and MVZ-RF |
 | MVZ-MAIN | middle | 170 × 110 × 24 | 92, 39, 29 | drawn | Screw terminals at the right wall. Depth with plugs is an estimate |
 | Radio modules | middle | 90 × 34 × 20 | 92, 2, 29 | estimate | LoRa, CC1101 and nRF24L01+ with sockets in the top wall |
@@ -58,7 +58,7 @@ A smaller deck is possible: without the RF box the middle level has 86 mm free o
 | Top | RF generator output, guard input, guard output | RF J5, J6, J7 |
 | Top | AD9833 output, BNC | its module |
 | Bottom | Two 2.5 Gbit network ports | NanoPi |
-| Bottom | Free USB port | hub |
+| Bottom | Three free USB ports | second hub, [why](shopping-list.md#decisions) |
 | Front | Screen, keys, dial, joystick, speaker, microphone, infrared, distance sensor | |
 
 Label the SDR's antenna socket and the guard's output clearly. **Never connect the generator to an antenna.**
@@ -140,6 +140,7 @@ MVZ-RF is not built for the first prototype. Without its box, the middle level c
 | --- | --- |
 | Screen, hub, SDR, battery, ADF4351 board, amplifier and radio modules: size and mounting holes | The whole case. Everything marked "estimate" |
 | Height of boards with their plugs | The depth of 74 mm. It was estimated at 20 to 24 mm for each level |
+| The second, small USB hub: its size | It has no place in the layout yet. Its free ports go to the bottom wall |
 | Which side of a wall each plug needs | HDMI and USB-C on the NanoPi need right-angle plugs or 30 mm of free space |
 | 4 mm sockets, BNC, buttons | Chosen with the front and side walls |
 | Real temperatures | Thermal test in the finished case |

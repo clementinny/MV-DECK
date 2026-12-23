@@ -4,7 +4,7 @@ PLT-DOCTOR,Platform,"Computer checks: system, GPU, ports, groups, touch, tempera
 PLT-UART6,Platform,UART6 link between the NanoPi and the ESP32,IMPLEMENTED,M4,,B6 B7,desktop/src/live.rs,Tested through a pseudo-terminal
 PLT-DISPLAY,Platform,"1024 × 600 interface by touch, pad, dial and keyboard",IMPLEMENTED,M10,HW-02,,desktop/src/ui/mod.rs,Panel brightness and daylight legibility unknown
 PLT-BACKLIGHT,Platform,Screen brightness and sleep,PLANNED,M23,HW-23,,,HDMI alone gives no brightness control
-PLT-CAMERA,Platform,Camera preview from the ESP32-S3-CAM over USB video,PLANNED,later,,,,Takes the hub's fourth port and no pins; firmware after the first boards work
+PLT-CAMERA,Platform,Camera preview from the ESP32-S3-CAM over USB video,PLANNED,later,,,,On the second small hub without any pins; firmware after the first boards work
 PSU-SET,DC supply,Voltage and current-limit setpoints on the TPS55289,IMPLEMENTED,M13,HW-08,B13,firmware/drivers/src/tps55289.rs desktop/src/ui/supply.rs,Output locked in the default firmware
 PSU-METER,DC supply,"Measured output voltage, current and power with graphs",IMPLEMENTED,M18,,B14,firmware/drivers/src/ina226.rs firmware/sensor-esp32/src/main.rs desktop/src/ui/supply.rs,Read only when an INA226 identifies itself at 0x41 on channel 1
 PSU-OFF,DC supply,"Output off at boot, on only after two confirmations",IMPLEMENTED,M13,,B13,firmware/drivers/src/outputs.rs,
@@ -91,7 +91,7 @@ SW-ADDRESSES,Software,I²C address map checked for clashes in CI,IMPLEMENTED,M14
 SW-INVENTORY,Software,"This inventory, checked in CI and read by the app",IMPLEMENTED,M14,,,docs/inventory.csv tools/inventory.py,
 SW-TIMELINE,Software,"One timeline for power, radio, serial messages and position",PLANNED,M16,,,,The question the project started from
 SW-TRIGGER,Software,Triggers: save the seconds around an event,PLANNED,M16,,,,Idea
-SW-FILES,Software,"File Manager: open, rename, copy and delete captures, with free space shown",PLANNED,M16,,,,A memory stick needs the camera's hub port
+SW-FILES,Software,"File Manager: open, rename, copy and delete captures, with free space shown",PLANNED,M16,,,,A memory stick goes into the second small hub
 SW-JOBS,Software,"Jobs: captures, notes and settings of one repair kept together",PLANNED,M16,,,,Idea
 SW-MAP,Software,Signal strength along a walked route,PLANNED,M20,,,,Idea: works offline
 SW-CALBOOK,Software,Calibration history with date and reference instrument,PLANNED,M17,,,,"Idea; the multimeter keeps dated points, the supply only its factor"

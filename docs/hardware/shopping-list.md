@@ -44,6 +44,7 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | HDMI cable, right angle | Flat, 20 to 30 cm | 1 | 1 | HDMI 弯头 软排线 30cm | Choose the direction after measuring |
 | IPEX to SMA cable, 15 cm | SMA socket for a panel | 4 | 5 | IPEX 转 SMA 母 面板 15cm | LoRa, CC1101, nRF24 and GPS. Check the socket on each module first |
 | Screws M3, nylon and steel | 6 and 8 mm | 40 | 60 | M3 尼龙螺丝 套装 | Nylon only on H2 and H4 of MVZ-DMM |
+| USB hub, small, 4 ports | USB 2.0, short cable, no supply socket needed | 1 | 1 | USB2.0 分线器 4口 迷你 HUB 短线 | In the fourth port of the main hub: the camera, and three free ports for a memory stick, keyboard and mouse. Not for a hard disk or for charging a phone |
 
 ## LCSC
 
@@ -219,7 +220,9 @@ At the shop's prices of 2026-12-23, the electronic parts to buy cost about **123
 
 ## Decisions
 
-**The camera stays.** It needs a USB port and no pins, and the hub has one port left. No board changes.
+**The camera stays.** It needs a USB port and no pins. No board changes.
+
+**A second, small USB hub.** The main hub's four ports go to the touchscreen, the RP2040, the RTL-SDR and this second hub. The second one takes the camera and leaves three free ports for a memory stick, a keyboard and a mouse. The SDR stays on the main hub, because it sends the most data. Both hubs and everything on them share the 1.5 A of switch U51. That covers a stick, a keyboard and a mouse, not a hard disk or a phone being charged. The small hub also passes on only what one port of the main hub gives, which is not known until that hub is measured.
 
 **Known kinds instead of unknown ones.** The owner's encoder, buttons and fuses are not at hand and their kinds are unknown, so the list buys the exact kinds. The three glass fuses come from LCSC, where the exact Littelfuse codes are sold in small numbers. The TH06 and the motion sensor are not bought again.
 

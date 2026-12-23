@@ -21,7 +21,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | PLT-UART6 | UART6 link between the NanoPi and the ESP32 | IMPLEMENTED | M4 |  | B6, B7 | [live.rs](../desktop/src/live.rs) | Tested through a pseudo-terminal |
 | PLT-DISPLAY | 1024 × 600 interface by touch, pad, dial and keyboard | IMPLEMENTED | M10 | HW-02 |  | [mod.rs](../desktop/src/ui/mod.rs) | Panel brightness and daylight legibility unknown |
 | PLT-BACKLIGHT | Screen brightness and sleep | PLANNED | M23 | HW-23 |  |  | HDMI alone gives no brightness control |
-| PLT-CAMERA | Camera preview from the ESP32-S3-CAM over USB video | PLANNED | later |  |  |  | Takes the hub's fourth port and no pins; firmware after the first boards work |
+| PLT-CAMERA | Camera preview from the ESP32-S3-CAM over USB video | PLANNED | later |  |  |  | On the second small hub without any pins; firmware after the first boards work |
 
 ## DC supply
 
@@ -158,7 +158,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SW-INVENTORY | This inventory, checked in CI and read by the app | IMPLEMENTED | M14 |  |  | [inventory.csv](../docs/inventory.csv), [inventory.py](../tools/inventory.py) |  |
 | SW-TIMELINE | One timeline for power, radio, serial messages and position | PLANNED | M16 |  |  |  | The question the project started from |
 | SW-TRIGGER | Triggers: save the seconds around an event | PLANNED | M16 |  |  |  | Idea |
-| SW-FILES | File Manager: open, rename, copy and delete captures, with free space shown | PLANNED | M16 |  |  |  | A memory stick needs the camera's hub port |
+| SW-FILES | File Manager: open, rename, copy and delete captures, with free space shown | PLANNED | M16 |  |  |  | A memory stick goes into the second small hub |
 | SW-JOBS | Jobs: captures, notes and settings of one repair kept together | PLANNED | M16 |  |  |  | Idea |
 | SW-MAP | Signal strength along a walked route | PLANNED | M20 |  |  |  | Idea: works offline |
 | SW-CALBOOK | Calibration history with date and reference instrument | PLANNED | M17 |  |  |  | Idea; the multimeter keeps dated points, the supply only its factor |
