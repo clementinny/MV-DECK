@@ -293,7 +293,12 @@ impl SimBand {
             if away.abs() < rate / 2.0 - 100e3 {
                 let note = tune[(step % tune.len() as u64) as usize];
                 let hz = match note {
-                    REST => 0.0,
+                    // Silence is the carrier alone. A tone held where it was
+                    // would look like a station off its frequency.
+                    REST => {
+                        self.phases[k].1 = 0.0;
+                        0.0
+                    }
                     n => 440.0 * (f32::from(n) / 12.0).exp2(),
                 };
                 on.push((k, *amp, away, hz));
@@ -320,6 +325,30 @@ impl SimBand {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_station_is_recognised_in_every_note_and_rest() {
+        let (mut iq, mut audio) = (vec![0u8; 24_000], Vec::new());
+        for (khz, _, tune) in SIM_STATIONS {
+            let mut band = SimBand::new(khz as u32 * 1_000 + OFFSET_HZ);
+            for step in 0..tune.len() as u64 {
+                // From the last moment of one note into the next.
+                band.t = (step + 1) * u64::from(RATE / 4) - 12_000;
+                let mut rx = FmReceiver::default();
+                for block in 0..7 {
+                    band.fill(&mut iq);
+                    audio.clear();
+                    rx.feed(&iq, &mut audio);
+                    if block == 2 {
+                        rx.quality();
+                    }
+                }
+                let q = rx.quality().unwrap();
+                assert!(q.reception() > Reception::None, "{khz} {step}: {q:?}");
+                assert!(q.offset_khz.abs() < 10.0, "{khz} {step}: {q:?}");
+            }
+        }
+    }
 
     /// A quarter of a second of the simulated band around `khz`.
     fn hear(khz: i32, noise: f32) -> (Vec<f32>, Quality) {
