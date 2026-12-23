@@ -3075,8 +3075,17 @@ fn every_control_in_every_state_has_an_explanation() {
     let _ = std::fs::remove_file(song);
     use crate::model::TiltCommand;
     check(&mut h, View::Tilt, &[]);
-    check(&mut h, View::Tilt, &[Action::Tilt(TiltCommand::From)]);
-    wait_for(&mut h, 20_000, |s| !s.tilt.is_waiting());
+    // The simulated deck moves two thirds of the time, and a press gives up
+    // when it does not come to rest.
+    for _ in 0..3 {
+        wait_for(&mut h, 20_000, |s| s.live.devices.motion.still());
+        check(&mut h, View::Tilt, &[Action::Tilt(TiltCommand::From)]);
+        wait_for(&mut h, 20_000, |s| !s.tilt.is_waiting());
+        h.run_steps(2);
+        if h.query_by_label("Measure from level").is_some() {
+            break;
+        }
+    }
     check(&mut h, View::Tilt, &[]);
     check(&mut h, View::Spectrum, &[dev(D::PauseSpectrum)]);
     check(
