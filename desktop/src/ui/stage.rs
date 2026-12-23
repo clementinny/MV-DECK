@@ -389,6 +389,26 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Fm => {
+                let st = &self.fm;
+                let (word, _) = super::fm::reception(st);
+                let levels = &st.status.levels;
+                Stage {
+                    seam: word.into(),
+                    value: Some((super::fm::mhz(st.khz), "MHz".into())),
+                    color: if st.on() { TEXT } else { MUTED },
+                    art: if levels.is_empty() {
+                        Art::Rows(
+                            st.favourites
+                                .iter()
+                                .map(|f| (tr("Kept").into(), format!("{} MHz", super::fm::mhz(*f))))
+                                .collect(),
+                        )
+                    } else {
+                        Art::Levels(levels.clone())
+                    },
+                }
+            }
             View::Radio => {
                 let link = self.link_for(capability::RADIO);
                 if !any {

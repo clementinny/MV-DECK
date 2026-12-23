@@ -155,7 +155,7 @@ sudo apt install librtlsdr2
 echo 'blacklist dvb_usb_rtl28xxu' | sudo tee /etc/modprobe.d/rtl-sdr.conf
 ```
 
-Unplug and replug the receiver, run `mv-deck-doctor` (the `rtl-sdr` lines should be OK), then open **Spectrum → RTL-SDR**. **Send:** a photo of the spectrum at 433.92 MHz and the receiver name shown in the badge.
+Unplug and replug the receiver, run `mv-deck-doctor` (the `rtl-sdr` lines should be OK), then open **Spectrum → RTL-SDR**. For the FM radio, `sudo apt install pulseaudio-utils`, open **FM radio → RTL-SDR → Listen** and press **Search**. **Send:** a photo of the spectrum at 433.92 MHz and the receiver name shown in the badge.
 
 ## 12. Language and recordings
 

@@ -7,7 +7,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 63 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 64 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
 | PLANNED | 25 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
@@ -76,6 +76,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | RF-SDR | Spectrum and waterfall from an RTL-SDR receiver | IMPLEMENTED | M11 | HW-10 |  | [lib.rs](../sdr/src/lib.rs), [sdr.rs](../desktop/src/sdr.rs) | Never run with a receiver; receive only |
+| RF-FM | FM radio through the RTL-SDR: search, kept stations, sound | IMPLEMENTED | M20 | HW-10 |  | [fm.rs](../rust/fm.rs), [fm.rs](../desktop/src/fm.rs), [fm.rs](../desktop/src/ui/fm.rs) | Never run with a receiver; receive only; mono |
 | RF-LORA | LoRa: activity, RSSI and SNR | IMPLEMENTED | M20 |  | B20 | [mod.rs](../firmware/drivers/src/radio/mod.rs), [radio.rs](../desktop/src/ui/radio.rs) | Listening only; 13 settings: SF7 to SF12 for private networks and LoRaWAN, and Meshtastic LongFast |
 | RF-CC1101 | CC1101: sub-GHz reception and RSSI | IMPLEMENTED | M20 |  | B20 | [mod.rs](../firmware/drivers/src/radio/mod.rs), [radio.rs](../desktop/src/ui/radio.rs) | Listening only; 2-GFSK packets with one sync word. The band of the module is not known yet |
 | RF-NRF24 | nRF24L01+: own nodes and busy channels | IMPLEMENTED | M20 |  | B20 | [mod.rs](../firmware/drivers/src/radio/mod.rs), [radio.rs](../desktop/src/ui/radio.rs) | Listening only; interrupt line not drawn, so it is polled |

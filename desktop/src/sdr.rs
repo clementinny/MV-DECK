@@ -52,6 +52,7 @@ enum Cmd {
 
 pub struct ReceiverSpectrum {
     cmd: Sender<Cmd>,
+    thread: Option<std::thread::JoinHandle<()>>,
     sweeps: Receiver<Vec<f32>>,
     error: Arc<Mutex<Option<String>>>,
     center_hz: u64,
@@ -79,17 +80,28 @@ impl ReceiverSpectrum {
         let (tx, sweeps) = sync_channel::<Vec<f32>>(2);
         let error = Arc::new(Mutex::new(None));
         let err = Arc::clone(&error);
-        std::thread::Builder::new()
+        let thread = std::thread::Builder::new()
             .name("rtlsdr".into())
             .spawn(move || run(reader, cmd_rx, tx, err))
             .map_err(|e| e.to_string())?;
         Ok(Self {
             cmd,
+            thread: Some(thread),
             sweeps,
             error,
             center_hz,
             name,
         })
+    }
+}
+
+/// Waits until the receiver is closed, so that it can be opened again.
+impl Drop for ReceiverSpectrum {
+    fn drop(&mut self) {
+        self.cmd = channel().0;
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
     }
 }
 

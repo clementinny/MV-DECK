@@ -464,6 +464,75 @@ impl Shell {
         }
     }
 
+    /// Only one part of the program can hold the receiver.
+    fn release_spectrum(&mut self) -> bool {
+        if self.spectrum.source.origin() != mv_deck::hal::Origin::Hardware {
+            return true;
+        }
+        if self.rf.running.is_some() {
+            self.app.notify(tr(
+                "The RF bench is measuring with the receiver. Stop it first.",
+            ));
+            return false;
+        }
+        self.device_command(DeviceCommand::UseReceiver(false));
+        true
+    }
+
+    pub(super) fn fm_command(&mut self, c: crate::model::FmCommand) {
+        use crate::model::FmCommand as C;
+        let mut start = false;
+        match c {
+            C::Toggle if self.fm.on() => self.fm.stop(),
+            C::Toggle => start = true,
+            C::Tune(k) => self.fm.tune(k),
+            C::Step(n) => {
+                let k = self.fm.khz.saturating_add(n.saturating_mul(100));
+                self.fm.tune(k);
+            }
+            C::Seek(d) => match &self.fm.radio {
+                Some(r) => r.seek(d),
+                None => self
+                    .app
+                    .notify(tr("Press Listen first; the search needs the receiver.")),
+            },
+            C::Volume(n) => {
+                let v = i32::from(self.fm.volume) + n;
+                self.fm.volume = v.clamp(0, i32::from(crate::fm::VOLUME_MAX)) as u8;
+                if let Some(r) = &self.fm.radio {
+                    r.volume(self.fm.volume);
+                }
+            }
+            C::Keep => self.fm.keep(),
+            C::Receiver(on) if on != self.fm.receiver => {
+                start = self.fm.on();
+                self.fm.stop();
+                self.fm.receiver = on;
+            }
+            C::Receiver(_) => {}
+        }
+        if start && (!self.fm.receiver || self.release_spectrum()) {
+            self.fm.start();
+        }
+        self.keep_fm();
+    }
+
+    /// Settings worth finding again after the next start. Tuning alone is
+    /// written when the radio stops, so a drag on the dial writes nothing.
+    fn keep_fm(&mut self) {
+        let s = &mut self.prefs.settings;
+        let same = s.fm_favourites == self.fm.favourites
+            && s.fm_receiver == self.fm.receiver
+            && (self.fm.on() || (s.fm_khz, s.fm_volume) == (self.fm.khz, self.fm.volume));
+        if same {
+            return;
+        }
+        s.fm_favourites.clone_from(&self.fm.favourites);
+        s.fm_receiver = self.fm.receiver;
+        (s.fm_khz, s.fm_volume) = (self.fm.khz, self.fm.volume);
+        self.save_settings();
+    }
+
     pub(super) fn can_command(&mut self, c: crate::model::CanCommand) {
         use super::can::SUB;
         use crate::model::CanCommand as C;
@@ -902,6 +971,9 @@ impl Shell {
             }
             DeviceCommand::PauseSpectrum => self.spectrum.paused = !self.spectrum.paused,
             DeviceCommand::UseReceiver(true) => {
+                if self.fm.uses_receiver() {
+                    self.fm.stop();
+                }
                 let center = self.spectrum.source.center_hz();
                 match crate::sdr::ReceiverSpectrum::open_rtlsdr(center) {
                     Ok(r) => {
