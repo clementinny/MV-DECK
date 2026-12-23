@@ -24,6 +24,7 @@ install -D -m 0644 desktop/packaging/mv-deck.desktop "$root/usr/share/applicatio
 install -D -m 0644 desktop/packaging/mv-deck-autostart.desktop "$root/usr/share/mv-deck/mv-deck-autostart.desktop"
 install -D -m 0644 desktop/packaging/mv-deck.svg "$root/usr/share/icons/hicolor/scalable/apps/mv-deck.svg"
 install -D -m 0644 desktop/assets/fonts/LICENSE-OFL.md "$root/usr/share/doc/mv-deck/fonts-OFL.md"
+install -D -m 0644 desktop/packaging/61-mv-deck.rules "$root/usr/lib/udev/rules.d/61-mv-deck.rules"
 install -D -m 0644 docs/install.md "$root/usr/share/doc/mv-deck/install.md"
 
 size=$(du -sk "$root/usr" | cut -f1)

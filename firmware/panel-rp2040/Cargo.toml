@@ -19,6 +19,7 @@ embassy-rp = { version = "0.10", features = ["rp2040", "time-driver", "critical-
 embassy-time = "0.5"
 embassy-usb = "0.6"
 embassy-futures = "0.1"
+embedded-io-async = "0.7"
 cortex-m-rt = "0.7"
 panic-halt = "1"
 

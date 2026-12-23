@@ -130,17 +130,18 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | Device Manager: every module found, missing or a different chip, checked at start-up (M14) | done; no real module checked yet |
 | Output compared with its setting, tested off the board | done |
 | Serial terminal with NMEA and Modbus decoders, for the computer's own ports (M15) | done; no real adapter tried yet |
-| The deck's RS232, RS485 and CAN through the controllers (M15) | can start in the firmware |
+| The deck's RS232 and RS485 through the panel controller (M15) | written; needs the board |
+| CAN listening through the ESP32 (M15) | can start in the firmware |
 | Field timeline, triggers and File Manager (M16) | can start |
 | Multimeter driver; RF generator and watchdog pulse in the ESP32 firmware | waits for the circuits and contact numbers |
 
 ## Milestones
 
-M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B14) goes ahead of everything below.
+M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B16) goes ahead of everything below.
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
-| **M15** | **Wired interfaces**: the terminal and its decoders are done; RS232, RS485 and CAN listening through the controllers follow | none for the software; HW-22 for the bench |
+| **M15** | **Wired interfaces**: the terminal and its decoders are done; RS232 and RS485 are written, CAN listening follows | none for the software; HW-22 for the bench |
 | **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, triggers, fault history, File Manager, jobs | none |
 | **M17** | **Multimeter**: message format, simulator and application are done; the driver follows the board | HW-14 circuits, HW-16 for the driver |
 | **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-12 schematic, HW-13 |

@@ -6,7 +6,7 @@ Both controllers are written in Rust and link the same [wire-format crate](../pr
 
 | Controller | Folder | Toolchain | Image |
 | --- | --- | --- | --- |
-| U14 RP2040-Zero, panel | [`firmware/panel-rp2040`](../firmware/panel-rp2040/) | stable Rust, `thumbv6m-none-eabi`, [Embassy](https://embassy.dev) | 24 KB, UF2 |
+| U14 RP2040-Zero, panel | [`firmware/panel-rp2040`](../firmware/panel-rp2040/) | stable Rust, `thumbv6m-none-eabi`, [Embassy](https://embassy.dev) | about 36 KB, UF2 |
 | U20 ESP32-WROOM-32U, radio and sensors | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | esp-rs Xtensa Rust 1.100.0.0, Espressif GCC 16.2.0 linker, [esp-hal](https://github.com/esp-rs/esp-hal) 1.3 | about 42 KB of code; `espflash save-image` produces a 102 KB application image |
 
 The panel's input logic (debounce, quadrature, joystick curve, HID reports) is a separate dependency-free crate, [`firmware/panel-logic`](../firmware/panel-logic/), so it is unit-tested on a workstation.
@@ -14,16 +14,22 @@ The panel's input logic (debounce, quadrature, joystick curve, HID reports) is a
 ## Panel controller (RP2040)
 
 **What it does:**
-- Enumerates as one composite USB device: HID keyboard, HID mouse and CDC. The mapping is in [protocol.md](protocol.md#scope).
+- Enumerates as one composite USB device: HID keyboard, HID mouse and five serial ports. The mapping is in [protocol.md](protocol.md#scope).
 - Polls the MCP23017 on GP2/GP3 every 5 ms and accepts a change after two agreeing samples.
 - Decodes the EC11 on GP12/GP13 by interrupt. Four edges make one detent until the bench count says otherwise.
 - Reads the joystick on GP26/GP27, calibrating its centre at boot (do not touch the stick while it starts), with a dead zone and a quadratic speed curve. The push on GP28 is the left mouse button.
-- On CDC it sends HELLO (device 1, capabilities HID input and status), a HEARTBEAT every 500 ms and an ACK to PING and GET_HELLO.
+- **Passes four lines through as USB serial ports:** RS232 (GP0/GP1), RS485 (GP4/GP5, driver on GP6), and the GPS and tag reader, which only talk (GP14, GP15, fixed at 9600 baud 8N1). RS232 and RS485 take 300 to 1 000 000 baud, 5 to 8 bits, no, odd or even parity. Other settings leave the port closed, and a LOG says so.
+- On the first CDC port it sends HELLO (device 1, capabilities HID input and status), a HEARTBEAT every 500 ms and an ACK to PING and GET_HELLO.
 
 **Safety behaviour:**
 - If the MCP23017 stops answering, every key and button is released immediately. A LOG frame says why, and HEARTBEAT carries the DEGRADED flag until the expander answers again.
 - A watchdog restarts the controller if the input loop stalls for one second. USB then disappears, and Linux releases anything still held.
+- A serial port works only while a program holds it open. Closed, the RS232 output rests at its idle level and the RS485 driver is off. The RS485 driver is on only while bytes go out.
+- For 20 ms after a port opens, received data is dropped. Until a program has set the terminal mode, Linux would echo that data onto the line.
+- Overruns, framing and parity errors and breaks are counted and reported in a LOG, at most every five seconds.
 - HID writes time out after 20 ms, so a host that is not reading cannot freeze the panel.
+
+**Interfaces:** 0 keyboard, 1 mouse, 2 controller link, 4 RS232, 6 RS485, 8 GPS, 10 tag reader. They are defined once, in the `panel_usb` module of [`protocol`](../protocol/src/lib.rs). The Debian package adds a udev rule that names them `/dev/mv-deck-rs232` and so on, and keeps ModemManager from writing to them.
 
 **USB identity:** VID 0x1209, PID 0x0001, the pid.codes test pair. It must be replaced before any unit leaves the bench.
 
@@ -130,3 +136,5 @@ Record the board revision, firmware commit and date with each result. None of th
 | B12 | AD9833 waveforms | Built with `--features generator`. On an oscilloscope at the BNC, with no load: 1 kHz sine, triangle and square at the set frequency; a phase step moves the trace against a second channel. Record the oscillator found on the module and the measured levels. |
 | B13 | TPS55289 registers, output locked | Only after the MVZ-PSU-A1 design checks. Built with `--features dc-supply`: LOG reports the converter found and the output confirmed off, setpoints are accepted, OUTPUT = 1 is refused as unsafe, and the output terminals stay at 0 V. |
 | B14 | DC supply output meter | Before the R010 module is joined to the converter, so nothing can feed back into it. Pass current from an external current-limited source through the module into a load. LOG reports the INA226 at 0x41 on channel 1. Its voltage and current agree with a trusted meter; record both errors and the measured resistance of the shunt. |
+| B15 | RS232 port | Join TXD and RXD at the RS232 connector. In Terminal choose RS232 and send text at 9600 and at 115200 baud, with each parity. Every text comes back unchanged, once. A scope shows the line at rest while the port is closed. |
+| B16 | RS485 port | Connect a USB RS485 adapter to the RS485 connector. Exchange text both ways at 9600 and 115200 baud, then query a Modbus device. Nothing is lost in either direction. The direction signal goes low within 0.2 ms of the last stop bit, and stays low with the port closed. |

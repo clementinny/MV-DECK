@@ -293,8 +293,10 @@ impl Shell {
 
     pub(super) fn terminal_command(&mut self, c: crate::model::TerminalCommand) {
         use crate::model::TerminalCommand as T;
+        let mut ports = Vec::new();
         if matches!(c, T::Port(_)) {
-            self.ports = crate::live::list_ports();
+            ports = crate::live::list_ports();
+            self.ports = crate::live::link_ports(ports.clone());
         }
         let opens = matches!(c, T::Toggle) && !self.terminal.running() || matches!(c, T::Find);
         if let Some(path) = self.terminal.port.clone().filter(|_| opens) {
@@ -311,7 +313,7 @@ impl Shell {
         if c == T::Export {
             let csv = self.terminal.term.csv();
             self.save_csv("terminal", self.terminal.is_hardware(), &csv);
-        } else if let Some(note) = self.terminal.command(c, &self.ports) {
+        } else if let Some(note) = self.terminal.command(c, &ports) {
             self.app.notify(note);
         }
     }

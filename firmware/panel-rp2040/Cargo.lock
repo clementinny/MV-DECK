@@ -830,6 +830,7 @@ dependencies = [
  "embassy-rp",
  "embassy-time",
  "embassy-usb",
+ "embedded-io-async 0.7.0",
  "mv-deck-panel-logic",
  "mv-deck-protocol",
  "panic-halt",

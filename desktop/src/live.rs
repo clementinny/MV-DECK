@@ -7,7 +7,7 @@
 use crate::model::LiveCommand as Command;
 use mv_deck::hal::{Devices, RecordingTransport, SetError, SimControl, SimTransport, Transport};
 use mv_deck::link::{LinkState, Session};
-use mv_deck::protocol::Deframer;
+use mv_deck::protocol::{panel_usb, Deframer};
 use mv_deck::rawlog::{Limits, RawLog};
 use mv_deck::record::Recorder;
 use mv_deck::sim::Faults;
@@ -85,16 +85,55 @@ impl SourceSpec {
     }
 }
 
+/// One serial port of this computer.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Port {
+    pub path: String,
+    /// It belongs to the deck's panel controller.
+    pub deck: bool,
+    /// The deck's connector or module behind it, such as RS485. Such a port
+    /// carries no controller link.
+    pub connector: Option<&'static str>,
+}
+
+impl Port {
+    /// What the system knows about a port: vendor, product and interface.
+    pub fn new(path: String, usb: Option<(u16, u16, Option<u8>)>) -> Self {
+        let interface = usb.and_then(|(vid, pid, interface)| {
+            ((vid, pid) == (panel_usb::VID, panel_usb::PID)).then_some(interface)
+        });
+        Self {
+            path,
+            deck: interface.is_some(),
+            connector: interface.flatten().and_then(panel_usb::connector),
+        }
+    }
+}
+
 /// Serial ports the system reports, sorted by name. Empty if enumeration
 /// is unavailable; a path can still be given with --serial.
-pub fn list_ports() -> Vec<String> {
-    let mut ports: Vec<String> = serialport::available_ports()
+pub fn list_ports() -> Vec<Port> {
+    let mut ports: Vec<Port> = serialport::available_ports()
         .unwrap_or_default()
         .into_iter()
-        .map(|p| p.port_name)
+        .map(|p| {
+            let usb = match p.port_type {
+                serialport::SerialPortType::UsbPort(u) => Some((u.vid, u.pid, u.interface)),
+                _ => None,
+            };
+            Port::new(p.port_name, usb)
+        })
         .collect();
     ports.sort();
     ports
+}
+
+/// The ports that can carry a controller link.
+pub fn link_ports(all: Vec<Port>) -> Vec<String> {
+    all.into_iter()
+        .filter(|p| p.connector.is_none())
+        .map(|p| p.path)
+        .collect()
 }
 
 enum Control {
@@ -579,11 +618,16 @@ impl Transport for SerialTransport {
                 std::thread::sleep(SERIAL_TIMEOUT);
                 return Ok(0);
             }
-            match serialport::new(&self.path, self.baud)
+            let mut port = serialport::new(&self.path, self.baud)
                 .timeout(SERIAL_TIMEOUT)
-                .parity(self.parity)
-                .open()
-            {
+                .parity(self.parity);
+            // The deck's ports work while DTR is up. Linux raises it by
+            // itself. Windows does not, and other boards may use the line
+            // for a reset, so it is raised for the deck's ports only.
+            if cfg!(windows) && list_ports().iter().any(|p| p.deck && p.path == self.path) {
+                port = port.dtr_on_open(true);
+            }
+            match port.open() {
                 Ok(d) => {
                     if self.opened_once {
                         self.port.reconnects.fetch_add(1, Ordering::Relaxed);
