@@ -545,6 +545,12 @@ pub enum RadioCommand {
     Arm,
     CancelArm,
     Transmitter(bool),
+    /// The person wants to send outside the licence-free limits.
+    Confirm,
+    /// Open or close the number keys for the frequency, and their keys.
+    Type(bool),
+    Key(char),
+    Typed,
     /// One packet with the typed message.
     Send,
     Clear,

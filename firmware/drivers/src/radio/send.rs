@@ -2,11 +2,14 @@
 //!
 //! A radio sends only while it is armed. One radio is armed at a time, and
 //! it is disarmed after a second without a host, after five minutes without
-//! a packet, and at every start.
+//! a packet, and at every start. Outside the licence-free limits it also
+//! needs a confirmation, which any new setting withdraws.
 use super::{Chip, Fault, Guard, Lines, Permit, Presence, Unit};
-use mv_deck_protocol::field::radio as f;
+use mv_deck_protocol::field::{radio as f, radio_rule};
 use mv_deck_protocol::radio::{Packet, NO_RSSI, NO_SNR, PACKET_DATA, SENT};
-use mv_deck_protocol::transmit::{longest, power_cdbm, Air, SEND_MAX, TRANSMIT_POWER_PERCENT};
+use mv_deck_protocol::transmit::{
+    longest, power_cdbm, rule, Air, SEND_MAX, TRANSMIT_POWER_PERCENT,
+};
 use mv_deck_protocol::{status, Message};
 
 const HOST_US: u64 = 1_000_000;
@@ -26,6 +29,8 @@ struct Sending {
 
 pub struct Sender {
     armed: bool,
+    /// Also outside the licence-free limits, with the settings of now.
+    confirmed: bool,
     percent: i32,
     sent: u32,
     /// `None` until the clock is known.
@@ -40,6 +45,7 @@ impl Sender {
     pub fn new() -> Self {
         Self {
             armed: false,
+            confirmed: false,
             percent: TRANSMIT_POWER_PERCENT as i32,
             sent: 0,
             air: None,
@@ -51,7 +57,7 @@ impl Sender {
     }
 
     pub fn disarm(&mut self) {
-        self.armed = false;
+        (self.armed, self.confirmed) = (false, false);
         self.now = None;
     }
 }
@@ -61,7 +67,11 @@ impl<C: Chip> Unit<C> {
         power_cdbm(C::RADIO, self.khz, self.preset, self.sender.percent)
     }
 
-    pub(super) fn send_fields(&self, now: u64) -> [(u8, i32, bool); 5] {
+    fn rule(&self) -> i32 {
+        rule(C::RADIO, self.khz, self.preset, self.sender.percent)
+    }
+
+    pub(super) fn send_fields(&self, now: u64) -> [(u8, i32, bool); 6] {
         let s = &self.sender;
         let left = s.air.map_or(Air::FULL_US, |a| a.left_us(now));
         [
@@ -69,7 +79,8 @@ impl<C: Chip> Unit<C> {
             (f::AIR_LEFT, (left / 1_000) as i32, false),
             (f::POWER, self.power().unwrap_or(i32::MIN), false),
             (f::POWER_PERCENT, s.percent, true),
-            (f::ARMED, i32::from(s.armed), true),
+            (f::RULE, self.rule(), false),
+            (f::ARMED, i32::from(s.armed) + i32::from(s.confirmed), true),
         ]
     }
 
@@ -87,22 +98,32 @@ impl<C: Chip> Unit<C> {
                 Some(status::OK)
             }
             (f::ARMED, 1) if self.presence != Presence::Ready => Some(status::BUSY),
-            (f::ARMED, 1) if self.power().is_none() => Some(status::INVALID),
+            (f::ARMED, 1 | 2) if self.rule() == radio_rule::NEVER => Some(status::INVALID),
             (f::ARMED, 1) => {
                 let s = &mut self.sender;
-                s.armed = true;
+                (s.armed, s.confirmed) = (true, false);
                 (s.used_at, s.host_at) = (now, now);
                 s.report_at = now + REPORT_US;
+                Some(status::OK)
+            }
+            (f::ARMED, 2) if !self.sender.armed => Some(status::UNSAFE),
+            (f::ARMED, 2) => {
+                self.sender.confirmed = true;
                 Some(status::OK)
             }
             (f::ARMED, _) => Some(status::INVALID),
             // Nothing is changed under a packet that is on the air.
             _ if self.sender.now.is_some() => Some(status::BUSY),
             (f::POWER_PERCENT, 1..=100) => {
+                self.sender.confirmed = false;
                 self.sender.percent = v;
                 Some(status::OK)
             }
             (f::POWER_PERCENT, _) => Some(status::INVALID),
+            (f::FREQUENCY | f::PRESET, _) => {
+                self.sender.confirmed = false;
+                None
+            }
             _ => None,
         }
     }
@@ -134,10 +155,15 @@ impl<C: Chip> Unit<C> {
         if data.is_empty() || data.len() > longest(C::RADIO) {
             return status::INVALID;
         }
-        let percent = s.percent as u32;
-        let Some(p) = Permit::new(C::RADIO, self.khz, self.preset, percent, data.len()) else {
-            return status::INVALID;
+        let (percent, sure) = (s.percent, s.confirmed);
+        let n = data.len();
+        let Some(p) = Permit::new(C::RADIO, self.khz, self.preset, percent, n, sure) else {
+            return match self.rule() {
+                radio_rule::NEVER => status::INVALID,
+                _ => status::UNSAFE,
+            };
         };
+        let s = &mut self.sender;
         let air = s.air.get_or_insert_with(|| Air::new(now));
         if !air.spend(p.airtime_us, now) {
             return status::BUSY;

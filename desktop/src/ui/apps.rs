@@ -323,6 +323,7 @@ impl Shell {
         let settings: Vec<(u8, i32)> = match c {
             C::Tab(r) => {
                 (st.tab, st.selected, st.armed_until) = (r, None, None);
+                st.typed = None;
                 return;
             }
             C::Select(n) => {
@@ -367,6 +368,40 @@ impl Shell {
                 }
                 vec![(f::ARMED, i32::from(on))]
             }
+            C::Confirm => {
+                let allowed = st.armed_until.take().is_some_and(|t| Instant::now() < t);
+                if !allowed {
+                    return;
+                }
+                vec![(f::ARMED, 2)]
+            }
+            C::Type(open) => {
+                st.typed = open.then(String::new);
+                return;
+            }
+            C::Key(c) => {
+                if let Some(t) = &mut st.typed {
+                    crate::rfbench::press(t, c);
+                }
+                return;
+            }
+            C::Typed => {
+                // To the nearest step this radio can be set to.
+                let (lo, _, step) = radio.range();
+                let khz = st
+                    .typed
+                    .as_deref()
+                    .and_then(crate::rfbench::typed_khz)
+                    .map(|k| lo + (k - lo + step / 2).div_euclid(step) * step)
+                    .filter(|k| radio.tunes(*k));
+                let Some(k) = khz else {
+                    let ranges = super::radio::ranges(radio);
+                    st.message = Some(crate::tf!("This radio covers {} MHz.", ranges));
+                    return;
+                };
+                st.typed = None;
+                vec![(f::FREQUENCY, k)]
+            }
             C::Send => {
                 let data = st.packet();
                 match link.send_packet(radio, &data) {
@@ -399,13 +434,33 @@ impl Shell {
                     .collect()
             }
         };
+        // Where the person is going, seen from the licence-free limits.
+        let rule = |changes: &[(u8, i32)]| {
+            let v = |x| {
+                let new = changes.iter().rev().find(|c| c.0 == x).map(|c| c.1);
+                new.or(get(x))
+            };
+            let (khz, preset) = (v(f::FREQUENCY)?, v(f::PRESET)?);
+            let percent = v(f::POWER_PERCENT)?;
+            Some(mv_deck::protocol::transmit::rule(
+                radio, khz, preset, percent,
+            ))
+        };
+        let sends = st.panel || link.devices.armed() == Some(radio);
+        let (before, after) = (rule(&[]), rule(&settings));
+        let warning = after
+            .filter(|r| sends && before != after && *r != field::radio_rule::PERMITTED)
+            .map(super::radio::rule_name);
         // In order; the first refusal ends them.
         for (field, v) in settings {
             if let Err(e) = link.set(sub, field, v, name(radio)) {
                 let why = crate::i18n::td(&e.to_string()).to_owned();
                 st.message = Some(crate::tf!("Not sent: {}.", why));
-                break;
+                return;
             }
+        }
+        if let Some(w) = warning {
+            self.app.notify(tr(w).to_owned());
         }
     }
 

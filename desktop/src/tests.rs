@@ -2119,11 +2119,11 @@ fn a_packet_is_sent_only_after_two_presses_and_the_power_starts_low() {
     h.run_steps(2);
     h.get_by_label("Transmit").click();
     h.run_steps(2);
-    on_screen(&h, "−6 dBm · 0.25 mW");
+    on_screen(&h, "2 dBm · 1.6 mW");
     h.get_by_label("More power").click();
     wait_for(&mut h, 2_000, |s| get(s, f::POWER_PERCENT) == Some(2));
     h.run_steps(2);
-    on_screen(&h, "−3 dBm · 0.50 mW");
+    on_screen(&h, "5 dBm · 3.2 mW");
     assert!(h.query_by_label("Send").is_none(), "off at first");
     h.get_by_label("Switch transmitter on…").click();
     h.run_steps(2);
@@ -2141,6 +2141,29 @@ fn a_packet_is_sent_only_after_two_presses_and_the_power_starts_low() {
     h.run_steps(2);
     h.get_by_label("MV-DECK 1").click();
     h.run_steps(2);
+    // Into a band that needs a licence: warned, and asked twice.
+    h.get_by_label("868.1 MHz").click();
+    h.run_steps(2);
+    for c in ["9", "1", "5"] {
+        h.get_by_label(c).click();
+        h.run_steps(2);
+    }
+    h.get_by_label("Take it").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::FREQUENCY) == Some(915_000));
+    h.run_steps(2);
+    let notice = h.state().app.notice.clone().unwrap().text;
+    assert_eq!(notice, "BAND NOT PERMITTED");
+    assert!(h.query_by_label("Send").is_none());
+    h.get_by_label("Allow it…").click();
+    h.run_steps(2);
+    assert_eq!(get(h.state(), f::ARMED), Some(1));
+    h.get_by_label("Yes, allow").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::ARMED) == Some(2));
+    h.run_steps(2);
+    h.get_by_label("Send").click();
+    wait_for(&mut h, 3_000, |s| log(s).sent == 2);
+    h.get_by_label("Higher frequency").click();
+    wait_for(&mut h, 2_000, |s| get(s, f::ARMED) == Some(1));
     // Closing the panel switches the transmitter off.
     h.get_by_label("Transmit").click();
     wait_for(&mut h, 2_000, |s| get(s, f::ARMED) == Some(0));

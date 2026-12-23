@@ -7,7 +7,9 @@
 //! low.
 //!
 //! With the `transmit` feature a packet can be sent with a [`Permit`], which
-//! exists only for a frequency, modulation and power that are allowed.
+//! exists only for settings that are licence-free or that the person confirmed.
+#[cfg(feature = "transmit")]
+use mv_deck_protocol::field::radio_rule as rule;
 use mv_deck_protocol::radio::Radio;
 #[cfg(feature = "transmit")]
 use mv_deck_protocol::transmit::{self, Level};
@@ -68,16 +70,29 @@ pub struct Permit {
 
 #[cfg(feature = "transmit")]
 impl Permit {
-    pub fn new(radio: Radio, khz: i32, preset: i32, percent: u32, length: usize) -> Option<Self> {
+    /// `confirmed`: the person wants it outside the licence-free limits.
+    pub fn new(
+        radio: Radio,
+        khz: i32,
+        preset: i32,
+        percent: i32,
+        length: usize,
+        confirmed: bool,
+    ) -> Option<Self> {
         let fits = (1..=transmit::longest(radio)).contains(&length);
-        if !fits || !transmit::preset_sends(radio, preset) {
+        let allowed = match transmit::rule(radio, khz, preset, percent) {
+            rule::PERMITTED => true,
+            rule::BAND | rule::POWER => confirmed,
+            _ => false,
+        };
+        if !fits || !allowed {
             return None;
         }
         Some(Self {
             radio,
             khz,
             preset,
-            level: transmit::level_at(radio, khz, percent)?,
+            level: transmit::level_at(radio, khz, percent),
             airtime_us: transmit::airtime_us(radio, preset, length),
         })
     }
@@ -159,12 +174,13 @@ fn sends(p: &Permit, buf: &[u8]) -> bool {
         Radio::Lora => match head {
             // SetTx, always with a time limit.
             0x83 => args.len() == 3 && args != [0; 3] && args != [0xFF; 3],
-            // The amplifier at 14 dBm at most, and the permitted power.
+            // The amplifier for this level, and the permitted power.
+            0x95 if p.level.strong() => args == [4, 7, 0, 1],
             0x95 => args == [2, 2, 0, 1],
             0x8E => args == [code, 4],
             0x0E => args.len() > 1 && args[0] == 0,
-            // TxModulation, chapter 15.1.
-            0x0D => args.len() == 3 && args[..2] == [0x08, 0x89],
+            // TxModulation and TxClampConfig, chapters 15.1 and 15.2.
+            0x0D => args.len() == 3 && matches!(args[..2], [0x08, 0x89 | 0xD8]),
             _ => false,
         },
         Radio::Cc1101 => match head {
@@ -287,13 +303,16 @@ mod tests {
     #[cfg(feature = "transmit")]
     #[test]
     fn a_permit_covers_its_own_power_and_nothing_endless() {
-        assert_eq!(Permit::new(Radio::Lora, 868_800, 0, 1, 5), None, "band");
-        assert_eq!(Permit::new(Radio::Lora, 868_100, 6, 1, 5), None, "LoRaWAN");
-        assert_eq!(Permit::new(Radio::Nrf24, 2_476_000, 0, 1, 33), None);
-        let p = |r, khz| Permit::new(r, khz, 0, 1, 5).unwrap();
+        assert_eq!(Permit::new(Radio::Lora, 868_800, 0, 1, 5, false), None);
+        assert!(Permit::new(Radio::Lora, 868_800, 0, 1, 5, true).is_some());
+        let police = Permit::new(Radio::Cc1101, 390_000, 0, 1, 5, true);
+        assert_eq!(police, None, "not even confirmed");
+        assert_eq!(Permit::new(Radio::Lora, 868_100, 6, 1, 5, true), None);
+        assert_eq!(Permit::new(Radio::Nrf24, 2_476_000, 0, 1, 33, true), None);
+        let p = |r, khz| Permit::new(r, khz, 0, 1, 5, false).unwrap();
         let lora = p(Radio::Lora, 868_100);
-        assert_eq!(lora.level.dbm, -6);
-        assert!(sends(&lora, &[0x8E, 2, 4]) && !sends(&lora, &[0x8E, 22, 4]));
+        assert_eq!(lora.level.dbm, 2);
+        assert!(sends(&lora, &[0x8E, 10, 4]) && !sends(&lora, &[0x8E, 22, 4]));
         for bad in [
             &[0x83, 0, 0, 0][..],
             &[0x83, 0xFF, 0xFF, 0xFF],

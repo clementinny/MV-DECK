@@ -292,6 +292,60 @@ pub fn chip_width(ui: &Ui, text: &str) -> f32 {
         + 18.0
 }
 
+/// What was pressed on [`keypad`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pad {
+    /// A digit, `.`, or `<` to erase one.
+    Key(char),
+    Cancel,
+    Take,
+}
+
+/// Number keys for a frequency in MHz, for a deck without a keyboard.
+pub fn keypad(ui: &mut Ui, a: Rect, typed: &str, message: Option<&str>) -> Option<Pad> {
+    let mut pressed = None;
+    let narrow = a.width() < 400.0;
+    super::plate::headline(
+        ui.painter(),
+        pos2(a.left(), a.top() + if narrow { 70.0 } else { 100.0 }),
+        if typed.is_empty() { "0" } else { typed },
+        "MHz",
+        if narrow { 44.0 } else { 72.0 },
+        if typed.is_empty() { FAINT } else { AMBER },
+    );
+    let mut top = a.top() + if narrow { 76.0 } else { 104.0 };
+    if let Some(m) = message {
+        paragraph(ui, pos2(a.left(), top), a.width(), m, 13.0, ORANGE);
+    }
+    top += if narrow { 58.0 } else { 22.0 };
+    let foot = a.bottom() - TOUCH;
+    let size = vec2((a.width() - 16.0) / 3.0, (foot - top - 32.0) / 4.0);
+    let mut put = |ui: &mut Ui, r: Rect, label: &str, tone: Tone, on: bool, what: Pad| {
+        let mut u = ui.new_child(egui::UiBuilder::new().max_rect(r));
+        let b = u.add_enabled_ui(on, |u| button(u, label, tone, r.size()));
+        if b.inner.clicked() {
+            pressed = Some(what);
+        }
+    };
+    for (k, c) in "123456789.0<".chars().enumerate() {
+        let at = vec2(
+            (k % 3) as f32 * (size.x + 8.0),
+            (k / 3) as f32 * (size.y + 8.0),
+        );
+        let r = Rect::from_min_size(pos2(a.left(), top) + at, size);
+        let digit = c.to_string();
+        let label = if c == '<' { tr("Erase") } else { &digit };
+        put(ui, r, label, Tone::Normal, true, Pad::Key(c));
+    }
+    let half = vec2((a.width() - 8.0) / 2.0, TOUCH);
+    let r = Rect::from_min_size(pos2(a.left(), foot), half);
+    put(ui, r, tr("Cancel"), Tone::Normal, true, Pad::Cancel);
+    let r = Rect::from_min_size(pos2(a.right() - half.x, foot), half);
+    let ready = !typed.is_empty();
+    put(ui, r, tr("Take it"), Tone::Primary, ready, Pad::Take);
+    pressed
+}
+
 /// A status chip: tinted, or for an active alarm a solid cinnabar block.
 /// `filled` in any other colour only deepens the tint.
 pub fn chip(

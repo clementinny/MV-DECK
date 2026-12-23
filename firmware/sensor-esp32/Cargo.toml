@@ -29,8 +29,8 @@ dc-supply = []
 # its design checks and bench verification (HW-08).
 dc-output-unlocked = ["dc-supply"]
 
-# Let LoRa, CC1101 and nRF24L01+ send, by hand, inside the licence-free limits
-# of protocol/src/transmit.rs. Only with an antenna on every radio.
+# Let LoRa, CC1101 and nRF24L01+ send, by hand, with the rules and
+# warnings of protocol/src/transmit.rs. Only with an antenna on every radio.
 radio-transmit = ["mv-deck-drivers/transmit"]
 
 [profile.release]

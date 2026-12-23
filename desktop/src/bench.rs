@@ -201,8 +201,8 @@ pub const CHECKS: [Check; 21] = [
     Check {
         id: "B21",
         title: "Radio sending",
-        steps: "Firmware built with radio-transmit. Every radio has its antenna and a second receiver of its kind stands 1 m away. In Radio, open Transmit, leave the power at 1 % and send ten messages with each radio. Repeat at 100 %. Then stop the program while a transmitter is on. An SDR watches throughout.",
-        pass: "Nothing is sent before the second press. The other receiver gets every message with the right bytes. The SDR sees each radio only on its own frequency and only while it sends, and stronger at 100 %. After the program stops, the transmitter is off within 1.5 s.",
+        steps: "Firmware built with radio-transmit. Every radio has its antenna and a second receiver of its kind stands 1 m away. In Radio, open Transmit, leave the power at 1 % and send ten messages with each radio. Repeat at the strongest power that shows no warning. Then set LoRa to 915 MHz, with a cable and a 30 dB attenuator to the SDR instead of its antenna. Then stop the program while a transmitter is on. An SDR watches throughout.",
+        pass: "Nothing is sent before the second press, nor at 915 MHz before that is allowed. The other receiver gets every message with the right bytes. The SDR sees each radio only on its own frequency and only while it sends, and stronger at the higher power. After the program stops, the transmitter is off within 1.5 s.",
         evidence: Evidence::Sensor,
     },
 ];

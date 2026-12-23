@@ -40,6 +40,7 @@ struct Bench {
     /// The radio never says that it finished.
     stuck: bool,
     power: u8,
+    strong: bool,
     loaded: Vec<u8>,
 }
 
@@ -74,10 +75,12 @@ impl Bench {
                 b[1..].copy_from_slice(&[status, 0, broken]);
             }
             0x0D if b[1] == 0x07 => self.registers.copy_from_slice(&b[3..5]),
-            0x0D => assert_eq!(b[3] & 4, 4),
+            0x0D if b[2] == 0x89 => assert_eq!(b[3] & 4, 4),
+            0x0D => assert_eq!(b[3], 0x1F),
             0x1D if b[1] == 0x07 => b[4..6].copy_from_slice(&self.registers),
             0x1D => b[4] = 1,
-            0x8E => self.power = b[1],
+            0x95 => self.strong = b[1..] == [4, 7, 0, 1],
+            0x8E => self.power = b[1] | u8::from(self.strong) << 7,
             0x0E => self.loaded = b[2..].to_vec(),
             0x83 => {
                 assert!(self.transmit && !self.receive, "antenna switch");
@@ -458,6 +461,7 @@ fn settings_that_do_not_exist_are_refused() {
 #[cfg(feature = "transmit")]
 mod sending {
     use super::*;
+    use mv_deck_protocol::field::radio_rule as rule;
     use mv_deck_protocol::radio::SENT;
 
     /// Run with a host that is heard all the time.
@@ -491,9 +495,10 @@ mod sending {
     fn each_radio_sends_once_at_the_chosen_power_and_listens_again() {
         let mut r = ready();
         for (radio, one, most) in [
-            (Radio::Lora, 2, 22),
+            // Bit 7 marks the amplifier's strong setting.
+            (Radio::Lora, 10, 22 | 0x80),
             (Radio::Cc1101, 0x34, 0xC0),
-            (Radio::Nrf24, 0, 0),
+            (Radio::Nrf24, 0, 3),
         ] {
             assert_eq!(set(&mut r, radio, f::MODE, mode::LISTEN), status::OK);
             assert_eq!(send(&mut r, radio, b"hi"), status::UNSAFE, "not armed");
@@ -501,6 +506,10 @@ mod sending {
             for (percent, code) in [(1, one), (100, most)] {
                 assert_eq!(set(&mut r, radio, f::POWER_PERCENT, percent), status::OK);
                 r.lines().aired.clear();
+                if field(&mut r, radio, f::RULE) != rule::PERMITTED {
+                    assert_eq!(send(&mut r, radio, b"hi"), status::UNSAFE);
+                    assert_eq!(set(&mut r, radio, f::ARMED, 2), status::OK);
+                }
                 assert_eq!(send(&mut r, radio, b"hi"), status::OK);
                 assert_eq!(send(&mut r, radio, b"hi"), status::BUSY);
                 assert_eq!(set(&mut r, radio, f::FREQUENCY, 0), status::BUSY);
@@ -531,7 +540,7 @@ mod sending {
         let mut r = ready();
         assert_eq!(field(&mut r, Radio::Lora, f::ARMED), 0, "at the start");
         assert_eq!(field(&mut r, Radio::Lora, f::POWER_PERCENT), 1);
-        assert_eq!(field(&mut r, Radio::Lora, f::POWER), -600);
+        assert_eq!(field(&mut r, Radio::Lora, f::POWER), 200);
         assert_eq!(set(&mut r, Radio::Lora, f::ARMED, 1), status::OK);
         assert_eq!(set(&mut r, Radio::Cc1101, f::ARMED, 1), status::OK);
         assert_eq!(field(&mut r, Radio::Lora, f::ARMED), 0);
@@ -555,19 +564,47 @@ mod sending {
     }
 
     #[test]
-    fn settings_that_may_not_be_sent_are_refused() {
+    fn outside_the_limits_every_new_setting_has_to_be_confirmed() {
         let mut r = ready();
-        for (radio, fld, v) in [
-            (Radio::Lora, f::FREQUENCY, 868_800),
-            (Radio::Lora, f::PRESET, 7),
-            (Radio::Cc1101, f::FREQUENCY, 315_000),
-            (Radio::Nrf24, f::FREQUENCY, 2_500_000),
+        for (radio, fld, v, why) in [
+            (Radio::Lora, f::FREQUENCY, 915_000, rule::BAND),
+            (Radio::Lora, f::POWER_PERCENT, 100, rule::POWER),
+            (Radio::Cc1101, f::FREQUENCY, 315_000, rule::BAND),
+            (Radio::Nrf24, f::FREQUENCY, 2_500_000, rule::BAND),
         ] {
             let before = field(&mut r, radio, fld);
-            // Refused when armed there, and when moved there afterwards.
+            assert_eq!(set(&mut r, radio, f::ARMED, 2), status::UNSAFE, "first 1");
             assert_eq!(set(&mut r, radio, f::ARMED, 1), status::OK);
             assert_eq!(set(&mut r, radio, fld, v), status::OK);
+            assert_eq!(field(&mut r, radio, f::RULE), why);
+            assert_eq!(send(&mut r, radio, b"x"), status::UNSAFE);
+            assert_eq!(set(&mut r, radio, f::ARMED, 2), status::OK);
+            assert_eq!(send(&mut r, radio, b"x"), status::OK);
+            attended(&mut r, 300_000);
+            assert_eq!(field(&mut r, radio, f::ARMED), 2, "for the next packet");
+            // The same value again also counts as a change.
+            assert_eq!(set(&mut r, radio, fld, v), status::OK);
+            assert_eq!(field(&mut r, radio, f::ARMED), 1);
+            assert_eq!(set(&mut r, radio, fld, before), status::OK);
+            assert_eq!(set(&mut r, radio, f::ARMED, 0), status::OK);
+        }
+        assert_eq!(r.lines().aired.len(), 4);
+    }
+
+    #[test]
+    fn some_settings_are_never_sent() {
+        let mut r = ready();
+        for (radio, fld, v) in [
+            (Radio::Lora, f::PRESET, 7),
+            (Radio::Cc1101, f::FREQUENCY, 390_000),
+            (Radio::Cc1101, f::FREQUENCY, 406_050),
+        ] {
+            let before = field(&mut r, radio, fld);
+            assert_eq!(set(&mut r, radio, f::ARMED, 1), status::OK);
+            assert_eq!(set(&mut r, radio, fld, v), status::OK);
+            assert_eq!(field(&mut r, radio, f::RULE), rule::NEVER);
             assert_eq!(field(&mut r, radio, f::POWER), i32::MIN);
+            assert_eq!(set(&mut r, radio, f::ARMED, 2), status::INVALID);
             assert_eq!(send(&mut r, radio, b"x"), status::INVALID);
             assert_eq!(set(&mut r, radio, f::ARMED, 0), status::OK);
             assert_eq!(set(&mut r, radio, f::ARMED, 1), status::INVALID);

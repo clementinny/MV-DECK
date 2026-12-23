@@ -93,7 +93,7 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 | 0x02 | GET_HELLO | none | HELLO, then ACK |
 | 0x10 | SET | subsystem u8, field u8, value i32 | ACK; if accepted, a STATE frame with the new value |
 | 0x11 | GET_STATE | subsystem u8 | one STATE frame per supported field, then ACK |
-| 0x12 | TRANSMIT | subsystem u8 (8 to 10), then 1 to 60 bytes to send | ACK: accepted when the packet goes on the air, unsafe if the radio is not armed or may not send there, busy while a packet is on the air or the permitted time is used up |
+| 0x12 | TRANSMIT | subsystem u8 (8 to 10), then 1 to 60 bytes to send | ACK: accepted when the packet goes on the air, unsafe if the radio is not armed or ARMED is below 2 outside the licence-free limits, invalid where the deck never sends, busy while a packet is on the air or the permitted time is used up |
 
 RS485 transmit and any other output stay undefined. A controller answers any command it does not implement with ACK 1 (unsupported); the RP2040 firmware does so for SET and GET_STATE.
 
@@ -152,11 +152,12 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x03 PRESET | modulation, an index into the list in `protocol::radio`. Codes are never reused | |
 | | 0x04 PRESENT | 0 no answer, 1 it answers but not as this radio should, 2 ready. Looked for every 5 s until it is ready | |
 | | 0x05 LOST | packets the radio received and the controller could not read out. Starts again with every setting | |
-| | 0x06 ARMED | 1 while this radio may send. Reported only by a controller built to send. Off at boot; one radio at a time | |
+| | 0x06 ARMED | 1 while this radio may send inside the licence-free limits, 2 also outside them, after the person confirmed it. 2 is accepted only after 1; writing FREQUENCY, PRESET or POWER_PERCENT turns it back into 1. Reported only by a controller built to send. Off at boot; one radio at a time | |
 | | 0x07 SENT | packets sent since boot | |
 | | 0x08 AIR_LEFT | time on the air still permitted | ms |
-| | 0x09 POWER | nominal power of the next packet, not measured; −2147483648 where sending is not permitted | 0.01 dBm |
-| | 0x0A POWER_PERCENT | 1 to 100 % of the permitted power, writable. Starts at `TRANSMIT_POWER_PERCENT` | % |
+| | 0x09 POWER | nominal power of the next packet, not measured; −2147483648 where the deck never sends | 0.01 dBm |
+| | 0x0A POWER_PERCENT | 1 to 100 % of the most the radio can do, writable. Starts at `TRANSMIT_POWER_PERCENT` | % |
+| | 0x0B RULE | these settings and the licence-free limits: 0 inside them, 1 outside every licence-free band, 2 stronger than the band allows, 3 never sent | |
 | | 0x10–0x12 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP | kHz |
 | | 0x13 PRESETS | bit n set when preset n is offered | |
 | | 0x14 MODES | bit n set when mode n is offered; only off while the radio is not ready | |
@@ -171,13 +172,17 @@ Measured DC supply output arrives as SAMPLE channels 8 and 9, and the multimeter
 
 **Sending** needs a controller that reports ARMED. The host sets ARMED to 1, sends a frame at least every 250 ms while it is on, and asks for each packet with TRANSMIT. A radio goes back to off after 1 s without a host frame, after 5 minutes without a packet, after a fault and when another radio is armed. A packet that was sent comes back as PACKET with flag bit 1, without strength. The controller, not the host, holds the rules, in [`protocol/src/transmit.rs`](../protocol/src/transmit.rs):
 
-| Radio | May send at | 100 % is |
-| --- | --- | --- |
-| LoRa, private networks only (no LoRaWAN or Meshtastic setting) | 868.0–868.6 and 869.4–869.65 MHz | 25 mW |
-| CC1101 | 433.05–434.79 MHz, and 868.0–868.6 MHz | 10 mW, and 25 mW or the chip's own limit |
-| nRF24L01+ | 2400–2483.5 MHz | 5 mW, half of the limit, to leave room for the antenna |
+The person chooses frequency and power over the whole range of the radio. RULE says how that stands to the licence-free limits. Outside them the application warns, and nothing is sent before the person confirms it for exactly these settings (ARMED = 2). Such a transmission needs a licence, or a cable with an attenuator instead of the antenna; the deck cannot check either.
 
-All three are held to 1 % of the time: 3.6 s on the air, refilled over six minutes. The whole signal has to fit inside the band, so a frequency at its edge is refused. These figures follow the European rules for short-range devices without a licence; the 868 MHz row was read in [ANCOM's document](https://www.ancom.ro/wp-content/uploads/2025/11/RO_IR_SRD_01_Dispozitive_radio_de_proximitate_nespecifice_v4_ro1.pdf), the others were not checked against the source. Read it before the first real transmission. A chip has fixed steps, so the controller takes the strongest one that is not above the setting, or the weakest it has. For the nRF24L01+ that is counted with an amplifier module, +2 dBm, which is more than 1 %. POWER always tells the step in use.
+| Radio | Licence-free at | Up to | 100 % is |
+| --- | --- | --- | --- |
+| LoRa | 868.0–868.6 and 869.4–869.65 MHz | 25 mW | 22 dBm, 158 mW |
+| CC1101 | 433.05–434.79 MHz, and 868.0–868.6 MHz | 10 mW, and 25 mW | 10 dBm, 10 mW |
+| nRF24L01+ | 2400–2483.5 MHz | 5 mW, half of the limit, to leave room for the antenna | 20 dBm, 100 mW, with an amplifier module |
+
+Three things are never sent, confirmed or not: anything at 380–400 MHz, the networks of police, ambulance and fire brigade; anything at 406.0–406.1 MHz, distress beacons; and packets with a LoRaWAN or Meshtastic setting, which other people's networks would receive.
+
+All three are held to 1 % of the time: 3.6 s on the air, refilled over six minutes. The whole signal has to fit inside the band, so a frequency at its edge counts as outside. These figures follow the European rules for short-range devices without a licence; the 868 MHz row was read in [ANCOM's document](https://www.ancom.ro/wp-content/uploads/2025/11/RO_IR_SRD_01_Dispozitive_radio_de_proximitate_nespecifice_v4_ro1.pdf), the others were not checked against the source. Read it before the first real transmission. A chip has fixed steps, so the controller takes the strongest one that is not above the setting, or the weakest it has. For the nRF24L01+ that is counted with an amplifier module, +2 dBm, which is more than 1 %. POWER always tells the step in use.
 
 ## Error handling
 
@@ -276,4 +281,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.12, wire 1 | 23 Dec 2026 | Multimeter STATUS and OPEN_READS (subsystem 4, fields 0x02 and 0x12). Additive. |
 | draft 0.13, wire 1 | 23 Dec 2026 | Multimeter RANGE (subsystem 4, field 0x03), so that each range can have its own calibration. Additive. |
 | draft 0.14, wire 1 | 23 Dec 2026 | PACKET and LEVELS messages (0x14, 0x15), LoRa, CC1101 and nRF24 receivers (subsystems 8 to 10, capability bit 11). Additive: older receivers count the messages as unknown types and ignore them. |
-| draft 0.15, wire 1 | 23 Dec 2026 | TRANSMIT command (0x12), radio fields ARMED, SENT, AIR_LEFT, POWER and POWER_PERCENT, and PACKET flag bit 1, sent by this deck. Additive: a controller that cannot send leaves the fields out. |
+| draft 0.15, wire 1 | 23 Dec 2026 | TRANSMIT command (0x12), radio fields ARMED, SENT, AIR_LEFT, POWER, POWER_PERCENT and RULE, and PACKET flag bit 1, sent by this deck. Additive: a controller that cannot send leaves the fields out. |

@@ -263,7 +263,12 @@ fn generator(
     let a = widgets::card(ui, rect);
     eyebrow(ui, a.left_top(), tr("FREQUENCY"), MUTED);
     if let Some(t) = &st.typed {
-        keypad(ui, a, t, st.message.as_deref(), act);
+        match widgets::keypad(ui, a, t, st.message.as_deref()) {
+            Some(widgets::Pad::Key(c)) => act(Cmd::Key(c)),
+            Some(widgets::Pad::Cancel) => act(Cmd::Type(false)),
+            Some(widgets::Pad::Take) => act(Cmd::Typed),
+            None => {}
+        }
         return;
     }
     let reported = d.value(SUB, rf::FREQUENCY);
@@ -358,50 +363,6 @@ fn generator(
         13.0,
         if st.message.is_some() { ORANGE } else { MUTED },
     );
-}
-
-/// Number keys, for a deck without a keyboard.
-fn keypad(ui: &mut Ui, a: Rect, typed: &str, message: Option<&str>, act: &mut dyn FnMut(Cmd)) {
-    let text = if typed.is_empty() { "0" } else { typed };
-    super::plate::headline(
-        ui.painter(),
-        pos2(a.left(), a.top() + 100.0),
-        text,
-        "MHz",
-        72.0,
-        if typed.is_empty() { FAINT } else { AMBER },
-    );
-    if let Some(m) = message {
-        let at = pos2(a.left(), a.top() + 104.0);
-        paragraph(ui, at, a.width(), m, 13.0, ORANGE);
-    }
-    let top = a.top() + 126.0;
-    let foot = a.bottom() - TOUCH;
-    let size = vec2((a.width() - 16.0) / 3.0, (foot - top - 32.0) / 4.0);
-    for (k, c) in "123456789.0<".chars().enumerate() {
-        let at = vec2(
-            (k % 3) as f32 * (size.x + 8.0),
-            (k / 3) as f32 * (size.y + 8.0),
-        );
-        let r = Rect::from_min_size(pos2(a.left(), top) + at, size);
-        let label = if c == '<' {
-            tr("Erase").to_owned()
-        } else {
-            c.to_string()
-        };
-        if key(ui, r, &label, true, false) > 0 {
-            act(Cmd::Key(c));
-        }
-    }
-    let half = vec2((a.width() - 8.0) / 2.0, TOUCH);
-    let r = Rect::from_min_size(pos2(a.left(), foot), half);
-    if main_key(ui, r, tr("Cancel"), Tone::Normal, true) {
-        act(Cmd::Type(false));
-    }
-    let r = Rect::from_min_size(pos2(a.right() - half.x, foot), half);
-    if main_key(ui, r, tr("Take it"), Tone::Primary, !typed.is_empty()) {
-        act(Cmd::Typed);
-    }
 }
 
 fn range(ui: &mut Ui, rect: Rect, st: &RfState, free: bool, act: &mut dyn FnMut(Cmd)) {

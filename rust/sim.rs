@@ -6,7 +6,9 @@
 use crate::protocol::radio::{
     Levels, Measure, Packet, Radio, DAMAGED, NO_RSSI, NO_SNR, NRF24_LENGTH, SENT,
 };
-use crate::protocol::transmit::{airtime_us, longest, power_cdbm, Air, TRANSMIT_POWER_PERCENT};
+use crate::protocol::transmit::{
+    airtime_us, longest, power_cdbm, rule, Air, TRANSMIT_POWER_PERCENT,
+};
 use crate::protocol::{
     can, capability, channel, command, field, level, module, state_flag, status, subsystem,
     Calibration, Deframer, Device, Frame, Message, Quality, Unit, MAX_PAYLOAD,
@@ -208,6 +210,8 @@ struct RadioState {
     khz: i32,
     preset: i32,
     armed: bool,
+    /// Also outside the licence-free limits.
+    confirmed: bool,
     percent: i32,
     sent: i32,
     air: Air,
@@ -217,6 +221,10 @@ impl RadioState {
     fn power(&self, radio: Radio) -> Option<i32> {
         power_cdbm(radio, self.khz, self.preset, self.percent)
     }
+
+    fn rule(&self, radio: Radio) -> i32 {
+        rule(radio, self.khz, self.preset, self.percent)
+    }
 }
 
 const fn radio_off(khz: i32) -> RadioState {
@@ -225,6 +233,7 @@ const fn radio_off(khz: i32) -> RadioState {
         khz,
         preset: 0,
         armed: false,
+        confirmed: false,
         percent: TRANSMIT_POWER_PERCENT as i32,
         sent: 0,
         air: Air::new(0),
@@ -569,7 +578,8 @@ impl SimDevice {
                     ),
                     (f::POWER, s.power(radio).unwrap_or(i32::MIN), false),
                     (f::POWER_PERCENT, s.percent, true),
-                    (f::ARMED, i32::from(s.armed), true),
+                    (f::RULE, s.rule(radio), false),
+                    (f::ARMED, i32::from(s.armed) + i32::from(s.confirmed), true),
                 ]
             }
             subsystem::MODULES => module::ALL
@@ -721,17 +731,23 @@ impl SimDevice {
                 let s = &mut self.radios[radio as usize];
                 match f {
                     r::ARMED if v == 0 => {
-                        s.armed = false;
+                        (s.armed, s.confirmed) = (false, false);
                         if on_air {
                             self.sending = None;
                         }
                     }
                     r::ARMED if v == 1 && s.power(radio).is_some() => {
                         for other in &mut self.radios {
-                            other.armed = false;
+                            (other.armed, other.confirmed) = (false, false);
                         }
                         self.radios[radio as usize].armed = true;
                         self.sending = None;
+                    }
+                    r::ARMED if v == 2 && s.power(radio).is_some() => {
+                        if !s.armed {
+                            return status::UNSAFE;
+                        }
+                        s.confirmed = true;
                     }
                     _ if on_air => return status::BUSY,
                     r::POWER_PERCENT if (1..=100).contains(&v) => s.percent = v,
@@ -741,6 +757,9 @@ impl SimDevice {
                     r::PRESET if (0..radio.presets().len() as i32).contains(&v) => s.preset = v,
                     r::MODE | r::FREQUENCY | r::PRESET => return status::INVALID,
                     _ => return status::UNSUPPORTED,
+                }
+                if matches!(f, r::POWER_PERCENT | r::FREQUENCY | r::PRESET) {
+                    self.radios[radio as usize].confirmed = false;
                 }
             }
             (subsystem::CAN, field::can::LISTEN) => {
@@ -782,6 +801,9 @@ impl SimDevice {
         if data.is_empty() || data.len() > longest(radio) || s.power(radio).is_none() {
             return status::INVALID;
         }
+        if s.rule(radio) != field::radio_rule::PERMITTED && !s.confirmed {
+            return status::UNSAFE;
+        }
         let us = airtime_us(radio, s.preset, data.len());
         if !s.air.spend(us, now) {
             return status::BUSY;
@@ -799,7 +821,8 @@ impl SimDevice {
             return;
         };
         if t_us.saturating_sub(self.last_host_us) > LINK_TIMEOUT_US {
-            self.radios[radio as usize].armed = false;
+            let s = &mut self.radios[radio as usize];
+            (s.armed, s.confirmed) = (false, false);
             self.sending = None;
             self.state(radio.subsystem(), field::radio::ARMED, out);
             return;
@@ -1012,7 +1035,7 @@ impl SimDevice {
                             for r in Radio::ALL {
                                 self.state(r.subsystem(), f::ARMED, out);
                             }
-                            for x in [f::POWER, f::AIR_LEFT] {
+                            for x in [f::POWER, f::RULE, f::AIR_LEFT] {
                                 self.state(args[0], x, out);
                             }
                         }

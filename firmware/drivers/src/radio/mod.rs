@@ -89,7 +89,7 @@ trait Chip {
 }
 
 /// Fields each radio reports.
-pub const FIELDS: usize = if cfg!(feature = "transmit") { 15 } else { 10 };
+pub const FIELDS: usize = if cfg!(feature = "transmit") { 16 } else { 10 };
 
 struct Scan {
     values: [u8; POINTS],

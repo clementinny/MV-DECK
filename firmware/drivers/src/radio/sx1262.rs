@@ -154,7 +154,12 @@ impl Chip for Sx1262 {
     fn send<L: Lines>(&mut self, g: &mut Guard<L>, p: &Permit, data: &[u8]) -> Result<(), Fault> {
         g.set(Output::LoraReceive, false);
         self.prepare(g, p.khz, p.preset, data.len() as u8)?;
-        self.permitted(g, p, &mut [0x95, 2, 2, 0, 1])?;
+        let (duty, size) = if p.level.strong() { (4, 7) } else { (2, 2) };
+        self.permitted(g, p, &mut [0x95, duty, size, 0, 1])?;
+        // Chapter 15.2: keep full power into an antenna that does not match.
+        let mut m = [0x1D, 0x08, 0xD8, 0, 0];
+        self.ask(g, &mut m)?;
+        self.permitted(g, p, &mut [0x0D, 0x08, 0xD8, m[4] | 0x1E])?;
         // Rising within 200 µs.
         self.permitted(g, p, &mut [0x8E, p.level.code, 4])?;
         // Bit 2 of TxModulation is set for every bandwidth but 500 kHz.

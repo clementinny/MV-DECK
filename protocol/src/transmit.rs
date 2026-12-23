@@ -1,19 +1,23 @@
-//! How strongly, where and how often the deck may transmit.
+//! How strongly, where and how often the deck transmits, and what is allowed
+//! without a licence.
 //!
-//! Used by the firmware, which enforces it, and by the simulator and the
+//! The person chooses frequency and power. Outside the licence-free limits
+//! the deck warns and sends only after a confirmation, see [`rule`]. Used by
+//! the firmware, which holds to it, and by the simulator and the
 //! application, so that they agree.
+use crate::field::radio_rule as is;
 use crate::radio::{Radio, LORA, NRF24_LENGTH};
 
 // ┌──────────────────────────────────────────────────────────────────────┐
-// │ TRANSMIT POWER after every start of the deck, 1 to 100. 100 is the   │
-// │ strongest that is allowed without a licence; a smaller number is     │
-// │ weaker. The Radio application changes it until the next start.       │
+// │ TRANSMIT POWER after every start of the deck, 1 to 100, in per cent  │
+// │ of the most the radio can do. The Radio application changes it until │
+// │ the next start and warns above what is allowed without a licence.    │
 // └──────────────────────────────────────────────────────────────────────┘
 pub const TRANSMIT_POWER_PERCENT: u32 = 1;
 
 const _: () = assert!(
     TRANSMIT_POWER_PERCENT >= 1 && TRANSMIT_POWER_PERCENT <= 100,
-    "TRANSMIT_POWER_PERCENT is a percentage of the licence-free limit: 1 to 100"
+    "TRANSMIT_POWER_PERCENT is a percentage of the radio's strongest level: 1 to 100"
 );
 
 /// Gain of an amplifier on the nRF24L01+ module. The module is not
@@ -28,7 +32,7 @@ pub const SEND_MAX: usize = 60;
 /// held to 1 % of the time, although some allow more.
 const BANDS: [(Radio, i32, i32, u32); 5] = [
     (Radio::Lora, 868_000, 868_600, 25_000),
-    // 500 mW is allowed here; the deck does not use it.
+    // More is allowed here, up to 500 mW, but not checked at its source.
     (Radio::Lora, 869_400, 869_650, 25_000),
     (Radio::Cc1101, 433_050, 434_790, 10_000),
     (Radio::Cc1101, 868_000, 868_600, 25_000),
@@ -43,6 +47,13 @@ pub struct Level {
     pub dbm: i8,
 }
 
+impl Level {
+    /// The SX1262 needs its amplifier's strong setting for this level.
+    pub fn strong(&self) -> bool {
+        self.dbm > 14
+    }
+}
+
 /// Half the width of the signal, kHz.
 fn half_width(radio: Radio) -> i32 {
     match radio {
@@ -52,8 +63,12 @@ fn half_width(radio: Radio) -> i32 {
     }
 }
 
-/// The limit at this frequency in µW, or `None` where sending is not
-/// allowed. The whole signal has to lie inside the band.
+/// Emergency services, in kHz: the police, ambulance and fire networks, and
+/// distress beacons. The deck never sends there, confirmed or not.
+const NEVER: [(i32, i32); 2] = [(380_000, 400_000), (406_000, 406_100)];
+
+/// The licence-free limit at this frequency in µW, or `None` outside the
+/// licence-free bands. The whole signal has to lie inside the band.
 pub fn limit_uw(radio: Radio, khz: i32) -> Option<u32> {
     let w = half_width(radio);
     BANDS
@@ -68,7 +83,7 @@ pub fn preset_sends(radio: Radio, preset: i32) -> bool {
     radio != Radio::Lora || (0..6).contains(&preset)
 }
 
-/// µW of whole dBm from −30 to 20.
+/// µW of whole dBm from −30 to 29.
 fn microwatts(dbm: i8) -> u32 {
     const DECADE: [u32; 10] = [
         1_000, 1_259, 1_585, 1_995, 2_512, 3_162, 3_981, 5_012, 6_310, 7_943,
@@ -85,6 +100,16 @@ fn microwatts(dbm: i8) -> u32 {
 /// The chip's levels, weakest first.
 fn levels(radio: Radio, khz: i32) -> impl Iterator<Item = Level> {
     // CC1101 data sheet, table 39.
+    const AT_315: [(u8, i8); 8] = [
+        (0x12, -30),
+        (0x0D, -20),
+        (0x1C, -15),
+        (0x34, -10),
+        (0x51, 0),
+        (0x85, 5),
+        (0xCB, 7),
+        (0xC2, 10),
+    ];
     const AT_433: [(u8, i8); 8] = [
         (0x12, -30),
         (0x0E, -20),
@@ -105,15 +130,34 @@ fn levels(radio: Radio, khz: i32) -> impl Iterator<Item = Level> {
         (0xCB, 7),
         (0xC2, 10),
     ];
-    (0..32).map_while(move |k: u8| {
+    const AT_915: [(u8, i8); 8] = [
+        (0x03, -30),
+        (0x0E, -20),
+        (0x1E, -15),
+        (0x27, -10),
+        (0x8E, 0),
+        (0xCD, 5),
+        (0xC7, 7),
+        (0xC0, 10),
+    ];
+    (0..40).map_while(move |k: u8| {
         let (code, dbm) = match radio {
-            // Its amplifier is set for 14 dBm at code 22; 1 dB a step.
-            Radio::Lora => {
+            // 1 dB a step. Up to 14 dBm its amplifier is set for 14 dBm at
+            // code 22, above that for 22 dBm; see `Level::strong`.
+            Radio::Lora if k < 40 => {
                 let dbm = k as i8 - 17;
-                ((dbm + 8) as u8, dbm)
+                (if dbm > 14 { dbm } else { dbm + 8 } as u8, dbm)
             }
-            Radio::Cc1101 if khz < 500_000 => *AT_433.get(usize::from(k))?,
-            Radio::Cc1101 => *AT_868.get(usize::from(k))?,
+            Radio::Lora => return None,
+            Radio::Cc1101 => {
+                let table = match khz {
+                    ..370_000 => &AT_315,
+                    370_000..600_000 => &AT_433,
+                    600_000..890_000 => &AT_868,
+                    _ => &AT_915,
+                };
+                *table.get(usize::from(k))?
+            }
             Radio::Nrf24 if k < 4 => (k, NRF24_AMPLIFIER_DB - 18 + 6 * k as i8),
             Radio::Nrf24 => return None,
         };
@@ -121,22 +165,46 @@ fn levels(radio: Radio, khz: i32) -> impl Iterator<Item = Level> {
     })
 }
 
-/// The strongest level within `percent` of the limit, or the weakest the
-/// chip has. `None` where sending is not allowed.
-pub fn level_at(radio: Radio, khz: i32, percent: u32) -> Option<Level> {
-    let limit = limit_uw(radio, khz)?;
+/// The strongest level within `percent` of the most this radio can do, or
+/// the weakest it has.
+pub fn level_at(radio: Radio, khz: i32, percent: i32) -> Level {
+    let all = || levels(radio, khz);
+    let first = all().next().expect("every radio has levels");
+    let most = microwatts(all().last().unwrap_or(first).dbm);
     // Whole dBm are rounded: 5012 µW counts as 5 mW.
-    let most = limit * percent.min(100) / 100 * 101 / 100;
+    let most = most * percent.clamp(1, 100) as u32 * 101 / 10_000;
     let within = |l: &Level| microwatts(l.dbm) <= most;
-    let weakest = levels(radio, khz).next();
-    levels(radio, khz).take_while(within).last().or(weakest)
+    all().take_while(within).last().unwrap_or(first)
+}
+
+/// How these settings stand to the licence-free limits, a code of
+/// [`crate::field::radio_rule`].
+pub fn rule(radio: Radio, khz: i32, preset: i32, percent: i32) -> i32 {
+    let w = half_width(radio);
+    let touches = |(lo, hi): &(i32, i32)| khz + w > *lo && khz - w < *hi;
+    if !preset_sends(radio, preset) || NEVER.iter().any(touches) {
+        return is::NEVER;
+    }
+    match limit_uw(radio, khz) {
+        None => is::BAND,
+        // Rounded as above.
+        Some(l) if microwatts(level_at(radio, khz, percent).dbm) > l * 101 / 100 => is::POWER,
+        Some(_) => is::PERMITTED,
+    }
 }
 
 /// Nominal power in 0.01 dBm of a packet sent with these settings, or `None`
-/// where they may not be sent.
+/// where the deck never sends.
 pub fn power_cdbm(radio: Radio, khz: i32, preset: i32, percent: i32) -> Option<i32> {
-    let l = level_at(radio, khz, percent.clamp(1, 100) as u32)?;
-    preset_sends(radio, preset).then_some(i32::from(l.dbm) * 100)
+    let sends = rule(radio, khz, preset, percent) != is::NEVER;
+    sends.then(|| i32::from(level_at(radio, khz, percent).dbm) * 100)
+}
+
+/// The licence-free limit in 0.01 dBm, for telling the person.
+pub fn limit_cdbm(radio: Radio, khz: i32) -> Option<i32> {
+    let limit = limit_uw(radio, khz)? * 101 / 100;
+    let dbm = (-30..30).rev().find(|d| microwatts(*d) <= limit)?;
+    Some(i32::from(dbm) * 100)
 }
 
 /// Bytes one packet may carry.
@@ -218,32 +286,67 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_percentage_is_never_above_the_limit() {
-        for (radio, lo, hi, limit) in BANDS {
-            let khz = (lo + hi) / 2;
+    fn the_percentage_is_of_the_strongest_level() {
+        for (radio, khz) in [
+            (Radio::Lora, 868_100),
+            (Radio::Cc1101, 315_000),
+            (Radio::Cc1101, 433_920),
+            (Radio::Cc1101, 868_300),
+            (Radio::Cc1101, 915_000),
+            (Radio::Nrf24, 2_476_000),
+        ] {
             let mut last = i8::MIN;
-            for percent in 1..=200 {
-                let l = level_at(radio, khz, percent).unwrap();
-                assert!(
-                    microwatts(l.dbm) <= limit * 101 / 100,
-                    "{radio:?} {percent}"
-                );
+            for percent in 1..=100 {
+                let l = level_at(radio, khz, percent);
                 assert!(l.dbm >= last, "a larger number is never weaker");
                 last = l.dbm;
             }
+            assert_eq!(level_at(radio, khz, 101), level_at(radio, khz, 100));
         }
-        let dbm = |r, khz, p| level_at(r, khz, p).unwrap().dbm;
-        let lora = [100, 50, 20, 10, 5].map(|p| dbm(Radio::Lora, 868_100, p));
-        assert_eq!(lora, [14, 11, 7, 4, 1]);
-        assert_eq!(level_at(Radio::Lora, 868_100, 20).unwrap().code, 15);
-        let cc = [100, 50, 20, 5].map(|p| dbm(Radio::Cc1101, 433_920, p));
-        assert_eq!(cc, [10, 7, 0, -10]);
-        let nrf = level_at(Radio::Nrf24, 2_476_000, 20).unwrap();
-        assert_eq!(nrf, Level { code: 0, dbm: 2 });
+        let dbm = |r, khz, p| level_at(r, khz, p).dbm;
+        let lora = [100, 50, 20, 10, 1].map(|p| dbm(Radio::Lora, 868_100, p));
+        assert_eq!(lora, [22, 19, 15, 12, 2]);
+        let level = |p| level_at(Radio::Lora, 868_100, p);
+        assert_eq!((level(100).code, level(100).strong()), (22, true));
+        assert_eq!((level(10).code, level(10).strong()), (20, false));
+        let cc = [100, 50, 20, 5, 1].map(|p| dbm(Radio::Cc1101, 433_920, p));
+        assert_eq!(cc, [10, 7, 0, -10, -10]);
+        let nrf = [100, 25, 1].map(|p| dbm(Radio::Nrf24, 2_476_000, p));
+        assert_eq!(nrf, [20, 14, 2]);
     }
 
     #[test]
-    fn sending_stays_inside_the_bands() {
+    fn the_rule_tells_band_and_power_apart() {
+        for (radio, khz, preset, percent, want) in [
+            (Radio::Lora, 868_100, 0, 1, is::PERMITTED),
+            (Radio::Lora, 868_100, 0, 15, is::PERMITTED),
+            (Radio::Lora, 868_100, 0, 20, is::POWER),
+            (Radio::Lora, 868_800, 0, 1, is::BAND),
+            (Radio::Lora, 915_000, 0, 100, is::BAND),
+            (Radio::Lora, 868_100, 6, 1, is::NEVER),
+            (Radio::Cc1101, 433_920, 0, 100, is::PERMITTED),
+            (Radio::Cc1101, 315_000, 0, 1, is::BAND),
+            (Radio::Cc1101, 390_000, 0, 1, is::NEVER),
+            (Radio::Cc1101, 400_050, 0, 1, is::NEVER),
+            (Radio::Cc1101, 400_100, 0, 1, is::BAND),
+            (Radio::Cc1101, 406_050, 0, 1, is::NEVER),
+            (Radio::Nrf24, 2_476_000, 0, 1, is::PERMITTED),
+            (Radio::Nrf24, 2_476_000, 0, 100, is::POWER),
+            (Radio::Nrf24, 2_500_000, 0, 1, is::BAND),
+        ] {
+            let got = rule(radio, khz, preset, percent);
+            assert_eq!(got, want, "{radio:?} {khz} {preset} {percent}");
+            let power = power_cdbm(radio, khz, preset, percent);
+            assert_eq!(power.is_none(), want == is::NEVER);
+        }
+        assert_eq!(limit_cdbm(Radio::Lora, 868_100), Some(1_400));
+        assert_eq!(limit_cdbm(Radio::Cc1101, 433_920), Some(1_000));
+        assert_eq!(limit_cdbm(Radio::Nrf24, 2_476_000), Some(700));
+        assert_eq!(limit_cdbm(Radio::Lora, 915_000), None);
+    }
+
+    #[test]
+    fn the_licence_free_bands() {
         for (radio, khz, ok) in [
             (Radio::Lora, 868_100, true),
             (Radio::Lora, 868_025, false),
