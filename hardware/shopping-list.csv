@@ -147,3 +147,6 @@ later,LCSC,common,RC0603FR-0735R7L,Yageo,"Resistor 35R7, 1 %, 0.1 W",R_0603_1608
 3,Superbuy,cables and walls,"HDMI cable, right angle",,"Flat, 20 to 30 cm",,1,1,Buy,hand,case,,,HDMI 弯头 软排线 30cm,Choose the direction after measuring
 3,Superbuy,cables and walls,"Screws M3, nylon and steel",,6 and 8 mm,,40,60,Buy,hand,case,,,M3 尼龙螺丝 套装,Nylon only on H2 and H4 of MVZ-DMM
 1,Superbuy,cables and walls,Flux and solder wick,,"No-clean gel, 2 mm wick",,1,1,Buy,hand,case,,,免洗助焊膏 吸锡带 2mm,For the parts with 0.65 mm pitch
+3,Superbuy,cables and walls,FM transmitter module Si4713,,"76 to 108 MHz, 3.3 V, I2C, 3.5 mm audio input",,1,1,Buy,hand,case,,,Si4713 FM 发射模块 调频 I2C,"Only for the FM transmitter, inside a closed shielded box. The chip must be an Si4713 (Si4712, Si4711 and Si4710 work too); a KT0803 or QN8027 does not. RST needs 10 kohm to 3.3 V and 100 nF to ground"
+3,Superbuy,cables and walls,USB sound card,,"Separate 3.5 mm sockets for microphone and headphones, no driver needed",,1,1,Buy,hand,case,,,USB 声卡 免驱 麦克风 耳机 双孔,Only for the FM transmitter. Its headphone output goes to the module; takes one port of the small hub
+3,Superbuy,cables and walls,"Cable 3.5 mm to 3.5 mm, 20 cm",,Stereo plugs on both ends,,1,1,Buy,hand,case,,,3.5mm 公对公 音频线 20cm,Only for the FM transmitter. From the sound card to the module
