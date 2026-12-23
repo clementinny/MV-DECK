@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B20.
+    /// Guided bench checklist, B1 to B21.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -521,7 +521,7 @@ pub enum PowerCommand {
     Dismiss,
 }
 
-/// Requests from the radios' view. There is none for sending.
+/// Requests from the radios' view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RadioCommand {
     Tab(mv_deck::protocol::radio::Radio),
@@ -537,6 +537,16 @@ pub enum RadioCommand {
     Preset(i32),
     /// Show a packet in full, by its number.
     Select(Option<u64>),
+    /// Open or close the panel for sending.
+    Panel,
+    /// Change the power by this many per cent.
+    Power(i32),
+    /// First press of the transmitter's switch.
+    Arm,
+    CancelArm,
+    Transmitter(bool),
+    /// One packet with the typed message.
+    Send,
     Clear,
     Export,
 }
@@ -621,6 +631,12 @@ pub enum RfCommand {
     /// Move the frequency draft by this many steps.
     Nudge(i32),
     ApplyFrequency,
+    /// Open the number keys for the frequency, or close them.
+    Type(bool),
+    /// A digit, `.`, or `<` to erase one.
+    Key(char),
+    /// Take what was typed.
+    Typed,
     Level(i32),
     /// Move the stated attenuation to the next or previous value.
     Attenuation(i32),

@@ -452,6 +452,18 @@ impl Live {
         r
     }
 
+    /// Send one packet with a radio that is armed.
+    pub fn send_packet(
+        &mut self,
+        radio: mv_deck::protocol::radio::Radio,
+        data: &[u8],
+    ) -> Result<u16, SetError> {
+        let now = self.now_us();
+        let r = self.devices.send_packet(now, radio, data);
+        self.flush();
+        r
+    }
+
     /// Hand queued requests to the transport.
     fn flush(&mut self) {
         let out = self.devices.take_outbox();

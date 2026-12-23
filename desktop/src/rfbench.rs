@@ -30,6 +30,8 @@ const STALE_SWEEPS: u8 = 2;
 pub struct RfState {
     pub tab: RfTab,
     pub khz: Option<i32>,
+    /// The frequency being typed, in MHz.
+    pub typed: Option<String>,
     pub step: usize,
     pub armed_until: Option<Instant>,
     pub path: Path,
@@ -54,6 +56,7 @@ impl Default for RfState {
         Self {
             tab: RfTab::default(),
             khz: None,
+            typed: None,
             step: 3,
             armed_until: None,
             path: Path::default(),
@@ -75,6 +78,28 @@ impl Default for RfState {
             want_off: false,
         }
     }
+}
+
+/// Add a key to a frequency in MHz: up to four digits, a point and three more.
+pub fn press(text: &mut String, key: char) {
+    let decimals = text.split_once('.').map(|(_, d)| d.len());
+    match (key, decimals) {
+        ('<', _) => {
+            text.pop();
+        }
+        ('.', None) if !text.is_empty() => text.push('.'),
+        ('0'..='9', None) if text.len() < 4 => text.push(key),
+        ('0'..='9', Some(n)) if n < 3 => text.push(key),
+        _ => {}
+    }
+}
+
+/// MHz as typed, in whole kHz.
+pub fn typed_khz(text: &str) -> Option<i32> {
+    let (whole, part) = text.split_once('.').unwrap_or((text, ""));
+    let whole: i32 = whole.parse().ok()?;
+    let part: i32 = format!("{part:0<3}").parse().ok()?;
+    Some(whole * 1_000 + part)
 }
 
 /// Nominal power of the reported level code, in 0.01 dBm.
@@ -302,6 +327,23 @@ impl Bench for LinkBench<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_typed_frequency_is_read_to_the_kilohertz() {
+        for (keys, text, khz) in [
+            ("433.92", "433.92", Some(433_920)),
+            ("100", "100", Some(100_000)),
+            (".4400.12345", "4400.123", Some(4_400_123)),
+            ("98.5<<7", "987", Some(987_000)),
+            ("5.", "5.", Some(5_000)),
+            ("<", "", None),
+        ] {
+            let mut t = String::new();
+            keys.chars().for_each(|c| press(&mut t, c));
+            assert_eq!((t.as_str(), typed_khz(&t)), (text, khz), "{keys}");
+        }
+    }
+
     use mv_deck::hal::SyntheticSpectrum;
 
     #[test]

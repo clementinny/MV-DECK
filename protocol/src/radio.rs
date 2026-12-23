@@ -1,5 +1,5 @@
 //! The three SPI radios: settings the controller offers, packets heard and
-//! signal levels. Nothing here can ask for a transmission.
+//! signal levels. What may be sent is in [`crate::transmit`].
 use crate::{subsystem, MAX_PAYLOAD};
 
 /// Which radio. The code is also its place in lists.
@@ -131,6 +131,8 @@ pub const NRF24_LENGTH: u8 = 32;
 
 /// The packet arrived damaged: its checksum was wrong.
 pub const DAMAGED: u8 = 1 << 0;
+/// The deck sent this packet itself.
+pub const SENT: u8 = 1 << 1;
 /// Signal strength or signal-to-noise ratio the radio does not measure.
 pub const NO_RSSI: i16 = i16::MIN;
 pub const NO_SNR: i8 = i8::MIN;

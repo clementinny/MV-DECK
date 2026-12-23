@@ -1,6 +1,6 @@
 //! What the controller's radios heard: packets, the level at the frequency
 //! in use, and the latest scan of the band.
-use crate::protocol::radio::{Levels, Measure, Packet, Radio, DAMAGED, NO_RSSI, NO_SNR};
+use crate::protocol::radio::{Levels, Measure, Packet, Radio, DAMAGED, NO_RSSI, NO_SNR, SENT};
 use std::collections::VecDeque;
 
 /// Latest packets kept, for the list and for export.
@@ -8,7 +8,7 @@ pub const PACKETS: usize = 2_000;
 /// Levels kept: one minute at five a second.
 pub const LEVELS: usize = 300;
 
-/// One packet as received.
+/// One packet as received, or as sent by the deck.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Heard {
     pub t_us: u64,
@@ -16,6 +16,8 @@ pub struct Heard {
     /// The name of the modulation that was set, if known.
     pub preset: Option<&'static str>,
     pub damaged: bool,
+    /// The deck sent it.
+    pub sent: bool,
     /// Half dBm; `None` when the radio does not measure it.
     rssi: Option<i16>,
     /// Quarter dB.
@@ -81,8 +83,12 @@ impl Scan {
 #[derive(Clone, Debug, Default)]
 pub struct Log {
     pub packets: VecDeque<Heard>,
+    /// Packets received, and those the deck sent itself.
     pub total: u64,
+    pub sent: u64,
     pub damaged: u64,
+    /// Packets no longer in the list.
+    pub dropped: u64,
     /// Level in dBm at the listening frequency.
     pub levels: VecDeque<(u64, i8)>,
     pub scan: Option<Scan>,
@@ -90,17 +96,24 @@ pub struct Log {
 
 impl Log {
     pub fn packet(&mut self, t_us: u64, p: &Packet<'_>, preset: Option<i32>) {
-        self.total += 1;
+        let sent = p.flags & SENT != 0;
+        *if sent {
+            &mut self.sent
+        } else {
+            &mut self.total
+        } += 1;
         let damaged = p.flags & DAMAGED != 0;
         self.damaged += u64::from(damaged);
         if self.packets.len() == PACKETS {
             self.packets.pop_front();
+            self.dropped += 1;
         }
         self.packets.push_back(Heard {
             t_us,
             khz: p.khz,
             preset: preset.and_then(|c| preset_name(p.radio, c)),
             damaged,
+            sent,
             rssi: (p.rssi != NO_RSSI).then_some(p.rssi),
             snr: (p.snr != NO_SNR).then_some(p.snr),
             length: p.length,
@@ -165,7 +178,11 @@ impl Log {
                 p.preset.unwrap_or(""),
                 number(p.dbm()),
                 number(p.snr_db()),
-                if p.damaged { "damaged" } else { "ok" },
+                match (p.sent, p.damaged) {
+                    (true, _) => "sent",
+                    (_, true) => "damaged",
+                    _ => "ok",
+                },
                 p.length,
                 p.hex().replace(' ', ""),
             );
@@ -195,6 +212,19 @@ pub fn mhz_text(khz: i32) -> String {
     } else {
         format!("{s} MHz")
     }
+}
+
+/// "−6 dBm · 0.25 mW" from 0.01 dBm.
+pub fn power_text(cdbm: i32) -> String {
+    let mw = 10f64.powf(f64::from(cdbm) / 1_000.0);
+    // Two significant digits, which is all a nominal value is worth.
+    let mw = match mw {
+        v if v >= 10.0 => format!("{v:.0} mW"),
+        v if v >= 1.0 => format!("{v:.1} mW"),
+        v if v >= 0.1 => format!("{v:.2} mW"),
+        v => format!("{:.0} µW", v * 1e3),
+    };
+    format!("{} dBm · {mw}", (cdbm / 100).to_string().replace('-', "−"))
 }
 
 /// Frequencies in common use in Europe, in kHz.
@@ -261,10 +291,16 @@ mod tests {
              1000,868100,LoRaWAN SF7,-91.5,-7.5,ok,4,68690000\n\
              2000,868100,,,,damaged,200,FF01\n"
         );
+        let mut own = packet(b"MV-DECK 1");
+        own.flags = SENT;
+        l.packet(3_000, &own, Some(0));
+        assert_eq!((l.total, l.sent, l.dropped), (2, 1, 0));
+        assert!(l.csv().ends_with(",sent,9,4D562D4445434B2031\n"));
         for k in 0..PACKETS as u64 {
             l.packet(k, &packet(b"x"), None);
         }
         assert_eq!((l.packets.len(), l.total), (PACKETS, PACKETS as u64 + 2));
+        assert_eq!(l.dropped, 3);
     }
 
     #[test]
@@ -300,6 +336,19 @@ mod tests {
         };
         l.levels(5, &other);
         assert_eq!(l.scan.as_ref().unwrap().values.len(), 37);
+    }
+
+    #[test]
+    fn power_reads_in_both_units() {
+        for (cdbm, text) in [
+            (-600, "−6 dBm · 0.25 mW"),
+            (-1_000, "−10 dBm · 0.10 mW"),
+            (-2_000, "−20 dBm · 10 µW"),
+            (200, "2 dBm · 1.6 mW"),
+            (1_400, "14 dBm · 25 mW"),
+        ] {
+            assert_eq!(power_text(cdbm), text);
+        }
     }
 
     #[test]

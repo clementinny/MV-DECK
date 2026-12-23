@@ -795,8 +795,11 @@ impl Shell {
             View::Radio => radio::show(
                 ui,
                 content,
-                self.link_for(mv_deck::protocol::capability::RADIO),
-                &self.radio,
+                match self.link_index(mv_deck::protocol::subsystem::LORA) {
+                    Some(i) => &self.extra[i],
+                    None => &self.live,
+                },
+                &mut self.radio,
             ),
             View::Can => can::show(
                 ui,
@@ -1388,6 +1391,10 @@ impl Shell {
                     let link = self.link_for(capability::RADIO);
                     if !self.links().any(Live::running) {
                         return st("NO CONTROLLER", FAINT, None);
+                    }
+                    if let Some(r) = link.devices.armed() {
+                        let what = mv_deck::radio::name(r).to_uppercase();
+                        return st("TRANSMITTER ON", AMBER, Some(what));
                     }
                     let mode = |r: Radio| link.devices.value(r.subsystem(), field::radio::MODE);
                     if Radio::ALL.into_iter().all(|r| mode(r).is_none()) {

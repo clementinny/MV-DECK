@@ -71,7 +71,7 @@ pub fn subtitle(v: View) -> &'static str {
         View::Diagnostics => tr("This computer and the links"),
         View::Bluetooth => tr("Bluetooth on this computer"),
         View::Modules => tr("Every module, found or missing"),
-        View::Bench => tr("Guided board checks, B1 to B20"),
+        View::Bench => tr("Guided board checks, B1 to B21"),
         View::Terminal => tr("Serial ports, with NMEA and Modbus"),
         View::Can => tr("Listens on a CAN bus, never sends"),
         View::Radio => tr("Hears LoRa, CC1101 and nRF24"),

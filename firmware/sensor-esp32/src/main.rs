@@ -103,8 +103,10 @@ const MODULE_US: u64 = 50_000;
 
 type Bus = I2c<'static, Blocking>;
 /// A request copied out of the receive buffer: correlation, command,
-/// up to six argument bytes and the real argument length.
-type HostRequest = (u16, u8, [u8; 6], usize);
+/// its argument bytes and their real number.
+type HostRequest = (u16, u8, [u8; ARGS], usize);
+/// The longest request: a packet to send, after its radio.
+const ARGS: usize = mv_deck_protocol::transmit::SEND_MAX + 1;
 
 /// The UART link with sequence numbers and a drop counter.
 struct Link {
@@ -385,7 +387,7 @@ fn main() -> ! {
         fsync: radios::resting(p.GPIO5, true),
         reset: radios::resting(p.GPIO33, true),
         receive: radios::resting(p.GPIO26, false),
-        _transmit: radios::resting(p.GPIO4, false),
+        transmit: radios::resting(p.GPIO4, false),
         enable: radios::resting(p.GPIO32, false),
         busy: input(p.GPIO36.into()),
         lora_event: input(p.GPIO35.into()),
@@ -564,7 +566,6 @@ fn main() -> ! {
         // Host requests.
         if link.uart.read_ready() {
             if let Ok(n) = link.uart.read(&mut rx) {
-                // (correlation, command, up to 6 argument bytes, length)
                 let mut requests: [Option<HostRequest>; 4] = [None; 4];
                 let mut seen = false;
                 deframer.push(&rx[..n], |r| {
@@ -577,8 +578,8 @@ fn main() -> ! {
                     } = f.message
                     {
                         if let Some(slot) = requests.iter_mut().find(|s| s.is_none()) {
-                            let mut a = [0u8; 6];
-                            let len = args.len().min(6);
+                            let mut a = [0u8; ARGS];
+                            let len = args.len().min(ARGS);
                             a[..len].copy_from_slice(&args[..len]);
                             *slot = Some((correlation, c, a, args.len()));
                         }
@@ -586,9 +587,11 @@ fn main() -> ! {
                 });
                 if seen {
                     supply.host_seen(now);
+                    #[cfg(feature = "radio-transmit")]
+                    radios.host_seen(now);
                 }
                 for (correlation, c, a, len) in requests.into_iter().flatten() {
-                    let args = &a[..len.min(6)];
+                    let args = &a[..len.min(ARGS)];
                     let mut changed: Option<u8> = None;
                     let st = match c {
                         command::PING | command::GET_HELLO => status::OK,
@@ -615,6 +618,19 @@ fn main() -> ! {
                             }
                             _ => status::UNSUPPORTED,
                         },
+                        #[cfg(feature = "radio-transmit")]
+                        command::TRANSMIT if len <= ARGS => {
+                            match args
+                                .split_first()
+                                .map(|(s, d)| (Radio::from_subsystem(*s), d))
+                            {
+                                Some((Some(r), data)) => {
+                                    changed = Some(r.subsystem());
+                                    radios.send(r, data, now)
+                                }
+                                _ => status::INVALID,
+                            }
+                        }
                         command::SET => match parse_set(args).filter(|_| len == 6) {
                             Some((subsystem::DC_SUPPLY, f, v)) if cfg!(feature = "dc-supply") => {
                                 let before = supply.clone();
@@ -716,7 +732,7 @@ fn main() -> ! {
                         }
                         Some(sub) => {
                             if let Some(r) = Radio::from_subsystem(sub) {
-                                send_fields(&mut link, sub, &radios.fields(r));
+                                send_fields(&mut link, sub, &radios.fields(r, now));
                             }
                         }
                         None => {}
@@ -740,7 +756,7 @@ fn main() -> ! {
         }
 
         if let Some(r) = radios.step(now, &mut |m| link.send(m)) {
-            send_fields(&mut link, r.subsystem(), &radios.fields(r));
+            send_fields(&mut link, r.subsystem(), &radios.fields(r, now));
         }
 
         meter_step(&mut dmm, &mut bus, &mut link);

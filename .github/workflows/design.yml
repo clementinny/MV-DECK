@@ -185,11 +185,13 @@ jobs:
           cargo +stable fmt --check
           cargo +stable clippy --locked --all-targets -- -D warnings
           cargo +stable test --locked
+          cargo +stable clippy --locked --all-targets --features transmit -- -D warnings
+          cargo +stable test --locked --features transmit
       - name: Sensor firmware, every feature set
         working-directory: firmware/sensor-esp32
         run: |
           cargo fmt --check
-          for f in generator dc-supply generator,dc-output-unlocked; do
+          for f in generator dc-supply generator,dc-output-unlocked radio-transmit; do
             cargo clippy --locked --release --features "$f" -- -D warnings -A linker_messages
             cargo build --locked --release --features "$f"
           done

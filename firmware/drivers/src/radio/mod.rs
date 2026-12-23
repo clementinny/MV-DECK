@@ -1,5 +1,6 @@
-//! The three SPI radios, listening only: packets at one frequency, or
-//! signal levels over a band. Every command goes through [`guard`].
+//! The three SPI radios: packets at one frequency, or signal levels over a
+//! band. Every command goes through [`guard`]. Only the `transmit` feature
+//! adds sending.
 //!
 //! One step does one small thing, so the main loop is never held up. Only
 //! starting a radio blocks, for up to 20 ms.
@@ -8,6 +9,11 @@ mod guard;
 mod nrf24;
 mod sx1262;
 
+#[cfg(feature = "transmit")]
+mod send;
+
+#[cfg(feature = "transmit")]
+pub use guard::Permit;
 pub use guard::{Fault, Guard, Input, Lines, Output};
 use mv_deck_protocol::field::{radio as f, radio_mode as mode};
 use mv_deck_protocol::radio::{
@@ -74,7 +80,16 @@ trait Chip {
     fn level<L: Lines>(&mut self, g: &mut Guard<L>) -> Result<Option<i8>, Fault>;
     /// Does it still answer, with its settings intact?
     fn healthy<L: Lines>(&mut self, g: &mut Guard<L>) -> Result<bool, Fault>;
+    /// Set everything and start sending.
+    #[cfg(feature = "transmit")]
+    fn send<L: Lines>(&mut self, g: &mut Guard<L>, p: &Permit, data: &[u8]) -> Result<(), Fault>;
+    /// Has the packet left? `Some(false)` when it failed.
+    #[cfg(feature = "transmit")]
+    fn sent<L: Lines>(&mut self, g: &mut Guard<L>) -> Result<Option<bool>, Fault>;
 }
+
+/// Fields each radio reports.
+pub const FIELDS: usize = if cfg!(feature = "transmit") { 15 } else { 10 };
 
 struct Scan {
     values: [u8; POINTS],
@@ -94,6 +109,8 @@ struct Unit<C> {
     check_at: u64,
     level_at: u64,
     scan: Scan,
+    #[cfg(feature = "transmit")]
+    sender: send::Sender,
 }
 
 impl<C: Chip> Unit<C> {
@@ -113,13 +130,17 @@ impl<C: Chip> Unit<C> {
                 at: 0,
                 pass: 0,
             },
+            #[cfg(feature = "transmit")]
+            sender: send::Sender::new(),
         }
     }
 
-    fn fields(&self) -> [(u8, i32, bool); 10] {
+    #[cfg_attr(not(feature = "transmit"), allow(unused_variables))]
+    fn fields(&self, now: u64) -> [(u8, i32, bool); FIELDS] {
         let (lo, hi, step) = C::RADIO.range();
         let ready = self.presence == Presence::Ready;
-        [
+        let mut all = [(0, 0, false); FIELDS];
+        all[..10].copy_from_slice(&[
             (f::FREQUENCY_MIN, lo, false),
             (f::FREQUENCY_MAX, hi, false),
             (f::FREQUENCY_STEP, step, false),
@@ -130,10 +151,17 @@ impl<C: Chip> Unit<C> {
             (f::LOST, i32::try_from(self.lost).unwrap_or(i32::MAX), false),
             (f::PRESENT, self.presence as i32, false),
             (f::MODE, self.mode, true),
-        ]
+        ]);
+        #[cfg(feature = "transmit")]
+        all[10..].copy_from_slice(&self.send_fields(now));
+        all
     }
 
     fn set<L: Lines>(&mut self, g: &mut Guard<L>, field: u8, v: i32, now: u64) -> u8 {
+        #[cfg(feature = "transmit")]
+        if let Some(st) = self.set_sending(g, field, v, now) {
+            return st;
+        }
         match field {
             f::MODE if (mode::OFF..=mode::SCAN).contains(&v) => {
                 if v != mode::OFF && self.presence != Presence::Ready {
@@ -150,7 +178,7 @@ impl<C: Chip> Unit<C> {
         match self.apply(g, now) {
             Ok(()) => status::OK,
             Err(_) => {
-                self.gone();
+                self.gone(g);
                 status::BUSY
             }
         }
@@ -177,9 +205,20 @@ impl<C: Chip> Unit<C> {
         Ok(())
     }
 
-    fn gone(&mut self) {
+    fn gone<L: Lines>(&mut self, g: &mut Guard<L>) {
         self.presence = Presence::Absent;
         self.mode = mode::OFF;
+        // Lines that would let it send, even if it no longer answers.
+        #[cfg(feature = "transmit")]
+        {
+            self.sender.disarm();
+            match C::RADIO {
+                Radio::Lora => g.set(Output::LoraTransmit, false),
+                Radio::Nrf24 => g.set(Output::Nrf24Enable, false),
+                Radio::Cc1101 => {}
+            }
+        }
+        let _ = g;
     }
 
     /// Move to the scan's current point.
@@ -209,6 +248,10 @@ impl<C: Chip> Unit<C> {
             }
             return self.presence != before;
         }
+        #[cfg(feature = "transmit")]
+        if let Some(changed) = self.step_sending(g, now, send) {
+            return changed;
+        }
         let lost = self.lost;
         let working = match self.mode {
             mode::LISTEN => self.listen(g, now, send),
@@ -216,7 +259,7 @@ impl<C: Chip> Unit<C> {
             _ => return false,
         };
         if working != Ok(true) {
-            self.gone();
+            self.gone(g);
             self.find_at = now;
             return true;
         }
@@ -360,11 +403,17 @@ impl<L: Lines> Radios<L> {
         self.guard.lines()
     }
 
-    pub fn fields(&mut self, radio: Radio) -> [(u8, i32, bool); 10] {
-        with!(self, radio, |u| u.fields())
+    pub fn fields(&mut self, radio: Radio, now: u64) -> [(u8, i32, bool); FIELDS] {
+        with!(self, radio, |u| u.fields(now))
     }
 
     pub fn set(&mut self, radio: Radio, field: u8, value: i32, now: u64) -> u8 {
+        #[cfg(feature = "transmit")]
+        if (field, value) == (f::ARMED, 1) {
+            for other in Radio::ALL.into_iter().filter(|r| *r != radio) {
+                with!(self, other, |u| u.disarm(&mut self.guard, now));
+            }
+        }
         with!(self, radio, |u| u.set(&mut self.guard, field, value, now))
     }
 

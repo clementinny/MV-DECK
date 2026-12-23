@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.14, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.15, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -93,8 +93,9 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 | 0x02 | GET_HELLO | none | HELLO, then ACK |
 | 0x10 | SET | subsystem u8, field u8, value i32 | ACK; if accepted, a STATE frame with the new value |
 | 0x11 | GET_STATE | subsystem u8 | one STATE frame per supported field, then ACK |
+| 0x12 | TRANSMIT | subsystem u8 (8 to 10), then 1 to 60 bytes to send | ACK: accepted when the packet goes on the air, unsafe if the radio is not armed or may not send there, busy while a packet is on the air or the permitted time is used up |
 
-RF transmission, RS485 transmit and any other output stay undefined. A controller answers any command it does not implement with ACK 1 (unsupported); the RP2040 firmware does so for SET and GET_STATE.
+RS485 transmit and any other output stay undefined. A controller answers any command it does not implement with ACK 1 (unsupported); the RP2040 firmware does so for SET and GET_STATE.
 
 **ACK status:** 0 ok, 1 unsupported, 2 invalid arguments, 3 busy, 4 refused as unsafe.
 
@@ -151,6 +152,11 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x03 PRESET | modulation, an index into the list in `protocol::radio`. Codes are never reused | |
 | | 0x04 PRESENT | 0 no answer, 1 it answers but not as this radio should, 2 ready. Looked for every 5 s until it is ready | |
 | | 0x05 LOST | packets the radio received and the controller could not read out. Starts again with every setting | |
+| | 0x06 ARMED | 1 while this radio may send. Reported only by a controller built to send. Off at boot; one radio at a time | |
+| | 0x07 SENT | packets sent since boot | |
+| | 0x08 AIR_LEFT | time on the air still permitted | ms |
+| | 0x09 POWER | nominal power of the next packet, not measured; −2147483648 where sending is not permitted | 0.01 dBm |
+| | 0x0A POWER_PERCENT | 1 to 100 % of the permitted power, writable. Starts at `TRANSMIT_POWER_PERCENT` | % |
 | | 0x10–0x12 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP | kHz |
 | | 0x13 PRESETS | bit n set when preset n is offered | |
 | | 0x14 MODES | bit n set when mode n is offered; only off while the radio is not ready | |
@@ -161,7 +167,17 @@ Measured DC supply output arrives as SAMPLE channels 8 and 9, and the multimeter
 
 **CAN** (capability bit 9) only listens: there is no request to send a frame. Setting LISTEN or BIT_RATE starts both counters again, and the controller drops frames of the old bit rate before it reports the new one. LOST and ERRORS are sent with the heartbeat when they changed. Frames keep the order of the bus. A record has no time of its own: the time of the message is when the controller sent it, normally within 10 ms of the frames. At 115 200 baud the link carries about 750 full-length frames a second beside the other traffic; a busier bus shows up in LOST, never silently.
 
-**The radios** (capability bit 11) only listen. No field and no command asks for a transmission, and a sender would need its own subsystem and its own rules first. Each of the three has its own settings, and all may listen at once. While a radio listens, its packets arrive as PACKET, and the LoRa radio and the CC1101 send the level at their frequency five times a second. While it scans, LEVELS covers the band again and again: 863 to 870 MHz in steps of 100 kHz, 433.0 to 434.8 or 314 to 316 MHz in steps of 50 kHz, or 2400 to 2525 MHz in steps of 1 MHz, which takes two messages. The nRF24L01+ can only tell whether a signal is above −64 dBm, so its values are the share of 20 passes in which it was. A packet with a wrong checksum is passed on with its flag where the radio delivers it; the nRF24L01+ drops such packets by itself. nRF24L01+ nodes have to send 32 bytes to address `MVDZ1` with a 2-byte checksum and without asking for an acknowledgement.
+**The radios** (capability bit 11) listen, and a controller built to send can also send single packets, as described below. Each of the three has its own settings, and all may listen at once. While a radio listens, its packets arrive as PACKET, and the LoRa radio and the CC1101 send the level at their frequency five times a second. While it scans, LEVELS covers the band again and again: 863 to 870 MHz in steps of 100 kHz, 433.0 to 434.8 or 314 to 316 MHz in steps of 50 kHz, or 2400 to 2525 MHz in steps of 1 MHz, which takes two messages. The nRF24L01+ can only tell whether a signal is above −64 dBm, so its values are the share of 20 passes in which it was. A packet with a wrong checksum is passed on with its flag where the radio delivers it; the nRF24L01+ drops such packets by itself. nRF24L01+ nodes have to send 32 bytes to address `MVDZ1` with a 2-byte checksum and without asking for an acknowledgement.
+
+**Sending** needs a controller that reports ARMED. The host sets ARMED to 1, sends a frame at least every 250 ms while it is on, and asks for each packet with TRANSMIT. A radio goes back to off after 1 s without a host frame, after 5 minutes without a packet, after a fault and when another radio is armed. A packet that was sent comes back as PACKET with flag bit 1, without strength. The controller, not the host, holds the rules, in [`protocol/src/transmit.rs`](../protocol/src/transmit.rs):
+
+| Radio | May send at | 100 % is |
+| --- | --- | --- |
+| LoRa, private networks only (no LoRaWAN or Meshtastic setting) | 868.0–868.6 and 869.4–869.65 MHz | 25 mW |
+| CC1101 | 433.05–434.79 MHz, and 868.0–868.6 MHz | 10 mW, and 25 mW or the chip's own limit |
+| nRF24L01+ | 2400–2483.5 MHz | 5 mW, half of the limit, to leave room for the antenna |
+
+All three are held to 1 % of the time: 3.6 s on the air, refilled over six minutes. The whole signal has to fit inside the band, so a frequency at its edge is refused. These figures follow the European rules for short-range devices without a licence; the 868 MHz row was read in [ANCOM's document](https://www.ancom.ro/wp-content/uploads/2025/11/RO_IR_SRD_01_Dispozitive_radio_de_proximitate_nespecifice_v4_ro1.pdf), the others were not checked against the source. Read it before the first real transmission. A chip has fixed steps, so the controller takes the strongest one that is not above the setting, or the weakest it has. For the nRF24L01+ that is counted with an amplifier module, +2 dBm, which is more than 1 %. POWER always tells the step in use.
 
 ## Error handling
 
@@ -260,3 +276,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.12, wire 1 | 23 Dec 2026 | Multimeter STATUS and OPEN_READS (subsystem 4, fields 0x02 and 0x12). Additive. |
 | draft 0.13, wire 1 | 23 Dec 2026 | Multimeter RANGE (subsystem 4, field 0x03), so that each range can have its own calibration. Additive. |
 | draft 0.14, wire 1 | 23 Dec 2026 | PACKET and LEVELS messages (0x14, 0x15), LoRa, CC1101 and nRF24 receivers (subsystems 8 to 10, capability bit 11). Additive: older receivers count the messages as unknown types and ignore them. |
+| draft 0.15, wire 1 | 23 Dec 2026 | TRANSMIT command (0x12), radio fields ARMED, SENT, AIR_LEFT, POWER and POWER_PERCENT, and PACKET flag bit 1, sent by this deck. Additive: a controller that cannot send leaves the fields out. |

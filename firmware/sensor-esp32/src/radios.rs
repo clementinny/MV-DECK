@@ -31,9 +31,10 @@ pub struct Wires {
     pub fsync: Output<'static>,
     pub reset: Output<'static>,
     pub receive: Output<'static>,
-    /// TXEN, which would connect the antenna to the LoRa transmitter. Low,
-    /// and nothing in this program can raise it.
-    pub _transmit: Output<'static>,
+    /// TXEN, which connects the antenna to the LoRa transmitter. Low, and
+    /// only a build with `radio-transmit` can raise it.
+    #[cfg_attr(not(feature = "radio-transmit"), allow(dead_code))]
+    pub transmit: Output<'static>,
     pub enable: Output<'static>,
     pub busy: Input<'static>,
     pub lora_event: Input<'static>,
@@ -72,6 +73,8 @@ impl Lines for Wires {
             radio::Output::LoraReset => &mut self.reset,
             radio::Output::LoraReceive => &mut self.receive,
             radio::Output::Nrf24Enable => &mut self.enable,
+            #[cfg(feature = "radio-transmit")]
+            radio::Output::LoraTransmit => &mut self.transmit,
         };
         pin.set_level(if high { Level::High } else { Level::Low });
     }

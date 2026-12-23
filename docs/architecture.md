@@ -135,7 +135,7 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | Battery in the header, and a safe shutdown when it is low (M23) | written; check B18 waits for the board |
 | Field timeline, triggers and File Manager (M16) | can start |
 | Multimeter driver, against a model of MVZ-DMM A2 | written, with calibration in the application; check B19 and the points themselves wait for the board |
-| LoRa, CC1101 and nRF24 reception behind a transmit guard (M20) | written; check B20 waits for the board |
+| LoRa, CC1101 and nRF24 reception behind a transmit guard, and sending of single packets as a build feature (M20) | written; checks B20 and B21 wait for the board |
 | RF generator in the ESP32 firmware | waits for the circuit and contact numbers |
 
 ## Milestones
@@ -149,7 +149,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M17** | **Multimeter**: message format, simulator, application, driver and calibration are written; the board remains | MVZ-DMM, check B19 |
 | **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-12 schematic, HW-13 |
 | **M19** | **Field sensors**: motion, clock, GPS, audio with the continuity tone, haptics | HW-27 for haptics |
-| **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written. Link tests, which transmit, and the signal map remain | none for reception; the CC1101 module's band for its link test |
+| **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so is the sending of single packets. Counted link tests and the signal map remain | the CC1101 module's band |
 | **M21** | **Tags and infrared**: NFC, 125 kHz, infrared | none |
 | **M22** | **Wireless diagnostics**: Bluetooth is done on the software side; Wi-Fi networks and channels follow | the module on the board |
 | **M23** | **Battery and power**: battery voltage and current, and the safe shutdown, are written; remaining time and power saving follow | HW-18, HW-23 |

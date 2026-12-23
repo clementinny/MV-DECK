@@ -1,6 +1,8 @@
 //! CC1101 with a 26 MHz crystal, the usual value on modules: 2-GFSK packets
 //! with a length byte and checksum, sync word 0xD391, no whitening. The
 //! settings are those of TI's SmartRF Studio for 38.4 kBaud.
+#[cfg(feature = "transmit")]
+use super::Permit;
 use super::{Chip, Fault, Guard, Heard, Input, Lines, Presence};
 use mv_deck_protocol::radio::{Radio, DAMAGED, NO_SNR, PACKET_DATA};
 
@@ -82,6 +84,18 @@ fn tune<L: Lines>(g: &mut Guard<L>, khz: i32) -> Result<(), Fault> {
     write(g, 0x0F, w as u8)
 }
 
+/// Everything but the direction, in the idle state.
+fn prepare<L: Lines>(g: &mut Guard<L>, khz: i32, preset: i32) -> Result<(), Fault> {
+    strobe(g, SIDLE)?;
+    for (address, v) in SETTINGS {
+        write(g, address, v)?;
+    }
+    // Receiver bandwidth 102 kHz; 38.4 or 4.8 kBaud.
+    write(g, 0x10, if preset == 0 { 0xCA } else { 0xC7 })?;
+    write(g, 0x11, 0x83)?;
+    tune(g, khz)
+}
+
 fn restart<L: Lines>(g: &mut Guard<L>) -> Result<(), Fault> {
     strobe(g, SIDLE)?;
     strobe(g, SFRX)?;
@@ -105,20 +119,36 @@ impl Chip for Cc1101 {
     }
 
     fn start<L: Lines>(&mut self, g: &mut Guard<L>, khz: i32, preset: i32) -> Result<(), Fault> {
-        strobe(g, SIDLE)?;
-        for (address, v) in SETTINGS {
-            write(g, address, v)?;
-        }
-        // Receiver bandwidth 102 kHz; 38.4 or 4.8 kBaud.
-        write(g, 0x10, if preset == 0 { 0xCA } else { 0xC7 })?;
-        write(g, 0x11, 0x83)?;
-        tune(g, khz)?;
+        prepare(g, khz, preset)?;
         self.checks = 0;
         restart(g)
     }
 
     fn stop<L: Lines>(&mut self, g: &mut Guard<L>) -> Result<(), Fault> {
         strobe(g, SIDLE)
+    }
+
+    #[cfg(feature = "transmit")]
+    fn send<L: Lines>(&mut self, g: &mut Guard<L>, p: &Permit, data: &[u8]) -> Result<(), Fault> {
+        prepare(g, p.khz, p.preset)?;
+        g.send(p, &mut [0x3B])?;
+        g.send(p, &mut [0x3E, p.level.code])?;
+        let mut b = [0u8; LONGEST as usize + 1];
+        (b[0], b[1]) = (0x7F, data.len() as u8);
+        b[2..data.len() + 2].copy_from_slice(data);
+        g.send(p, &mut b[..data.len() + 2])?;
+        // It goes to the idle state after the packet, see register 0x17.
+        g.send(p, &mut [0x35])
+    }
+
+    #[cfg(feature = "transmit")]
+    fn sent<L: Lines>(&mut self, g: &mut Guard<L>) -> Result<Option<bool>, Fault> {
+        Ok(match read(g, 0xF5)? & 0x1F {
+            1 => Some(true),
+            // The buffer ran empty.
+            0x16 => Some(false),
+            _ => None,
+        })
     }
 
     fn take<L: Lines>(

@@ -322,7 +322,7 @@ impl Shell {
         let get = |x| link.devices.value(sub, x);
         let settings: Vec<(u8, i32)> = match c {
             C::Tab(r) => {
-                (st.tab, st.selected) = (r, None);
+                (st.tab, st.selected, st.armed_until) = (r, None, None);
                 return;
             }
             C::Select(n) => {
@@ -340,6 +340,48 @@ impl Shell {
                 self.save_csv(&name(radio).to_lowercase(), hardware, &csv);
                 return;
             }
+            C::Panel => {
+                st.panel = !st.panel;
+                st.armed_until = None;
+                // Closing the panel must not leave a transmitter on.
+                match link.devices.armed().filter(|_| !st.panel) {
+                    Some(r) => {
+                        let _ = link.set(r.subsystem(), f::ARMED, 0, "transmitter off");
+                        return;
+                    }
+                    None => return,
+                }
+            }
+            C::Arm => {
+                st.armed_until = Some(Instant::now() + ARM_FOR);
+                return;
+            }
+            C::CancelArm => {
+                st.armed_until = None;
+                return;
+            }
+            C::Transmitter(on) => {
+                let allowed = !on || st.armed_until.take().is_some_and(|t| Instant::now() < t);
+                if !allowed {
+                    return;
+                }
+                vec![(f::ARMED, i32::from(on))]
+            }
+            C::Send => {
+                let data = st.packet();
+                match link.send_packet(radio, &data) {
+                    Ok(_) => st.number += 1,
+                    Err(e) => {
+                        let why = crate::i18n::td(&e.to_string()).to_owned();
+                        st.message = Some(crate::tf!("Not sent: {}.", why));
+                    }
+                }
+                return;
+            }
+            C::Power(n) => get(f::POWER_PERCENT)
+                .map(|v| (f::POWER_PERCENT, (v + n).clamp(1, 100)))
+                .into_iter()
+                .collect(),
             C::Mode(m) => vec![(f::MODE, m)],
             C::Tune(n) => get(f::FREQUENCY)
                 .and_then(|k| tuned(radio, k, n))
@@ -580,6 +622,27 @@ impl Shell {
             R::ApplyFrequency => {
                 if let Some(v) = st.khz.take() {
                     st.message = send(link, rf::FREQUENCY, v, "RF frequency");
+                }
+            }
+            R::Type(open) => st.typed = open.then(String::new),
+            R::Key(c) => {
+                if let Some(t) = &mut st.typed {
+                    crate::rfbench::press(t, c);
+                }
+            }
+            R::Typed => {
+                let (Some(t), Some((lo, hi))) = (&st.typed, limits) else {
+                    return;
+                };
+                match crate::rfbench::typed_khz(t).filter(|k| (lo..=hi).contains(k)) {
+                    Some(k) => (st.khz, st.typed) = (Some(k), None),
+                    None => {
+                        st.message = Some(crate::tf!(
+                            "Type a frequency from {} to {} MHz.",
+                            super::rf::mhz(lo),
+                            super::rf::mhz(hi)
+                        ));
+                    }
                 }
             }
             R::Level(k) => {
