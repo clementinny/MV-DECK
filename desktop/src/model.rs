@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B23.
+    /// Guided bench checklist, B1 to B24.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -341,6 +341,8 @@ pub enum View {
     Radio,
     /// Broadcast FM through the SDR receiver.
     Fm,
+    /// Position, time and satellites.
+    Gps,
     /// Everything heard, on one time axis.
     Timeline,
     /// Captures and memory sticks.
@@ -354,7 +356,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 24] = [
+    pub const EVERY: [Self; 25] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -374,6 +376,7 @@ impl View {
         Self::Can,
         Self::Radio,
         Self::Fm,
+        Self::Gps,
         Self::Timeline,
         Self::Files,
         Self::Jobs,
@@ -402,6 +405,7 @@ impl View {
             Self::Can => tr("CAN bus"),
             Self::Radio => tr("Radio"),
             Self::Fm => tr("FM radio"),
+            Self::Gps => "GPS",
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
             Self::Jobs => tr("Jobs"),
@@ -432,6 +436,7 @@ impl View {
             Self::Can => "can",
             Self::Radio => "radio",
             Self::Fm => "fm",
+            Self::Gps => "gps",
             Self::Timeline => "timeline",
             Self::Files => "files",
             Self::Jobs => "jobs",
@@ -454,7 +459,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 18] = [
+pub const TILES: [View; 19] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -468,6 +473,7 @@ pub const TILES: [View; 18] = [
     View::Can,
     View::Radio,
     View::Fm,
+    View::Gps,
     View::Timeline,
     View::Files,
     View::Jobs,
@@ -537,6 +543,7 @@ pub enum Action {
     Can(CanCommand),
     Radio(RadioCommand),
     Fm(FmCommand),
+    Gps(GpsCommand),
     Timeline(TimelineCommand),
     Files(FilesCommand),
     Jobs(JobsCommand),
@@ -724,6 +731,7 @@ pub enum Effect {
     Can(CanCommand),
     Radio(RadioCommand),
     Fm(FmCommand),
+    Gps(GpsCommand),
     Timeline(TimelineCommand),
     Files(FilesCommand),
     Jobs(JobsCommand),
@@ -842,6 +850,20 @@ pub enum TimelineCommand {
     Watch(mv_deck::events::Watch),
     /// Seconds saved before and after one.
     Around(u8),
+}
+
+/// Requests from the GPS view. Nothing is ever sent to the receiver.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GpsCommand {
+    Toggle,
+    /// Move through the serial ports and the simulated line.
+    Port(i32),
+    /// Find the receiver's speed.
+    Find,
+    /// Write the way so far as a GPX file.
+    Save,
+    /// Forget the way so far.
+    Clear,
 }
 
 /// Requests from the FM radio view.
@@ -1109,6 +1131,7 @@ impl App {
             Action::Can(c) => return Effect::Can(c),
             Action::Radio(c) => return Effect::Radio(c),
             Action::Fm(c) => return Effect::Fm(c),
+            Action::Gps(c) => return Effect::Gps(c),
             Action::Timeline(c) => return Effect::Timeline(c),
             Action::Files(c) => return Effect::Files(c),
             Action::Jobs(c) => return Effect::Jobs(c),
@@ -1143,6 +1166,7 @@ impl App {
             Action::Faster if self.view == View::Fm => return Effect::Fm(FmCommand::Volume(1)),
             Action::Slower if self.view == View::Fm => return Effect::Fm(FmCommand::Volume(-1)),
             Action::TogglePlay if self.view == View::Fm => return Effect::Fm(FmCommand::Toggle),
+            Action::TogglePlay if self.view == View::Gps => return Effect::Gps(GpsCommand::Toggle),
             // On the RF bench the dial moves only the draft frequency.
             Action::Scrub(n) if self.view == View::Rf => {
                 return Effect::Rf(RfCommand::Nudge(n));

@@ -157,13 +157,13 @@ fn traffic(ui: &mut Ui, a: Rect, st: &mut TerminalState, out: &mut Vec<Action>) 
 }
 
 /// A value between two step buttons.
-fn stepper(
+pub(super) fn stepper(
     ui: &mut Ui,
     a: Rect,
     y: f32,
     value: &str,
     names: [&str; 2],
-    make: fn(i32) -> Cmd,
+    make: impl Fn(i32) -> Action,
     out: &mut Vec<Action>,
 ) {
     let mut u = row(
@@ -183,7 +183,7 @@ fn stepper(
         let r = button(&mut u, ["‹", "›"][k], Tone::Normal, vec2(TOUCH, TOUCH));
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
         if r.clicked() {
-            out.push(Action::Terminal(make([-1, 1][k])));
+            out.push(make([-1, 1][k]));
         }
     }
 }
@@ -201,12 +201,14 @@ fn controls(ui: &mut Ui, a: Rect, st: &TerminalState, out: &mut Vec<Action>) {
         None => port.to_owned(),
     };
     let names = [tr("Previous port"), tr("Next port")];
-    stepper(ui, a, y, port, names, Cmd::Port, out);
+    let make = |n| Action::Terminal(Cmd::Port(n));
+    stepper(ui, a, y, port, names, make, out);
     y += TOUCH + 8.0;
     eyebrow(ui, pos2(a.left(), y), tr("SPEED, BAUD"), MUTED);
     y += 18.0;
     let names = [tr("Slower"), tr("Faster")];
-    stepper(ui, a, y, &st.baud().to_string(), names, Cmd::Speed, out);
+    let make = |n| Action::Terminal(Cmd::Speed(n));
+    stepper(ui, a, y, &st.baud().to_string(), names, make, out);
     y += TOUCH + 6.0;
     let full = vec2(a.width(), TOUCH);
     let find = if st.searching().is_some() {

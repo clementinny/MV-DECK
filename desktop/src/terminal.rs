@@ -98,7 +98,7 @@ pub fn parse_hex(s: &str) -> Option<Vec<u8>> {
 }
 
 impl TerminalState {
-    fn now_us(&self) -> u64 {
+    pub fn now_us(&self) -> u64 {
         self.epoch.elapsed().as_micros() as u64
     }
 

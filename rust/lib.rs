@@ -15,6 +15,7 @@ pub mod capture;
 pub mod dsp;
 pub mod events;
 pub mod fm;
+pub mod gnss;
 pub mod hal;
 pub mod hostcheck;
 pub mod link;

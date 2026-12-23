@@ -135,7 +135,12 @@ fn origin_word(o: Origin) -> &'static str {
 }
 
 impl Shell {
-    /// Every link and the terminal on the main link's clock, and the time
+    /// Does anything still arrive?
+    fn recording(&self) -> bool {
+        self.terminal.running() || self.gps.line.running() || self.links().any(Live::running)
+    }
+
+    /// Every link, the terminal and the GPS on the main link's clock, and the time
     /// now, or the last time kept once nothing runs any more.
     pub(crate) fn timeline_data(&self) -> (Timeline<'_>, i64) {
         let base = self.live.epoch();
@@ -163,8 +168,17 @@ impl Shell {
                 },
                 shift_us: shift(self.terminal.epoch()),
             }),
+            gps: (!self.gps.line.term.track.is_empty()).then(|| Serial {
+                terminal: &self.gps.line.term,
+                origin: if self.gps.line.is_hardware() {
+                    Origin::Hardware
+                } else {
+                    Origin::Simulated
+                },
+                shift_us: shift(self.gps.line.epoch()),
+            }),
         };
-        let running = self.terminal.running() || self.links().any(Live::running);
+        let running = self.recording();
         let clock = self.live.now_us() as i64;
         let now = if running {
             clock
@@ -219,7 +233,7 @@ impl Shell {
         };
         let mut catcher = std::mem::take(&mut self.events.catcher);
         let (tl, now) = self.timeline_data();
-        let ended = ended || !(self.terminal.running() || self.links().any(Live::running));
+        let ended = ended || !self.recording();
         let save = catcher.poll(&tl, now, watch, seconds, ended);
         self.events.catcher = catcher;
         if let Some(save) = save {
@@ -234,7 +248,8 @@ impl Shell {
         if tl.range().is_none() {
             return self.app.notify(tr("There is nothing to save yet"));
         }
-        let placed = !self.terminal.term.track.is_empty();
+        let tracks = [&self.terminal.term.track, &self.gps.line.term.track];
+        let placed = tracks.iter().any(|t| !t.is_empty());
         let csv = tl.csv();
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -306,7 +321,7 @@ pub fn show(
     st: &TimelineState,
     saving: &Saving<'_>,
 ) -> Vec<Action> {
-    if tl.sources.is_empty() && tl.serial.is_none() {
+    if tl.sources.is_empty() && tl.serial.is_none() && tl.gps.is_none() {
         return widgets::missing(
             ui,
             area,
@@ -896,6 +911,7 @@ mod tests {
         let tl = Timeline {
             sources: Vec::new(),
             serial: None,
+            gps: None,
         };
         let now = 100_000_000;
         let mut st = TimelineState::default();

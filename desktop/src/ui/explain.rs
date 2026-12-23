@@ -15,9 +15,9 @@ use egui::{
     StrokeKind, Ui, UiBuilder,
 };
 use View::{
-    Bench, Bluetooth, Can, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Home, Jobs, Live,
-    Meter, Modules, Radio, Replay, Rf, Sensors, Settings, Sources, Spectrum, Supply, Terminal,
-    Timeline,
+    Bench, Bluetooth, Can, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Gps, Home, Jobs,
+    Live, Meter, Modules, Radio, Replay, Rf, Sensors, Settings, Sources, Spectrum, Supply,
+    Terminal, Timeline,
 };
 
 /// What pressing a control does beyond the screen.
@@ -290,6 +290,15 @@ pub const ENTRIES: &[Entry] = &[
     e(&[Can], "Stop searching", Here, "Ends the search and keeps listening at the bit rate being tried."),
     e(&[Can], "Export CSV", Here, EXPORT_TEXT),
     e(&[Can], "Clear", Here, CLEAR_TEXT),
+    // GPS.
+    e(&[Gps], "Previous port", Here, "Chooses the previous receiver: the one in the deck, another serial port, or the simulated line. An open one is closed."),
+    e(&[Gps], "Next port", Here, "Chooses the next receiver: the one in the deck, another serial port, or the simulated line. An open one is closed."),
+    e(&[Gps], "Find the speed", Here, "Listens at one speed after another until GPS sentences appear, then starts. The receiver in the deck always uses 9600 baud."),
+    e(&[Gps], "Stop searching", Here, "Ends the search. The port is closed and the speed stays as it was."),
+    e(&[Gps], "Start", Here, "Opens the receiver and only listens. The way is remembered from now on; a break leaves a gap. Changing between a real and a simulated receiver begins a new one."),
+    e(&[Gps], "Stop", Here, "Closes the receiver. The way so far stays until you clear it or close the program."),
+    e(&[Gps], "Save track", Here, "Writes the way so far into a GPX file, which map programs open. It shows where you were and when, so think before you share it."),
+    e(&[Gps], "Clear track", Here, "Forgets the way so far. Files already saved stay."),
     // Jobs.
     e(&[Jobs], "New job", Here, "Asks for the name of a new job. Nothing is made yet."),
     e(&[Jobs], "Job: {}", Here, "Shows the notes and settings of this job. It does not open it."),
@@ -416,6 +425,7 @@ pub fn about(v: View) -> &'static str {
         Can => "Listens to a CAN bus, as in cars and machines, and lists each message. It never writes on the bus.",
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
+        Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
         Jobs => "One folder for each repair: everything captured, your notes and the settings used. Open a job, and what you save goes into it.",
         Files => "Everything the deck has saved, and memory sticks. Look at a file, play it again, copy it to a stick, rename it or delete it.",
         Timeline => "Everything on one time axis: supply, protections, lost messages, serial, CAN and radio. It shows what happened just before a problem.",

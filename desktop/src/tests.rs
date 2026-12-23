@@ -1437,7 +1437,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 21 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 22 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -3037,6 +3037,12 @@ fn every_control_in_every_state_has_an_explanation() {
     let fm = Action::Fm;
     check(&mut h, View::Fm, &[fm(F::Toggle), fm(F::Keep)]);
     check(&mut h, View::Fm, &[fm(F::Toggle)]);
+    use crate::model::GpsCommand;
+    check(&mut h, View::Gps, &[Action::Gps(GpsCommand::Find)]);
+    check(&mut h, View::Gps, &[]);
+    wait_for(&mut h, 8_000, |s| s.gps.fix().is_some());
+    check(&mut h, View::Gps, &[]);
+    check(&mut h, View::Gps, &[Action::Gps(GpsCommand::Toggle)]);
     check(&mut h, View::Spectrum, &[dev(D::PauseSpectrum)]);
     check(
         &mut h,
@@ -3177,4 +3183,94 @@ fn the_pad_reaches_every_control_and_every_text_fits() {
         }
     }
     crate::i18n::set(crate::i18n::Lang::En);
+}
+
+#[test]
+fn gps_shows_the_position_and_saves_the_way() {
+    let dir = std::env::temp_dir().join(format!("mv-deck-gps-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut h = home_harness();
+    h.state_mut().prefs.settings.captures_dir = Some(dir.clone());
+    h.key_press(Key::G);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Gps);
+    assert!(!h.state().gps.active(), "closed until asked");
+    on_screen(&h, "OFF");
+    h.key_press(Key::Space);
+    wait_for(&mut h, 8_000, |s| {
+        s.gps.satellites().iter().any(|x| x.used) && s.gps.line.term.track.len() > 1
+    });
+    h.run_steps(2);
+    on_screen(&h, "POSITION KNOWN");
+    on_screen(&h, "8 used of 11 above");
+    assert!(h.query_by_label_contains("MADE-UP TIME 1").is_some());
+    // It goes on behind another application, which says so.
+    h.state_mut().app.apply(Action::Show(View::Timeline));
+    h.run_steps(2);
+    let positions = |s: &Shell| {
+        let mut n = 0;
+        let (tl, _) = s.timeline_data();
+        tl.each(mv_deck::timeline::Lane::Position, |_| n += 1);
+        n
+    };
+    let before = positions(h.state());
+    assert!(before > 1);
+    wait_for(&mut h, 4_000, |s| positions(s) > before);
+    h.key_press(Key::G);
+    h.run_steps(2);
+    h.get_by_label("Save track").click();
+    h.run_steps(2);
+    let files: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().collect();
+    assert_eq!(files.len(), 1);
+    let name = files[0].file_name().into_string().unwrap();
+    assert!(
+        name.starts_with("gps-simulated-") && name.ends_with(".gpx"),
+        "{name}"
+    );
+    let text = std::fs::read_to_string(files[0].path()).unwrap();
+    assert!(text.contains("simulated positions") && text.matches("<trkpt").count() > 2);
+    h.get_by_label("Stop").click();
+    h.run_steps(2);
+    on_screen(&h, "OFF");
+    assert!(h.query_by_label("POSITION KNOWN").is_none());
+    h.get_by_label("Clear track").click();
+    h.run_steps(2);
+    assert!(h.state().gps.line.term.track.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// One port cannot serve two applications, and the second says why.
+#[test]
+fn a_port_in_use_is_refused_by_name() {
+    let mut h = home_harness();
+    let path = "/dev/mv-deck-not-there";
+    let s = h.state_mut();
+    s.terminal.port = Some(path.into());
+    s.gps.line.port = Some(path.into());
+    s.app.apply(Action::Show(View::Gps));
+    h.run_steps(2);
+    h.get_by_label("Start").click();
+    h.run_steps(2);
+    assert!(h.state().gps.active());
+    h.state_mut().app.apply(Action::Show(View::Terminal));
+    h.run_steps(2);
+    h.get_by_label("Open port").click();
+    h.run_steps(2);
+    assert!(!h.state().terminal.running());
+    let note = h.state().app.notice.as_ref().unwrap().text.clone();
+    assert_eq!(
+        note,
+        format!("{path} is open in GPS. Close it there first.")
+    );
+    h.state_mut().gps.line.stop();
+    h.get_by_label("Open port").click();
+    h.run_steps(2);
+    assert!(h.state().terminal.running());
+    h.state_mut().app.apply(Action::Show(View::Gps));
+    h.run_steps(2);
+    h.get_by_label("Start").click();
+    h.run_steps(2);
+    assert!(!h.state().gps.active());
+    h.state_mut().terminal.stop();
 }

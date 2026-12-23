@@ -21,7 +21,10 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("O", "open CSV"),
     ("1 … 6", "replay, compare, power, sources, settings"),
     ("7 8 9 0", "DC supply, sensors, generator, spectrum"),
-    ("A B D E F", "files, bench, diagnostics, timeline, FM"),
+    (
+        "A B D E F G",
+        "files, bench, diagnostics, timeline, FM, GPS",
+    ),
     ("J K L M R T", "jobs, CAN, radio, meter, RF, terminal"),
     ("Esc / F13 (FN)", "back / home"),
     ("F11", "full screen"),
@@ -122,6 +125,7 @@ pub fn keyboard(input: &mut InputState, focused: bool, pad: bool, typing: bool) 
     key(Key::D, Action::Show(View::Diagnostics), &mut out);
     key(Key::E, Action::Show(View::Timeline), &mut out);
     key(Key::F, Action::Show(View::Fm), &mut out);
+    key(Key::G, Action::Show(View::Gps), &mut out);
     key(Key::K, Action::Show(View::Can), &mut out);
     key(Key::L, Action::Show(View::Radio), &mut out);
     key(Key::M, Action::Show(View::Meter), &mut out);

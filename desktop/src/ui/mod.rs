@@ -13,6 +13,7 @@ pub mod explain;
 pub mod files;
 pub mod fm;
 pub mod generator;
+pub mod gps;
 pub mod home;
 pub mod jobs;
 pub mod live_view;
@@ -86,6 +87,7 @@ pub struct Shell {
     pub rf: crate::rfbench::RfState,
     pub bluetooth: crate::bluetooth::Bluetooth,
     pub terminal: crate::terminal::TerminalState,
+    pub gps: crate::gps::Gps,
     pub can: can::CanState,
     pub radio: radio::RadioState,
     /// Watches the battery and shuts the deck down in time.
@@ -155,6 +157,7 @@ impl Shell {
             rf: crate::rfbench::RfState::default(),
             bluetooth: crate::bluetooth::Bluetooth::default(),
             terminal: crate::terminal::TerminalState::default(),
+            gps: crate::gps::Gps::default(),
             can: can::CanState::default(),
             radio: radio::RadioState::default(),
             power: crate::power::PowerGuard::default(),
@@ -231,6 +234,7 @@ impl Shell {
             Effect::Can(c) => self.can_command(c),
             Effect::Radio(c) => self.radio_command(c),
             Effect::Fm(c) => self.fm_command(c),
+            Effect::Gps(c) => self.gps_command(c),
             Effect::Timeline(c) => self.timeline_command(c),
             Effect::Files(c) => self.files_command(c),
             Effect::Jobs(c) => self.jobs_command(c),
@@ -835,6 +839,17 @@ impl Shell {
         if let Some(note) = self.terminal.poll() {
             self.app.notify(note);
         }
+        let here = self.app.view == View::Gps;
+        if self.gps.arrived(here) {
+            self.gps.choose(&crate::live::list_ports());
+        }
+        if let Some(note) = self.gps.poll() {
+            self.app.notify(note);
+        }
+        if self.gps.active() {
+            let ms = if here { 200 } else { 500 };
+            ctx.request_repaint_after(std::time::Duration::from_millis(ms));
+        }
         if self.events.due() {
             self.save_events(false);
         }
@@ -1029,6 +1044,7 @@ impl Shell {
             }
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
             View::Fm => fm::show(ui, content, &self.fm),
+            View::Gps => gps::show(ui, content, &self.gps),
             View::Timeline => {
                 let (tl, now) = self.timeline_data();
                 let zero = self.live.started_us.unwrap_or(0) as i64;
@@ -1371,7 +1387,7 @@ impl Shell {
         let v = self.app.view;
         if matches!(
             v,
-            View::Home | View::Sources | View::Settings | View::Terminal
+            View::Home | View::Sources | View::Settings | View::Terminal | View::Gps
         ) {
             return None;
         }
@@ -1626,6 +1642,13 @@ impl Shell {
                     } else {
                         st("CLOSED", FAINT, None)
                     }
+                }
+                View::Gps => {
+                    let (word, color) = gps::word(&self.gps);
+                    if self.gps.active() && !self.gps.line.is_hardware() {
+                        return st("SIMULATED", AMBER, None);
+                    }
+                    st(word, color, None)
                 }
                 View::Fm => {
                     let (word, color) = fm::reception(&self.fm);
