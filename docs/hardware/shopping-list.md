@@ -24,7 +24,7 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | SMA cable RG316, 30 cm | 1 | RF bench |
 | Crocodile clip leads | 1 | DC supply |
 | Multimeter probes | 1 | multimeter. With shrouded 4 mm plugs, to match the sockets |
-| Panel sockets, 4 mm, shrouded | 5 | multimeter. The picture shows the ring gap of a shrouded socket, marked 32 A. Check a probe in it on arrival. The DC supply needs binding posts instead |
+| Panel sockets, 4 mm, shrouded | 5 | DMM J2 and PSU J2. 3 red and 2 black: V, mA and COM of the multimeter, plus and minus of the DC supply. No spare. Marked 32 A. Try a probe and a crocodile lead in them on arrival |
 | Fuse holders R3-11, panel, 5 x 20 mm | 3 | right wall. 10 A 250 V. Two are needed |
 | Fuse holders in a wire, 5 x 20 mm, AWG 18 | 3 | battery packs. One for each pack, close to it. One is a spare |
 | Push buttons, 12 mm, springs back, high head | 2 | on. Check on arrival that the contact is open until pressed |
@@ -41,8 +41,6 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | Flux and solder wick | No-clean gel, 2 mm wick | 1 | 1 | 免洗助焊膏 吸锡带 2mm | For the parts with 0.65 mm pitch |
 | Temperature sensor 103AT-2 | NTC 10 kohm at 25 C, B 3435, 1 % | 1 | 2 | 103AT-2 NTC 10K B3435 1% 热敏电阻 | Only if the owner's thermistor is not a 10 kohm NTC. Without it the battery does not charge. Not in stock at LCSC on the check date |
 | USB-C plug with wires | Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm | 1 | 2 | Type-C 公头 两线 5A 供电线 20AWG | Only if the owner's plug has thin wires. NanoPi supply. Measure 5 V and its polarity first |
-| Banana plugs, 4 mm, plain | Red and black, no sleeve | 2 | 2 | 4mm 香蕉插头 红黑 | For a lead to the binding posts. Plugs with a fixed sleeve may not go in |
-| Binding post, 4 mm | Panel, insulated, 10 A | 2 | 2 | 4mm 接线柱 面板 红黑 10A | DC supply plus and minus. Another shape than the multimeter sockets |
 | BNC socket with cable | Panel, 50 ohm, 15 cm | 1 | 1 | BNC 母座 面板 带线 | AD9833 output |
 | HDMI cable, right angle | Flat, 20 to 30 cm | 1 | 1 | HDMI 弯头 软排线 30cm | Choose the direction after measuring |
 | IPEX to SMA cable, 15 cm | SMA socket for a panel | 4 | 5 | IPEX 转 SMA 母 面板 15cm | LoRa, CC1101, nRF24 and GPS. Check the socket on each module first |

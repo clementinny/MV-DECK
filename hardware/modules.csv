@@ -32,7 +32,7 @@ Battery,"Great Power ICR18650, 2S2P, 7.4 V, 3600 mAh, two packs side by side",2,
 Battery temperature sensor,"103AT-2, 10 kohm",1,PWR J2,exact code
 DC supply output fuse,"1.6 A fast, 5 x 20 mm, Littelfuse 021701.6MXP, in a panel holder",1,output cable,to buy
 Multimeter current fuse,"630 mA fast, 5 x 20 mm, Littelfuse 0217.630MXP, in a panel holder",1,mA cable,to buy
-DC supply terminals,"4 mm binding posts, red and black",2,PSU J2,to buy
+DC supply terminals,"4 mm shrouded sockets, red and black",2,PSU J2,to buy
 Multimeter sockets,"4 mm shrouded panel sockets: V, COM, mA",3,DMM J2,to buy
 Joystick,Analogue joystick with switch,1,MAIN J1,exact model unknown
 Navigation switch,5-way switch,1,MAIN J2,exact model unknown

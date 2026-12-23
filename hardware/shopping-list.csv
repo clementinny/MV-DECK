@@ -131,8 +131,6 @@ later,LCSC,common,RC0603FR-0735R7L,Yageo,"Resistor 35R7, 1 %, 0.1 W",R_0603_1608
 1,factory,connectors,TYPE-C-31-M-12,HRO,"USB-C socket, 16 pins",USB_C_HRO_TYPE-C-31-M-12_Edge,1,0,Buy,factory,PWR:1,C165948,0.186,TYPE-C-31-M-12 Type-C 16P 母座,
 2,LCSC,cables and walls,Fuse 1.6 A fast,,"5 x 20 mm glass, 250 V",,1,10,Buy,hand,case,C142725,,021701.6MXP 保险丝 5x20 1.6A 快断,DC supply output. Littelfuse 021701.6MXP
 2,LCSC,cables and walls,Fuse 630 mA fast,,"5 x 20 mm glass, 250 V",,1,10,Buy,hand,case,C142814,,0217.630MXP 保险丝 5x20 630mA 快断,Multimeter mA socket. Littelfuse 0217.630MXP
-2,Superbuy,cables and walls,"Binding post, 4 mm",,"Panel, insulated, 10 A",,2,2,Buy,hand,case,,,4mm 接线柱 面板 红黑 10A,DC supply plus and minus. Another shape than the multimeter sockets
-2,Superbuy,cables and walls,"Banana plugs, 4 mm, plain",,"Red and black, no sleeve",,2,2,Buy,hand,case,,,4mm 香蕉插头 红黑,For a lead to the binding posts. Plugs with a fixed sleeve may not go in
 1,Superbuy,cables and walls,Temperature sensor 103AT-2,,"NTC 10 kohm at 25 C, B 3435, 1 %",,1,2,Buy,hand,case,C5346323,,103AT-2 NTC 10K B3435 1% 热敏电阻,Only if the owner's thermistor is not a 10 kohm NTC. Without it the battery does not charge. Not in stock at LCSC on the check date
 1,LCSC,cables and walls,Housing XHP-6,,"JST XH 2.50 mm, 6 ways",,7,10,Buy,hand,case,C144405,,XH2.54 胶壳 6P,
 1,LCSC,cables and walls,Housing XHP-8,,"JST XH 2.50 mm, 8 ways",,3,4,Buy,hand,case,C144407,,XH2.54 胶壳 8P,
