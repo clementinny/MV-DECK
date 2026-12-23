@@ -340,14 +340,10 @@ fn encoder_push_from_panel_toggles_coarse_dial() {
 fn missing_serial_port_is_reported_not_invented() {
     let mut h = harness();
     h.state_mut().live.log_root = None;
-    let ctx = h.ctx.clone();
-    h.state_mut().start_source(
-        &ctx,
-        crate::live::SourceSpec::Serial {
-            path: "/dev/mv-deck-missing".into(),
-            baud: 115_200,
-        },
-    );
+    h.state_mut().start_source(crate::live::SourceSpec::Serial {
+        path: "/dev/mv-deck-missing".into(),
+        baud: 115_200,
+    });
     let end = std::time::Instant::now() + std::time::Duration::from_millis(400);
     while std::time::Instant::now() < end {
         h.run_steps(1);
@@ -718,14 +714,10 @@ fn uncalibrated_controller_is_labelled_and_the_shunt_gives_current() {
     // 4 mV across 20 mΩ is 0.200 A.
     h.state_mut()
         .settings_command(crate::model::SettingsCommand::ShuntPreset(20));
-    let ctx = h.ctx.clone();
-    h.state_mut().start_source(
-        &ctx,
-        crate::live::SourceSpec::Serial {
-            path: path.trim().to_owned(),
-            baud: 115_200,
-        },
-    );
+    h.state_mut().start_source(crate::live::SourceSpec::Serial {
+        path: path.trim().to_owned(),
+        baud: 115_200,
+    });
     wait_for(&mut h, 3_000, |s| s.live.recorder.current.len() >= 20);
     h.run_steps(2);
     let rec = &h.state().live.recorder;
@@ -1114,16 +1106,11 @@ fn two_links_at_once_and_apps_use_the_link_that_has_the_subsystem() {
     let (mut feeder, path) = pty_controller(capability::STATUS | capability::SAMPLES);
     let mut h = home_harness();
     h.state_mut().live.log_root = None;
-    let ctx = h.ctx.clone();
-    h.state_mut().start_source(
-        &ctx,
-        crate::live::SourceSpec::Serial {
-            path,
-            baud: 115_200,
-        },
-    );
-    h.state_mut()
-        .add_source(&ctx, crate::live::SourceSpec::Simulator);
+    h.state_mut().start_source(crate::live::SourceSpec::Serial {
+        path,
+        baud: 115_200,
+    });
+    h.state_mut().add_source(crate::live::SourceSpec::Simulator);
     h.state_mut().extra[0].log_root = None;
     wait_for(&mut h, 3_000, |s| {
         s.live.devices.epoch.is_some() && s.extra[0].devices.requests.accepted >= 2
@@ -1198,9 +1185,8 @@ fn sessions_log_what_was_sent_and_play_back_read_only() {
     // The session folder goes under our temporary root.
     h.state_mut().live.stop();
     h.state_mut().live.log_root = Some(root.clone());
-    let ctx = h.ctx.clone();
     h.state_mut()
-        .start_source(&ctx, crate::live::SourceSpec::Simulator);
+        .start_source(crate::live::SourceSpec::Simulator);
     h.state_mut().app.apply(Action::Show(View::Supply));
     wait_for(&mut h, 3_000, |s| s.live.devices.requests.accepted >= 2);
     h.run_steps(2);
@@ -1321,9 +1307,8 @@ fn romanian_interface_renders_every_view_on_screen() {
     h.state_mut().app.apply(Action::SelectTile(last));
     h.run_steps(4);
     assert!(h.query_all_by_label("Diagnoză").count() > 0);
-    let ctx = h.ctx.clone();
     h.state_mut()
-        .start_source(&ctx, crate::live::SourceSpec::Simulator);
+        .start_source(crate::live::SourceSpec::Simulator);
     wait_for(&mut h, 3_000, |s| s.live.devices.requests.accepted >= 2);
     for v in View::EVERY {
         h.state_mut().app.apply(Action::Show(v));
@@ -1383,7 +1368,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     assert_eq!(h.state().bench.entries[1].verdict, Verdict::Pass);
     assert!(h.state().bench.entries[1].evidence.is_empty());
     // Touch a row, then fail it: the simulator is not evidence.
-    h.state_mut().live.start(|| {});
+    h.state_mut().live.start();
     h.run_steps(2);
     h.get_by_label("B9 Reboot").click();
     h.run_steps(2);
@@ -1409,7 +1394,7 @@ fn output_state_is_unknown_once_the_link_is_gone() {
     use crate::ui::supply::link_confirms;
     let mut live = crate::live::Live::default();
     assert!(!link_confirms(&live), "a stopped link confirms nothing");
-    live.start(|| {});
+    live.start();
     let t0 = std::time::Instant::now();
     while live.state() != Some(mv_deck::link::LinkState::Live) {
         assert!(t0.elapsed().as_secs() < 3, "simulator never went live");
@@ -1438,7 +1423,7 @@ fn launcher_stage_opens_the_selected_application_and_never_invents_a_signal() {
     h.run_steps(2);
     assert_eq!(h.state().app.view, View::Live);
     // With the simulator running the stage carries its reading and counters.
-    h.state_mut().live.start(|| {});
+    h.state_mut().live.start();
     wait_for(&mut h, 3_000, |s| s.live.recorder.supply.last().is_some());
     h.key_press(Key::Escape);
     h.run_steps(2);
@@ -1868,5 +1853,38 @@ fn can_finds_the_bit_rate_and_lists_what_it_hears() {
     h.get_by_label("Clear").click();
     h.run_steps(2);
     assert_eq!(h.state().live.devices.can.total, 0);
+    h.state_mut().live.stop();
+}
+/// How long the interface is content to wait before the next frame.
+fn next_frame_ms(h: &Harness<'_, Shell>) -> u128 {
+    h.output().viewport_output[&egui::ViewportId::ROOT]
+        .repaint_delay
+        .as_millis()
+}
+
+/// Received data must not redraw the screen by itself, and the launcher's
+/// animation must end: both cost battery for nothing.
+#[test]
+fn the_screen_is_drawn_no_more_often_than_needed() {
+    let mut h = home_harness();
+    h.run_steps(4);
+    assert!(next_frame_ms(&h) <= 50, "the dust drifts at first");
+    h.run_steps(200);
+    assert!(next_frame_ms(&h) > 1_000, "left alone, it rests");
+    h.key_press(Key::ArrowDown);
+    h.run_steps(4);
+    assert!(next_frame_ms(&h) <= 50, "a key wakes it");
+    h.state_mut().live.log_root = None;
+    h.state_mut().start_simulation();
+    h.state_mut().app.apply(Action::Show(View::Settings));
+    wait_for(&mut h, 3_000, |s| {
+        s.live.devices.requests.accepted >= 2 && !s.live.urgent()
+    });
+    h.run_steps(8);
+    assert!(!h.state().live.urgent());
+    assert_eq!(next_frame_ms(&h), 250, "four a second beside a link");
+    h.state_mut().app.apply(Action::Show(View::Live));
+    h.run_steps(8);
+    assert_eq!(next_frame_ms(&h), 50, "charts move at 20 a second");
     h.state_mut().live.stop();
 }

@@ -600,12 +600,17 @@ impl Devices {
         }
     }
 
+    /// True while a DC or RF output is on and this host keeps it alive.
+    pub fn keeps_alive(&self) -> bool {
+        !self.passive
+            && (self.value(subsystem::DC_SUPPLY, field::dc::OUTPUT) == Some(1)
+                || self.value(subsystem::RF_GENERATOR, field::rf::OUTPUT) == Some(1))
+    }
+
     /// Expire requests that got no answer, and keep a DC or RF output
     /// alive with a PING every [`KEEPALIVE_US`].
     pub fn tick(&mut self, now_us: u64) {
-        let output_on = self.value(subsystem::DC_SUPPLY, field::dc::OUTPUT) == Some(1)
-            || self.value(subsystem::RF_GENERATOR, field::rf::OUTPUT) == Some(1);
-        if output_on && !self.passive {
+        if self.keeps_alive() {
             let due = self
                 .last_keepalive_us
                 .is_none_or(|t| now_us.saturating_sub(t) >= KEEPALIVE_US);

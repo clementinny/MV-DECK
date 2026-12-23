@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn output_needs_a_cable_and_enough_attenuation() {
         let mut live = Live::default();
-        live.start(|| {});
+        live.start();
         let t0 = Instant::now();
         while level_cdbm(&live).is_none() {
             assert!(t0.elapsed().as_secs() < 4);
