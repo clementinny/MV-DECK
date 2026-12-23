@@ -5,6 +5,7 @@
 //! is alive, asks for a reset, and reports. The latch starts tripped, and
 //! both status lines read high, which means tripped, when the board is absent.
 use crate::expander::Expander;
+use core::cell::RefCell;
 use embedded_hal::i2c::I2c;
 
 /// Contacts of the MCP23017 at 0x21, as drawn in revision P04.
@@ -22,22 +23,28 @@ pub const CONTROL_LINES: u8 = 0x21;
 pub const PULSE_US: u64 = 100_000;
 
 pub struct Cutoff {
-    lines: Expander,
+    lines: RefCell<Expander>,
 }
 
 impl Default for Cutoff {
     fn default() -> Self {
         Self {
-            lines: Expander::mcp23017(CONTROL_LINES),
+            lines: RefCell::new(Expander::mcp23017(CONTROL_LINES)),
         }
     }
 }
 
 impl Cutoff {
+    /// The expander itself, for the ADF4351 on its other contacts. One copy
+    /// only: two would overwrite each other's outputs.
+    pub fn lines(&self) -> &RefCell<Expander> {
+        &self.lines
+    }
+
     /// Every contact back to its resting level. Call first at boot: the
     /// expander keeps its outputs when only the program restarts.
     pub fn release<B: I2c>(&mut self, bus: &mut B) -> Result<(), B::Error> {
-        self.lines.release(bus)
+        self.lines.get_mut().release(bus)
     }
 
     /// One full pulse. Only its falling edge counts. Call it from the loop
@@ -52,21 +59,20 @@ impl Cutoff {
     }
 
     fn strobe<B: I2c>(&mut self, bus: &mut B, pin: u8) -> Result<(), B::Error> {
-        self.lines.drive(bus, pin, true)?;
-        self.lines.drive(bus, pin, false)
+        let lines = self.lines.get_mut();
+        lines.drive(bus, pin, true)?;
+        lines.drive(bus, pin, false)
     }
 
     /// Ask MVZ-PWR to switch the whole deck off, or stop asking.
     pub fn power_off<B: I2c>(&mut self, bus: &mut B, off: bool) -> Result<(), B::Error> {
-        self.lines.drive(bus, pin::POWER_OFF, off)
+        self.lines.get_mut().drive(bus, pin::POWER_OFF, off)
     }
 
     /// (latched, cause still present).
     pub fn status<B: I2c>(&self, bus: &mut B) -> Result<(bool, bool), B::Error> {
-        Ok((
-            self.lines.read(bus, pin::LATCHED)?,
-            self.lines.read(bus, pin::CAUSE)?,
-        ))
+        let lines = self.lines.borrow();
+        Ok((lines.read(bus, pin::LATCHED)?, lines.read(bus, pin::CAUSE)?))
     }
 }
 

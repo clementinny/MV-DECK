@@ -1,15 +1,15 @@
 //! ADF4351 synthesiser, 35 to 4400 MHz, on the EVAL Board V1.5.
 //!
-//! Register layout as in the Analog Devices data sheet; to be checked on the
-//! board. The board's wiring to the deck is not decided (HW-30), so this
-//! driver takes its latch line as a parameter and no firmware uses it yet.
+//! Register layout as in the Analog Devices data sheet and in the Linux
+//! driver `adf4350`; to be checked on the board. The rules for the output are
+//! in [`crate::rf`].
 //!
 //! The output is a filtered sine only near the VCO's own range. Below
 //! 2200 MHz it comes from a divider and carries strong harmonics.
 use embedded_hal::digital::OutputPin;
 use embedded_hal::spi::SpiBus;
 
-/// Reference oscillator on the board, assumed until it is read (HW-30).
+/// Reference oscillator, as marked on the owner's board (HW-30).
 pub const REFERENCE_KHZ: u32 = 25_000;
 pub const MIN_KHZ: u32 = 35_000;
 pub const MAX_KHZ: u32 = 4_400_000;
@@ -93,6 +93,9 @@ impl Tuning {
     }
 }
 
+/// RF output enable in R4.
+const RF_STAGE: u32 = 1 << 5;
+
 /// The six registers, R5 first, in the order they are written.
 pub fn registers(t: &Tuning, reference_khz: u32, level: u8, output: bool) -> [u32; 6] {
     // Band-select clock: at most 125 kHz.
@@ -102,7 +105,14 @@ pub fn registers(t: &Tuning, reference_khz: u32, level: u8, output: bool) -> [u3
     let r1 = 1 << 27 | 1 << 15 | u32::from(t.modulus) << 3 | 1;
     // Digital lock detect on MUXOUT, R counter 1, 2.5 mA charge pump,
     // positive polarity; powered down while the output is off.
-    let r2 = 0b110 << 26 | 1 << 14 | 7 << 9 | 1 << 6 | u32::from(!output) << 5 | 2;
+    // Lock is judged the integer-N way when there is no fraction.
+    let r2 = 0b110 << 26
+        | 1 << 14
+        | 7 << 9
+        | u32::from(t.frac == 0) << 8
+        | 1 << 6
+        | u32::from(!output) << 5
+        | 2;
     let r3 = 150 << 3 | 3;
     // Fundamental feedback; output muted until lock.
     let r4 = 1 << 23
@@ -158,6 +168,11 @@ impl<S: SpiBus, L: OutputPin, E: OutputPin<Error = L::Error>> Adf4351<S, L, E> {
 
     /// Program everything. With `output` false the enable line goes low first,
     /// so the output stops even if the registers cannot be written.
+    ///
+    /// With `output` true the part is enabled and tuned with its RF stage
+    /// off, and only then is the stage switched on. This also holds when it
+    /// was already running, so a new frequency never passes through a mix of
+    /// old and new registers. R0 comes last again after R4, as in Linux.
     pub fn apply(
         &mut self,
         output: bool,
@@ -168,11 +183,19 @@ impl<S: SpiBus, L: OutputPin, E: OutputPin<Error = L::Error>> Adf4351<S, L, E> {
             self.enable.set_low().map_err(Adf4351Error::Pin)?;
         }
         let t = Tuning::new(khz, self.reference_khz).ok_or(Adf4351Error::Frequency)?;
-        for w in registers(&t, self.reference_khz, level, output) {
-            self.word(w)?;
-        }
+        let r = registers(&t, self.reference_khz, level, output);
         if output {
+            let silent = r[1] & !RF_STAGE;
+            // Before the enable line: it may keep registers from before.
+            self.word(silent)?;
             self.enable.set_high().map_err(Adf4351Error::Pin)?;
+            for w in [r[0], silent, r[2], r[3], r[4], r[5], r[1], r[5]] {
+                self.word(w)?;
+            }
+        } else {
+            for w in r {
+                self.word(w)?;
+            }
         }
         Ok(t)
     }
@@ -307,7 +330,20 @@ mod tests {
         assert_eq!(g.apply(true, 10, 0), Err(Adf4351Error::Frequency));
         assert_eq!(w.borrow().latched.len(), 6, "nothing sent when refused");
         g.apply(true, 100_000, 0).unwrap();
-        // Off acts before any register; on only after all of them.
-        assert_eq!(w.borrow().enabled, [(false, 0), (true, 12)]);
+        let w = w.borrow();
+        // Off acts before any register. On comes after R4 with its RF stage
+        // off, and the stage follows only when all six are in.
+        assert_eq!(w.enabled, [(false, 0), (true, 7)]);
+        let on = &w.latched[6..];
+        let order: Vec<u32> = on.iter().map(|r| r & 7).collect();
+        assert_eq!(order, [4, 5, 4, 3, 2, 1, 0, 4, 0]);
+        let stage: Vec<bool> = on
+            .iter()
+            .filter(|r| *r & 7 == 4)
+            .map(|r| r & RF_STAGE != 0)
+            .collect();
+        assert_eq!(stage, [false, false, true]);
+        // 100 MHz is a whole number of references, so integer-N lock detect.
+        assert_eq!(on[4] >> 8 & 1, 1);
     }
 }
