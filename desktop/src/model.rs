@@ -767,6 +767,12 @@ pub enum TimelineCommand {
     /// Follow the present, or stand still.
     Follow,
     Export,
+    /// Show or hide what is saved by itself.
+    Saving,
+    /// Which events are saved by themselves.
+    Watch(mv_deck::events::Watch),
+    /// Seconds saved before and after one.
+    Around(u8),
 }
 
 /// Requests from the FM radio view.

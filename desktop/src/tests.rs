@@ -2404,6 +2404,9 @@ fn the_timeline_joins_every_source_on_one_axis() {
     h.get_by_label("Other trace").click();
     h.run_steps(2);
     assert_ne!(h.state().timeline.trace, mv_deck::timeline::Trace::Supply);
+    h.get_by_label("Saving").click();
+    h.run_steps(2);
+    on_screen(&h, "Export CSV");
     h.get_by_label("Export CSV").click();
     h.run_steps(2);
     let file = std::fs::read_dir(data.join("timeline"))
@@ -2421,6 +2424,79 @@ fn the_timeline_joins_every_source_on_one_axis() {
     h.run_steps(2);
     let (tl, now) = h.state().timeline_data();
     assert_eq!(tl.range().unwrap().1, now);
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+#[test]
+fn the_seconds_around_an_event_are_saved_on_any_screen() {
+    use crate::model::LiveCommand::{Toggle, TripProtection};
+    use mv_deck::events::Watch;
+    let data = std::env::temp_dir().join(format!("mv-deck-event-ui-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    let mut h = home_harness();
+    h.state_mut().prefs.settings.captures_dir = Some(data.clone());
+    h.key_press(Key::E);
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    wait_for(&mut h, 5_000, |s| s.live.recorder.reports.len() > 5);
+    // The protection is watched from the start; the panel says so.
+    h.get_by_label("Saving").click();
+    h.run_steps(2);
+    on_screen(&h, "Waiting for an event");
+    h.get_by_label("5 s").click();
+    h.run_steps(2);
+    assert_eq!(h.state().prefs.settings.event_seconds, 5);
+    h.state_mut().live.command(TripProtection);
+    wait_for(&mut h, 5_000, |s| s.events.catcher.waiting().is_some());
+    h.run_steps(2);
+    assert!(h
+        .query_by_label_contains("DC supply protection: over-current. The file is written in")
+        .is_some());
+    // The person goes elsewhere and the file is written all the same.
+    h.state_mut().app.apply(Action::Show(View::Home));
+    wait_for(&mut h, 9_000, |s| s.events.saved == 1);
+    let e = h.state().events.done[0].clone();
+    let path = e.result.unwrap();
+    assert_eq!(path.parent().unwrap(), data.join("events"));
+    let name = path.file_name().unwrap().to_string_lossy().into_owned();
+    assert!(name.starts_with("simulated-"), "{name}");
+    assert!(name.ends_with("-dc-supply-protection-over-current.csv"));
+    assert!(crate::bench::unix_now() - e.unix_s < 10);
+    let csv = std::fs::read_to_string(&path).unwrap();
+    let times: Vec<f64> = csv
+        .lines()
+        .skip(1)
+        .map(|l| l.split(',').next().unwrap().parse().unwrap())
+        .collect();
+    let (first, last) = (times[0], *times.last().unwrap());
+    assert!((-5.0..0.0).contains(&first), "{first}");
+    assert!((4.5..=5.0).contains(&last), "{last}");
+    assert!(csv.contains("\n0.000000,EVENT,simulated,DC supply protection,\"over-current\"\n"));
+    assert!(csv.contains(",READING,simulated,Supply voltage,"));
+    // Stopping the source does not lose an event that still waits.
+    let clear = mv_deck::protocol::field::dc::PROTECTION;
+    let sub = mv_deck::protocol::subsystem::DC_SUPPLY;
+    h.state_mut().live.set(sub, clear, 0, "clear").unwrap();
+    wait_for(&mut h, 5_000, |s| {
+        s.live.devices.value(sub, clear) == Some(0)
+    });
+    h.state_mut().live.command(TripProtection);
+    wait_for(&mut h, 5_000, |s| s.events.catcher.waiting().is_some());
+    let ctx = h.ctx.clone();
+    h.state_mut().act(&ctx, Action::Live(Toggle));
+    wait_for(&mut h, 3_000, |s| s.events.saved == 2);
+    // Switched off, nothing more is written.
+    h.state_mut().app.apply(Action::Show(View::Timeline));
+    h.run_steps(2);
+    assert!(h.query_by_label_contains(&name).is_some());
+    h.get_by_label("Off").click();
+    h.run_steps(2);
+    assert_eq!(h.state().prefs.settings.event_watch, Watch::Off);
+    assert!(h.query_by_label("Waiting for an event").is_none());
+    // A key of the chart brings the chart back.
+    h.get_by_label("Previous event").click();
+    h.run_steps(2);
+    on_screen(&h, "Timeline chart");
     let _ = std::fs::remove_dir_all(&data);
 }
 
@@ -2488,6 +2564,9 @@ fn every_control_in_every_state_has_an_explanation() {
     check(&mut h, View::Supply, &[Action::Live(L::TripProtection)]);
     answer();
     check(&mut h, View::Supply, &[]);
+    let saving = Action::Timeline(crate::model::TimelineCommand::Saving);
+    check(&mut h, View::Timeline, &[saving]);
+    check(&mut h, View::Timeline, &[saving]);
     check(&mut h, View::Generator, &[dev(D::Output(GENERATOR, true))]);
     answer();
     check(&mut h, View::Generator, &[]);

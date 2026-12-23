@@ -39,6 +39,17 @@ pub enum Origin {
     Recorded,
 }
 
+impl Origin {
+    /// As written in files.
+    pub fn word(self) -> &'static str {
+        match self {
+            Self::Simulated => "simulated",
+            Self::Hardware => "hardware",
+            Self::Recorded => "recorded",
+        }
+    }
+}
+
 /// Fault injection, accepted only by simulated transports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SimControl {

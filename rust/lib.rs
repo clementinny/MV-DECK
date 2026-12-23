@@ -13,6 +13,7 @@ pub mod battery;
 pub mod can;
 pub mod capture;
 pub mod dsp;
+pub mod events;
 pub mod fm;
 pub mod hal;
 pub mod hostcheck;
