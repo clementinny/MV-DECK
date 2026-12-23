@@ -9,6 +9,7 @@
 mod bench;
 mod bluetooth;
 mod browser;
+mod events;
 mod fm;
 pub mod i18n;
 mod i18n_ro;

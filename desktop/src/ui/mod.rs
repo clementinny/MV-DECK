@@ -71,6 +71,8 @@ pub struct Shell {
     pub spectrum: apps::SpectrumState,
     pub fm: crate::fm::FmState,
     pub timeline: timeline::TimelineState,
+    /// Saves the seconds around an event, on every screen.
+    pub events: crate::events::Events,
     pub diag: apps::DiagState,
     /// The bench checklist and its verdicts.
     pub bench: crate::bench::Bench,
@@ -137,6 +139,7 @@ impl Shell {
             spectrum: apps::SpectrumState::default(),
             fm: crate::fm::FmState::default(),
             timeline: timeline::TimelineState::default(),
+            events: crate::events::Events::default(),
             diag: apps::DiagState::default(),
             bench: crate::bench::Bench::default(),
             meter: meter::MeterState::default(),
@@ -389,6 +392,14 @@ impl Shell {
     }
 
     fn live_command(&mut self, c: LiveCommand) {
+        use LiveCommand as L;
+        if matches!(
+            c,
+            L::Toggle | L::UseSimulator | L::SimulateHere | L::UsePort(_) | L::CloseLink(_)
+        ) {
+            // A new session clears what the waiting event is about.
+            self.save_events(true);
+        }
         match c {
             LiveCommand::Toggle if self.live.running() => self.live.stop(),
             LiveCommand::Toggle => self.live.start(),
@@ -463,6 +474,7 @@ impl Shell {
 
     /// Play a session folder back as the main link, in every application.
     pub fn play_session(&mut self, dir: PathBuf) {
+        self.save_events(true);
         self.live.stop();
         self.live.source = crate::live::SourceSpec::Recording(dir);
         self.live.start();
@@ -694,6 +706,15 @@ impl Shell {
         if let Some(note) = self.terminal.poll() {
             self.app.notify(note);
         }
+        if self.events.due() {
+            self.save_events(false);
+        }
+        if let Some(note) = self.events.collect(false) {
+            self.app.notify(note);
+        }
+        if self.events.busy() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
         self.fm.poll();
         if self.fm.on() {
             let ms = if self.app.view == View::Fm { 50 } else { 500 };
@@ -865,7 +886,12 @@ impl Shell {
             View::Timeline => {
                 let (tl, now) = self.timeline_data();
                 let zero = self.live.started_us.unwrap_or(0) as i64;
-                timeline::show(ui, content, &tl, now, zero, &self.timeline)
+                let saving = timeline::Saving {
+                    events: &self.events,
+                    settings: &self.prefs.settings,
+                    dir: self.events_dir(),
+                };
+                timeline::show(ui, content, &tl, now, zero, &self.timeline, &saving)
             }
             View::Diagnostics => {
                 let links: Vec<&Live> = self.links().collect();
@@ -2001,6 +2027,11 @@ pub(crate) fn truncate_left(s: &str, n: usize) -> String {
 impl eframe::App for Shell {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.frame(ui);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.save_events(true);
+        self.events.collect(true);
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {

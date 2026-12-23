@@ -5,6 +5,7 @@
 //! `%APPDATA%\mv-deck\settings.conf` on Windows. Unknown keys and bad values
 //! are skipped with a note, so a newer or hand-edited file never stops the
 //! application from starting.
+use mv_deck::events::{Watch, SECONDS};
 use mv_deck::record::Correction;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -32,6 +33,9 @@ pub struct Settings {
     pub fm_volume: u8,
     pub fm_favourites: Vec<i32>,
     pub fm_receiver: bool,
+    /// Which events are saved by themselves, and the seconds around them.
+    pub event_watch: Watch,
+    pub event_seconds: u8,
 }
 
 impl Default for Settings {
@@ -48,6 +52,8 @@ impl Default for Settings {
             fm_volume: fm.volume,
             fm_favourites: Vec::new(),
             fm_receiver: false,
+            event_watch: Watch::default(),
+            event_seconds: SECONDS[1],
         }
     }
 }
@@ -144,6 +150,13 @@ impl Settings {
                     "simulated" => true,
                     _ => false,
                 },
+                "event_save" => Watch::from_key(value).map(|w| s.event_watch = w).is_some(),
+                "event_seconds" => value
+                    .parse()
+                    .ok()
+                    .filter(|n| SECONDS.contains(n))
+                    .map(|n| s.event_seconds = n)
+                    .is_some(),
                 "motion" => match value {
                     "on" => {
                         s.motion = true;
@@ -180,6 +193,8 @@ impl Settings {
         let _ = writeln!(t, "fm_volume = {}", self.fm_volume);
         let _ = writeln!(t, "fm_kept = {}", kept.join(" "));
         let _ = writeln!(t, "fm_source = {source}");
+        let _ = writeln!(t, "event_save = {}", self.event_watch.key());
+        let _ = writeln!(t, "event_seconds = {}", self.event_seconds);
         if let Some(g) = self.correction.supply_gain {
             let _ = writeln!(t, "supply_gain = {g}");
         }
@@ -253,6 +268,8 @@ mod tests {
             fm_volume: 7,
             fm_favourites: vec![91_200, 104_300],
             fm_receiver: true,
+            event_watch: Watch::Problems,
+            event_seconds: 25,
         };
         let (back, notes) = Settings::parse(&s.to_text());
         assert!(notes.is_empty(), "{notes:?}");
@@ -266,13 +283,13 @@ mod tests {
     #[test]
     fn bad_lines_are_skipped_with_notes() {
         let (s, notes) = Settings::parse(
-            "baud = 9600\nsupply_gain = 1.5\nshunt_milliohm = -3\nstart_view = nowhere\nfm_station = 120\nfm_kept = 91.2 x\nfuture = 1\nnonsense\n\n# fine\nbaud=921600\n",
+            "baud = 9600\nsupply_gain = 1.5\nshunt_milliohm = -3\nstart_view = nowhere\nfm_station = 120\nfm_kept = 91.2 x\nevent_save = all\nevent_seconds = 7\nfuture = 1\nnonsense\n\n# fine\nbaud=921600\n",
         );
         assert_eq!(s.baud, 921_600);
         assert_eq!(s.correction, Correction::default());
         assert_eq!(s.start_view, View::Home);
-        assert_eq!(notes.len(), 8, "{notes:?}");
-        assert!(notes[6].contains("unknown setting \"future\""));
+        assert_eq!(notes.len(), 10, "{notes:?}");
+        assert!(notes[8].contains("unknown setting \"future\""));
     }
 
     #[test]

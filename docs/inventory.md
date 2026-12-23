@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 67 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 69 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 24 | Agreed, not built. |
+| PLANNED | 22 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -33,7 +33,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | PSU-LINK | Output off after 1 s without the host, latched | IMPLEMENTED | M13 |  |  | [outputs.rs](../firmware/drivers/src/outputs.rs) | Firmware only: does not cover a hung ESP32 |
 | PSU-CUTOFF | Independent hardware watchdog and physical disconnect | SIMULATED | M18 | HW-12, HW-13 |  | [sim.rs](../rust/sim.rs), [cutoff.rs](../firmware/drivers/src/cutoff.rs), [outputs.rs](../firmware/drivers/src/outputs.rs), [supply.rs](../desktop/src/ui/supply.rs) | Drawn in MVZ-PSU A3 and firmware written; neither has run |
 | PSU-FAULT | Converter faults detected, latched and shown | IMPLEMENTED | M13 |  | B13 | [outputs.rs](../firmware/drivers/src/outputs.rs) | Also compares the measured output with the setting |
-| PSU-FAULTLOG | Fault history kept on disk with the readings around each fault | PLANNED | M16 |  |  |  |  |
+| PSU-FAULTLOG | Fault history kept on disk with the readings around each fault | IMPLEMENTED | M16 |  |  | [events.rs](../rust/events.rs), [events.rs](../desktop/src/events.rs) | One file per trip; tried with simulated sources only |
 | PSU-SWEEP | Voltage sweep with an I–V curve of the load | PLANNED | M18 | HW-11 |  |  | Idea: needs only the supply and its meter |
 
 ## Multimeter
@@ -158,7 +158,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SW-INVENTORY | This inventory, checked in CI and read by the app | IMPLEMENTED | M14 |  |  | [inventory.csv](../docs/inventory.csv), [inventory.py](../tools/inventory.py) |  |
 | SW-EXPLAIN | An i on every control that says what it does and what a press will do | IMPLEMENTED | M16 |  |  | [explain.rs](../desktop/src/ui/explain.rs) | Texts in English and Romanian |
 | SW-TIMELINE | One timeline for power, radio, serial messages and position | IMPLEMENTED | M16 |  |  | [timeline.rs](../rust/timeline.rs), [timeline.rs](../desktop/src/ui/timeline.rs) | Tried with simulated sources only |
-| SW-TRIGGER | Triggers: save the seconds around an event | PLANNED | M16 |  |  |  | Idea |
+| SW-TRIGGER | Triggers: save the seconds around an event | IMPLEMENTED | M16 |  |  | [events.rs](../rust/events.rs), [events.rs](../desktop/src/events.rs) | Tried with simulated sources only |
 | SW-FILES | File Manager: open, rename, copy and delete captures, with free space shown | PLANNED | M16 |  |  |  | A memory stick goes into the second small hub |
 | SW-JOBS | Jobs: captures, notes and settings of one repair kept together | PLANNED | M16 |  |  |  | Idea |
 | SW-MAP | Signal strength along a walked route | PLANNED | M20 |  |  |  | Idea: works offline |

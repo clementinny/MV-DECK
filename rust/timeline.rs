@@ -6,6 +6,7 @@
 //! devices and the terminal already keep, so each lane goes back as far as
 //! its own store. Every source has its own clock origin; `shift_us` moves its
 //! times onto the common axis.
+use crate::events::Caught;
 use crate::hal::{Devices, Note, Noted, Origin};
 use crate::nmea::Fix;
 use crate::protocol::can::CanFrame;
@@ -506,6 +507,20 @@ impl<'a> Timeline<'a> {
         best
     }
 
+    /// The first event after `t` that `wanted` accepts. CAN frames are never
+    /// looked at: there are many, and none is a problem by itself.
+    pub fn first_after(&self, t: i64, wanted: impl Fn(&Item<'a>) -> bool) -> Option<Item<'a>> {
+        let mut best: Option<Item<'a>> = None;
+        for l in Lane::ALL.into_iter().filter(|l| *l != Lane::Can) {
+            self.each(l, |i| {
+                if i.t_us > t && best.is_none_or(|b| i.t_us < b.t_us) && wanted(&i) {
+                    best = Some(i);
+                }
+            });
+        }
+        best
+    }
+
     pub fn problems(&self) -> usize {
         let mut n = 0;
         for l in Lane::ALL {
@@ -585,9 +600,27 @@ impl<'a> Timeline<'a> {
     /// Everything kept, in order of time: seconds since the first row, lane,
     /// origin, what and value.
     pub fn csv(&self) -> String {
-        let mut rows: Vec<(i64, &str, Origin, &str, String)> = Vec::new();
+        let rows = self.rows(i64::MIN, i64::MAX);
+        let zero = rows.first().map_or(0, |r| r.0);
+        table(&rows, zero)
+    }
+
+    /// The same between two moments, with times counted from the event it is
+    /// about. That event has one more row, in a lane called EVENT.
+    pub fn csv_around(&self, c: &Caught, from: i64, to: i64) -> String {
+        let mut rows = self.rows(from, to);
+        let k = rows.partition_point(|r| r.0 < c.t_us);
+        rows.insert(k, (c.t_us, "EVENT", c.origin, c.what, c.value.clone()));
+        table(&rows, c.t_us)
+    }
+
+    fn rows(&self, from: i64, to: i64) -> Vec<Row<'a>> {
+        let mut rows: Vec<Row<'a>> = Vec::new();
         for l in Lane::ALL {
             self.each(l, |i| {
+                if !(from..=to).contains(&i.t_us) {
+                    return;
+                }
                 let (what, value) = i.text();
                 rows.push((i.t_us, l.name(), i.origin, what, value));
             });
@@ -596,6 +629,9 @@ impl<'a> Timeline<'a> {
             let p = self.trace(w);
             let Some(origin) = p.origin else { continue };
             for (t, v) in p.points {
+                if !(from..=to).contains(&t) {
+                    continue;
+                }
                 // A reading that is not valid has no number, and never 0.
                 let value = v.map_or_else(
                     || "not valid".to_owned(),
@@ -605,20 +641,22 @@ impl<'a> Timeline<'a> {
             }
         }
         rows.sort_by_key(|r| r.0);
-        let t0 = rows.first().map_or(0, |r| r.0);
-        let mut s = String::from("t_s,lane,origin,what,value\n");
-        for (t, lane, origin, what, value) in rows {
-            let origin = match origin {
-                Origin::Simulated => "simulated",
-                Origin::Hardware => "hardware",
-                Origin::Recorded => "recorded",
-            };
-            let value = value.replace('"', "\"\"");
-            let t = (t - t0) as f64 / 1e6;
-            let _ = writeln!(s, "{t:.6},{lane},{origin},{what},\"{value}\"");
-        }
-        s
+        rows
     }
+}
+
+/// Time, lane, origin, what and value.
+type Row<'a> = (i64, &'a str, Origin, &'a str, String);
+
+fn table(rows: &[Row<'_>], zero: i64) -> String {
+    let mut s = String::from("t_s,lane,origin,what,value\n");
+    for (t, lane, origin, what, value) in rows {
+        let origin = origin.word();
+        let value = value.replace('"', "\"\"");
+        let t = (t - zero) as f64 / 1e6;
+        let _ = writeln!(s, "{t:.6},{lane},{origin},{what},\"{value}\"");
+    }
+    s
 }
 
 #[cfg(test)]

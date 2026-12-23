@@ -718,6 +718,10 @@ fn describe_open_error(path: &str, e: &serialport::Error) -> String {
 
 /// Where exported captures go: the platform's per-user data folder.
 pub fn captures_dir() -> PathBuf {
+    // Tests write nothing into the home folder of whoever runs them.
+    if cfg!(test) {
+        return std::env::temp_dir().join(format!("mv-deck-test-{}", std::process::id()));
+    }
     let base = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("LOCALAPPDATA").map(PathBuf::from))
