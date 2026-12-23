@@ -14,6 +14,7 @@ USB-C plug with wires,"Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm",1,2,1,Super
 Fuse 4 A slow,"5 x 20 mm glass, T4A 250 V",2,5,1,LCSC,C142750,0218004.MXP 保险丝 5x20 4A 慢断,One in the plus wire of each battery pack. Littelfuse 0218004.MXP
 "IPEX to SMA cable, 15 cm",SMA socket for a panel,4,5,3,Superbuy,,IPEX 转 SMA 母 面板 15cm,"LoRa, CC1101, nRF24 and GPS. Check the socket on each module first"
 BNC socket with cable,"Panel, 50 ohm, 15 cm",1,1,3,Superbuy,,BNC 母座 面板 带线,AD9833 output
+"USB hub, small, 4 ports","USB 2.0, short cable, no supply socket needed",1,1,3,Superbuy,,USB2.0 分线器 4口 迷你 HUB 短线,"In the fourth port of the main hub: the camera, and three free ports for a memory stick, keyboard and mouse. Not for a hard disk or for charging a phone"
 "HDMI cable, right angle","Flat, 20 to 30 cm",1,1,3,Superbuy,,HDMI 弯头 软排线 30cm,Choose the direction after measuring
 "Screws M3, nylon and steel",6 and 8 mm,40,60,3,Superbuy,,M3 尼龙螺丝 套装,Nylon only on H2 and H4 of MVZ-DMM
 Flux and solder wick,"No-clean gel, 2 mm wick",1,1,1,Superbuy,,免洗助焊膏 吸锡带 2mm,For the parts with 0.65 mm pitch

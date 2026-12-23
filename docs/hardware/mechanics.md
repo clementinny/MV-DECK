@@ -58,7 +58,7 @@ A smaller deck is possible: without the RF box the middle level has 86 mm free o
 | Top | RF generator output, guard input, guard output | RF J5, J6, J7 |
 | Top | AD9833 output, BNC | its module |
 | Bottom | Two 2.5 Gbit network ports | NanoPi |
-| Bottom | Free USB port | hub |
+| Bottom | Three free USB ports | second hub, [why](shopping-list.md#decisions) |
 | Front | Screen, keys, dial, joystick, speaker, microphone, infrared, distance sensor | |
 
 Label the SDR's antenna socket and the guard's output clearly. **Never connect the generator to an antenna.**
@@ -140,6 +140,7 @@ MVZ-RF is not built for the first prototype. Without its box, the middle level c
 | --- | --- |
 | Screen, hub, SDR, battery, ADF4351 board, amplifier and radio modules: size and mounting holes | The whole case. Everything marked "estimate" |
 | Height of boards with their plugs | The depth of 74 mm. It was estimated at 20 to 24 mm for each level |
+| The second, small USB hub: its size | It has no place in the layout yet. Its free ports go to the bottom wall |
 | Which side of a wall each plug needs | HDMI and USB-C on the NanoPi need right-angle plugs or 30 mm of free space |
 | 4 mm sockets, BNC, buttons | Chosen with the front and side walls |
 | Real temperatures | Thermal test in the finished case |
