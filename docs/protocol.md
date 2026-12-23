@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.17, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.18, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -160,6 +160,15 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x0A POWER_PERCENT | 1 to 100 % of the most the radio can do, writable. Starts at `TRANSMIT_POWER_PERCENT` | % |
 | | 0x0B RULE | these settings and the licence-free limits: 0 inside them, 1 outside every licence-free band, 2 stronger than the band allows, 3 never sent | |
 | 11 speaker | 0x01 TONE | 1 while the continuity tone sounds, else 0. Off at boot and after 1 s without a host frame (P-08) | |
+| 12 FM transmitter | 0x01 ON | 1 from the start until it is confirmed to be off. Off at boot and after 1 s without a host frame (P-09). Refused as unsafe unless SHIELDED is 1 | |
+| | 0x02 FREQUENCY | 76 000 to 107 900 in steps of 50. The signal stays below 108 MHz, where air navigation begins; nothing overrides this | kHz |
+| | 0x03 PERCENT | 1 to 100 % of the greatest power. 1 is the weakest level of the module | |
+| | 0x04 PRESENT | 1 while the module answers | |
+| | 0x05 SHIELDED | the person has confirmed that the transmitter is inside a closed shielded box. 0 again whenever it goes off | |
+| | 0x06 LEVEL | the level for PERCENT, 88 to 115 | dBµV |
+| | 0x07 AUDIO | the sound at the module, below the most it takes; −128 unknown | dB |
+| | 0x08 TOO_LOUD | 1 while that is too loud | |
+| | 0x10–0x12 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP | kHz |
 | | 0x10–0x12 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP | kHz |
 | | 0x13 PRESETS | bit n set when preset n is offered | |
 | | 0x14 MODES | bit n set when mode n is offered; only off while the radio is not ready | |
@@ -267,6 +276,7 @@ These were reviewed in the software session from the P03 pin map, the design not
 | P-06 | **DC output link watchdog.** While a DC supply output is on, the host sends a frame (a PING) at least every **250 ms**. The controller switches the output off (TPS55289 MODE register, OE = 0) when no valid host frame arrives for **1 000 ms**, latches PROTECTION bit 5 (link lost) and reports it. A reconnect leaves the output off; the person clears protection and switches on again with the two-step confirmation. The output is off at boot and after any reset. If the off cannot be read back from the converter, FAULT is latched and the host shows the output state as unknown. | Codex's HW-08 answer. The firmware rules live in `firmware/drivers/src/outputs.rs` and are tested on the host; the simulator follows the same rule. | Revision A1 cannot guarantee the off if the ESP32 hangs or the I²C bus fails: the converter keeps its last setting. An independent hardware shutdown is planned for A2. Until then the firmware is built with the output locked (`dc-output-unlocked` off). |
 | P-07 | **RF output link watchdog.** The same rule as P-06 for the RF generator's output: a host frame at least every 250 ms, off after 1 000 ms without one. Nothing latches; the output stays off until it is asked for again. | An unattended transmitter must stop by itself. The host sends the keepalive for either output. | Same limit as P-06: firmware cannot act if the controller hangs, so the synthesiser's enable line should default to off in hardware (HW-30). |
 | P-08 | **Tone watchdog.** The panel's tone stops after 1 000 ms without a valid host frame, and the host sends one at least every 250 ms while it sounds. | A program that crashes must not leave the deck beeping, and a stuck tone would report a contact that is no longer there. | Check B23. |
+| P-09 | **FM transmitter.** The same rule as P-07: a host frame at least every 250 ms, off after 1 000 ms without one. Every start needs the person's confirmation that the transmitter is inside a closed shielded box. | Every level of the module can be above the 50 nW allowed without a licence (ERC/REC 70-03 Annex 13, EN 301 357), and the deck cannot know what its antenna radiates. |
 
 ## Change log
 
@@ -289,3 +299,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.15, wire 1 | 23 Dec 2026 | TRANSMIT command (0x12), radio fields ARMED, SENT, AIR_LEFT, POWER, POWER_PERCENT and RULE, and PACKET flag bit 1, sent by this deck. Additive: a controller that cannot send leaves the fields out. |
 | draft 0.16, wire 1 | 23 Dec 2026 | Panel speaker (subsystem 11, capability bit 12, watchdog P-08). Additive. |
 | draft 0.17, wire 1 | 23 Dec 2026 | MOTION message (0x16) with all six axes of the motion sensor, capability bit 13. Additive: older receivers count the message as an unknown type and ignore it. |
+| draft 0.18, wire 1 | 23 Dec 2026 | FM transmitter (subsystem 12, capability bit 14, watchdog P-09, module 19). Additive. |

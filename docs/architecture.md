@@ -143,11 +143,12 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | GPS application: position, time, satellites and a saved track (M19) | written; check B24 waits for the board |
 | Tilt application: spirit level, angles and turns from the motion sensor (M19) | written; check B25 waits for the board |
 | FM radio through the RTL-SDR, with search and sound (M20) | written; never run with a receiver |
+| FM transmitter for a shielded box, with an Si4713 module (M20) | written and locked; the module is not bought; check B26 |
 | RF generator in the ESP32 firmware, output locked unless built otherwise (M24) | written; check B22 waits for the board |
 
 ## Milestones
 
-M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B25) goes ahead of everything below.
+M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B26) goes ahead of everything below.
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
@@ -156,7 +157,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M17** | **Multimeter**: message format, simulator, application, driver and calibration are written; the board remains | MVZ-DMM, check B19 |
 | **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-12 schematic, HW-13 |
 | **M19** | **Field sensors**: motion, clock, GPS, audio, haptics. The GPS (B24) and Tilt (B25) applications are written. So is the continuity tone, on the computer's sound output and in the panel's firmware (B23) | HW-27 for haptics |
-| **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so are the sending of single packets and the FM radio. Counted link tests and the signal map remain | the CC1101 module's band |
+| **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so are the sending of single packets, the FM radio and the FM transmitter for a shielded box (B26). Counted link tests and the signal map remain | the CC1101 module's band |
 | **M21** | **Tags and infrared**: NFC, 125 kHz, infrared | none |
 | **M22** | **Wireless diagnostics**: Bluetooth is done on the software side; Wi-Fi networks and channels follow | the module on the board |
 | **M23** | **Battery and power**: battery voltage and current, and the safe shutdown, are written; remaining time and power saving follow | HW-18, HW-23 |

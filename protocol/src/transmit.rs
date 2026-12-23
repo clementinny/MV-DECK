@@ -84,7 +84,7 @@ pub fn preset_sends(radio: Radio, preset: i32) -> bool {
 }
 
 /// µW of whole dBm from −30 to 29.
-fn microwatts(dbm: i8) -> u32 {
+pub(crate) fn microwatts(dbm: i8) -> u32 {
     const DECADE: [u32; 10] = [
         1_000, 1_259, 1_585, 1_995, 2_512, 3_162, 3_981, 5_012, 6_310, 7_943,
     ];

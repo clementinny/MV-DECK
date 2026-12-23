@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B25.
+    /// Guided bench checklist, B1 to B26.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -341,6 +341,8 @@ pub enum View {
     Radio,
     /// Broadcast FM through the SDR receiver.
     Fm,
+    /// The FM transmitter.
+    OnAir,
     /// Position, time and satellites.
     Gps,
     /// How the deck lies, from the motion sensor.
@@ -358,7 +360,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 26] = [
+    pub const EVERY: [Self; 27] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -378,6 +380,7 @@ impl View {
         Self::Can,
         Self::Radio,
         Self::Fm,
+        Self::OnAir,
         Self::Gps,
         Self::Tilt,
         Self::Timeline,
@@ -408,6 +411,7 @@ impl View {
             Self::Can => tr("CAN bus"),
             Self::Radio => tr("Radio"),
             Self::Fm => tr("FM radio"),
+            Self::OnAir => tr("FM transmitter"),
             Self::Gps => "GPS",
             Self::Tilt => tr("Tilt"),
             Self::Timeline => tr("Timeline"),
@@ -440,6 +444,7 @@ impl View {
             Self::Can => "can",
             Self::Radio => "radio",
             Self::Fm => "fm",
+            Self::OnAir => "onair",
             Self::Gps => "gps",
             Self::Tilt => "tilt",
             Self::Timeline => "timeline",
@@ -464,7 +469,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 20] = [
+pub const TILES: [View; 21] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -479,6 +484,7 @@ pub const TILES: [View; 20] = [
     View::Can,
     View::Radio,
     View::Fm,
+    View::OnAir,
     View::Gps,
     View::Timeline,
     View::Files,
@@ -525,6 +531,8 @@ pub enum Action {
     OpenCompare,
     /// Pick a recorded session to play back in every application.
     OpenSession,
+    /// Choose a song for the FM transmitter.
+    OpenSong,
     /// Exchange the main and the compared capture.
     SwapCompare,
     /// Write a shareable SVG of the main capture.
@@ -551,6 +559,7 @@ pub enum Action {
     Fm(FmCommand),
     Gps(GpsCommand),
     Tilt(TiltCommand),
+    OnAir(OnAirCommand),
     Timeline(TimelineCommand),
     Files(FilesCommand),
     Jobs(JobsCommand),
@@ -740,6 +749,7 @@ pub enum Effect {
     Fm(FmCommand),
     Gps(GpsCommand),
     Tilt(TiltCommand),
+    OnAir(OnAirCommand),
     Timeline(TimelineCommand),
     Files(FilesCommand),
     Jobs(JobsCommand),
@@ -872,6 +882,31 @@ pub enum GpsCommand {
     Save,
     /// Forget the way so far.
     Clear,
+}
+
+/// Requests from the FM transmitter's view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnAirCommand {
+    /// kHz up or down.
+    Tune(i32),
+    /// Open or close the number keys.
+    Type(bool),
+    Key(char),
+    Typed,
+    /// Steps of the power.
+    Power(i32),
+    Volume(i32),
+    /// The microphone, or a song.
+    Microphone(bool),
+    PickSong,
+    /// Ask whether the transmitter is in its box.
+    Ask,
+    /// It is: transmit.
+    Confirm,
+    Cancel,
+    Stop,
+    /// Stop, or ask. Never starts by itself.
+    Toggle,
 }
 
 /// Requests from the tilt view.
@@ -1029,6 +1064,8 @@ pub enum LoadTarget {
     Compare,
     /// A session log to play back through every application.
     Session,
+    /// A song for the FM transmitter.
+    Song,
 }
 
 pub struct App {
@@ -1154,6 +1191,7 @@ impl App {
             Action::Fm(c) => return Effect::Fm(c),
             Action::Gps(c) => return Effect::Gps(c),
             Action::Tilt(c) => return Effect::Tilt(c),
+            Action::OnAir(c) => return Effect::OnAir(c),
             Action::Timeline(c) => return Effect::Timeline(c),
             Action::Files(c) => return Effect::Files(c),
             Action::Jobs(c) => return Effect::Jobs(c),
@@ -1188,6 +1226,9 @@ impl App {
             Action::Faster if self.view == View::Fm => return Effect::Fm(FmCommand::Volume(1)),
             Action::Slower if self.view == View::Fm => return Effect::Fm(FmCommand::Volume(-1)),
             Action::TogglePlay if self.view == View::Fm => return Effect::Fm(FmCommand::Toggle),
+            Action::TogglePlay if self.view == View::OnAir => {
+                return Effect::OnAir(OnAirCommand::Toggle)
+            }
             Action::TogglePlay if self.view == View::Tilt => {
                 return Effect::Tilt(TiltCommand::From)
             }
@@ -1307,6 +1348,10 @@ impl App {
             }
             Action::OpenCompare => {
                 self.browser_target = LoadTarget::Compare;
+                self.browser_open = true;
+            }
+            Action::OpenSong => {
+                self.browser_target = LoadTarget::Song;
                 self.browser_open = true;
             }
             Action::OpenSession => {

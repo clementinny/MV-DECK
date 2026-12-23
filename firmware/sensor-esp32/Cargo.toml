@@ -40,6 +40,10 @@ rf-output-unlocked = ["rf-generator"]
 # warnings of protocol/src/transmit.rs. Only with an antenna on every radio.
 radio-transmit = ["mv-deck-drivers/transmit"]
 
+# Let the Si4713 send FM on 76 to 107.9 MHz, only inside a closed shielded box
+# and after the person has confirmed that at every start.
+fm-transmit = []
+
 [profile.release]
 opt-level = "s"
 lto = "fat"

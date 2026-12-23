@@ -20,11 +20,22 @@ pub struct Browser {
     pub truncated: bool,
     pub error: Option<String>,
     pub selected: usize,
+    /// Lists songs instead of captures.
+    pub songs: bool,
 }
 
 impl Browser {
     pub fn open(dir: impl Into<PathBuf>) -> Self {
         let mut b = Self::default();
+        b.enter(dir.into());
+        b
+    }
+
+    pub fn open_songs(dir: impl Into<PathBuf>) -> Self {
+        let mut b = Self {
+            songs: true,
+            ..Self::default()
+        };
         b.enter(dir.into());
         b
     }
@@ -59,7 +70,12 @@ impl Browser {
             }
             let Ok(meta) = item.metadata() else { continue };
             let is_dir = meta.is_dir();
-            if !is_dir && !is_csv(&name) && !crate::model::is_session_log(Path::new(&name)) {
+            let wanted = if self.songs {
+                crate::onair::is_music(&name)
+            } else {
+                is_csv(&name) || crate::model::is_session_log(Path::new(&name))
+            };
+            if !is_dir && !wanted {
                 continue;
             }
             if self.entries.len() == ENTRY_LIMIT {
@@ -150,6 +166,10 @@ mod tests {
         assert_eq!(b.dir, root.join("zeta"));
         b.parent();
         assert_eq!(b.dir, root);
+        std::fs::write(root.join("song.mp3"), "x").unwrap();
+        let b = Browser::open_songs(&root);
+        let names: Vec<_> = b.entries.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(names, ["zeta", "song.mp3"]);
         let missing = Browser::open(root.join("missing"));
         assert!(missing.error.is_some());
     }

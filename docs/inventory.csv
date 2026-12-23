@@ -35,6 +35,7 @@ RFB-AMP,RF bench,20 dB amplifier with bypass,OPTIONAL,M24,HW-31,,,The app alread
 RFB-RL,RF bench,Return loss and antenna matching,OPTIONAL,later,,,,Needs a directional bridge
 RF-SDR,Radio,Spectrum and waterfall from an RTL-SDR receiver,IMPLEMENTED,M11,HW-10,,sdr/src/lib.rs desktop/src/sdr.rs,Never run with a receiver; receive only
 RF-FM,Radio,"FM radio through the RTL-SDR: search, kept stations, sound",IMPLEMENTED,M20,HW-10,,rust/fm.rs desktop/src/fm.rs desktop/src/ui/fm.rs,"Never run with a receiver; receive only; mono"
+RF-FMTX,Radio,"FM transmitter for a shielded box: microphone or song, frequency, power",IMPLEMENTED,M20,,B26,protocol/src/onair.rs firmware/drivers/src/si4713.rs desktop/src/onair.rs desktop/src/ui/onair.rs,"Module not bought. Firmware sends only when built with fm-transmit, and after a confirmation at every start"
 RF-LORA,Radio,"LoRa: activity, RSSI and SNR",IMPLEMENTED,M20,,B20,firmware/drivers/src/radio/mod.rs desktop/src/ui/radio.rs,"Listening only; 13 settings: SF7 to SF12 for private networks and LoRaWAN, and Meshtastic LongFast"
 RF-CC1101,Radio,"CC1101: sub-GHz reception and RSSI",IMPLEMENTED,M20,,B20,firmware/drivers/src/radio/mod.rs desktop/src/ui/radio.rs,"Listening only; 2-GFSK packets with one sync word. The band of the module is not known yet"
 RF-NRF24,Radio,"nRF24L01+: own nodes and busy channels",IMPLEMENTED,M20,,B20,firmware/drivers/src/radio/mod.rs desktop/src/ui/radio.rs,"Listening only; interrupt line not drawn, so it is polled"

@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B25, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B26, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 25] = [
+pub const CHECKS: [Check; 26] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -231,6 +231,13 @@ pub const CHECKS: [Check; 25] = [
         title: "Motion sensor and tilt",
         steps: "Before the MPU is connected, read the marking on its chip and write it down. Open Modules, then Tilt. Lay the deck on a surface checked with a good spirit level and press Set level. Turn it by half a turn on the same spot. Lift the right side, then the far edge; use Turn the picture 90° if the bubble goes the wrong way. Then stand it on the edge of a set square at 30°, 45° and 90°. Last, start Turned at 0, turn the deck once around on the table and leave it for 1 min.",
         pass: "LOG names the part: WHO_AM_I 0x68 for an MPU6050, 0x70 for an MPU6500. After half a turn the tilt is below 0.5°. The bubble goes to the side that is lifted. The angles are within 1°. Force is 0.95 to 1.05 g at rest in every position. One turn reads 360° ± 10°, and in 1 min at rest it moves by less than 5°.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B26",
+        title: "FM transmitter in its box",
+        steps: "Firmware built with fm-transmit. Module and antenna inside the closed shielded box, an FM radio inside with it and a second one outside. Before the first start look at 76 to 108 MHz with the SDR: nothing new may be there. In FM transmitter choose 91.0 MHz and 1 %, play a song and confirm. Go up to 100 % step by step and listen outside each time. Speak into the microphone. Change the frequency while it transmits. Then pull the USB cable of the deck's link, and last let a song end by itself.",
+        pass: "LOG reports the Si4713. Nothing is sent before the confirmation. The radio inside plays song and voice cleanly and at the right frequency. Outside the box nothing is heard at any power; if something is, use only the power below. Without the link and at the end of the song the transmitter is off within 2 s. The deck's GPS, sensors and touch keep working while it transmits.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -552,13 +559,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 23);
+        assert_eq!(again.count(Verdict::Untested), 24);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 24);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 25);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -576,7 +583,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 24 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 25 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

@@ -22,6 +22,7 @@ Haptic driver,DRV2605L module,1,MAIN J137,exact model unknown
 NFC reader,PN532 module,1,MAIN J138,exact model unknown
 Distance sensor,VL53L0X module,1,MAIN J139,exact model unknown
 Infrared thermometer,MLX90614-BCC,1,"MAIN J139, shared with the distance sensor",ordered; no driver yet
+FM transmitter,Si4713 module,0,"MAIN J133, shared with the clock",optional; not bought; only inside a shielded box
 GPS receiver,MAX-M10S module,1,MAIN J115,exact model unknown
 125 kHz tag reader,RDM6300,1,MAIN J147,exact model unknown
 Microphone,INMP441 module,1,MAIN J143,exact model unknown

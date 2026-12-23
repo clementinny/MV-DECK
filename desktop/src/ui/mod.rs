@@ -20,6 +20,7 @@ pub mod live_view;
 pub mod meter;
 pub mod meter_cal;
 pub mod modules;
+pub mod onair;
 pub mod plate;
 pub mod radio;
 pub mod replay;
@@ -90,6 +91,7 @@ pub struct Shell {
     pub terminal: crate::terminal::TerminalState,
     pub gps: crate::gps::Gps,
     pub tilt: tilt::TiltState,
+    pub onair: onair::OnAirState,
     pub can: can::CanState,
     pub radio: radio::RadioState,
     /// Watches the battery and shuts the deck down in time.
@@ -161,6 +163,7 @@ impl Shell {
             terminal: crate::terminal::TerminalState::default(),
             gps: crate::gps::Gps::default(),
             tilt: Default::default(),
+            onair: Default::default(),
             can: can::CanState::default(),
             radio: radio::RadioState::default(),
             power: crate::power::PowerGuard::default(),
@@ -178,6 +181,22 @@ impl Shell {
     }
 
     pub fn load(&mut self, path: PathBuf) {
+        let song = self.app.browser_target == crate::model::LoadTarget::Song;
+        let music = path
+            .file_name()
+            .is_some_and(|n| crate::onair::is_music(&n.to_string_lossy()));
+        if song {
+            self.app.browser_target = crate::model::LoadTarget::Main;
+        }
+        if music && (song || self.app.view == View::OnAir) {
+            self.app.browser_open = false;
+            self.sync_browser();
+            if self.onair.player.is_none() {
+                self.onair.song = Some(path);
+                self.onair.microphone = false;
+            }
+            return;
+        }
         if self.app.browser_target == crate::model::LoadTarget::Session {
             self.app.browser_target = crate::model::LoadTarget::Main;
             self.app.browser_open = false;
@@ -239,6 +258,7 @@ impl Shell {
             Effect::Fm(c) => self.fm_command(c),
             Effect::Gps(c) => self.gps_command(c),
             Effect::Tilt(c) => self.tilt_step(Some(c)),
+            Effect::OnAir(c) => self.onair_step(Some(c)),
             Effect::Timeline(c) => self.timeline_command(c),
             Effect::Files(c) => self.files_command(c),
             Effect::Jobs(c) => self.jobs_command(c),
@@ -726,7 +746,11 @@ impl Shell {
     /// The model owns whether the picker is open; the shell owns its listing.
     fn sync_browser(&mut self) {
         if self.app.browser_open && self.browser.is_none() {
-            self.browser = Some(Browser::open(self.start_dir.clone()));
+            let dir = self.start_dir.clone();
+            self.browser = Some(match self.app.browser_target {
+                crate::model::LoadTarget::Song => Browser::open_songs(dir),
+                _ => Browser::open(dir),
+            });
         } else if !self.app.browser_open {
             if let Some(b) = self.browser.take() {
                 self.start_dir = b.dir;
@@ -838,6 +862,10 @@ impl Shell {
             None => &mut self.live,
         };
         if self.can.update(link) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+        }
+        if self.onair.player.is_some() {
+            self.onair_step(None);
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
         if self.tilt.is_waiting() {
@@ -1053,6 +1081,12 @@ impl Shell {
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
             View::Fm => fm::show(ui, content, &self.fm),
             View::Gps => gps::show(ui, content, &self.gps),
+            View::OnAir => onair::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::FM_TRANSMITTER),
+                &self.onair,
+            ),
             View::Tilt => tilt::show(
                 ui,
                 content,
@@ -1612,6 +1646,21 @@ impl Shell {
                         .map(|x| format!("{:.1} °C", f64::from(x) / 1000.0));
                     st(origin, if sim { AMBER } else { MINT }, t)
                 }
+                View::OnAir => {
+                    use field::fm as f;
+                    if !self.links().any(Live::running) {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    let link = self.link_for(capability::FM_TRANSMITTER);
+                    let get = |x| link.devices.value(subsystem::FM_TRANSMITTER, x);
+                    let mhz = get(f::FREQUENCY).map(mv_deck::radio::mhz_text);
+                    match (get(f::ON), get(f::PRESENT)) {
+                        (Some(1), _) => st("ON AIR", ORANGE, mhz),
+                        (_, None) => st("NOT REPORTED", FAINT, None),
+                        (_, Some(0)) => st("NO MODULE", FAINT, None),
+                        _ => st("OFF", FAINT, mhz),
+                    }
+                }
                 View::Tilt => {
                     let link = self.link_for(capability::MOTION);
                     if !self.links().any(Live::running) {
@@ -1991,6 +2040,7 @@ impl Shell {
             let heading = match self.app.browser_target {
                 crate::model::LoadTarget::Main => tr("OPEN CAPTURE"),
                 crate::model::LoadTarget::Compare => tr("OPEN CAPTURE B FOR COMPARE"),
+                crate::model::LoadTarget::Song => tr("CHOOSE A SONG"),
                 crate::model::LoadTarget::Session => "PLAY A SESSION · CHOOSE ITS link-0000.bin",
             };
             widgets::eyebrow(ui, inner.left_top(), heading, MUTED);
@@ -2014,7 +2064,8 @@ impl Shell {
             if let Some(e) = &b.error {
                 lu.label(egui::RichText::new(e).color(ORANGE));
             } else if b.entries.is_empty() {
-                lu.label(egui::RichText::new(tr("No folders or .csv files here.")).color(MUTED));
+                let text = if b.songs { tr("No folders or songs here.") } else { tr("No folders or .csv files here.") };
+                lu.label(egui::RichText::new(text).color(MUTED));
             }
             let selected = b.selected;
             let mut clicked = None;

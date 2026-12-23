@@ -397,7 +397,7 @@ impl std::fmt::Display for SetError {
 
 /// Fields that need a reported range before a SET, and where the range is.
 fn range_fields(sub: u8, f: u8) -> Option<(u8, u8, Option<u8>)> {
-    use field::{dc, generator as g, radio, rf};
+    use field::{dc, fm, generator as g, radio, rf};
     match (sub, f) {
         (_, radio::FREQUENCY) if Radio::from_subsystem(sub).is_some() => Some((
             radio::FREQUENCY_MIN,
@@ -420,6 +420,11 @@ fn range_fields(sub: u8, f: u8) -> Option<(u8, u8, Option<u8>)> {
             rf::FREQUENCY_MIN,
             rf::FREQUENCY_MAX,
             Some(rf::FREQUENCY_STEP),
+        )),
+        (subsystem::FM_TRANSMITTER, fm::FREQUENCY) => Some((
+            fm::FREQUENCY_MIN,
+            fm::FREQUENCY_MAX,
+            Some(fm::FREQUENCY_STEP),
         )),
         _ => None,
     }
@@ -449,6 +454,10 @@ fn is_switch(sub: u8, f: u8) -> bool {
             | (subsystem::RF_GENERATOR, field::rf::OUTPUT)
             | (subsystem::CAN, field::can::LISTEN)
             | (subsystem::SOUND, field::sound::TONE)
+            | (
+                subsystem::FM_TRANSMITTER,
+                field::fm::ON | field::fm::SHIELDED
+            )
     ) || f == field::radio::ARMED && Radio::from_subsystem(sub).is_some()
 }
 
@@ -488,8 +497,9 @@ pub enum Noted {
 
 /// Is a change of this field worth a note? Counters and limits are not.
 fn noted(sub: u8, f: u8) -> bool {
-    use field::{can, dc, generator as g, meter, power, radio, rf};
+    use field::{can, dc, fm, generator as g, meter, power, radio, rf};
     match sub {
+        subsystem::FM_TRANSMITTER => matches!(f, fm::ON | fm::FREQUENCY | fm::PRESENT),
         subsystem::DC_SUPPLY => {
             matches!(
                 f,
@@ -640,6 +650,7 @@ impl Devices {
                     (capability::RADIO, subsystem::CC1101),
                     (capability::RADIO, subsystem::NRF24),
                     (capability::SOUND, subsystem::SOUND),
+                    (capability::FM_TRANSMITTER, subsystem::FM_TRANSMITTER),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.to_read.push_back(sub);
@@ -861,6 +872,7 @@ impl Devices {
             && (self.value(subsystem::DC_SUPPLY, field::dc::OUTPUT) == Some(1)
                 || self.value(subsystem::RF_GENERATOR, field::rf::OUTPUT) == Some(1)
                 || self.value(subsystem::SOUND, field::sound::TONE) == Some(1)
+                || self.value(subsystem::FM_TRANSMITTER, field::fm::ON) == Some(1)
                 || self.armed().is_some())
     }
 
@@ -983,10 +995,9 @@ impl Devices {
                 return Err(SetError::NotOffered);
             }
         }
-        if f == field::radio::POWER_PERCENT
-            && Radio::from_subsystem(sub).is_some()
-            && !(1..=100).contains(&value)
-        {
+        let percent = f == field::radio::POWER_PERCENT && Radio::from_subsystem(sub).is_some()
+            || (sub, f) == (subsystem::FM_TRANSMITTER, field::fm::PERCENT);
+        if percent && !(1..=100).contains(&value) {
             return Err(SetError::OutOfRange { min: 1, max: 100 });
         }
         // A transmitter also has 2: outside the licence-free limits.
@@ -1430,6 +1441,36 @@ mod tests {
     use crate::protocol::field::dc;
 
     #[test]
+    fn the_fm_transmitter_needs_its_box_and_a_host() {
+        use crate::protocol::field::fm as f;
+        const SUB: u8 = subsystem::FM_TRANSMITTER;
+        let mut r = Rig::new();
+        r.run(600_000);
+        let set = |r: &mut Rig, x, v| r.devices.set(r.now, SUB, x, v, "fm");
+        for (x, v) in [(f::PERCENT, 0), (f::FREQUENCY, 108_000), (f::ON, 2)] {
+            assert!(set(&mut r, x, v).is_err());
+        }
+        set(&mut r, f::ON, 1).unwrap();
+        r.run(300_000);
+        assert_eq!(
+            r.devices.value(SUB, f::ON),
+            Some(0),
+            "refused without a box"
+        );
+        for (x, v) in [(f::PERCENT, 100), (f::SHIELDED, 1), (f::ON, 1)] {
+            set(&mut r, x, v).unwrap();
+        }
+        r.run(3_000_000);
+        // The host keeps it alive.
+        assert_eq!(r.devices.value(SUB, f::ON), Some(1));
+        assert_eq!(r.devices.value(SUB, f::LEVEL), Some(115));
+        set(&mut r, f::ON, 0).unwrap();
+        r.run(300_000);
+        assert_eq!(r.devices.value(SUB, f::ON), Some(0));
+        assert_eq!(r.devices.value(SUB, f::SHIELDED), Some(0));
+    }
+
+    #[test]
     fn simulator_reports_its_supply_and_accepts_settings() {
         let mut r = Rig::new();
         r.run(600_000);
@@ -1448,7 +1489,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 10, "every GET_STATE answered");
+        assert_eq!(d.requests.accepted, 11, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(
