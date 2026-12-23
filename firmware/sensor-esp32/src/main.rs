@@ -27,6 +27,11 @@
 //!   host frame must arrive at least every second or the output goes off
 //!   and LINK_LOST latches.
 //!
+//! - with the `rf-generator` feature, the ADF4351 (subsystem 3) on the same
+//!   SPI bus, with its latch, enable and lock lines on the expander at 0x21.
+//!   For cables only. Only `rf-output-unlocked` lets OUTPUT = 1 through, and
+//!   the output goes off without a host frame for 1 s or without lock.
+//!
 //! - CAN (subsystem 6), listening only and off at boot: frames as CAN
 //!   messages, with lost frames and bus errors counted.
 //!
@@ -51,6 +56,7 @@ use mv_deck_drivers::bq25798;
 use mv_deck_drivers::dmm::Dmm;
 use mv_deck_drivers::ina226::{self, Ina226};
 use mv_deck_drivers::power::{Act, Power};
+use mv_deck_drivers::rf;
 use mv_deck_drivers::{cutoff, cutoff::Cutoff, modules::Survey, outputs, tca9548a::Mux, th06};
 use mv_deck_protocol::radio::Radio;
 use mv_deck_protocol::{
@@ -67,7 +73,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     esp_hal::system::software_reset()
 }
 
-const FIRMWARE: [u8; 3] = [0, 5, 0];
+const FIRMWARE: [u8; 3] = [0, 6, 0];
 const HW_REV: u8 = 3;
 const BAUD: u32 = 115_200;
 
@@ -308,6 +314,22 @@ fn apply_alert(
     ok
 }
 
+/// Lend the ADF4351 its SPI bus and its lines on the expander.
+fn with_rf<R>(
+    radios: &mut mv_deck_drivers::radio::Radios<radios::Wires>,
+    bus: &mut Bus,
+    cutoff: &Cutoff,
+    run: impl FnOnce(
+        &mut rf::Board<'_, &mut esp_hal::spi::master::Spi<'static, Blocking>, &mut Bus>,
+    ) -> R,
+) -> R {
+    run(&mut rf::Board {
+        spi: &mut radios.lines().spi,
+        bus: &core::cell::RefCell::new(bus),
+        lines: cutoff.lines(),
+    })
+}
+
 #[cfg(feature = "generator")]
 fn apply_generator(wires: &mut radios::Wires, s: &outputs::Generator) -> bool {
     use mv_deck_drivers::ad9833::{Ad9833, Waveform, MCLK_HZ};
@@ -364,6 +386,11 @@ fn main() -> ! {
             }
             | if cfg!(feature = "dc-supply") {
                 capability::DC_SUPPLY
+            } else {
+                0
+            }
+            | if cfg!(feature = "rf-generator") {
+                capability::RF_GENERATOR
             } else {
                 0
             },
@@ -434,6 +461,7 @@ fn main() -> ! {
     let mut cutoff = Cutoff::default();
     let mut cutoff_ok = cutoff.release(&mut bus).is_ok();
     let mut next_pulse = 0u64;
+    let mut rf_gen = rf::RfGenerator::new(cfg!(feature = "rf-output-unlocked"));
     let mut alert = outputs::AlertLimit::default();
     let mut next_status = STATUS_US;
     let mut output_meter_ok = false;
@@ -496,7 +524,8 @@ fn main() -> ! {
                     },
                 );
             }
-            // The builds without the DC supply use the expander for PWR_OFF.
+            // The builds without the DC supply use the expander for PWR_OFF
+            // and the ADF4351.
             if !cfg!(feature = "dc-supply") && !cutoff_ok {
                 cutoff_ok = cutoff.release(&mut bus).is_ok();
             }
@@ -587,6 +616,7 @@ fn main() -> ! {
                 });
                 if seen {
                     supply.host_seen(now);
+                    rf_gen.host_seen(now);
                     #[cfg(feature = "radio-transmit")]
                     radios.host_seen(now);
                 }
@@ -602,6 +632,10 @@ fn main() -> ! {
                             }
                             Some(&subsystem::GENERATOR) if gen_ok => {
                                 changed = Some(subsystem::GENERATOR);
+                                status::OK
+                            }
+                            Some(&subsystem::RF_GENERATOR) if cfg!(feature = "rf-generator") => {
+                                changed = Some(subsystem::RF_GENERATOR);
                                 status::OK
                             }
                             Some(
@@ -669,6 +703,21 @@ fn main() -> ! {
                                 changed = Some(subsystem::GENERATOR);
                                 st
                             }
+                            Some((subsystem::RF_GENERATOR, f, v))
+                                if cfg!(feature = "rf-generator") =>
+                            {
+                                let st = with_rf(&mut radios, &mut bus, &cutoff, |board| {
+                                    rf_gen.set(f, v, now, board)
+                                });
+                                // Only what can have changed: a sweep sets one
+                                // frequency after another.
+                                send_fields(
+                                    &mut link,
+                                    subsystem::RF_GENERATOR,
+                                    &rf_gen.fields()[..4],
+                                );
+                                st
+                            }
                             Some((subsystem::MODULES, module::CHECK, 1)) => {
                                 survey.restart();
                                 changed = Some(subsystem::MODULES);
@@ -709,6 +758,9 @@ fn main() -> ! {
                         }
                         Some(subsystem::GENERATOR) => {
                             send_fields(&mut link, subsystem::GENERATOR, &gen.fields())
+                        }
+                        Some(subsystem::RF_GENERATOR) => {
+                            send_fields(&mut link, subsystem::RF_GENERATOR, &rf_gen.fields())
                         }
                         Some(subsystem::CAN) => {
                             send_fields(&mut link, subsystem::CAN, &can.settings.fields())
@@ -757,6 +809,20 @@ fn main() -> ! {
 
         if let Some(r) = radios.step(now, &mut |m| link.send(m)) {
             send_fields(&mut link, r.subsystem(), &radios.fields(r, now));
+        }
+
+        if cfg!(feature = "rf-generator") {
+            let before = rf_gen.fields();
+            let said = with_rf(&mut radios, &mut bus, &cutoff, |board| {
+                rf_gen.step(now, board)
+            });
+            if let Some(text) = said {
+                link.log(level::WARNING, text);
+            }
+            let after = rf_gen.fields();
+            if after != before {
+                send_fields(&mut link, subsystem::RF_GENERATOR, &after[..4]);
+            }
         }
 
         meter_step(&mut dmm, &mut bus, &mut link);
@@ -827,6 +893,11 @@ fn main() -> ! {
                 if supply.output {
                     supply.set(mv_deck_protocol::field::dc::OUTPUT, 0, now);
                     apply_supply(&mut bus, &converter, &mut supply, &mut link);
+                }
+                if rf_gen.output {
+                    with_rf(&mut radios, &mut bus, &cutoff, |board| {
+                        rf_gen.off(now, board)
+                    });
                 }
                 link.log(level::INFO, "Switching the deck off");
                 cutoff_ok = cutoff.power_off(&mut bus, true).is_ok();

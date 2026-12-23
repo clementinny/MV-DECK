@@ -27,7 +27,7 @@ GEN-WAVE,Generator,"Sine, triangle and square with frequency and phase",IMPLEMEN
 GEN-LEVEL,Generator,Amplitude and offset control,OPTIONAL,later,HW-17,,,Only if the final output stage allows it
 DMM-PWR,Generator,Power from voltage and current,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,Voltage and current measured one after the other
 DMM-ISO,Generator,Galvanic isolation with an ISO1640 and an isolated supply,PLANNED,M17,HW-15,,,Drawn in MVZ-DMM A2; not built or tested
-RFB-GEN,RF bench,"RF signal generator, 35 to 4400 MHz",SIMULATED,M24,HW-30,,desktop/src/ui/rf.rs firmware/drivers/src/adf4351.rs,ADF4351 driver tested off the board; no firmware uses it until it is wired
+RFB-GEN,RF bench,"RF signal generator, 35 to 4400 MHz",IMPLEMENTED,M24,HW-30,B22,desktop/src/ui/rf.rs firmware/drivers/src/rf.rs firmware/drivers/src/adf4351.rs,"Build feature rf-generator; output locked without rf-output-unlocked. Cables only, a plain carrier"
 RFB-GUARD,RF bench,"Output off by default, cable confirmed, level at the receiver limited",IMPLEMENTED,M24,HW-31,,rust/rf.rs desktop/src/rfbench.rs,Relies on the attenuation the person states
 RFB-SWEEP,RF bench,Stepped sweep between generator and receiver,SIMULATED,M24,HW-30 HW-31,,rust/rf.rs desktop/src/rfbench.rs,Real path written for the RTL-SDR; never run
 RFB-PART,RF bench,"Component tester: loss, bandwidth and response against a cable",SIMULATED,M24,HW-30 HW-31,,rust/rf.rs desktop/src/ui/rf.rs,Scalar and relative; not a network analyser

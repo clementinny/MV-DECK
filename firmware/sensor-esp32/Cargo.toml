@@ -29,6 +29,13 @@ dc-supply = []
 # its design checks and bench verification (HW-08).
 dc-output-unlocked = ["dc-supply"]
 
+# Control the ADF4351 on SPI and the expander at 0x21: settings and lock
+# detect, output always off.
+rf-generator = []
+# Allow OUTPUT = 1 on the ADF4351. On cables only, after the resting levels of
+# its board have been measured (docs/hardware/bring-up.md, section 8).
+rf-output-unlocked = ["rf-generator"]
+
 # Let LoRa, CC1101 and nRF24L01+ send, by hand, with the rules and
 # warnings of protocol/src/transmit.rs. Only with an antenna on every radio.
 radio-transmit = ["mv-deck-drivers/transmit"]

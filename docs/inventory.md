@@ -7,8 +7,8 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 64 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
-| SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
+| IMPLEMENTED | 65 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
 | PLANNED | 25 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
@@ -64,7 +64,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| RFB-GEN | RF signal generator, 35 to 4400 MHz | SIMULATED | M24 | HW-30 |  | [rf.rs](../desktop/src/ui/rf.rs), [adf4351.rs](../firmware/drivers/src/adf4351.rs) | ADF4351 driver tested off the board; no firmware uses it until it is wired |
+| RFB-GEN | RF signal generator, 35 to 4400 MHz | IMPLEMENTED | M24 | HW-30 | B22 | [rf.rs](../desktop/src/ui/rf.rs), [rf.rs](../firmware/drivers/src/rf.rs), [adf4351.rs](../firmware/drivers/src/adf4351.rs) | Build feature rf-generator; output locked without rf-output-unlocked. Cables only, a plain carrier |
 | RFB-GUARD | Output off by default, cable confirmed, level at the receiver limited | IMPLEMENTED | M24 | HW-31 |  | [rf.rs](../rust/rf.rs), [rfbench.rs](../desktop/src/rfbench.rs) | Relies on the attenuation the person states |
 | RFB-SWEEP | Stepped sweep between generator and receiver | SIMULATED | M24 | HW-30, HW-31 |  | [rf.rs](../rust/rf.rs), [rfbench.rs](../desktop/src/rfbench.rs) | Real path written for the RTL-SDR; never run |
 | RFB-PART | Component tester: loss, bandwidth and response against a cable | SIMULATED | M24 | HW-30, HW-31 |  | [rf.rs](../rust/rf.rs), [rf.rs](../desktop/src/ui/rf.rs) | Scalar and relative; not a network analyser |

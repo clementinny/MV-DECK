@@ -45,7 +45,7 @@ Taken on 22 December 2026, in two rounds. They settle the direction. **Nothing b
 | HW-20 | NanoPi R76S with 4 GB RAM and 64 GB eMMC | |
 | HW-21 | The Core1262-HF needs RXEN and TXEN, so **GPIO26 is not free**. The module's switch takes one line high to receive and the other to transmit, its TCXO runs at 1.8 V, and DIO2 goes to a module pin only | |
 | HW-24 | The camera stays: the ESP32-S3-CAM takes the hub's fourth port and no pins. All four ports are then in use. Its firmware comes after the first boards work | Which image sensor the module carries |
-| HW-30 | ADF4351: LE, CE and lock detect through the expander at 0x21, a pull-down on CE, SPI shared one transfer at a time | Contacts: proposed below. The board has a 25 MHz oscillator and a 5 V input, read from photos; [wiring](hardware/rf.md#the-adf4351-board) |
+| HW-30 | ADF4351: LE, CE and lock detect through the expander at 0x21, a pull-down on CE, SPI shared one transfer at a time | Contacts: below; the `rf-generator` firmware uses them. The board has a 25 MHz oscillator and a 5 V input, read from photos; [wiring](hardware/rf.md#the-adf4351-board) |
 | HW-31 | 20 and 30 dB attenuators and a 50 Ω terminator are being bought. The amplifier stays, with a bypass. The −20 dBm limit applies to the estimated level at the SDR's input, after attenuation, and does not replace physical protection | |
 
 ### Problems found, and how each is settled
@@ -61,7 +61,7 @@ The software side settled these from data sheets and published working examples.
 
 ### Proposed contacts of the expander at 0x21
 
-Drawn in [revision P04](hardware/p04.md), which adds the remaining contacts. The `dc-supply` firmware uses GPA0 to GPA3, untested on hardware, and nothing uses the others yet. Contacts GPA7 and GPB7 are left out as inputs, because the current MCP23017 data sheet allows them only as outputs.
+Drawn in [revision P04](hardware/p04.md), which adds the remaining contacts. The `dc-supply` firmware uses GPA0 to GPA3 and the `rf-generator` firmware GPA4 to GPA6, both untested on hardware. GPB7 switches the deck off. Contacts GPA7 and GPB7 are left out as inputs, because the current MCP23017 data sheet allows them only as outputs.
 
 | Contact | Direction | Line | At rest |
 | --- | --- | --- | --- |
@@ -137,11 +137,11 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | Multimeter driver, against a model of MVZ-DMM A2 | written, with calibration in the application; check B19 and the points themselves wait for the board |
 | LoRa, CC1101 and nRF24 reception behind a transmit guard, and sending of single packets as a build feature (M20) | written; checks B20 and B21 wait for the board |
 | FM radio through the RTL-SDR, with search and sound (M20) | written; never run with a receiver |
-| RF generator in the ESP32 firmware | waits for the circuit and contact numbers |
+| RF generator in the ESP32 firmware, output locked unless built otherwise (M24) | written; check B22 waits for the board |
 
 ## Milestones
 
-M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B20) goes ahead of everything below.
+M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B22) goes ahead of everything below.
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
@@ -154,7 +154,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M21** | **Tags and infrared**: NFC, 125 kHz, infrared | none |
 | **M22** | **Wireless diagnostics**: Bluetooth is done on the software side; Wi-Fi networks and channels follow | the module on the board |
 | **M23** | **Battery and power**: battery voltage and current, and the safe shutdown, are written; remaining time and power saving follow | HW-18, HW-23 |
-| **M24** | **RF bench**: generator, sweep and component tester are done on the simulator; the firmware follows the wiring | HW-30, HW-31 |
+| **M24** | **RF bench**: generator, sweep and component tester are done on the simulator; the firmware is written, check B22 remains | HW-30, HW-31 |
 
 M16 needs no decision and can start now.
 
