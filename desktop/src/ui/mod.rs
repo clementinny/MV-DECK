@@ -13,6 +13,7 @@ pub mod files;
 pub mod fm;
 pub mod generator;
 pub mod home;
+pub mod jobs;
 pub mod live_view;
 pub mod meter;
 pub mod meter_cal;
@@ -75,6 +76,7 @@ pub struct Shell {
     /// Saves the seconds around an event, on every screen.
     pub events: crate::events::Events,
     pub files: crate::files::Files,
+    pub jobs: crate::jobs::Jobs,
     pub diag: apps::DiagState,
     /// The bench checklist and its verdicts.
     pub bench: crate::bench::Bench,
@@ -143,6 +145,7 @@ impl Shell {
             timeline: timeline::TimelineState::default(),
             events: crate::events::Events::default(),
             files: crate::files::Files::default(),
+            jobs: crate::jobs::Jobs::default(),
             diag: apps::DiagState::default(),
             bench: crate::bench::Bench::default(),
             meter: meter::MeterState::default(),
@@ -201,6 +204,10 @@ impl Shell {
             // Back first takes the question away.
             return self.files_command(crate::model::FilesCommand::Cancel);
         }
+        let asking = self.app.view == View::Jobs && self.jobs.asking();
+        if a == Action::Back && asking && !self.app.explaining && !self.app.help_open {
+            return self.jobs.cancel();
+        }
         match self.app.apply(a) {
             Effect::SetFullscreen(on) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(on))
@@ -223,6 +230,7 @@ impl Shell {
             Effect::Fm(c) => self.fm_command(c),
             Effect::Timeline(c) => self.timeline_command(c),
             Effect::Files(c) => self.files_command(c),
+            Effect::Jobs(c) => self.jobs_command(c),
             Effect::Power(c) => self.power_command(c),
             Effect::Bluetooth(c) => match c {
                 crate::model::BluetoothCommand::Power(on) => self.bluetooth.power(on),
@@ -248,6 +256,21 @@ impl Shell {
         self.prefs.path = path;
         self.prefs.autostart = autostart;
         crate::i18n::set(self.prefs.settings.language);
+        if let Some(name) = self.prefs.settings.job.clone() {
+            if self.save_root().is_dir() {
+                // Easily forgotten from one day to the next.
+                self.app.notify(crate::tf!(
+                    "Job {} is open. What you save goes into it.",
+                    name
+                ));
+            } else {
+                self.prefs.settings.job = None;
+                self.prefs.notes.push(crate::tf!(
+                    "The open job {} is gone, so none is open.",
+                    name
+                ));
+            }
+        }
         self.apply_settings();
         let s = &self.prefs.settings;
         (self.fm.khz, self.fm.volume) = (s.fm_khz, s.fm_volume);
@@ -279,8 +302,11 @@ impl Shell {
         let c = self.prefs.settings.correction;
         self.live.correction = c;
         self.live.recorder.correction = c;
-        if self.live.log_root.is_some() {
-            self.live.log_root = Some(self.captures_root().join("sessions"));
+        let sessions = self.save_root().join("sessions");
+        for l in std::iter::once(&mut self.live).chain(&mut self.extra) {
+            if l.log_root.is_some() {
+                l.log_root = Some(sessions.clone());
+            }
         }
     }
 
@@ -365,9 +391,14 @@ impl Shell {
                     return fail(st, format!("Cannot use {}: {e}", dir.display()));
                 }
                 st.settings.captures_dir = Some(dir);
+                // The open job stays behind in the old folder.
+                st.settings.job = None;
                 st.dir_text.clear();
             }
-            C::DefaultCaptures => st.settings.captures_dir = None,
+            C::DefaultCaptures => {
+                st.settings.captures_dir = None;
+                st.settings.job = None;
+            }
             C::Language(l) => {
                 st.settings.language = l;
                 crate::i18n::set(l);
@@ -536,7 +567,7 @@ impl Shell {
             self.app.notify(format!("Could not draw the report: {e}"));
             return;
         }
-        let dir = self.captures_root().join("reports");
+        let dir = self.save_root().join("reports");
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
@@ -563,7 +594,7 @@ impl Shell {
         let dir = self
             .live
             .log_status()
-            .map_or_else(|| self.captures_root(), |(d, _, _)| d);
+            .map_or_else(|| self.save_root(), |(d, _, _)| d);
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs());
@@ -596,6 +627,10 @@ impl Shell {
         }
     }
 
+    fn job_folder(&self) -> Option<PathBuf> {
+        self.prefs.settings.job.as_ref().map(|_| self.save_root())
+    }
+
     /// Session folders that are being written now.
     fn being_written(&self) -> Vec<PathBuf> {
         self.links()
@@ -608,6 +643,7 @@ impl Shell {
         use crate::files::{Ask, Kind};
         use crate::model::FilesCommand as F;
         let busy = self.being_written();
+        self.files.held = self.job_folder();
         let f = &mut self.files;
         let note = match c {
             F::Place(k) => {
@@ -801,8 +837,14 @@ impl Shell {
         if let Some(note) = self.events.collect(false) {
             self.app.notify(note);
         }
-        let on_stage = self.app.view == View::Home
-            && crate::model::TILES.get(self.app.tile) == Some(&View::Files);
+        let staged =
+            |v| self.app.view == View::Home && crate::model::TILES.get(self.app.tile) == Some(&v);
+        let (on_stage, jobs_staged) = (staged(View::Files), staged(View::Jobs));
+        if self.app.view == View::Jobs || jobs_staged {
+            let root = self.captures_root();
+            self.jobs.update(&root, self.prefs.settings.job.as_deref());
+            ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        }
         if self.app.view == View::Files || on_stage || self.files.job.is_some() {
             let root = self.captures_root();
             if let Some(note) = self.files.update(&root) {
@@ -994,7 +1036,12 @@ impl Shell {
             }
             View::Files => {
                 let busy = self.being_written();
+                self.files.held = self.job_folder();
                 files::show(ui, content, &mut self.files, &busy)
+            }
+            View::Jobs => {
+                let open = self.prefs.settings.job.clone();
+                jobs::show(ui, content, &mut self.jobs, open.as_deref())
             }
             View::Diagnostics => {
                 let links: Vec<&Live> = self.links().collect();
@@ -1587,6 +1634,10 @@ impl Shell {
                         .then(|| format!("{} MHz", fm::mhz(self.fm.khz)));
                     st(word, color, value)
                 }
+                View::Jobs => match self.prefs.settings.job {
+                    Some(_) => st("JOB OPEN", MINT, None),
+                    None => st("NONE OPEN", FAINT, None),
+                },
                 View::Files => match &self.files.job {
                     Some(j) if j.copying => {
                         let part = format!("{} %", (j.part() * 100.0) as u32);

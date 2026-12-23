@@ -389,6 +389,36 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Jobs => {
+                let j = &self.jobs;
+                if j.list.is_empty() {
+                    return empty(tr("There are no jobs yet."));
+                }
+                // The open job with its last notes, or else the newest jobs.
+                let shown = j.selected.as_ref() == self.prefs.settings.job.as_ref();
+                let rows = match (&j.selected, &j.record) {
+                    (Some(name), Some(Ok(r))) if shown => {
+                        let notes = r.notes.iter().rev().take(4);
+                        let notes = notes.map(|n| {
+                            let day = n.at.get(5..16).unwrap_or_default().to_owned();
+                            (day, super::truncate(&n.text, 44))
+                        });
+                        let first = (String::new(), super::truncate(name, 44));
+                        std::iter::once(first).chain(notes).collect()
+                    }
+                    _ => {
+                        let e = j.list.iter().take(5);
+                        e.map(|e| (String::new(), super::truncate(&e.name, 44)))
+                            .collect()
+                    }
+                };
+                Stage {
+                    seam: String::new(),
+                    value: Some((j.list.len().to_string(), tr("jobs").into())),
+                    color: TEXT,
+                    art: Art::Rows(rows),
+                }
+            }
             View::Files => {
                 let f = &self.files;
                 if f.items.is_empty() {

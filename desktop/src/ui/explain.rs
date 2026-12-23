@@ -15,7 +15,7 @@ use egui::{
     StrokeKind, Ui, UiBuilder,
 };
 use View::{
-    Bench, Bluetooth, Can, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Home, Live,
+    Bench, Bluetooth, Can, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Home, Jobs, Live,
     Meter, Modules, Radio, Replay, Rf, Sensors, Settings, Sources, Spectrum, Supply, Terminal,
     Timeline,
 };
@@ -289,6 +289,22 @@ pub const ENTRIES: &[Entry] = &[
     e(&[Can], "Stop searching", Here, "Ends the search and keeps listening at the bit rate being tried."),
     e(&[Can], "Export CSV", Here, EXPORT_TEXT),
     e(&[Can], "Clear", Here, CLEAR_TEXT),
+    // Jobs.
+    e(&[Jobs], "New job", Here, "Asks for the name of a new job. Nothing is made yet."),
+    e(&[Jobs], "Job: {}", Here, "Shows the notes and settings of this job. It does not open it."),
+    e(&[Jobs], "Job name", Here, "The name of the job and of its folder. The date is only a suggestion."),
+    e(&[Jobs], "Create and open", Here, "Makes the folder of the job and opens it: from now on what you save goes into it."),
+    e(&[Jobs], "Cancel", Here, "Leaves everything as it was."),
+    e(&[Jobs], "Open job", Here, "From now on sessions, exports, events and reports go into this job, also after a restart. A session already being recorded stays where it began."),
+    e(&[Jobs], "Close job", Here, "What you save goes into the captures folder again. The job and everything in it stay."),
+    e(&[Jobs], "Show files", Here, "Opens the folder of this job in Files, where it can also be copied, renamed or deleted."),
+    e(&[Jobs], "Keep settings", Here, "Writes the present settings of Terminal, DC supply and Generator and the CAN speed into the job, over those kept before."),
+    e(&[Jobs], "Use settings", Here, "Sets Terminal and puts the values into DC supply and Generator, where they wait for you to apply them. Nothing is sent to a board. The CAN speed is only shown."),
+    e(&[Jobs], "Note text", Here, "What you found or did. It is saved only when you press Save note."),
+    e(&[Jobs], "Save note", Here, "Adds the note with date and time, or puts the changed text in place of the old one."),
+    e(&[Jobs], "Remove note", Here, "The text is empty, so this removes the note from the job."),
+    e(&[Jobs], "Note reading", Here, "Writes what the multimeter and the DC output show now as a note, with the time and whether it was measured or simulated."),
+    e(&[Jobs], "Note: {}", Here, "Takes this note into the text field so you can change it. Empty the field to remove the note."),
     // Files.
     e(&[Files], "Captures", Here, "The captures folder, where the deck keeps sessions, exports and saved events."),
     e(&[Files], "Stick {}", Here, "Shows what is on this memory stick. There files are only read and copied, never changed or deleted."),
@@ -399,6 +415,7 @@ pub fn about(v: View) -> &'static str {
         Can => "Listens to a CAN bus, as in cars and machines, and lists each message. It never writes on the bus.",
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
+        Jobs => "One folder for each repair: everything captured, your notes and the settings used. Open a job, and what you save goes into it.",
         Files => "Everything the deck has saved, and memory sticks. Look at a file, play it again, copy it to a stick, rename it or delete it.",
         Timeline => "Everything on one time axis: supply, protections, lost messages, serial, CAN and radio. It shows what happened just before a problem.",
         Sources => "Where the data comes from: a real board, the simulator, a recording or a file.",

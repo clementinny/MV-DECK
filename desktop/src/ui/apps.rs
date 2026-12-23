@@ -282,7 +282,7 @@ impl Shell {
 
     /// Write an export beside the other captures and say where.
     fn save_csv(&mut self, name: &str, hardware: bool, csv: &str) {
-        let dir = self.captures_root();
+        let dir = self.save_root();
         let kind = if hardware { "hardware" } else { "simulated" };
         let secs = crate::bench::unix_now();
         let path = dir.join(format!("{name}-{kind}-{secs}.csv"));
