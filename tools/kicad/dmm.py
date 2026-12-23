@@ -48,7 +48,7 @@ def isolation(p):
         "VDD": "AVDD", "SD": "GNDA", "GND": "GNDA", "VOUT": "VNEG", "CF+": "CFP", "CF-": "CFN", "CRES": "CRES"},
         mpn="LM7705MM/NOPB", maker=TI)
     s.part("Device:C", "C9", "4.7u 25V X5R", (210, 240), {"1": "CFP", "2": "CFN"}, fp="Capacitor_SMD:C_0805_2012Metric",
-           mpn="CL21A475KAQNNNE", maker=SAMSUNG)
+           mpn="CC0805KKX5R8BB475", maker="Yageo")
     k.c("C10", "22u", 240, 240, "CRES", "GNDA"), k.c("C11", "22u", 265, 240, "VNEG", "GNDA"), k.c("C12", "100n", 290, 240, "AVDD", "GNDA")
     s.part("Reference_Voltage:REF3030", "U6", "REF3030AIDBZR", (330, 190), {"IN": "AVDD", "OUT": "VREF", "GND": "GNDA"},
            mpn="REF3030AIDBZR", maker=TI, note="3.0 V, 0.2 %. Source for resistance and capacitance")
@@ -66,7 +66,7 @@ def inputs(p):
            note="To three 4 mm sockets on the enclosure")
     for i, (y, a, b) in enumerate(((40, "T_V", "DIV1"), (57, "DIV1", "DIV2"), (74, "DIV2", "DIV"))):
         s.part("Device:R", f"R{10 + i}", "3M01 1%", (150, y), {"1": a, "2": b}, 90, fp=R1206, mpn="RC1206FR-073M01L", maker="Yageo")
-    s.part("Device:R", "R13", "1M 0.1%", (205, 57), {"1": "DIV", "2": "VBIAS"}, 90, fp=R0603, mpn="RT0603BRD071ML", maker="Yageo")
+    s.part("Device:R", "R13", "1M 0.1%", (205, 57), {"1": "DIV", "2": "VBIAS"}, 90, fp=R0603, mpn="ARG03BTC1004", maker="Viking Tech")
     s.part("Device:C", "C20", "100p 50V C0G", (240, 60), {"1": "DIV", "2": "GNDA"}, fp=C0603, mpn="CL10C101JB8NNNC",
            maker=SAMSUNG, note="With the divider: 1.8 kHz. Passes 50 and 60 Hz with less than 0.1 % loss")
     s.part("Device:Fuse", "F1", "3A fast", (280, 45), {"1": "T_MA", "2": "SHP"}, 90, fp="Fuse:Fuse_Littelfuse-NANO2-451_453",
@@ -104,10 +104,10 @@ def inputs(p):
     for ref, val, code, y, net, top in (("R22", "499R 0.1%", "RT0603BRD07499RL", 145, "RS1", "VREF"),
                                         ("R23", "10k 0.1%", "RT0603BRD0710KL", 162, "RS2", "VREF"),
                                         ("R24", "100k 0.1%", "RT0603BRD07100KL", 179, "RS3", "VREF"),
-                                        ("R25", "1M 0.1%", "RT0603BRD071ML", 196, "RS4", "VREF"),
+                                        ("R25", "1M 0.1%", "ARG03BTC1004", 196, "RS4", "VREF"),
                                         ("R26", "499R 1%", "RC0603FR-07499RL", 213, "RS5", "GNDA")):
-        s.part("Device:R", ref, val, (355, y), {"1": top, "2": net}, 90, fp=R0603, mpn=code, maker="Yageo",
-               note="Discharges the capacitor under test" if ref == "R26" else "")
+        s.part("Device:R", ref, val, (355, y), {"1": top, "2": net}, 90, fp=R0603, mpn=code,
+               maker="Viking Tech" if code.startswith("ARG") else "Yageo", note="Discharges the capacitor under test" if ref == "R26" else "")
 
 
 def measure(p):

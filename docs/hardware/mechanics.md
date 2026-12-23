@@ -49,7 +49,7 @@ A smaller deck is possible: without the RF box the middle level has 86 mm free o
 
 | Wall | Connectors | Goes to |
 | --- | --- | --- |
-| Right | DC supply output, two binding posts | PSU J2 |
+| Right | DC supply output, two shrouded 4 mm sockets | PSU J2 |
 | Right | Multimeter: V, COM and mA, shrouded 4 mm sockets | DMM J2 |
 | Right | CAN, RS485 and RS232 screw terminals | MAIN J140, J142, J141 |
 | Left | USB-C, charging only | PWR J1 |
@@ -90,12 +90,13 @@ Label the SDR's antenna socket and the guard's output clearly. **Never connect t
 
 ## Fuses, battery and repair
 
+- **Second battery pack:** the owner wants two. The place of the RF box, 86 × 134 × 24 mm, is free in the first prototype and takes one pack of 70 × 80 × 22 mm. This is an estimate until a pack is measured. MVZ-RF then needs another place later.
 - The two replaceable 5 × 20 mm fuses sit in panel holders on the right wall, next to their own sockets: 1.6 A for the DC supply, 630 mA for the multimeter's mA socket. They are part of the cables, so no board changes. Label them with the value and "fast".
 - Give the battery its own cover with screws, so that it can be unplugged without opening the deck. **Unplug it before any other work.**
 - Leave an opening, or a part of the same cover, over F1 of MVZ-PWR. It is soldered, so a blown F1 means that the cause has to be found first.
 - The front with screen, keys and speaker should hinge or lift off on cables of about 200 mm. MVZ-MAIN on the middle plate comes out next, then the rear level.
 - Use brass inserts for screws that are opened often. No glue on boards or on the battery.
-- The DC supply uses binding posts and the multimeter uses shrouded sockets, at least 40 mm apart, so that they cannot be confused.
+- The DC supply and the multimeter use the same kind of shrouded 4 mm socket, so one set of leads fits both. Keep the two groups at least 40 mm apart, with a frame and a large name around each: DC OUT and METER.
 
 ## Space for cables
 
@@ -140,5 +141,5 @@ MVZ-RF is not built for the first prototype. Without its box, the middle level c
 | Screen, hub, SDR, battery, ADF4351 board, amplifier and radio modules: size and mounting holes | The whole case. Everything marked "estimate" |
 | Height of boards with their plugs | The depth of 74 mm. It was estimated at 20 to 24 mm for each level |
 | Which side of a wall each plug needs | HDMI and USB-C on the NanoPi need right-angle plugs or 30 mm of free space |
-| Binding posts, 4 mm sockets, BNC, buttons | Chosen with the front and side walls |
+| 4 mm sockets, BNC, buttons | Chosen with the front and side walls |
 | Real temperatures | Thermal test in the finished case |

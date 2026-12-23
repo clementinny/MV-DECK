@@ -4085,7 +4085,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "RT0603BRD071ML"
+		(property "MPN" "ARG03BTC1004"
 			(at 204.47 57.15 90)
 			(effects
 				(font
@@ -4094,7 +4094,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Yageo"
+		(property "Manufacturer" "Viking Tech"
 			(at 204.47 57.15 90)
 			(effects
 				(font
@@ -7841,7 +7841,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 320.04 234.95 0)
 			(effects
 				(font
@@ -7850,7 +7850,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 320.04 234.95 0)
 			(effects
 				(font
@@ -8269,7 +8269,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "RT0603BRD071ML"
+		(property "MPN" "ARG03BTC1004"
 			(at 355.6 195.58 90)
 			(effects
 				(font
@@ -8278,7 +8278,7 @@
 				(hide yes)
 			)
 		)
-		(property "Manufacturer" "Yageo"
+		(property "Manufacturer" "Viking Tech"
 			(at 355.6 195.58 90)
 			(effects
 				(font

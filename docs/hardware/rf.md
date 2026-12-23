@@ -50,6 +50,27 @@ The generator module gives at most +5 dBm. The 20 dB of the amplifier is its nom
 - The four mounting holes connect the board's ground to that box.
 - Leakage has not been calculated. Measure it with the receiver's input terminated in 50 Ω.
 
+## The ADF4351 board
+
+Read from photos of the owner's board, V1.5. Nothing has been measured or powered.
+
+- **Supply:** 5 V through the round socket, centre positive as printed. A regulator on the board makes 3.3 V.
+- **Oscillator:** marked 25M0000, so 25 MHz. This matches the firmware.
+- **Outputs:** AOUT+ and AOUT−. Use AOUT+, and put the 50 Ω terminator on AOUT−.
+
+| J125 pin | Net | Goes to |
+| --- | --- | --- |
+| 1 | GND | Round plug, sleeve |
+| 2 | +5V | Round plug, **centre**. **Never to the header:** its 3V3 pin is the board's own 3.3 V, and 5 V there can destroy it |
+| 3 | SCK | CLK |
+| 4 | MOSI | DAT |
+| 5 | ADF_LE | LE |
+| 6 | ADF_CE | CE, and PDR as well |
+| 7 | ADF_LD | LD |
+| 8 | GND | GND on the header |
+
+PDR switches the output stage and must be high for a signal. Joined to CE, the resting level of MVZ-MAIN holds both off. First measure PDR to 3V3 without power: a pull-up there would work against the pull-down on MVZ-MAIN. If CE and PDR do not stay below 0.4 V at rest, connect PDR differently.
+
 ## Still unknown
 
 | Item | Effect |
@@ -57,7 +78,7 @@ The generator module gives at most +5 dBm. The 20 dB of the amplifier is its nom
 | The maker's real layer stack | The width of the lines. Order with 50 Ω impedance control, or send the stack back for a new width |
 | Behaviour of 0603 resistors above about 1 GHz | The attenuation drifts. Sweep the board and store a correction |
 | Amplifier: real gain, compression, supply current, and stability with this load | The levels above, and U53's limit |
-| Supply and logic level of the ADF4351 board V1.5 | Do not connect J125 before reading its marking |
+| ADF4351 board V1.5: is PDR pulled up on the board, and its supply current | See [the board's wiring](#the-adf4351-board) |
 | Input limit of the RTL-SDR | No figure from its maker |
 | Lower frequency end: 1 nF blocks add 4.5 Ω each at 35 MHz | Small ripple, corrected by the same sweep |
 

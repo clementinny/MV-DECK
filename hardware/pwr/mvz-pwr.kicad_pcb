@@ -1969,7 +1969,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -1981,7 +1981,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -2828,7 +2828,7 @@
 				)
 			)
 		)
-		(property "MPN" "MWSA0603S-3R3MT"
+		(property "MPN" "FXL0630-3R3-M"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -2840,7 +2840,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Sunlord"
+		(property "Manufacturer" "cjiang"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -3460,7 +3460,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -3472,7 +3472,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -4265,7 +4265,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -4277,7 +4277,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -5871,7 +5871,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -5883,7 +5883,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -11445,7 +11445,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 270)
 			(layer "F.SilkS")
 			(hide yes)
@@ -11457,7 +11457,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 270)
 			(layer "F.SilkS")
 			(hide yes)
@@ -12164,7 +12164,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -12176,7 +12176,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -13820,7 +13820,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -13832,7 +13832,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -14303,7 +14303,7 @@
 				)
 			)
 		)
-		(property "MPN" "150060VS75000"
+		(property "MPN" "LTST-C191KGKT"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -14315,7 +14315,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Würth Elektronik"
+		(property "Manufacturer" "Lite-On"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -14774,7 +14774,7 @@
 				)
 			)
 		)
-		(property "MPN" "MWSA0603S-3R3MT"
+		(property "MPN" "FXL0630-3R3-M"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -14786,7 +14786,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Sunlord"
+		(property "Manufacturer" "cjiang"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -17287,7 +17287,7 @@
 				)
 			)
 		)
-		(property "MPN" "150060VS75000"
+		(property "MPN" "LTST-C191KGKT"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -17299,7 +17299,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Würth Elektronik"
+		(property "Manufacturer" "Lite-On"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -17819,7 +17819,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -17831,7 +17831,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -18785,7 +18785,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -18797,7 +18797,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -18946,7 +18946,7 @@
 				)
 			)
 		)
-		(property "MPN" "150060VS75000"
+		(property "MPN" "LTST-C191KGKT"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -18958,7 +18958,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Würth Elektronik"
+		(property "Manufacturer" "Lite-On"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -19800,7 +19800,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -19812,7 +19812,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -21440,7 +21440,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -21452,7 +21452,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -21774,7 +21774,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -21786,7 +21786,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -23282,7 +23282,7 @@
 				)
 			)
 		)
-		(property "MPN" "MWSA0603S-1R0MT"
+		(property "MPN" "FXL0630-1R0-M"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -23294,7 +23294,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Sunlord"
+		(property "Manufacturer" "cjiang"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -23604,7 +23604,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -23616,7 +23616,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 180)
 			(layer "F.SilkS")
 			(hide yes)
@@ -24348,7 +24348,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -24360,7 +24360,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)
@@ -24509,7 +24509,7 @@
 				)
 			)
 		)
-		(property "MPN" "CL10B104KB8NNNC"
+		(property "MPN" "CC0603KRX7R9BB104"
 			(at 0 0 270)
 			(layer "F.SilkS")
 			(hide yes)
@@ -24521,7 +24521,7 @@
 				)
 			)
 		)
-		(property "Manufacturer" "Samsung Electro-Mechanics"
+		(property "Manufacturer" "Yageo"
 			(at 0 0 270)
 			(layer "F.SilkS")
 			(hide yes)

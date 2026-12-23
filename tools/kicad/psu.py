@@ -53,8 +53,8 @@ def converter(p):
            mpn="CL10C101JB8NNNC", maker="Samsung Electro-Mechanics")
     k.c("C7", "10u", 60, 260, "VCC", note="More than 4.7 uF, close to pins 18 and 17")
     k.c("C8", "100n", 215, 145, "BOOT1", "SW1"), k.c("C9", "100n", 235, 145, "BOOT2", "SW2")
-    s.part("Device:L", "L1", "4.7u 7A", (275, 145), {"1": "SW1", "2": "SW2"}, 90, fp="Inductor_SMD:L_Sunlord_MWSA0604S",
-           mpn="MWSA0604S-4R7MT", maker="Sunlord", note="30 mOhm. Highest calculated peak 3.1 A")
+    s.part("Device:L", "L1", "4.7u 6A", (275, 145), {"1": "SW1", "2": "SW2"}, 90, fp="Inductor_SMD:L_Sunlord_MWSA0604S",
+           mpn="FXL0630-4R7-M", maker="cjiang", note="33 mOhm at most. Highest calculated peak 3.1 A")
     for i in range(4):
         s.part("Device:C", f"C{10 + i}", "22u 25V X7R", (215 + i * 25, 200), {"1": "VPOW", "2": "GND"},
                fp="Capacitor_SMD:C_1210_3225Metric", mpn="CL32B226KAJNNNE", maker="Samsung Electro-Mechanics")
@@ -113,7 +113,7 @@ def cutoff(p):
            fp="Connector_JST:JST_VH_B2P-VH_1x02_P3.96mm_Vertical", mpn="B2P-VH(LF)(SN)", maker="JST",
            note="To two 4 mm sockets on the enclosure")
     s.part("Device:LED", "D3", "OUTPUT LIVE", (350, 240), {"1": "GND", "2": "LED_A"}, 180, fp="LED_SMD:LED_0603_1608Metric",
-           mpn="150060VS75000", maker="Würth Elektronik")
+           mpn="LTST-C191KGKT", maker="Lite-On")
     k.r("R27", "1k", 350, 225, "ARMED", "LED_A")
 
 

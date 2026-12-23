@@ -132,10 +132,30 @@ impl PortState {
 type LogChunk = (bool, u64, Vec<u8>);
 
 struct LogSink {
-    tx: SyncSender<LogChunk>,
+    /// `None` once the session has stopped: the writer then finishes the file.
+    tx: Option<SyncSender<LogChunk>>,
+    writer: Option<std::thread::JoinHandle<()>>,
     dir: PathBuf,
     written: Arc<AtomicU64>,
     error: Arc<Mutex<Option<String>>>,
+}
+
+impl LogSink {
+    /// Queue a chunk for the writer. False when the queue is full.
+    fn push(&self, chunk: LogChunk) -> bool {
+        self.tx.as_ref().is_some_and(|t| t.try_send(chunk).is_ok())
+    }
+}
+
+impl Drop for LogSink {
+    /// Wait for the writer, so closing the application cannot cut off the
+    /// end of a recording.
+    fn drop(&mut self) {
+        self.tx = None;
+        if let Some(w) = self.writer.take() {
+            let _ = w.join();
+        }
+    }
 }
 
 /// Host-side live session. All counters are visible in the UI.
@@ -278,7 +298,7 @@ impl Live {
         let written = Arc::new(AtomicU64::new(0));
         let error = Arc::new(Mutex::new(None));
         let (w, e, d) = (Arc::clone(&written), Arc::clone(&error), dir.clone());
-        std::thread::Builder::new()
+        let writer = std::thread::Builder::new()
             .name("raw-log".into())
             .spawn(move || {
                 let fail = |msg: String| {
@@ -332,7 +352,8 @@ impl Live {
             })
             .expect("spawn log thread");
         LogSink {
-            tx,
+            tx: Some(tx),
+            writer: Some(writer),
             dir,
             written,
             error,
@@ -343,6 +364,11 @@ impl Live {
     pub fn stop(&mut self) {
         if let Some(w) = self.worker.take() {
             w.stop.store(true, Ordering::Relaxed);
+        }
+        // The writer empties its queue and flushes in the background, so a
+        // slow disk does not freeze the interface.
+        if let Some(log) = &mut self.log {
+            log.tx = None;
         }
     }
 
@@ -389,7 +415,7 @@ impl Live {
         match &self.worker {
             Some(w) => {
                 if let Some(log) = &self.log {
-                    if log.tx.try_send((true, self.now_us(), out.clone())).is_err() {
+                    if !log.push((true, self.now_us(), out.clone())) {
                         self.log_drops += 1;
                     }
                 }
@@ -418,7 +444,7 @@ impl Live {
                 Err(e) => session.error(e),
             });
             if let Some(log) = &self.log {
-                if log.tx.try_send((false, host_us, bytes)).is_err() {
+                if !log.push((false, host_us, bytes)) {
                     self.log_drops += 1;
                 }
             }
@@ -430,6 +456,13 @@ impl Live {
 
     pub fn host_drops(&self) -> u64 {
         self.host_drops.load(Ordering::Relaxed)
+    }
+
+    /// The log writer has closed its files.
+    #[cfg(test)]
+    pub fn log_finished(&self) -> bool {
+        let writer = self.log.as_ref().and_then(|l| l.writer.as_ref());
+        writer.is_none_or(|w| w.is_finished())
     }
 
     /// Session folder, bytes written and any log error.
@@ -689,8 +722,7 @@ mod tests {
         let received = live.bytes;
         let (dir, _, err) = live.log_status().unwrap();
         assert!(err.is_none(), "{err:?}");
-        drop(live); // closes the log channel; the writer flushes and exits
-        std::thread::sleep(Duration::from_millis(200));
+        drop(live); // returns once the writer has finished the file
         assert!(dir
             .file_name()
             .unwrap()

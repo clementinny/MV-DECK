@@ -248,9 +248,9 @@ def field(p):
     terminal("J142", "RS485", (350, 145), ["GND", "RS485_A", "RS485_B"])
 
     s.box(15, 196, 385, 80, "CAN", "Rs high at rest: the transceiver's listen-only mode, set in hardware. Low allows transmission")
-    s.part("Interface_CAN_LIN:SN65HVD230", "U40", "SN65HVD230DR", (80, 236),
+    s.part("Interface_CAN_LIN:SN65HVD230", "U40", "SN65HVD230QDR", (80, 236),
            {"D": "CAN_TX", "R": "CAN_RX", "Vref": NC, "Rs": "CAN_RS", "VCC": "+3V3", "GND": "GND", "CANH": "CAN_H",
-            "CANL": "CAN_L"}, mpn="SN65HVD230DR", maker="Texas Instruments")
+            "CANL": "CAN_L"}, mpn="SN65HVD230QDR", maker="Texas Instruments")
     k.c("C66", "100n", 35, 235, "+3V3")
     k.r("R123", "10k", 160, 225, "+3V3", "CAN_TX")
     s.part("Power_Protection:NUP2105L", "D40", "NUP2105L", (225, 232), {"1": "CAN_H", "2": "CAN_L", "3": "GND"},

@@ -46,14 +46,14 @@ Assumed efficiency: 92 % for the 5 V converter, 90 % for the 3.3 V converter and
 These are the realistic loads of [`hardware/scenarios.csv`](../../hardware/scenarios.csv), not the limits above. Almost all of them are estimates. MVZ-RF and its amplifier are left out, because they are not built yet.
 
 <!-- cases:start -->
-| Scenario | From the battery | At 7.4 V | At 6.6 V | Within 2.23 A | Runtime, aged pack | Heat in the case |
-| --- | ---: | ---: | ---: | --- | ---: | ---: |
-| Idle, screen dimmed | 5.9 W | 0.8 A | 0.9 A | yes | 2.5 to 3.6 h | 5.9 W |
-| Normal use | 10.2 W | 1.4 A | 1.5 A | yes | 1.4 to 2.1 h | 10.2 W |
-| NanoPi at full load | 16.8 W | 2.3 A | 2.6 A | only above 7.5 V | 0.9 to 1.3 h | 16.8 W |
-| DC supply at 12 W | 24.1 W | 3.3 A | 3.7 A | **no** | not possible | 12.1 W |
-| SDR running | 14.3 W | 1.9 A | 2.2 A | yes | 1.0 to 1.5 h | 14.3 W |
-| All subsystems working | 38.1 W | 5.1 A | 5.8 A | **no** | not possible | 26.1 W |
+| Scenario | From the battery | At 7.4 V | At 6.6 V | Within 2.23 A | Runtime, one pack | Two packs | Heat in the case |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| Idle, screen dimmed | 5.9 W | 0.8 A | 0.9 A | yes | 2.5 to 3.6 h | 5.0 to 7.2 h | 5.9 W |
+| Normal use | 10.2 W | 1.4 A | 1.5 A | yes | 1.4 to 2.1 h | 2.9 to 4.2 h | 10.2 W |
+| NanoPi at full load | 16.8 W | 2.3 A | 2.6 A | only above 7.5 V | 0.9 to 1.3 h | 1.7 to 2.5 h | 16.8 W |
+| DC supply at 12 W | 24.1 W | 3.3 A | 3.7 A | **no** | not possible | not possible | 12.1 W |
+| SDR running | 14.3 W | 1.9 A | 2.2 A | yes | 1.0 to 1.5 h | 2.0 to 3.0 h | 14.3 W |
+| All subsystems working | 38.1 W | 5.1 A | 5.8 A | **no** | not possible | not possible | 26.1 W |
 
 | Pack voltage | DC supply beside normal use, now | With the 3.5 A limit, after a passed battery test |
 | ---: | ---: | ---: |
@@ -70,7 +70,7 @@ These are the realistic loads of [`hardware/scenarios.csv`](../../hardware/scena
 | 15 V | 20.3 W | 10.1 W | none, the battery adds 3.8 W |
 <!-- cases:end -->
 
-- **Runtime** assumes that the pack still gives 55 to 80 % of its printed 26.64 Wh. The real figure needs a test.
+- **Runtime** assumes that each pack still gives 55 to 80 % of its printed 26.64 Wh. The real figure needs a test.
 - **2.23 A** is the lowest value at which U5 may start to limit, with R24 = 7.5 kΩ.
 - Below 6.6 V Linux has to shut down. U5 opens at 6.2 V.
 
@@ -95,6 +95,19 @@ These are the realistic loads of [`hardware/scenarios.csv`](../../hardware/scena
 | Battery removed, or cut off by its BMS, with USB present | **Not safe to rely on.** With charging enabled, the data sheet describes a supply that may swing between about 7.2 V and 9.4 V. Every part accepts that on paper. The firmware should stop charging when the pack disappears. Test it on the bench, and do not use the deck without a pack |
 | BMS cuts off without USB | Everything goes dark at once, and the DC supply's output with it. Many BMS boards stay off until a charger is connected |
 | Will this BMS fit? | **Unknown.** It needs a cut-off above 3 A for discharge and 1 A for charge, over-voltage at about 4.25 to 4.30 V for each cell, and balancing or a separate check of both groups |
+
+## Two packs
+
+The owner has two equal packs from lanterns, each with a red and a black wire, and wants to use both. They go side by side to J3. No board changes.
+
+1. **One fuse for each pack:** 4 A slow, 5 x 20 mm, in the red wire and close to the pack. If one pack fails, the other cannot feed it without limit. F1 on the board stays.
+2. **Before joining them for the first time:** charge both, let them rest for an hour, and join them only if their voltages differ by less than 0.05 V. After that they stay together. Never join a full pack with an empty one.
+3. **Current:** each pack gives about half. The limit of 2.4 A means about 1.2 A each, and 3.5 A about 1.75 A each. The charge of 1 A becomes about 0.5 A each.
+4. **Temperature:** MVZ-PWR reads one sensor. Put it between the two packs, touching both.
+5. **Protection:** a separate 2S protection board needs a wire to the middle of the pack. These packs have only two wires, so it cannot be added without opening them. **Not known yet: whether protection is inside.** Look for a small board under the wrap at the end where the wires come out. Do not charge them in the deck before this is clear.
+6. **Place:** without MVZ-RF, the second pack fits where the RF box is planned.
+
+The owner reports that the packs work well. The test below is still needed for one thing: how much current they give today. Test each pack by itself.
 
 ## Test the battery first
 

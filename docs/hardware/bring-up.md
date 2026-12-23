@@ -127,7 +127,7 @@ After its test: check the polarity at the plug with a meter **before** connectin
 
 ## 8. RF, on cables only
 
-1. ADF4351 and amplifier stay without power until their markings and supply voltages are known.
+1. The amplifier stays without power. Wire the ADF4351 board as in [rf.md](rf.md#the-adf4351-board), 5 V only to its round plug. Before its first signal, check that CE and PDR stay below 0.4 V at rest.
 2. Generator → 30 dB → 20 dB → SDR, lowest power, no antenna anywhere. **Both attenuators, always.** The generator alone then reaches −45 dBm at most, and −25 dBm if the amplifier adds 20 dB.
 3. Terminate free ports with 50 Ω. With the amplifier, the first attenuator has to take 0.3 W.
 4. Never connect the generator or the amplifier to an antenna. Transmitting on most of these frequencies is forbidden, and it can disturb emergency services.

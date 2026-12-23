@@ -1,131 +1,131 @@
 mpn,what,state,fit,lcsc,stock,price_usd,min_qty,search_1688,note
-CL10A475KO8NNNC,"Capacitor 4.7uF, 16V, X5R, 10 %",buy,hand,C19666,3045484,0.0139,1,贴片电容 0603 4.7uF 16V X5R,
-CL10B103KB8NNNC,"Capacitor 10nF, 50V, X7R, 10 %",buy,hand,C1589,949242,0.0066,1,贴片电容 0603 10nF 50V X7R,
-CL10B104KB8NNNC,"Capacitor 100nF, 50V, X7R, 10 %",buy,hand,C1591,2231069,0.0056,1,贴片电容 0603 100nF 50V X7R,
-CL10B105KA8NNNC,"Capacitor 1uF, 25V, X7R, 10 %",buy,hand,C29936,4520821,0.0082,1,贴片电容 0603 1uF 25V X7R,
-CL10B223KB8NNNC,"Capacitor 22nF, 50V, X7R, 10 %",buy,hand,C21122,1230856,0.006,1,贴片电容 0603 22nF 50V X7R,
-CL10B224KB8NNNC,"Capacitor 220nF, 50V, X7R, 10 %",buy,hand,C64705,378488,0.0088,1,贴片电容 0603 220nF 50V X7R,
-CL10B473KB8NNNC,"Capacitor 47nF, 50V, X7R, 10 %",buy,hand,C1622,1515294,0.0054,1,贴片电容 0603 47nF 50V X7R,
-CL10C101JB8NNNC,"Capacitor 100pF, 50V, C0G, 5 %",buy,hand,C14858,5018323,0.0049,1,贴片电容 0603 100pF 50V C0G,
-CL10C102JB8NNNC,"Capacitor 1nF, 50V, C0G, 5 %",buy,hand,C163508,277925,0.0071,1,贴片电容 0603 1nF 50V C0G,
-CL10C151JB8NNNC,"Capacitor 150pF, 50V, C0G, 5 %",buy,hand,C37298,39931,0.0232,1,贴片电容 0603 150pF 50V C0G,
-CL10C331JB8NNNC,"Capacitor 330pF, 50V, C0G, 5 %",buy,hand,C1664,692790,0.0115,1,贴片电容 0603 330pF 50V C0G,
-CL21A106KAYNNNE,"Capacitor 10uF, 25V, X5R, 10 %",buy,hand,C15850,9100716,0.022,1,贴片电容 0805 10uF 25V X5R,
-CL21A226MAQNNNE,"Capacitor 22uF, 25V, X5R, 20 %",buy,hand,C45783,4030138,0.05,1,贴片电容 0805 22uF 25V X5R,
-CL21A475KAQNNNE,"Capacitor 4.7uF, 25V, X5R, 10 %",buy,hand,C1779,1542442,0.0194,1,贴片电容 0805 4.7uF 25V X5R,
-CL32B226KAJNNNE,"Capacitor 22uF, 25V, X7R, 10 %",buy,hand,C309062,166759,0.157,1,贴片电容 1210 22uF 25V X7R,
-GRM1555C1H102JA01D,"Capacitor 1nF, 50V, C0G, 5 %",buy,hand,C76947,1026299,0.0067,1,贴片电容 0402 1nF 50V C0G,
-GRM1885C1H562JA01D,"Capacitor 5.6nF, 50V, C0G, 5 %",buy,hand,C440183,37602,0.0202,1,贴片电容 0603 5.6nF 50V C0G,
-SMA-J-P-H-ST-EM1,SMA edge socket,buy,hand,C5199907,121,5.3459,1,SMA-J-P-H-ST-EM1 SMA 板边座,MVZ-RF is not ordered yet
-B12B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 12 ways",buy,hand,C158027,4480,0.2006,1,JST XH 直针座 12P,Such kits usually stop at 5 ways. Check yours first
-B2B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 2 ways",ordered,hand,C158012,264182,0.037,1,JST XH 直针座 2P,From the XH kit. Count what it holds
-B2P-VH(LF)(SN),"Header JST VH 3.96 mm, 2 ways",buy,hand,C160315,220830,0.0551,1,JST VH 直针座 2P,
-B3B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 3 ways",ordered,hand,C144394,283822,0.0477,1,JST XH 直针座 3P,From the XH kit. Count what it holds
-B3P-VH(LF)(SN),"Header JST VH 3.96 mm, 3 ways",buy,hand,C160316,29799,0.088,1,JST VH 直针座 3P,
-B4B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 4 ways",ordered,hand,C144395,345632,0.0497,1,JST XH 直针座 4P,From the XH kit. Count what it holds
-B4P-VH(LF)(SN),"Header JST VH 3.96 mm, 4 ways",buy,hand,C160317,56276,0.122,1,JST VH 直针座 4P,
-B5B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 5 ways",ordered,hand,C157991,22292,0.0893,1,JST XH 直针座 5P,From the XH kit. Count what it holds
-B6B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 6 ways",buy,hand,C144397,50551,0.0912,1,JST XH 直针座 6P,Such kits usually stop at 5 ways. Check yours first
-B8B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 8 ways",buy,hand,C157972,33639,0.1287,1,JST XH 直针座 8P,Such kits usually stop at 5 ways. Check yours first
-PZ254V-11-02P,"Pin header 2 ways, 2.54 mm",have,hand,C492401,547290,0.0168,1,PZ254V-11-02P 2.54mm 排针,Cut from the strips you have
-PZ254V-11-06P,"Pin header 6 ways, 2.54 mm",have,hand,C492405,105445,0.0437,1,PZ254V-11-06P 2.54mm 排针,Cut from the strips you have
-1N4148W-7-F,Small diode,buy,hand,C83528,574967,0.0287,1,1N4148W-7-F 贴片二极管 1N4148W,
-S3BB-13-F,Diode 3 A 100 V,buy,hand,C110514,5684,0.4148,1,S3BB-13-F S3B 二极管 SMB,
-SMBJ10A,"Surge clamp 10 V, one way",buy,hand,C353406,50370,0.0429,1,SMBJ10A TVS 二极管 单向,"A, not CA"
-SMBJ12A,"Surge clamp 12 V, one way",buy,hand,C353398,32320,0.0407,1,SMBJ12A TVS 二极管 单向,"A, not CA"
-SMBJ18A,"Surge clamp 18 V, one way",buy,hand,C353379,38678,0.0406,1,SMBJ18A TVS 二极管 单向,"A, not CA"
-0451003.MRL,"Fuse 3 A fast, 125 V",buy,hand,C13982,14273,0.2206,1,0451003.MRL 贴片保险丝 3A 快断,
-0451005.MRL,"Fuse 5 A fast, 125 V",buy,hand,C48467,38074,0.2078,1,0451005.MRL 贴片保险丝 5A 快断,
-0452004.MRL,"Fuse 4 A slow, 125 V",buy,hand,C99551,9653,0.2411,1,0452004.MRL 贴片保险丝 4A 慢断,
-0452005.MRL,"Fuse 5 A slow, 125 V",buy,hand,C66503,24183,0.2979,1,0452005.MRL 贴片保险丝 5A 慢断,
-BLM21SP601SN1D,Ferrite bead 600 ohm,buy,hand,C3716677,4418,0.3351,1,BLM21SP601SN1D 磁珠 0805 600R,
-MWSA0603S-1R0MT,"Inductor 1.0 uH, 12 A",buy,hand,C112125,15822,0.105,1,MWSA0603S-1R0MT 一体成型电感 1uH 0603,
-MWSA0603S-3R3MT,"Inductor 3.3 uH, 8.5 A",buy,hand,C408446,11521,0.1109,1,MWSA0603S-3R3MT 一体成型电感 3.3uH,
-MWSA0604S-4R7MT,"Inductor 4.7 uH, 7 A",buy,hand,C408457,10721,0.2052,1,MWSA0604S-4R7MT 一体成型电感 4.7uH,
-SRN6045TA-2R2Y,Inductor 2.2 uH,buy,hand,C1332316,959,0.2874,1,SRN6045TA-2R2Y 功率电感 2.2uH 6x6mm,
-150060VS75000,LED green,buy,hand,C6848499,36537,0.2034,1,150060VS75000 贴片 LED 0603 绿色,Any green 0603 LED will do
+CL10A475KO8NNNC,"Capacitor 4.7uF, 16V, X5R, 10 %",buy,hand,C19666,1190,0.0184,10,贴片电容 0603 4.7uF 16V X5R,
+CL10B103KB8NNNC,"Capacitor 10nF, 50V, X7R, 10 %",buy,hand,C1589,804150,0.0067,50,贴片电容 0603 10nF 50V X7R,
+CC0603KRX7R9BB104,"Capacitor 100nF, 50V, X7R, 10 %",buy,hand,C14663,731800,0.0045,100,贴片电容 0603 100nF 50V X7R,
+CL10B105KA8NNNC,"Capacitor 1uF, 25V, X7R, 10 %",buy,hand,C29936,4262540,0.0083,10,贴片电容 0603 1uF 25V X7R,
+CL10B223KB8NNNC,"Capacitor 22nF, 50V, X7R, 10 %",buy,hand,C21122,429600,0.006,50,贴片电容 0603 22nF 50V X7R,
+CL10B224KB8NNNC,"Capacitor 220nF, 50V, X7R, 10 %",buy,hand,C64705,282890,0.0089,10,贴片电容 0603 220nF 50V X7R,
+CL10B473KB8NNNC,"Capacitor 47nF, 50V, X7R, 10 %",buy,hand,C1622,596700,0.0055,100,贴片电容 0603 47nF 50V X7R,
+CL10C101JB8NNNC,"Capacitor 100pF, 50V, C0G, 5 %",buy,hand,C14858,1828900,0.0049,100,贴片电容 0603 100pF 50V C0G,
+CL10C102JB8NNNC,"Capacitor 1nF, 50V, C0G, 5 %",buy,hand,C163508,230700,0.0072,100,贴片电容 0603 1nF 50V C0G,
+CL10C151JB8NNNC,"Capacitor 150pF, 50V, C0G, 5 %",buy,hand,C37298,34780,0.0234,20,贴片电容 0603 150pF 50V C0G,
+CL10C331JB8NNNC,"Capacitor 330pF, 50V, C0G, 5 %",buy,hand,C1664,158500,0.0116,50,贴片电容 0603 330pF 50V C0G,
+CL21A106KAYNNNE,"Capacitor 10uF, 25V, X5R, 10 %",buy,hand,C15850,1427140,0.0222,20,贴片电容 0805 10uF 25V X5R,
+CL21A226MAQNNNE,"Capacitor 22uF, 25V, X5R, 20 %",buy,hand,C45783,240,0.0497,20,贴片电容 0805 22uF 25V X5R,
+CC0805KKX5R8BB475,"Capacitor 4.7uF, 25V, X5R, 10 %",buy,hand,C132173,98280,0.0509,10,贴片电容 0805 4.7uF 25V X5R,
+CL32B226KAJNNNE,"Capacitor 22uF, 25V, X7R, 10 %",buy,hand,C309062,123558,0.1584,1,贴片电容 1210 22uF 25V X7R,
+GRM1555C1H102JA01D,"Capacitor 1nF, 50V, C0G, 5 %",buy,hand,C76947,859500,0.0068,100,贴片电容 0402 1nF 50V C0G,
+GRM1885C1H562JA01D,"Capacitor 5.6nF, 50V, C0G, 5 %",buy,hand,C440183,33000,0.0204,50,贴片电容 0603 5.6nF 50V C0G,
+SMA-J-P-H-ST-EM1,SMA edge socket,buy,hand,C5199907,102,5.3955,1,SMA-J-P-H-ST-EM1 SMA 板边座,MVZ-RF is not ordered yet
+B12B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 12 ways",buy,hand,C158027,4470,0.2035,5,JST XH 直针座 12P,Such kits usually stop at 5 ways. Check yours first
+B2B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 2 ways",ordered,hand,C158012,256780,0.0376,20,JST XH 直针座 2P,From the XH kit. Count what it holds
+B2P-VH(LF)(SN),"Header JST VH 3.96 mm, 2 ways",buy,hand,C160315,206100,0.056,10,JST VH 直针座 2P,
+B3B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 3 ways",ordered,hand,C144394,281990,0.0484,10,JST XH 直针座 3P,From the XH kit. Count what it holds
+B3P-VH(LF)(SN),"Header JST VH 3.96 mm, 3 ways",buy,hand,C160316,15060,0.0892,5,JST VH 直针座 3P,
+B4B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 4 ways",ordered,hand,C144395,343850,0.0505,10,JST XH 直针座 4P,From the XH kit. Count what it holds
+B4P-VH(LF)(SN),"Header JST VH 3.96 mm, 4 ways",buy,hand,C160317,54965,0.1229,5,JST VH 直针座 4P,
+B5B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 5 ways",ordered,hand,C157991,18560,0.0906,5,JST XH 直针座 5P,From the XH kit. Count what it holds
+B6B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 6 ways",buy,hand,C144397,49275,0.092,5,JST XH 直针座 6P,Such kits usually stop at 5 ways. Check yours first
+B8B-XH-A(LF)(SN),"Header JST XH 2.50 mm, 8 ways",buy,hand,C157972,32805,0.1306,5,JST XH 直针座 8P,Such kits usually stop at 5 ways. Check yours first
+PZ254V-11-02P,"Pin header 2 ways, 2.54 mm",have,hand,C492401,493200,0.0171,50,PZ254V-11-02P 2.54mm 排针,Cut from the strips you have
+PZ254V-11-06P,"Pin header 6 ways, 2.54 mm",have,hand,C492405,102540,0.0442,20,PZ254V-11-06P 2.54mm 排针,Cut from the strips you have
+1N4148W-7-F,Small diode,buy,hand,C83528,553080,0.029,20,1N4148W-7-F 贴片二极管 1N4148W,
+S3BB-13-F,Diode 3 A 100 V,buy,hand,C110514,5680,0.4221,5,S3BB-13-F S3B 二极管 SMB,
+SMBJ10A,"Surge clamp 10 V, one way",buy,hand,C353406,49660,0.0433,10,SMBJ10A TVS 二极管 单向,"A, not CA"
+SMBJ12A,"Surge clamp 12 V, one way",buy,hand,C353398,32100,0.0412,10,SMBJ12A TVS 二极管 单向,"A, not CA"
+SMBJ18A,"Surge clamp 18 V, one way",buy,hand,C353379,38640,0.0411,10,SMBJ18A TVS 二极管 单向,"A, not CA"
+0451003.MRL,"Fuse 3 A fast, 125 V",buy,hand,C13982,14130,0.2226,5,0451003.MRL 贴片保险丝 3A 快断,
+0451005.MRL,"Fuse 5 A fast, 125 V",buy,hand,C48467,37920,0.2096,5,0451005.MRL 贴片保险丝 5A 快断,
+0452004.MRL,"Fuse 4 A slow, 125 V",buy,hand,C99551,9470,0.2433,5,0452004.MRL 贴片保险丝 4A 慢断,
+0452005.MRL,"Fuse 5 A slow, 125 V",buy,hand,C66503,23535,0.3023,5,0452005.MRL 贴片保险丝 5A 慢断,
+BLM21SP601SN1D,Ferrite bead 600 ohm,buy,hand,C3716677,3700,0.3387,5,BLM21SP601SN1D 磁珠 0805 600R,
+FXL0630-1R0-M,"Inductor 1.0 uH, 12 A",buy,hand,C167216,13940,0.1695,5,模压电感 FXL0630 1uH,
+FXL0630-3R3-M,"Inductor 3.3 uH, 8.5 A",buy,hand,C167219,71015,0.1695,5,模压电感 FXL0630 3.3uH,
+FXL0630-4R7-M,"Inductor 4.7 uH, 6 A",buy,hand,C167220,147870,0.1695,5,模压电感 FXL0630 4.7uH,
+SRN6045TA-2R2Y,Inductor 2.2 uH,buy,hand,C1332316,930,0.292,5,SRN6045TA-2R2Y 功率电感 2.2uH 6x6mm,
+LTST-C191KGKT,LED yellow-green,buy,hand,C125098,83900,0.0199,50,贴片 LED 0603 黄绿色,Any yellow-green 0603 LED for about 2 V will do
 HMC849ALP4CE,RF switch,buy,factory,C1526239,0,11.916,1,HMC849ALP4CE 射频开关,MVZ-RF is not ordered yet
 BQ25798RQMR,Battery charger,buy,factory,C2876593,6358,2.9432,1,BQ25798RQMR 充电管理芯片,
 TPS25730DREFR,USB PD controller,buy,factory,C22438973,484,3.3762,1,TPS25730DREFR USB PD 芯片,
 TPS3851H33EDRBR,Watchdog and 3.3 V supervisor,buy,factory,C717624,2929,1.9453,1,TPS3851H33EDRBR 看门狗芯片,H33E in the code matters
 ADS1115IDGSR,"16-bit converter, bare chip",buy,factory,C37593,47088,1.177,1,ADS1115IDGSR 模数转换芯片,The ADS1115 modules do not fit this board
 INA226AIDGSR,"Voltage and current monitor, bare chip",buy,factory,C49851,4051,0.661,1,INA226AIDGSR 电流检测芯片,The INA226 modules do not fit these boards
-ISO1640DWR,"Isolator for I2C, wide package",buy,hand,C5216237,54,6.0703,1,ISO1640DWR I2C 数字隔离器 SOIC-16,Not ISO1640BDR: that one is the narrow 8-pin package
-LM7705MM/NOPB,-0.23 V supply,buy,hand,C129980,1922,0.8677,1,LM7705MM/NOPB 负压发生器芯片,
-MAX3232ECPWR,"RS232 transceiver, bare chip",buy,hand,C11317,22698,0.7244,1,MAX3232ECPWR RS232 芯片,The ordered module stays for the bench
-MAX3485ESA+,"RS485 transceiver, bare chip",buy,hand,C18148,33945,1.6133,1,MAX3485ESA+ RS485 芯片,The ordered module stays for the bench
-MCP23017-E/SO,"I/O expander, bare chip, wide SOIC-28",buy,hand,C47023,1690,1.7223,1,MCP23017-E/SO IO 扩展芯片 SOP-28,The ordered module stays for the bench
-OPA2333AIDGKR,Precision amplifier,buy,hand,C19608,1934,2.546,1,OPA2333AIDGKR 零漂移运放,
-SN65HVD230DR,"CAN transceiver, bare chip",buy,hand,C12084,41610,0.5682,1,SN65HVD230DR CAN 收发器芯片,The ordered module stays for the bench
+ISO1640DWR,"Isolator for I2C, wide package",buy,hand,C5216237,50,6.1654,1,ISO1640DWR I2C 数字隔离器 SOIC-16,Not ISO1640BDR: that one is the narrow 8-pin package
+LM7705MM/NOPB,-0.23 V supply,buy,hand,C129980,1243,0.8757,1,LM7705MM/NOPB 负压发生器芯片,
+MAX3232ECPWR,"RS232 transceiver, bare chip",buy,hand,C11317,22622,0.7029,1,MAX3232ECPWR RS232 芯片,The ordered module stays as a spare
+MAX3485ESA+,"RS485 transceiver, bare chip",buy,hand,C18148,33754,1.6375,1,MAX3485ESA+ RS485 芯片,The ordered module stays as a spare
+MCP23017-E/SO,"I/O expander, bare chip, wide SOIC-28",buy,hand,C47023,1271,1.7381,1,MCP23017-E/SO IO 扩展芯片 SOP-28,The ordered module stays as a spare
+OPA2333AIDGKR,Precision amplifier,buy,hand,C19608,873,2.5784,1,OPA2333AIDGKR 零漂移运放,
+SN65HVD230QDR,"CAN transceiver, bare chip",buy,hand,C16468,3061,4.0383,1,SN65HVD230QDR CAN 收发器芯片,The ordered module stays as a spare
 SN74LVC2G74DCUR,Flip-flop for the latches,buy,factory,C7851,6497,1.1444,1,SN74LVC2G74DCUR D 触发器,
-TCA9535PWR,I/O expander of the multimeter,cart,hand,C130204,14214,1.2747,1,TCA9535PWR IO 扩展芯片 TSSOP-24,One is needed. The second is the spare
-TCA9548APWR,"I2C multiplexer, bare chip",buy,hand,C130026,15568,0.8482,1,TCA9548APWR I2C 多路复用芯片,The ordered module stays for the bench
-TMUX1108PWR,8-way analogue switch,buy,hand,C1021800,6858,3.4934,1,TMUX1108PWR 模拟开关芯片,
+TCA9535PWR,I/O expander of the multimeter,cart,hand,C130204,13459,1.2867,1,TCA9535PWR IO 扩展芯片 TSSOP-24,One is needed. The second is the spare
+TCA9548APWR,"I2C multiplexer, bare chip",buy,hand,C130026,14737,0.8559,1,TCA9548APWR I2C 多路复用芯片,The ordered module stays for the bench
+TMUX1108PWR,8-way analogue switch,buy,hand,C1021800,6585,3.5369,1,TMUX1108PWR 模拟开关芯片,
 TPS16630PWPR,Electronic fuse and main switch,buy,factory,C1849461,2000,2.813,1,TPS16630PWPR 电子保险丝芯片,"PWPR, not RGER"
-TPSI3050DWZR,Isolated gate driver,buy,hand,C17227641,319,4.4376,1,TPSI3050DWZR 隔离栅极驱动芯片,
-UCC12040DVER,Isolated 5 V supply,buy,hand,C5216535,511,5.6552,1,UCC12040DVER 隔离电源芯片,Replaces the Hi-Link modules
+TPSI3050DWZR,Isolated gate driver,buy,hand,C17227641,294,4.5039,1,TPSI3050DWZR 隔离栅极驱动芯片,
+UCC12040DVER,Isolated 5 V supply,buy,hand,C5216535,420,5.7076,1,UCC12040DVER 隔离电源芯片,Replaces the Hi-Link modules
 CSD17578Q3A,N-channel MOSFET 30 V,buy,factory,C205986,7030,0.4249,1,CSD17578Q3A N 沟道 MOS 管,
 CSD25402Q3A,P-channel MOSFET 20 V,buy,factory,C111356,9840,1.0761,1,CSD25402Q3A P 沟道 MOS 管,
-2N7002-7-F,"N-channel MOSFET, small",buy,hand,C85049,135215,0.0456,1,2N7002-7-F N 沟道 MOS 管 SOT-23,
-AO3400A,"N-channel MOSFET, 30 V",buy,hand,C20917,1299980,0.078,1,AO3400A N 沟道 MOS 管 SOT-23,
-"BAV199,215",Low leakage double diode,buy,hand,C40919,35246,0.0352,1,BAV199 低漏电二极管 SOT-23,Not BAV99: it leaks more
-LM5050MK-1/NOPB,Ideal diode controller,buy,hand,C129323,1969,1.1054,1,LM5050MK-1/NOPB 理想二极管控制器,
-NUP2105LT1G,CAN surge protection,buy,hand,C14486,200798,0.0699,1,NUP2105LT1G CAN 总线 ESD 保护,
-REF3030AIDBZR,3.0 V reference,buy,hand,C38423,116159,0.4819,1,REF3030AIDBZR 3.0V 基准电压芯片,
-SM712-02HTG,RS485 surge protection,buy,hand,C5449363,180926,0.0447,1,SM712-02HTG RS485 TVS 保护,
-SN74LVC1G04DBVR,Inverter,buy,hand,C7827,71151,0.0642,1,SN74LVC1G04DBVR 反相器 SOT-23-5,
-SN74LVC1G17DBVR,Schmitt buffer,buy,hand,C19829662,31032,0.0461,1,SN74LVC1G17DBVR 施密特缓冲器 SOT-23-5,
-TLV431ACDBZR,Shunt regulator,buy,hand,C165142,609,0.5796,1,TLV431ACDBZR 并联稳压 1.24V SOT-23,Another pin order than TL431
-TLV75533PDBVR,3.3 V regulator,buy,hand,C404027,12283,0.1212,1,TLV75533PDBVR 3.3V LDO SOT-23-5,
-TPS2051CDBVR,Power switch 0.5 A,buy,hand,C129581,21539,0.3831,1,TPS2051CDBVR USB 限流开关 0.5A,
-TPS2069CDBVR,Power switch 1.5 A,buy,hand,C181752,39,0.1614,67,TPS2069CDBVR USB 限流开关 1.5A,Low stock
-TPS3700DDCR,Window comparator,buy,hand,C33002,9888,1.5091,1,TPS3700DDCR 窗口比较器,
-TPS563201DDCR,3.3 V converter,buy,hand,C116592,16109,0.0632,1,TPS563201DDCR 3A 降压芯片 SOT-23-6,
-TPS70933DBVR,"3.3 V regulator, 30 V input",buy,hand,C89347,102742,0.3263,1,TPS70933DBVR 30V 输入 3.3V LDO,
-ESP32-WROOM-32U-N4,Controller module,confirm,hand,C328062,1794,4.0746,1,ESP32-WROOM-32U-N4 ESP32-WROOM-32U 模块,"Yours fits if it is the bare metal module, not a development board"
-G6K-2F-Y DC5,Signal relay 5 V,buy,hand,C326376,1990,2.0788,1,G6K-2F-Y DC5 信号继电器 5V 贴片,
-RC0603FR-07100KL,"Resistor 100k, 1 %, 0.1 W",buy,hand,C14675,9959371,0.0018,1,贴片电阻 0603 100k 1%,
-RC0603FR-07100RL,"Resistor 100R, 1 %, 0.1 W",buy,hand,C105588,5955442,0.002,1,贴片电阻 0603 100R 1%,
-RC0603FR-0710KL,"Resistor 10k, 1 %, 0.1 W",buy,hand,C98220,12492499,0.0017,1,贴片电阻 0603 10k 1%,
-RC0603FR-0710RL,"Resistor 10R, 1 %, 0.1 W",buy,hand,C109318,10156930,0.0042,1,贴片电阻 0603 10R 1%,
-RC0603FR-07127KL,"Resistor 127k, 1 %, 0.1 W",buy,hand,C245905,39552,0.0019,1,贴片电阻 0603 127k 1%,
-RC0603FR-0718KL,"Resistor 18k, 1 %, 0.1 W",buy,hand,C114610,401173,0.0035,1,贴片电阻 0603 18k 1%,
-RC0603FR-07191RL,"Resistor 191R, 1 %, 0.1 W",buy,hand,C185362,4968,0.0017,1,贴片电阻 0603 191R 1%,
-RC0603FR-071KL,"Resistor 1k, 1 %, 0.1 W",buy,hand,C22548,9868167,0.0018,1,贴片电阻 0603 1k 1%,
-RC0603FR-0720KL,"Resistor 20k, 1 %, 0.1 W",buy,hand,C105575,4234568,0.0022,1,贴片电阻 0603 20k 1%,
-RC0603FR-0724K9L,"Resistor 24k9, 1 %, 0.1 W",buy,hand,C137761,1632834,0.0018,1,贴片电阻 0603 24k9 1%,
-RC0603FR-0725K5L,"Resistor 25k5, 1 %, 0.1 W",buy,hand,C273793,49055,0.0011,1,贴片电阻 0603 25k5 1%,
-RC0603FR-072K2L,"Resistor 2k2, 1 %, 0.1 W",buy,hand,C114662,3669438,0.0016,1,贴片电阻 0603 2k2 1%,
-RC0603FR-0730K1L,"Resistor 30k1, 1 %, 0.1 W",buy,hand,C137745,338297,0.0016,1,贴片电阻 0603 30k1 1%,
-RC0603FR-0733K2L,"Resistor 33k2, 1 %, 0.1 W",buy,hand,C185338,15997,0.0017,1,贴片电阻 0603 33k2 1%,
-RC0603FR-0733RL,"Resistor 33R, 1 %, 0.1 W",buy,hand,C108661,2290326,0.0018,1,贴片电阻 0603 33R 1%,
-RC0603FR-0735R7L,"Resistor 35R7, 1 %, 0.1 W",buy,hand,C245956,7,0.0024,1,贴片电阻 0603 35R7 1%,
-RC0603FR-073K3L,"Resistor 3k3, 1 %, 0.1 W",buy,hand,C108078,7638435,0.0016,1,贴片电阻 0603 3k3 1%,
-RC0603FR-0745K3L,"Resistor 45k3, 1 %, 0.1 W",buy,hand,C245971,1486,0.0016,1,贴片电阻 0603 45k3 1%,
-RC0603FR-0747KL,"Resistor 47k, 1 %, 0.1 W",buy,hand,C105579,10150316,0.0021,1,贴片电阻 0603 47k 1%,
-RC0603FR-07499RL,"Resistor 499R, 1 %, 0.1 W",buy,hand,C137714,477787,0.0023,1,贴片电阻 0603 499R 1%,
-RC0603FR-0749K9L,"Resistor 49k9, 1 %, 0.1 W",buy,hand,C114624,1032822,0.0027,1,贴片电阻 0603 49k9 1%,
-RC0603FR-074K7L,"Resistor 4k7, 1 %, 0.1 W",buy,hand,C99782,8626248,0.0031,1,贴片电阻 0603 4k7 1%,
-RC0603FR-075K23L,"Resistor 5k23, 1 %, 0.1 W",buy,hand,C23068,105526,0.0017,1,贴片电阻 0603 5k23 1%,Yageo's is nearly sold out. 0603WAF5231T5E from UNI-ROYAL is the same value
-RC0603FR-076K04L,"Resistor 6k04, 1 %, 0.1 W",buy,hand,C141680,20536,0.0011,1,贴片电阻 0603 6k04 1%,
-RC0603FR-0773K2L,"Resistor 73k2, 1 %, 0.1 W",buy,hand,C163420,23909,0.0021,1,贴片电阻 0603 73k2 1%,
-RC0603FR-0775KL,"Resistor 75k, 1 %, 0.1 W",buy,hand,C114636,403452,0.0018,1,贴片电阻 0603 75k 1%,
-RC0603FR-077K32L,"Resistor 7k32, 1 %, 0.1 W",buy,hand,C23101,6278,0.0025,1,贴片电阻 0603 7k32 1%,Yageo's is nearly sold out. 0603WAF7321T5E from UNI-ROYAL is the same value
-RC0603FR-077K5L,"Resistor 7k5, 1 %, 0.1 W",buy,hand,C114634,509168,0.002,1,贴片电阻 0603 7k5 1%,
-RC1206FR-07120RL,"Resistor 120R, 1 %, 0.25 W",buy,hand,C114928,584338,0.0073,1,贴片电阻 1206 120R 1%,
-RC1206FR-071K1L,"Resistor 1k1, 1 %, 0.25 W",buy,hand,C137377,15355,0.0065,1,贴片电阻 1206 1k1 1%,
-RC1206FR-073M01L,"Resistor 3M01, 1 %, 0.25 W",buy,hand,C488770,186,0.0099,1,贴片电阻 1206 3M01 1%,
-RC1206FR-0782RL,"Resistor 82R, 1 %, 0.25 W",buy,hand,C488989,22405,0.0071,1,贴片电阻 1206 82R 1%,
-RT0603BRD07100KL,"Resistor 100k, 0.1 %, 0.1 W",buy,hand,C122538,750897,0.0196,1,贴片电阻 0603 100k 0.1% 25ppm,
-RT0603BRD0710KL,"Resistor 10k, 0.1 %, 0.1 W",buy,hand,C95204,1707985,0.0251,1,贴片电阻 0603 10k 0.1% 25ppm,
-RT0603BRD071ML,"Resistor 1M, 0.1 %, 0.1 W",buy,hand,C326730,10823,0.032,356,贴片电阻 0603 1M 0.1% 25ppm,
-RT0603BRD07309KL,"Resistor 309k, 0.1 %, 0.1 W",buy,hand,C861311,11149,0.0298,1,贴片电阻 0603 309k 0.1% 25ppm,
-RT0603BRD07499RL,"Resistor 499R, 0.1 %, 0.1 W",buy,hand,C861432,14552,0.0295,1,贴片电阻 0603 499R 0.1% 25ppm,
-WSL2512R0100FEA,"Shunt 10m, 1 %, 1 W",buy,hand,C844901,15767,0.3574,1,合金电阻 2512 10mR 1% 1W,Cheap ones drift. Buy this maker
-WSL2512R0500FEA,"Shunt 50m, 1 %, 1 W",buy,hand,C413486,32128,0.2006,1,合金电阻 2512 50mR 1% 1W,Cheap ones drift. Buy this maker
-WSL2512R1000FEA,"Shunt 100m, 1 %, 1 W",buy,hand,C844904,5050,0.4086,1,合金电阻 2512 100mR 1% 1W,Cheap ones drift. Buy this maker
-1725669,"Screw terminal, 3 ways, 2.54 mm",buy,hand,C5288763,532,1.916,1,1725669 2.54mm 接线端子 3P,
-RP2040-Zero,Panel controller,ordered,hand,C5350143,68,5.919,1,RP2040-Zero RP2040-Zero 微雪,
+2N7002-7-F,"N-channel MOSFET, small",buy,hand,C85049,134820,0.046,10,2N7002-7-F N 沟道 MOS 管 SOT-23,
+AO3400A,"N-channel MOSFET, 30 V",buy,hand,C20917,640375,0.0788,5,AO3400A N 沟道 MOS 管 SOT-23,
+"BAV199,215",Low leakage double diode,buy,hand,C40919,31020,0.0355,20,BAV199 低漏电二极管 SOT-23,Not BAV99: it leaks more
+LM5050MK-1/NOPB,Ideal diode controller,buy,hand,C129323,1857,1.1196,1,LM5050MK-1/NOPB 理想二极管控制器,
+NUP2105LT1G,CAN surge protection,buy,hand,C14486,197170,0.0705,10,NUP2105LT1G CAN 总线 ESD 保护,
+REF3030AIDBZR,3.0 V reference,buy,hand,C38423,113275,0.4881,1,REF3030AIDBZR 3.0V 基准电压芯片,
+SM712-02HTG,RS485 surge protection,buy,hand,C5449363,179420,0.0451,10,SM712-02HTG RS485 TVS 保护,
+SN74LVC1G04DBVR,Inverter,buy,hand,C7827,69190,0.0652,10,SN74LVC1G04DBVR 反相器 SOT-23-5,
+SN74LVC1G17DBVR,Schmitt buffer,buy,hand,C19829662,30250,0.0469,10,SN74LVC1G17DBVR 施密特缓冲器 SOT-23-5,
+TLV431ACDBZR,Shunt regulator,buy,hand,C165142,556,0.5849,1,TLV431ACDBZR 并联稳压 1.24V SOT-23,Another pin order than TL431
+TLV75533PDBVR,3.3 V regulator,buy,hand,C404027,11335,0.123,5,TLV75533PDBVR 3.3V LDO SOT-23-5,
+TPS2051CDBVR,Power switch 0.5 A,buy,hand,C129581,21515,0.3866,5,TPS2051CDBVR USB 限流开关 0.5A,
+TPS2069CDBVR,Power switch 1.5 A,buy,hand,C181752,3000,0.2507,5,TPS2069CDBVR USB 限流开关 1.5A,Low stock
+TPS3700DDCR,Window comparator,buy,hand,C33002,9403,1.5224,1,TPS3700DDCR 窗口比较器,
+TPS563201DDCR,3.3 V converter,buy,hand,C116592,11430,0.0643,10,TPS563201DDCR 3A 降压芯片 SOT-23-6,
+TPS70933DBVR,"3.3 V regulator, 30 V input",buy,hand,C89347,99775,0.3294,5,TPS70933DBVR 30V 输入 3.3V LDO,
+ESP32-WROOM-32U-N4,Controller module,buy,hand,C328062,1779,4.1384,1,ESP32-WROOM-32U-N4 ESP32-WROOM-32U 模块,The bare metal module. Yours is a development board and stays on the bench
+G6K-2F-Y DC5,Signal relay 5 V,buy,hand,C326376,1723,2.0979,1,G6K-2F-Y DC5 信号继电器 5V 贴片,
+RC0603FR-07100KL,"Resistor 100k, 1 %, 0.1 W",buy,hand,C14675,8967900,0.0018,100,贴片电阻 0603 100k 1%,
+RC0603FR-07100RL,"Resistor 100R, 1 %, 0.1 W",buy,hand,C105588,5205000,0.0021,100,贴片电阻 0603 100R 1%,
+RC0603FR-0710KL,"Resistor 10k, 1 %, 0.1 W",buy,hand,C98220,8177800,0.0017,100,贴片电阻 0603 10k 1%,
+RC0603FR-0710RL,"Resistor 10R, 1 %, 0.1 W",buy,hand,C109318,9865800,0.0042,100,贴片电阻 0603 10R 1%,
+RC0603FR-07127KL,"Resistor 127k, 1 %, 0.1 W",buy,hand,C245905,39500,0.0019,100,贴片电阻 0603 127k 1%,
+RC0603FR-0718KL,"Resistor 18k, 1 %, 0.1 W",buy,hand,C114610,391700,0.0036,100,贴片电阻 0603 18k 1%,
+RC0603FR-07191RL,"Resistor 191R, 1 %, 0.1 W",buy,hand,C185362,4900,0.0018,100,贴片电阻 0603 191R 1%,
+RC0603FR-071KL,"Resistor 1k, 1 %, 0.1 W",buy,hand,C22548,8485700,0.0018,100,贴片电阻 0603 1k 1%,
+RC0603FR-0720KL,"Resistor 20k, 1 %, 0.1 W",buy,hand,C105575,3872500,0.0023,100,贴片电阻 0603 20k 1%,
+RC0603FR-0724K9L,"Resistor 24k9, 1 %, 0.1 W",buy,hand,C137761,1600500,0.0018,100,贴片电阻 0603 24k9 1%,
+RC0603FR-0725K5L,"Resistor 25k5, 1 %, 0.1 W",buy,hand,C273793,48800,0.0011,100,贴片电阻 0603 25k5 1%,
+RC0603FR-072K2L,"Resistor 2k2, 1 %, 0.1 W",buy,hand,C114662,3557600,0.0016,100,贴片电阻 0603 2k2 1%,
+RC0603FR-0730K1L,"Resistor 30k1, 1 %, 0.1 W",buy,hand,C137745,271600,0.0017,100,贴片电阻 0603 30k1 1%,
+RC0603FR-0733K2L,"Resistor 33k2, 1 %, 0.1 W",buy,hand,C185338,5800,0.0018,100,贴片电阻 0603 33k2 1%,
+RC0603FR-0733RL,"Resistor 33R, 1 %, 0.1 W",buy,hand,C108661,2149800,0.0018,100,贴片电阻 0603 33R 1%,
+RC0603FR-0735R7L,"Resistor 35R7, 1 %, 0.1 W",buy,hand,C245956,0,0.0023,50,贴片电阻 0603 35R7 1%,
+RC0603FR-073K3L,"Resistor 3k3, 1 %, 0.1 W",buy,hand,C108078,7514800,0.0016,100,贴片电阻 0603 3k3 1%,
+RC0603FR-0745K3L,"Resistor 45k3, 1 %, 0.1 W",buy,hand,C245971,1000,0.0016,100,贴片电阻 0603 45k3 1%,
+RC0603FR-0747KL,"Resistor 47k, 1 %, 0.1 W",buy,hand,C105579,10032100,0.0022,100,贴片电阻 0603 47k 1%,
+RC0603FR-07499RL,"Resistor 499R, 1 %, 0.1 W",buy,hand,C137714,438200,0.0024,100,贴片电阻 0603 499R 1%,
+RC0603FR-0749K9L,"Resistor 49k9, 1 %, 0.1 W",buy,hand,C114624,1011000,0.0028,100,贴片电阻 0603 49k9 1%,
+RC0603FR-074K7L,"Resistor 4k7, 1 %, 0.1 W",buy,hand,C99782,7651000,0.0032,100,贴片电阻 0603 4k7 1%,
+RC0603FR-075K23L,"Resistor 5k23, 1 %, 0.1 W",buy,hand,C23068,82200,0.0017,100,贴片电阻 0603 5k23 1%,Yageo's is nearly sold out. 0603WAF5231T5E from UNI-ROYAL is the same value
+RC0603FR-076K04L,"Resistor 6k04, 1 %, 0.1 W",buy,hand,C141680,20400,0.0011,100,贴片电阻 0603 6k04 1%,
+RC0603FR-0773K2L,"Resistor 73k2, 1 %, 0.1 W",buy,hand,C163420,23600,0.0021,100,贴片电阻 0603 73k2 1%,
+RC0603FR-0775KL,"Resistor 75k, 1 %, 0.1 W",buy,hand,C114636,392000,0.0018,100,贴片电阻 0603 75k 1%,
+RC0603FR-077K32L,"Resistor 7k32, 1 %, 0.1 W",buy,hand,C23101,6200,0.0025,100,贴片电阻 0603 7k32 1%,Yageo's is nearly sold out. 0603WAF7321T5E from UNI-ROYAL is the same value
+RC0603FR-077K5L,"Resistor 7k5, 1 %, 0.1 W",buy,hand,C114634,495900,0.002,100,贴片电阻 0603 7k5 1%,
+RC1206FR-07120RL,"Resistor 120R, 1 %, 0.25 W",buy,hand,C114928,555800,0.0074,100,贴片电阻 1206 120R 1%,
+RC1206FR-071K1L,"Resistor 1k1, 1 %, 0.25 W",buy,hand,C137377,15300,0.0066,100,贴片电阻 1206 1k1 1%,
+RC1206FR-073M01L,"Resistor 3M01, 1 %, 0.25 W",buy,hand,C488770,150,0.0096,50,贴片电阻 1206 3M01 1%,
+RC1206FR-0782RL,"Resistor 82R, 1 %, 0.25 W",buy,hand,C488989,22400,0.0072,100,贴片电阻 1206 82R 1%,
+RT0603BRD07100KL,"Resistor 100k, 0.1 %, 0.1 W",buy,hand,C122538,500820,0.0197,20,贴片电阻 0603 100k 0.1% 25ppm,
+RT0603BRD0710KL,"Resistor 10k, 0.1 %, 0.1 W",buy,hand,C95204,364260,0.0253,20,贴片电阻 0603 10k 0.1% 25ppm,
+ARG03BTC1004,"Resistor 1M, 0.1 %, 0.1 W",buy,hand,C335092,10700,0.0257,20,贴片电阻 0603 1M 0.1% 25ppm,
+RT0603BRD07309KL,"Resistor 309k, 0.1 %, 0.1 W",buy,hand,C861311,10820,0.0302,20,贴片电阻 0603 309k 0.1% 25ppm,
+RT0603BRD07499RL,"Resistor 499R, 0.1 %, 0.1 W",buy,hand,C861432,12440,0.0297,20,贴片电阻 0603 499R 0.1% 25ppm,
+WSL2512R0100FEA,"Shunt 10m, 1 %, 1 W",buy,hand,C844901,15600,0.3632,5,合金电阻 2512 10mR 1% 1W,Cheap ones drift. Buy this maker
+WSL2512R0500FEA,"Shunt 50m, 1 %, 1 W",buy,hand,C413486,32135,0.2042,5,合金电阻 2512 50mR 1% 1W,Cheap ones drift. Buy this maker
+WSL2512R1000FEA,"Shunt 100m, 1 %, 1 W",buy,hand,C844904,5020,0.4146,1,合金电阻 2512 100mR 1% 1W,Cheap ones drift. Buy this maker
+1725669,"Screw terminal, 3 ways, 2.54 mm",buy,hand,C5288763,532,1.9318,1,1725669 2.54mm 接线端子 3P,
+RP2040-Zero,Panel controller,ordered,hand,C5350143,65,6.0156,1,RP2040-Zero RP2040-Zero 微雪,
 TPS55289RYQR,Converter of the DC supply,buy,factory,C5942077,3014,6.0785,1,TPS55289RYQR 升降压芯片,
 TPS56637RPAR,5 V converter 6 A,buy,factory,C841386,3079,2.4516,1,TPS56637RPAR 6A 降压芯片,
 TYPE-C-31-M-12,"USB-C socket, 16 pins",buy,factory,C165948,199005,0.186,1,TYPE-C-31-M-12 Type-C 16P 母座,

@@ -40,12 +40,12 @@ Taken on 22 December 2026, in two rounds. They settle the direction. **Nothing b
 | HW-13 | MCP23017 at 0x21 for slow control lines; a **TCA9535** at 0x22 behind the isolator | Contacts: proposed below |
 | HW-14 | Multimeter ranges: ±12 V DC; 6 V RMS AC, sine, 50/60 Hz; 500 mA DC; up to 1 MΩ; 100 nF to 1000 µF; diode test at 1 mA; continuity below 30 Ω. AC through the ADS1115 with RMS in software. Never 230 V | The analogue circuits |
 | HW-15 | Isolated multimeter: ISO1640 and an isolated DC/DC supply. Side 1 on the multimeter, side 2 towards the TCA9548A, both at 3.3 V, 100 kHz at first | Pull-ups, creepage and an insulation test |
-| HW-18 | Battery: Great Power ICR18650, 2S2P, 7.4 V, 3600 mAh, 26.64 Wh, made on 20 July 2023 | Real capacity, resistance, BMS limits, charger, gauge |
+| HW-18 | Battery: two packs side by side, [how](hardware/power.md#two-packs). Each is a Great Power ICR18650, 2S2P, 7.4 V, 3600 mAh, 26.64 Wh, made on 20 July 2023 | Real capacity, resistance, BMS limits, charger, gauge |
 | HW-19 | Wi-Fi 5 and Bluetooth 5.0 on the M.2 SDIO module "AC200". FriendlyELEC's wiki names one supported SDIO module, the **RTL8822CS** | Read the chip on the board |
 | HW-20 | NanoPi R76S with 4 GB RAM and 64 GB eMMC | |
 | HW-21 | The Core1262-HF needs RXEN and TXEN, so **GPIO26 is not free**. The module's switch takes one line high to receive and the other to transmit, its TCXO runs at 1.8 V, and DIO2 goes to a module pin only | |
-| HW-24 | The camera moves to a later revision, so one USB port is free | |
-| HW-30 | ADF4351: LE, CE and lock detect through the expander at 0x21, a pull-down on CE, SPI shared one transfer at a time | Contacts: proposed below. The common board has a 25 MHz oscillator, a 5 V input and 3.3 V logic; read the marking on this one |
+| HW-24 | The camera stays: the ESP32-S3-CAM takes the hub's fourth port and no pins. All four ports are then in use. Its firmware comes after the first boards work | Which image sensor the module carries |
+| HW-30 | ADF4351: LE, CE and lock detect through the expander at 0x21, a pull-down on CE, SPI shared one transfer at a time | Contacts: proposed below. The board has a 25 MHz oscillator and a 5 V input, read from photos; [wiring](hardware/rf.md#the-adf4351-board) |
 | HW-31 | 20 and 30 dB attenuators and a 50 Ω terminator are being bought. The amplifier stays, with a bypass. The −20 dBm limit applies to the estimated level at the SDR's input, after attenuation, and does not replace physical protection | |
 
 ### Problems found, and how each is settled
@@ -174,7 +174,7 @@ HW-01 to HW-10 are in [software-status.md](software-status.md#for-codex). Where 
 
 Closed without a hardware change: **HW-21**, by the pin proposal and the module facts above; **HW-26**, because the MAX-M10S sends NMEA by itself and needs no settings; **HW-32**, the directional bridge, left out of the first version.
 
-**To read on the parts when they arrive:** the marking on the ADF4351 board's oscillator, the chip on the M.2 module, and the addresses, which the Device Manager shows.
+**To read on the parts when they arrive:** the chip on the M.2 module, and the addresses, which the Device Manager shows.
 
 ### Sources
 
