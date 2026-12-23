@@ -7,7 +7,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 58 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 59 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
 | PLANNED | 28 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
@@ -49,6 +49,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | DMM-DIODE | Diode test | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | Up to 2.5 V at about 1 mA into a short |
 | DMM-CAP | Capacitance | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | 100 nF to 1000 µF, by the charging curve |
 | DMM-STAT | Minimum, maximum, average, hold and CSV export | IMPLEMENTED | M17 |  |  | [meter.rs](../rust/meter.rs), [meter.rs](../desktop/src/ui/meter.rs) | Works on whatever readings arrive |
+| DMM-CAL | Calibration per range against a trusted meter, with dates | IMPLEMENTED | M17 |  | B19 | [meter_cal.rs](../rust/meter_cal.rs), [meter_cal.rs](../desktop/src/ui/meter_cal.rs) | The points are kept; the instrument used is not. No real meter calibrated yet |
 
 ## Generator
 
@@ -158,7 +159,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SW-FILES | File Manager: open, rename, copy and delete captures, with free space shown | PLANNED | M16 |  |  |  | A memory stick needs the camera's hub port |
 | SW-JOBS | Jobs: captures, notes and settings of one repair kept together | PLANNED | M16 |  |  |  | Idea |
 | SW-MAP | Signal strength along a walked route | PLANNED | M20 |  |  |  | Idea: works offline |
-| SW-CALBOOK | Calibration history with date and reference instrument | PLANNED | M17 |  |  |  | Idea |
+| SW-CALBOOK | Calibration history with date and reference instrument | PLANNED | M17 |  |  |  | Idea; the multimeter keeps dated points, the supply only its factor |
 | SW-REFLASH | Controllers updated from the deck itself | PLANNED | later | HW-25 |  |  | Idea |
 
 ## Enclosure and look

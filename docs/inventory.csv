@@ -22,6 +22,7 @@ DMM-CONT,Multimeter,Continuity with sound,IMPLEMENTED,M17,,B19,firmware/drivers/
 DMM-DIODE,Multimeter,Diode test,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,Up to 2.5 V at about 1 mA into a short
 DMM-CAP,Multimeter,Capacitance,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,"100 nF to 1000 µF, by the charging curve"
 DMM-STAT,Multimeter,"Minimum, maximum, average, hold and CSV export",IMPLEMENTED,M17,,,rust/meter.rs desktop/src/ui/meter.rs,Works on whatever readings arrive
+DMM-CAL,Multimeter,"Calibration per range against a trusted meter, with dates",IMPLEMENTED,M17,,B19,rust/meter_cal.rs desktop/src/ui/meter_cal.rs,The points are kept; the instrument used is not. No real meter calibrated yet
 GEN-WAVE,Generator,"Sine, triangle and square with frequency and phase",IMPLEMENTED,M13,HW-07,B12,firmware/drivers/src/ad9833.rs desktop/src/ui/generator.rs,Clock of the module assumed 25 MHz
 GEN-LEVEL,Generator,Amplitude and offset control,OPTIONAL,later,HW-17,,,Only if the final output stage allows it
 DMM-PWR,Generator,Power from voltage and current,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,Voltage and current measured one after the other
@@ -91,7 +92,7 @@ SW-TRIGGER,Software,Triggers: save the seconds around an event,PLANNED,M16,,,,Id
 SW-FILES,Software,"File Manager: open, rename, copy and delete captures, with free space shown",PLANNED,M16,,,,A memory stick needs the camera's hub port
 SW-JOBS,Software,"Jobs: captures, notes and settings of one repair kept together",PLANNED,M16,,,,Idea
 SW-MAP,Software,Signal strength along a walked route,PLANNED,M20,,,,Idea: works offline
-SW-CALBOOK,Software,Calibration history with date and reference instrument,PLANNED,M17,,,,Idea
+SW-CALBOOK,Software,Calibration history with date and reference instrument,PLANNED,M17,,,,"Idea; the multimeter keeps dated points, the supply only its factor"
 SW-REFLASH,Software,Controllers updated from the deck itself,PLANNED,later,HW-25,,,Idea
 ENC-UI,Enclosure and look,Graphite interface where colour only marks state,IMPLEMENTED,UI,,,desktop/src/theme.rs,
 ENC-CASE,Enclosure and look,3D-printed enclosure in the same graphite and bone,PLANNED,hardware,HW-28,,docs/concept.png,A concept render exists

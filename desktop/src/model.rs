@@ -559,6 +559,13 @@ pub enum MeterCommand {
     Hold,
     Reset,
     Export,
+    /// Open or close the calibration panel.
+    Calibrate,
+    SaveZero,
+    /// ±1, ±2 or ±3: a tenth, hundredth or thousandth of the decade.
+    StepReference(i8),
+    SavePoint,
+    ClearPoints,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -178,6 +178,9 @@ pub mod field {
         pub const FUNCTION: u8 = 0x01;
         /// One of [`super::meter_status`].
         pub const STATUS: u8 = 0x02;
+        /// Range resistor in use, 0 to 3, for resistance, continuity and
+        /// capacitance. Each has its own calibration. 0 in other functions.
+        pub const RANGE: u8 = 0x03;
         /// Range of the selected function, in the unit of its readings.
         /// Sent before FUNCTION when it changes. Both 0 when none is stated.
         pub const RANGE_MIN: u8 = 0x10;

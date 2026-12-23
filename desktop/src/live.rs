@@ -273,7 +273,9 @@ impl Live {
         self.deframer = Deframer::default();
         self.session = Session::default();
         self.recorder = Recorder::with_correction(self.correction);
+        let meter_cal = std::mem::take(&mut self.devices.meter_cal);
         self.devices = Devices::default();
+        self.devices.meter_cal = meter_cal;
         self.devices.passive = self.source.is_recording();
         self.write_errors = Arc::new(AtomicU64::new(0));
         self.host_drops = Arc::new(AtomicU64::new(0));

@@ -177,6 +177,7 @@ At 1024 × 600 the LXQt panel and other applications are small for touch. In **P
 | What | Where |
 | --- | --- |
 | Settings | `~/.config/mv-deck/settings.conf` |
+| Multimeter calibration | `~/.config/mv-deck/meter-calibration.csv` |
 | Bench checklist verdicts | `~/.config/mv-deck/bench.conf` |
 | Bench reports | `~/.local/share/mv-deck/captures/bench/bench-<unix time>.md`, or `bench/` in the folder chosen in Settings |
 | Session logs (raw bytes and receive times) | `~/.local/share/mv-deck/captures/sessions/`, or the folder chosen in Settings |

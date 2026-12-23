@@ -17,6 +17,7 @@ pub mod hal;
 pub mod hostcheck;
 pub mod link;
 pub mod meter;
+pub mod meter_cal;
 pub mod modbus;
 pub mod nmea;
 pub mod pages;

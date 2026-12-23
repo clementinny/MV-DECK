@@ -12,6 +12,7 @@ pub mod generator;
 pub mod home;
 pub mod live_view;
 pub mod meter;
+pub mod meter_cal;
 pub mod modules;
 pub mod plate;
 pub mod replay;
@@ -220,6 +221,15 @@ impl Shell {
         self.prefs.autostart = autostart;
         crate::i18n::set(self.prefs.settings.language);
         self.apply_settings();
+        if let Some(Ok(text)) = self.meter_cal_path().map(std::fs::read_to_string) {
+            let (cal, skipped) = mv_deck::meter_cal::MeterCal::parse(&text);
+            self.share_meter_cal(std::sync::Arc::new(cal));
+            if skipped > 0 {
+                self.prefs
+                    .notes
+                    .push(format!("meter-calibration.csv: {skipped} lines skipped"));
+            }
+        }
     }
 
     /// Folder for session logs, saved captures and reports.
@@ -410,6 +420,7 @@ impl Shell {
                 } else {
                     let mut l = Live::default();
                     l.log_root = self.live.log_root.clone();
+                    l.devices.meter_cal = self.live.devices.meter_cal.clone();
                     l.source = crate::live::SourceSpec::Serial {
                         path: path.clone(),
                         baud: self.prefs.settings.baud,
@@ -455,6 +466,7 @@ impl Shell {
     pub fn add_source(&mut self, source: crate::live::SourceSpec) {
         let mut l = Live::default();
         l.log_root = self.live.log_root.clone();
+        l.devices.meter_cal = self.live.devices.meter_cal.clone();
         l.source = source;
         l.start();
         self.extra.push(l);

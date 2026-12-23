@@ -43,13 +43,16 @@ pub fn button_text(ui: &mut Ui, text: &str, font: f32, tone: Tone, size: Vec2) -
         font -= 0.5;
     }
     let color = if enabled { color } else { FAINT };
-    ui.painter().text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        text,
-        strong(font),
-        color,
-    );
+    let below = text.lines().count().saturating_sub(1) as f32 / 2.0;
+    for (k, line) in text.lines().enumerate() {
+        ui.painter().text(
+            rect.center() + vec2(0.0, (k as f32 - below) * font * 1.25),
+            Align2::CENTER_CENTER,
+            line,
+            strong(font),
+            color,
+        );
+    }
     focus_ring(ui, &r);
     r
 }

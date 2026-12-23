@@ -77,15 +77,7 @@ pub fn range(d: &mv_deck::hal::Devices, function: i32) -> Option<String> {
     if lo == hi {
         return None;
     }
-    let one = |v| {
-        let (n, u) = meter::format(u, v);
-        let n = if n.contains('.') {
-            n.trim_end_matches('0').trim_end_matches('.').to_owned()
-        } else {
-            n
-        };
-        format!("{n} {u}")
-    };
+    let one = |v| super::meter_cal::short(u, v);
     Some(if i64::from(lo) == -i64::from(hi) {
         format!("±{}", one(hi))
     } else if lo == 0 {
@@ -101,6 +93,7 @@ pub struct MeterState {
     boot: Option<u32>,
     pub stats: Stats,
     pub history: VecDeque<Reading>,
+    pub panel: super::meter_cal::Panel,
 }
 
 impl MeterState {
@@ -114,6 +107,7 @@ impl MeterState {
             *self = Self {
                 function,
                 boot,
+                panel: super::meter_cal::Panel::new(self.panel.open),
                 ..Self::default()
             };
         }
@@ -340,6 +334,10 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &MeterState) -> Vec<Action
 
     // Functions.
     let b = widgets::card(ui, right);
+    if st.panel.open {
+        out.extend(super::meter_cal::show(ui, b, live, &st.panel));
+        return out;
+    }
     eyebrow(ui, b.left_top(), tr("FUNCTION"), MUTED);
     let bw = (b.width() - 8.0) / 2.0;
     let mut y = b.top() + 24.0;
@@ -406,6 +404,11 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &MeterState) -> Vec<Action
         13.0,
         FAINT,
     );
+    let r = Rect::from_min_max(pos2(b.left(), b.bottom() - TOUCH), b.max);
+    let mut u = ui.new_child(UiBuilder::new().max_rect(r));
+    if button(&mut u, tr("Calibrate"), Tone::Normal, r.size()).clicked() {
+        out.push(Action::Meter(Cmd::Calibrate));
+    }
     out
 }
 
