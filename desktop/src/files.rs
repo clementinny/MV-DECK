@@ -882,20 +882,31 @@ mod tests {
         }
         assert!(new_name("old", true, &"x".repeat(101)).is_err());
         let cap = folder("rename");
-        for n in ["a.csv", "b.csv", "A.csv"] {
+        for n in ["a.csv", "b.csv"] {
             fs::write(cap.join(n), n).unwrap();
+        }
+        // Windows takes a.csv and A.csv for one file, Linux for two.
+        let one = cap.join("A.csv").exists();
+        if !one {
+            fs::write(cap.join("A.csv"), "A.csv").unwrap();
         }
         let mut f = Files::default();
         f.update(&cap);
         mark(&mut f, "a.csv");
         for taken in ["b", "A"] {
             f.ask = Ask::Rename(taken.into());
-            assert!(f.rename(&[]).unwrap().contains("already"));
+            let refused = f.rename(&[]).is_some_and(|n| n.contains("already"));
+            assert_eq!(refused, taken == "b" || !one, "{taken}");
+        }
+        if one {
+            // Only the letters changed, and it is still the same file.
+            assert_eq!(f.item().unwrap().name, "A.csv");
         }
         assert_eq!(fs::read_to_string(cap.join("b.csv")).unwrap(), "b.csv");
         f.ask = Ask::Rename("c".into());
         assert_eq!(f.rename(&[]), None);
         assert_eq!(f.item().unwrap().name, "c.csv");
+        assert_eq!(fs::read_to_string(cap.join("c.csv")).unwrap(), "a.csv");
         assert_eq!(f.ask, Ask::Nothing);
         fs::remove_dir_all(cap).unwrap();
     }
