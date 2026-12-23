@@ -134,17 +134,18 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | CAN listening through the ESP32 (M15) | written; check B17 waits for the board |
 | Battery in the header, and a safe shutdown when it is low (M23) | written; check B18 waits for the board |
 | Field timeline, triggers and File Manager (M16) | can start |
-| Multimeter driver; RF generator and watchdog pulse in the ESP32 firmware | waits for the circuits and contact numbers |
+| Multimeter driver, against a model of MVZ-DMM A2 | written; check B19 and calibration wait for the board |
+| RF generator in the ESP32 firmware | waits for the circuit and contact numbers |
 
 ## Milestones
 
-M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B18) goes ahead of everything below.
+M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B19) goes ahead of everything below.
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
 | **M15** | **Wired interfaces**: the terminal and its decoders are done; RS232, RS485 and CAN listening are written | none for the software; HW-22 for the bench |
 | **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, triggers, fault history, File Manager, jobs | none |
-| **M17** | **Multimeter**: message format, simulator and application are done; the driver follows the board | HW-14 circuits, HW-16 for the driver |
+| **M17** | **Multimeter**: message format, simulator, application and driver are written; calibration in the application and the board itself remain | MVZ-DMM, check B19 |
 | **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-12 schematic, HW-13 |
 | **M19** | **Field sensors**: motion, clock, GPS, audio with the continuity tone, haptics | HW-27 for haptics |
 | **M20** | **Radio**: transmit guard, then LoRa, CC1101 and nRF24 reception and link tests, signal map | none |

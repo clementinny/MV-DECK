@@ -14,17 +14,17 @@ PSU-FAULT,DC supply,"Converter faults detected, latched and shown",IMPLEMENTED,M
 PSU-FAULTLOG,DC supply,Fault history kept on disk with the readings around each fault,PLANNED,M16,,,,
 PSU-SWEEP,DC supply,Voltage sweep with an I–V curve of the load,PLANNED,M18,HW-11,,,Idea: needs only the supply and its meter
 DMM-APP,Multimeter,"Multimeter application, protocol and simulator",SIMULATED,M17,,,desktop/src/ui/meter.rs rust/meter.rs rust/sim.rs,Every function on made-up readings
-DMM-DCV,Multimeter,DC voltage,PLANNED,M17,HW-14 HW-16,,,
-DMM-ACV,Multimeter,"AC voltage, 6 V RMS, 50 and 60 Hz sine",PLANNED,M17,HW-14,,firmware/drivers/src/ads1115.rs,RMS calculation tested off the board
-DMM-DCI,Multimeter,DC current,PLANNED,M17,HW-14 HW-16,,,R100 shunt: less than 0.82 A
-DMM-RES,Multimeter,Resistance,PLANNED,M17,HW-14,,,
-DMM-CONT,Multimeter,Continuity with sound,PLANNED,M17,HW-14,,,The app shows contact; the tone will use the panel amplifier (M19)
-DMM-DIODE,Multimeter,Diode test,PLANNED,M17,HW-14,,,
-DMM-CAP,Multimeter,Capacitance,PLANNED,M17,HW-14,,,
+DMM-DCV,Multimeter,DC voltage,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,"±12 V; open leads read about 1.5 V, which the app says"
+DMM-ACV,Multimeter,"AC voltage, 6 V RMS, 50 and 60 Hz sine",IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,RMS over 200 ms; tested against a model of the board
+DMM-DCI,Multimeter,DC current,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,R100 shunt: less than 0.82 A
+DMM-RES,Multimeter,Resistance,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,Four ranges to 1 MΩ; the last may prove unusable
+DMM-CONT,Multimeter,Continuity with sound,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,The app shows contact; the tone will use the panel amplifier (M19)
+DMM-DIODE,Multimeter,Diode test,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,Up to 2.5 V at about 1 mA into a short
+DMM-CAP,Multimeter,Capacitance,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,"100 nF to 1000 µF, by the charging curve"
 DMM-STAT,Multimeter,"Minimum, maximum, average, hold and CSV export",IMPLEMENTED,M17,,,rust/meter.rs desktop/src/ui/meter.rs,Works on whatever readings arrive
 GEN-WAVE,Generator,"Sine, triangle and square with frequency and phase",IMPLEMENTED,M13,HW-07,B12,firmware/drivers/src/ad9833.rs desktop/src/ui/generator.rs,Clock of the module assumed 25 MHz
 GEN-LEVEL,Generator,Amplitude and offset control,OPTIONAL,later,HW-17,,,Only if the final output stage allows it
-DMM-PWR,Generator,Power from voltage and current,PLANNED,M17,HW-14 HW-16,,,
+DMM-PWR,Generator,Power from voltage and current,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,Voltage and current measured one after the other
 DMM-ISO,Generator,Galvanic isolation with an ISO1640 and an isolated supply,PLANNED,M17,HW-15,,,Drawn in MVZ-DMM A2; not built or tested
 RFB-GEN,RF bench,"RF signal generator, 35 to 4400 MHz",SIMULATED,M24,HW-30,,desktop/src/ui/rf.rs firmware/drivers/src/adf4351.rs,ADF4351 driver tested off the board; no firmware uses it until it is wired
 RFB-GUARD,RF bench,"Output off by default, cable confirmed, level at the receiver limited",IMPLEMENTED,M24,HW-31,,rust/rf.rs desktop/src/rfbench.rs,Relies on the attenuation the person states

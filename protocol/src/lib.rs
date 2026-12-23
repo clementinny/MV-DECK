@@ -176,12 +176,30 @@ pub mod field {
     pub mod meter {
         /// One of [`super::meter_function`].
         pub const FUNCTION: u8 = 0x01;
+        /// One of [`super::meter_status`].
+        pub const STATUS: u8 = 0x02;
         /// Range of the selected function, in the unit of its readings.
         /// Sent before FUNCTION when it changes. Both 0 when none is stated.
         pub const RANGE_MIN: u8 = 0x10;
         pub const RANGE_MAX: u8 = 0x11;
-        /// Bit n set when function n is offered.
+        /// What the function reads with nothing connected, in the unit of its
+        /// readings, when that looks like a measurement. 0 when it does not.
+        pub const OPEN_READS: u8 = 0x12;
+        /// Bit n set when function n is offered. 0 while the board is absent.
         pub const FUNCTIONS: u8 = 0x13;
+    }
+    /// What the multimeter is doing.
+    pub mod meter_status {
+        pub const READY: i32 = 0;
+        /// A slow measurement runs, such as a large capacitor.
+        pub const MEASURING: i32 = 1;
+        /// There is a voltage on the terminals, so the function that sends a
+        /// current out of them waits.
+        pub const VOLTAGE: i32 = 2;
+        /// The capacitor does not discharge.
+        pub const NOT_DISCHARGING: i32 = 3;
+        /// The board's own reference is wrong.
+        pub const FAULT: i32 = 4;
     }
     /// Multimeter function codes.
     pub mod meter_function {
@@ -353,6 +371,30 @@ pub mod module {
             (value >> 24 & 1 == 1).then_some((value >> 8) as u16),
         )
     }
+}
+
+/// The multimeter board MVZ-DMM as designed. Nothing has been measured.
+pub mod meter {
+    use super::field::meter_function as mf;
+
+    /// Range of a function in the unit of its readings.
+    pub fn design_range(function: i32) -> Option<(i32, i32)> {
+        Some(match function {
+            mf::DC_VOLTAGE => (-12_000_000, 12_000_000),
+            mf::AC_VOLTAGE => (0, 6_000_000),
+            mf::DC_CURRENT => (-500_000, 500_000),
+            mf::RESISTANCE => (0, 1_000_000_000),
+            mf::CONTINUITY => (0, 1_000_000),
+            mf::DIODE => (0, 2_500_000),
+            mf::CAPACITANCE => (100_000, 1_000_000_000),
+            mf::POWER => (-6_000_000, 6_000_000),
+            _ => return None,
+        })
+    }
+
+    /// The input divider ends at half the reference, so open leads settle
+    /// there in the DC voltage function.
+    pub const OPEN_VOLTAGE_UV: i32 = 1_500_000;
 }
 
 /// Limits of the switch-off delay, field [`field::power::OFF_IN`].

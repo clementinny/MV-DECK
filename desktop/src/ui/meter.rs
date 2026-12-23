@@ -10,7 +10,7 @@ use crate::model::{Action, MeterCommand as Cmd};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Rect, Ui, UiBuilder};
 use mv_deck::meter::{self, Reading, Stats};
-use mv_deck::protocol::field::{meter as mfield, meter_function as mf};
+use mv_deck::protocol::field::{meter as mfield, meter_function as mf, meter_status as ms};
 use mv_deck::protocol::{capability, channel, subsystem, Quality};
 use std::collections::VecDeque;
 use std::fmt::Write as _;
@@ -35,12 +35,36 @@ pub fn function_name(f: i32) -> &'static str {
     FUNCTIONS.iter().find(|x| x.0 == f).map_or("—", |x| tr(x.1))
 }
 
-/// What a reading outside the range means: nothing connected, or too much.
-pub fn outside(f: i32) -> &'static str {
+/// What a reading without a value means: nothing connected, too much, or no
+/// measurement at all, which [`note`] then explains.
+pub fn outside(d: &mv_deck::hal::Devices, f: i32) -> &'static str {
+    if d.value(SUB, mfield::STATUS).unwrap_or(ms::READY) > ms::MEASURING {
+        return "—";
+    }
     match f {
         mf::RESISTANCE | mf::CONTINUITY | mf::DIODE => "OPEN",
         _ => "OVER RANGE",
     }
+}
+
+/// How far from the value of open leads a reading still looks like them, µV.
+const OPEN_NEAR_UV: i64 = 50_000;
+
+/// What the person has to know about the reading, from the controller's
+/// STATUS and OPEN_READS.
+pub fn note(status: i32, open_reads: i32, shown: Option<Reading>) -> Option<(&'static str, bool)> {
+    let open = |r: &Reading| {
+        let away = i64::from(r.value) - i64::from(open_reads);
+        open_reads != 0 && r.quality == Quality::Valid && away.abs() < OPEN_NEAR_UV
+    };
+    Some(match status {
+        ms::VOLTAGE => ("VOLTAGE ON THE TERMINALS. DISCONNECT IT", true),
+        ms::NOT_DISCHARGING => ("THE CAPACITOR DOES NOT DISCHARGE", true),
+        ms::FAULT => ("REFERENCE WRONG. DO NOT TRUST THE METER", true),
+        ms::MEASURING => ("MEASURING, THIS TAKES SECONDS", false),
+        _ if shown.is_some_and(|r| open(&r)) => ("OPEN LEADS READ THIS TOO", false),
+        _ => return None,
+    })
 }
 
 /// The range the controller reports, written with its unit.
@@ -155,6 +179,14 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &MeterState) -> Vec<Action
             tr("The connected controller does not report a multimeter in its HELLO."),
         );
     }
+    if d.value(SUB, mfield::FUNCTIONS) == Some(0) {
+        return widgets::missing(
+            ui,
+            area,
+            tr("The multimeter board does not answer"),
+            tr("The controller looks for it once a second. Check the cable to MVZ-DMM and its isolated supply."),
+        );
+    }
     let mut out = Vec::new();
     let left = Rect::from_min_max(area.min, pos2(area.left() + 620.0, area.bottom()));
     let right = Rect::from_min_max(pos2(left.right() + 10.0, area.top()), area.max);
@@ -191,7 +223,7 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &MeterState) -> Vec<Action
         });
     let (value, name) = match (unit, shown) {
         (Some(u), Some(r)) if r.quality == Quality::Valid => meter::format(u, r.value),
-        (Some(_), Some(_)) => (tr(outside(function)).to_owned(), ""),
+        (Some(_), Some(_)) => (tr(outside(d, function)).to_owned(), ""),
         _ => ("—".to_owned(), ""),
     };
     let size = super::plate::fit(ui.painter(), &value, 150.0, a.width() - 110.0);
@@ -222,6 +254,13 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &MeterState) -> Vec<Action
             AMBER,
             true,
         );
+    } else if let Some((text, alarm)) = note(
+        d.value(SUB, mfield::STATUS).unwrap_or(ms::READY),
+        d.value(SUB, mfield::OPEN_READS).unwrap_or(0),
+        shown,
+    ) {
+        let c = if alarm { AMBER } else { MUTED };
+        chip(ui, pos2(a.left(), y), Align2::LEFT_TOP, tr(text), c, alarm);
     } else if function == mf::CONTINUITY {
         let on = shown.is_some_and(|r| meter::connected(&r));
         chip(
@@ -373,6 +412,36 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &MeterState) -> Vec<Action
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notes_explain_what_the_number_cannot() {
+        let at = |value, quality| {
+            Some(Reading {
+                t_us: 1,
+                value,
+                quality,
+            })
+        };
+        let open = at(1_502_000, Quality::Valid);
+        assert!(note(ms::READY, 1_500_000, open).is_some());
+        assert_eq!(note(ms::READY, 0, open), None, "another function");
+        assert_eq!(
+            note(ms::READY, 1_500_000, at(1_600_000, Quality::Valid)),
+            None
+        );
+        assert_eq!(
+            note(ms::READY, 1_500_000, at(1_500_000, Quality::OutOfRange)),
+            None
+        );
+        for (status, alarm) in [
+            (ms::MEASURING, false),
+            (ms::VOLTAGE, true),
+            (ms::NOT_DISCHARGING, true),
+            (ms::FAULT, true),
+        ] {
+            assert_eq!(note(status, 0, None).map(|n| n.1), Some(alarm));
+        }
+    }
 
     #[test]
     fn export_leaves_open_readings_empty() {

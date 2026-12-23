@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.11, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.12, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -127,8 +127,10 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x10–0x13 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP, LEVELS (bit n set when code n is offered) | kHz |
 | | 0x20–0x27 | LEVEL_POWER, nominal power of codes 0 to 7, never a measurement | 0.01 dBm |
 | 4 multimeter | 0x01 FUNCTION | 0 off, 1 DC voltage, 2 AC voltage RMS, 3 DC current, 4 resistance, 5 continuity, 6 diode, 7 capacitance, 8 power | |
+| | 0x02 STATUS | 0 ready, 1 a slow measurement runs, 2 voltage on the terminals, 3 the capacitor does not discharge, 4 the board's reference is wrong | |
 | | 0x10, 0x11 | RANGE_MIN, RANGE_MAX of the selected function, sent before FUNCTION when it changes; both 0 when off or not stated | of the reading |
-| | 0x13 FUNCTIONS | bit n set when function n is offered | |
+| | 0x12 OPEN_READS | What the function reads with nothing connected, when that looks like a measurement: 1.5 V in DC voltage. 0 otherwise | of the reading |
+| | 0x13 FUNCTIONS | bit n set when function n is offered; 0 while the measuring board does not answer | |
 | 5 modules | 1 to 18 | One I²C module, numbered as in `protocol::module`. Bits 0 to 7: 0 not checked, 1 found with the expected identity, 2 answers but has no identity to compare, 3 missing, 4 another chip, 5 bus error. Bits 8 to 23: the identity, when bit 24 is set | packed |
 | | 0xFF CHECK | 1 while a check runs, else 0. Writing 1 starts one; the controller also checks at boot | |
 | 6 CAN listener | 0x01 LISTEN | 0 off, 1 listening. Off at boot | |
@@ -142,7 +144,7 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x04 OFF_IN | seconds until the controller switches the whole deck off, 0 for never. Writable only while the board and the expander that carries PWR_OFF both answer | s |
 | | 0x10, 0x11 | OFF_MIN, OFF_MAX of OFF_IN | s |
 
-Measured DC supply output arrives as SAMPLE channels 8 and 9, and the multimeter's reading as channel 10, not as STATE, so they carry quality and calibration like every other measurement. Channel 10 uses the unit of the selected function: µV, µA, mΩ (unit 6), pF (7) or µW (8). Quality 1, out of range, means an open circuit or an overload. Capability bits 6 and 7 announce the two subsystems.
+Measured DC supply output arrives as SAMPLE channels 8 and 9, and the multimeter's reading as channel 10, not as STATE, so they carry quality and calibration like every other measurement. Channel 10 uses the unit of the selected function: µV, µA, mΩ (unit 6), pF (7) or µW (8). Quality 1, out of range, means an open circuit or an overload. Quality 3, sensor error, means no measurement was made, and STATUS says why. Capability bit 7 announces the subsystem, not the board: FUNCTION is read-only until the board answers. Capability bits 6 and 7 announce the two subsystems.
 
 **Switching the deck off.** Channels 6 and 7 are sent twice a second, and only while BOARD is 1: without that board the meter at 0x40 measures something else. The computer decides when to shut down. As its last step, after the file systems are at rest, it sets OFF_IN to 10. When the time is up the controller switches the DC output off and raises PWR_OFF, which clears the power latch. Writing 0 before that calls it off. If the deck is still running 2 s later, the controller lets the line go and says so in a LOG frame. Capability bit 10 announces the subsystem, not the board. The simulator has a battery but nothing to switch off, so OFF_IN is read-only there.
 
@@ -242,3 +244,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.9, wire 1 | 22 Dec 2026 | Modules (subsystem 5, capability bit 8). Additive. |
 | draft 0.10, wire 1 | 23 Dec 2026 | CAN message (0x13), CAN listener (subsystem 6, capability bit 9). Additive: older receivers count the message as an unknown type and ignore it. |
 | draft 0.11, wire 1 | 23 Dec 2026 | Battery and power board (subsystem 7, capability bit 10, channels 6 and 7, module 18). Additive. |
+| draft 0.12, wire 1 | 23 Dec 2026 | Multimeter STATUS and OPEN_READS (subsystem 4, fields 0x02 and 0x12). Additive. |

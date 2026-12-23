@@ -45,6 +45,7 @@ use esp_hal::time::{Instant, Rate};
 use esp_hal::uart::{Config as UartConfig, Uart};
 use esp_hal::Blocking;
 use mv_deck_drivers::bq25798;
+use mv_deck_drivers::dmm::Dmm;
 use mv_deck_drivers::ina226::{self, Ina226};
 use mv_deck_drivers::power::{Act, Power};
 use mv_deck_drivers::{cutoff, cutoff::Cutoff, modules::Survey, outputs, tca9548a::Mux, th06};
@@ -62,7 +63,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     esp_hal::system::software_reset()
 }
 
-const FIRMWARE: [u8; 3] = [0, 3, 0];
+const FIRMWARE: [u8; 3] = [0, 4, 0];
 const HW_REV: u8 = 3;
 const BAUD: u32 = 115_200;
 
@@ -172,6 +173,29 @@ fn select(bus: &mut Bus, channel: u8) -> bool {
 
 fn deselect(bus: &mut Bus) {
     let _ = bus.write(TCA9548A, &[0]);
+}
+
+/// One short piece of the multimeter's work. Called between the others, so
+/// that its samples are never far apart.
+fn meter_step(dmm: &mut Dmm, bus: &mut Bus, link: &mut Link) {
+    let before = dmm.state();
+    let reading = dmm.step(bus, now_us);
+    let after = dmm.state();
+    if after != before {
+        if !after.0 {
+            link.log(level::WARNING, "MVZ-DMM stopped answering");
+        }
+        send_fields(link, subsystem::MULTIMETER, &dmm.fields());
+    }
+    if let Some(r) = reading {
+        link.send(Message::Sample {
+            channel: channel::METER,
+            unit: r.unit,
+            quality: r.quality,
+            calibration: Calibration::Uncalibrated,
+            value: r.value,
+        });
+    }
 }
 
 /// Is there an INA226 at this address on mux channel 1?
@@ -324,6 +348,7 @@ fn main() -> ! {
             | capability::MODULES
             | capability::CAN
             | capability::POWER
+            | capability::MULTIMETER
             | if cfg!(feature = "generator") {
                 capability::GENERATOR
             } else {
@@ -408,6 +433,7 @@ fn main() -> ! {
     let mut mux_ok = false;
     let mut ina_ok = false;
     let mut power = Power::default();
+    let mut dmm = Dmm::default();
     let mut next_battery = BATTERY_US;
     // The default wait of 500 ms would hold up the loop for as long as the
     // independent watchdog allows (HW-12). A range takes about 33 ms.
@@ -464,6 +490,10 @@ fn main() -> ! {
                 if power.board {
                     link.log(level::INFO, "MVZ-PWR found: battery meter and charger");
                 }
+            }
+            if !dmm.present && dmm.find(&mut bus) {
+                link.log(level::INFO, "MVZ-DMM found: multimeter ready");
+                send_fields(&mut link, subsystem::MULTIMETER, &dmm.fields());
             }
             if cfg!(feature = "dc-supply") && mux_ok && !output_meter_ok {
                 output_meter_ok = identify_ina226(&mut bus, &OUTPUT_METER);
@@ -558,7 +588,10 @@ fn main() -> ! {
                                 status::OK
                             }
                             Some(
-                                &sub @ (subsystem::MODULES | subsystem::CAN | subsystem::POWER),
+                                &sub @ (subsystem::MODULES
+                                | subsystem::CAN
+                                | subsystem::POWER
+                                | subsystem::MULTIMETER),
                             ) => {
                                 changed = Some(sub);
                                 status::OK
@@ -617,6 +650,11 @@ fn main() -> ! {
                                 changed = Some(subsystem::CAN);
                                 st
                             }
+                            Some((subsystem::MULTIMETER, f, v)) => {
+                                let st = dmm.set(f, v);
+                                changed = Some(subsystem::MULTIMETER);
+                                st
+                            }
                             Some((subsystem::POWER, f, v)) => {
                                 let st = power.set(f, v, now);
                                 changed = Some(subsystem::POWER);
@@ -636,6 +674,9 @@ fn main() -> ! {
                         }
                         Some(subsystem::CAN) => {
                             send_fields(&mut link, subsystem::CAN, &can.settings.fields())
+                        }
+                        Some(subsystem::MULTIMETER) => {
+                            send_fields(&mut link, subsystem::MULTIMETER, &dmm.fields())
                         }
                         Some(subsystem::POWER) => {
                             send_fields(&mut link, subsystem::POWER, &power.fields(now))
@@ -671,6 +712,7 @@ fn main() -> ! {
             });
         }
 
+        meter_step(&mut dmm, &mut bus, &mut link);
         if ina_ok && now >= next_sample {
             next_sample += SAMPLE_US;
             let (quality, bus_uv, shunt_uv) = match read_ina226(&mut bus, &DECK_METER) {
@@ -691,6 +733,7 @@ fn main() -> ! {
                 });
             }
         }
+        meter_step(&mut dmm, &mut bus, &mut link);
         // The battery, only while the whole power board answers: without it
         // the meter at 0x40 measures something else.
         let before = power.clone();
@@ -752,6 +795,7 @@ fn main() -> ! {
         if power != before {
             send_fields(&mut link, subsystem::POWER, &power.fields(now));
         }
+        meter_step(&mut dmm, &mut bus, &mut link);
         if cfg!(feature = "dc-supply") && now >= next_pulse {
             next_pulse = now + cutoff::PULSE_US;
             if !cutoff_ok {
@@ -783,6 +827,7 @@ fn main() -> ! {
                 send_fields(&mut link, subsystem::DC_SUPPLY, &supply.fields());
             }
         }
+        meter_step(&mut dmm, &mut bus, &mut link);
         if output_meter_ok && now >= next_output_sample {
             next_output_sample = now + SAMPLE_US;
             let r = read_ina226(&mut bus, &OUTPUT_METER);
@@ -814,7 +859,9 @@ fn main() -> ! {
                 });
             }
         }
-        if tof_ok && now >= next_range {
+        meter_step(&mut dmm, &mut bus, &mut link);
+        // A range takes 33 ms, too long a gap for some meter functions.
+        if tof_ok && now >= next_range && !dmm.hurried() {
             next_range = now_us() + RANGE_US;
             let (quality, value) = match read_range(&mut bus, &mut delay, &mut tof) {
                 Some(r) => r,

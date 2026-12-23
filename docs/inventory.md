@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 50 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 58 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 5 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 36 | Agreed, not built. |
+| PLANNED | 28 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -41,13 +41,13 @@ The one list of what the project does and will do. [Architecture, milestones and
 | ID | Feature | Status | Milestone | Waits for | Bench check | Where | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | DMM-APP | Multimeter application, protocol and simulator | SIMULATED | M17 |  |  | [meter.rs](../desktop/src/ui/meter.rs), [meter.rs](../rust/meter.rs), [sim.rs](../rust/sim.rs) | Every function on made-up readings |
-| DMM-DCV | DC voltage | PLANNED | M17 | HW-14, HW-16 |  |  |  |
-| DMM-ACV | AC voltage, 6 V RMS, 50 and 60 Hz sine | PLANNED | M17 | HW-14 |  | [ads1115.rs](../firmware/drivers/src/ads1115.rs) | RMS calculation tested off the board |
-| DMM-DCI | DC current | PLANNED | M17 | HW-14, HW-16 |  |  | R100 shunt: less than 0.82 A |
-| DMM-RES | Resistance | PLANNED | M17 | HW-14 |  |  |  |
-| DMM-CONT | Continuity with sound | PLANNED | M17 | HW-14 |  |  | The app shows contact; the tone will use the panel amplifier (M19) |
-| DMM-DIODE | Diode test | PLANNED | M17 | HW-14 |  |  |  |
-| DMM-CAP | Capacitance | PLANNED | M17 | HW-14 |  |  |  |
+| DMM-DCV | DC voltage | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | ±12 V; open leads read about 1.5 V, which the app says |
+| DMM-ACV | AC voltage, 6 V RMS, 50 and 60 Hz sine | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | RMS over 200 ms; tested against a model of the board |
+| DMM-DCI | DC current | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | R100 shunt: less than 0.82 A |
+| DMM-RES | Resistance | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | Four ranges to 1 MΩ; the last may prove unusable |
+| DMM-CONT | Continuity with sound | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | The app shows contact; the tone will use the panel amplifier (M19) |
+| DMM-DIODE | Diode test | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | Up to 2.5 V at about 1 mA into a short |
+| DMM-CAP | Capacitance | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | 100 nF to 1000 µF, by the charging curve |
 | DMM-STAT | Minimum, maximum, average, hold and CSV export | IMPLEMENTED | M17 |  |  | [meter.rs](../rust/meter.rs), [meter.rs](../desktop/src/ui/meter.rs) | Works on whatever readings arrive |
 
 ## Generator
@@ -56,7 +56,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | GEN-WAVE | Sine, triangle and square with frequency and phase | IMPLEMENTED | M13 | HW-07 | B12 | [ad9833.rs](../firmware/drivers/src/ad9833.rs), [generator.rs](../desktop/src/ui/generator.rs) | Clock of the module assumed 25 MHz |
 | GEN-LEVEL | Amplitude and offset control | OPTIONAL | later | HW-17 |  |  | Only if the final output stage allows it |
-| DMM-PWR | Power from voltage and current | PLANNED | M17 | HW-14, HW-16 |  |  |  |
+| DMM-PWR | Power from voltage and current | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | Voltage and current measured one after the other |
 | DMM-ISO | Galvanic isolation with an ISO1640 and an isolated supply | PLANNED | M17 | HW-15 |  |  | Drawn in MVZ-DMM A2; not built or tested |
 
 ## RF bench

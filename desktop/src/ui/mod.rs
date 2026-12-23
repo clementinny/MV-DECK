@@ -1224,7 +1224,7 @@ impl Shell {
                             let (v, n) = mv_deck::meter::format(u, r.value);
                             Some(format!("{v} {n}"))
                         }
-                        _ => Some(tr(meter::outside(f)).to_owned()),
+                        _ => Some(tr(meter::outside(&link.devices, f)).to_owned()),
                     };
                     st(
                         tr(link.source.origin_tag()),

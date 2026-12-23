@@ -52,22 +52,6 @@ pub mod sim_limits {
     pub const RF_LEVELS_CDBM: [i32; 4] = [-400, -100, 200, 500];
     /// Every multimeter function in the specification, and off.
     pub const METER_FUNCTIONS: i32 = 0b1_1111_1111;
-    /// Range of each function in the unit of its readings. These are the
-    /// design targets of HW-14; no board has been built or measured. Power is
-    /// the product of the voltage and current ranges. The diode test has no
-    /// stated range, so it reports none.
-    pub fn meter_range(function: i32) -> Option<(i32, i32)> {
-        use crate::protocol::field::meter_function as mf;
-        Some(match function {
-            mf::DC_VOLTAGE => (-12_000_000, 12_000_000),
-            mf::AC_VOLTAGE => (0, 6_000_000),
-            mf::DC_CURRENT => (-500_000, 500_000),
-            mf::RESISTANCE | mf::CONTINUITY => (0, 1_000_000_000),
-            mf::CAPACITANCE => (100_000, 1_000_000_000),
-            mf::POWER => (-6_000_000, 6_000_000),
-            _ => return None,
-        })
-    }
 }
 
 /// The simulated DC supply: a regulator into a load that switches between
@@ -465,11 +449,21 @@ impl SimDevice {
             subsystem::GENERATOR => self.gen_fields().to_vec(),
             subsystem::RF_GENERATOR => self.rf_fields(),
             subsystem::MULTIMETER => {
-                let (lo, hi) = sim_limits::meter_range(self.meter).unwrap_or((0, 0));
+                let (lo, hi) = crate::protocol::meter::design_range(self.meter).unwrap_or((0, 0));
                 // The range first: a new function never shows an old range.
                 vec![
                     (meter::RANGE_MIN, lo, false),
                     (meter::RANGE_MAX, hi, false),
+                    (
+                        meter::OPEN_READS,
+                        if self.meter == field::meter_function::DC_VOLTAGE {
+                            crate::protocol::meter::OPEN_VOLTAGE_UV
+                        } else {
+                            0
+                        },
+                        false,
+                    ),
+                    (meter::STATUS, field::meter_status::READY, false),
                     (meter::FUNCTION, self.meter, true),
                     (meter::FUNCTIONS, sim_limits::METER_FUNCTIONS, false),
                 ]
@@ -736,6 +730,7 @@ impl SimDevice {
                         if args[0] == subsystem::MULTIMETER {
                             self.state(args[0], field::meter::RANGE_MIN, out);
                             self.state(args[0], field::meter::RANGE_MAX, out);
+                            self.state(args[0], field::meter::OPEN_READS, out);
                         }
                         self.state(args[0], args[1], out);
                         if args[0] == subsystem::DC_SUPPLY {

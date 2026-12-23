@@ -23,7 +23,7 @@ class InventoryTests(unittest.TestCase):
             verify(self.rows)
 
     def test_built_features_need_evidence(self):
-        self.row("DMM-DCV")["status"] = "IMPLEMENTED"
+        self.row("PLT-BACKLIGHT")["status"] = "IMPLEMENTED"
         with self.assertRaisesRegex(ValueError, "needs evidence"):
             verify(self.rows)
 
