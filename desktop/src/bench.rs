@@ -538,7 +538,7 @@ mod tests {
     #[test]
     fn simulated_links_are_never_evidence() {
         let mut sim = Live::default();
-        sim.start(|| {});
+        sim.start();
         std::thread::sleep(std::time::Duration::from_millis(300));
         sim.poll();
         let (lines, ignored) = link_lines(&CHECKS[0], &[&sim]);

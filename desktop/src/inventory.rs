@@ -32,9 +32,15 @@ fn fields(line: &str) -> Vec<String> {
     out
 }
 
+/// The file, split once: a page asks for stages in every frame.
+fn rows() -> &'static [Vec<String>] {
+    static ROWS: std::sync::OnceLock<Vec<Vec<String>>> = std::sync::OnceLock::new();
+    ROWS.get_or_init(|| CSV.lines().skip(1).map(fields).collect())
+}
+
 /// The stage of one feature, or `None` if the inventory has no such id.
 pub fn stage(id: &str) -> Option<Stage> {
-    let row = CSV.lines().skip(1).map(fields).find(|f| f[0] == id)?;
+    let row = rows().iter().find(|f| f[0] == id)?;
     Some(match row.get(3)?.as_str() {
         "HARDWARE VALIDATED" => Stage::Validated,
         "IMPLEMENTED" => Stage::Implemented,

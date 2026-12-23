@@ -54,7 +54,6 @@ pub struct Shell {
     /// Serial ports found at the last refresh.
     pub ports: Vec<String>,
     /// Wakes the frame loop from worker threads.
-    wake_ctx: egui::Context,
     /// Settings, their file and the Settings view's drafts.
     pub prefs: settings::SettingsState,
     /// Links opened beside the main one, for example the panel's CDC
@@ -76,11 +75,17 @@ pub struct Shell {
     shown: (View, f64),
     /// The launcher entry selected and when it was picked.
     picked: (usize, f64),
+    /// Seconds the launcher's dust has drifted, and when someone last used
+    /// the deck. Left alone, the dust stops to save the battery.
+    dust: (f64, f64),
     /// Link errors counted so far and when the last one arrived.
     faults: (u64, f64),
     /// Show the start-up plate; holds its first frame's time once drawn.
     pub boot: Option<Option<f64>>,
 }
+
+/// The launcher's dust rests this many seconds after the last touch or key.
+const DUST_REST: f64 = 20.0;
 
 /// Applications where the pad moves between controls. In the others it steps
 /// through a recording, a checklist or the launcher.
@@ -113,7 +118,6 @@ impl Shell {
             notice_since: None,
             live: Live::default(),
             ports: crate::live::link_ports(crate::live::list_ports()),
-            wake_ctx: ctx.clone(),
             prefs: settings::SettingsState::default(),
             extra: Vec::new(),
             drafts: apps::Drafts::default(),
@@ -128,6 +132,7 @@ impl Shell {
             frame_ms: 0.0,
             shown: (View::Home, 0.0),
             picked: (0, 0.0),
+            dust: (0.0, 0.0),
             faults: (0, -1.0),
             boot: None,
         };
@@ -172,7 +177,7 @@ impl Shell {
             Effect::SetFullscreen(on) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(on))
             }
-            Effect::Live(c) => self.live_command(ctx, c),
+            Effect::Live(c) => self.live_command(c),
             Effect::ExportReport => self.export_report(),
             Effect::LoadPage(k, at) => {
                 let current = self.app.capture.clone();
@@ -343,29 +348,25 @@ impl Shell {
         self.save_settings();
     }
 
-    pub fn start_simulation(&mut self, ctx: &egui::Context) {
+    pub fn start_simulation(&mut self) {
         if !self.live.running() {
-            self.live_command(ctx, LiveCommand::Toggle);
+            self.live_command(LiveCommand::Toggle);
         }
     }
 
-    fn live_command(&mut self, ctx: &egui::Context, c: LiveCommand) {
-        let start = |live: &mut Live| {
-            let wake = ctx.clone();
-            live.start(move || wake.request_repaint());
-        };
+    fn live_command(&mut self, c: LiveCommand) {
         match c {
             LiveCommand::Toggle if self.live.running() => self.live.stop(),
-            LiveCommand::Toggle => start(&mut self.live),
+            LiveCommand::Toggle => self.live.start(),
             LiveCommand::Export => self.export_live(),
             LiveCommand::UseSimulator => {
                 self.live.source = crate::live::SourceSpec::Simulator;
-                start(&mut self.live);
+                self.live.start();
                 self.app.apply(Action::Show(View::Live));
             }
             LiveCommand::SimulateHere => {
                 self.live.source = crate::live::SourceSpec::Simulator;
-                start(&mut self.live);
+                self.live.start();
                 self.drafts = apps::Drafts::default();
             }
             LiveCommand::UsePort(i) => {
@@ -374,7 +375,7 @@ impl Shell {
                         path,
                         baud: self.prefs.settings.baud,
                     };
-                    start(&mut self.live);
+                    self.live.start();
                     self.app.apply(Action::Show(View::Live));
                 }
             }
@@ -409,7 +410,7 @@ impl Shell {
                         path: path.clone(),
                         baud: self.prefs.settings.baud,
                     };
-                    start(&mut l);
+                    l.start();
                     self.extra.push(l);
                     self.app
                         .notify(crate::tf!("{} added as another link", path));
@@ -429,8 +430,7 @@ impl Shell {
     pub fn play_session(&mut self, dir: PathBuf) {
         self.live.stop();
         self.live.source = crate::live::SourceSpec::Recording(dir);
-        let wake = self.wake_ctx.clone();
-        self.live.start(move || wake.request_repaint());
+        self.live.start();
         self.app.apply(Action::Show(View::Live));
     }
 
@@ -448,20 +448,18 @@ impl Shell {
 
     /// Open more serial ports as additional links, as `--serial` does when
     /// given more than once.
-    pub fn add_source(&mut self, ctx: &egui::Context, source: crate::live::SourceSpec) {
+    pub fn add_source(&mut self, source: crate::live::SourceSpec) {
         let mut l = Live::default();
         l.log_root = self.live.log_root.clone();
         l.source = source;
-        let wake = ctx.clone();
-        l.start(move || wake.request_repaint());
+        l.start();
         self.extra.push(l);
     }
 
     /// Start streaming from a source given on the command line.
-    pub fn start_source(&mut self, ctx: &egui::Context, source: crate::live::SourceSpec) {
+    pub fn start_source(&mut self, source: crate::live::SourceSpec) {
         self.live.source = source;
-        let wake = ctx.clone();
-        self.live.start(move || wake.request_repaint());
+        self.live.start();
         self.app.apply(Action::Show(View::Live));
     }
 
@@ -620,6 +618,7 @@ impl Shell {
             // Rolling charts move at 20 Hz; elsewhere four updates a second
             // are enough to show values and the stale transition.
             let ms = match self.app.view {
+                _ if self.links().any(Live::urgent) => 50,
                 View::Live | View::Supply | View::Sensors | View::Meter => 50,
                 View::Can => 100,
                 _ => 250,
@@ -689,6 +688,12 @@ impl Shell {
         if self.picked.0 != self.app.tile {
             self.picked = (self.app.tile, now);
         }
+        if ui.input(|i| !i.events.is_empty()) {
+            self.dust.1 = now;
+        }
+        if now - self.dust.1 < DUST_REST {
+            self.dust.0 += dt;
+        }
         let since = (now - self.shown.1) as f32;
         let picked = (now - self.picked.1) as f32;
         ui.painter().rect_filled(full, 0, BG);
@@ -719,7 +724,7 @@ impl Shell {
         if motion {
             if since < 0.6 || picked < 0.4 || torn < plate::TEAR {
                 ctx.request_repaint();
-            } else if self.app.view == View::Home {
+            } else if self.app.view == View::Home && now - self.dust.1 < DUST_REST {
                 // The dust drifts slowly: 24 frames a second, on the
                 // launcher only.
                 ctx.request_repaint_after(std::time::Duration::from_millis(42));
@@ -744,7 +749,7 @@ impl Shell {
                 let m = motion.then_some(home::Motion {
                     shown: since,
                     picked,
-                    clock: now,
+                    clock: self.dust.0,
                 });
                 home::show(ui, content, &self.app, &status, &stage, m)
             }

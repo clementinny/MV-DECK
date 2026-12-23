@@ -17,10 +17,14 @@ use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender, TrySe
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// Chunks the queue can hold before the reader drops data.
-const QUEUE: usize = 64;
-/// Chunks the log writer can fall behind before the UI drops log data.
-const LOG_QUEUE: usize = 256;
+/// Chunks the queue can hold before the reader drops data. The interface
+/// empties it four times a second or more, and a fast port can deliver a few
+/// bytes at a time: 921 600 baud in chunks of 16 bytes fills 1 440 places in
+/// 250 ms.
+const QUEUE: usize = 4096;
+/// Chunks the log writer can fall behind before the UI drops log data. It
+/// takes everything the queue above can hold at once.
+const LOG_QUEUE: usize = QUEUE + 256;
 const SERIAL_TIMEOUT: Duration = Duration::from_millis(50);
 const REOPEN_AFTER: Duration = Duration::from_millis(1_000);
 pub const BAUDS: [u32; 2] = [115_200, 921_600];
@@ -263,7 +267,8 @@ impl Live {
     }
 
     /// Start a fresh session from `self.source`. Previous history is cleared.
-    pub fn start(&mut self, wake: impl Fn() + Send + 'static) {
+    /// The caller polls: received data does not redraw the screen by itself.
+    pub fn start(&mut self) {
         self.stop();
         self.deframer = Deframer::default();
         self.session = Session::default();
@@ -290,7 +295,6 @@ impl Live {
             stop: Arc::clone(&stop),
             drops: Arc::clone(&self.host_drops),
             epoch: self.epoch,
-            wake: Box::new(wake),
         };
         let (name, port) = (self.source.clone(), Arc::clone(&self.port));
         let write_errors = Arc::clone(&self.write_errors);
@@ -466,6 +470,12 @@ impl Live {
         }
     }
 
+    /// Someone waits for an answer, or an output needs its keepalive on
+    /// time, so [`Self::poll`] should run often.
+    pub fn urgent(&self) -> bool {
+        self.running() && (!self.devices.pending.is_empty() || self.devices.keeps_alive())
+    }
+
     /// Drain queued bytes through the deframer, session and recorder, and
     /// hand a copy to the log writer.
     pub fn poll(&mut self) {
@@ -517,7 +527,6 @@ struct WorkerCtx {
     stop: Arc<AtomicBool>,
     drops: Arc<AtomicU64>,
     epoch: Instant,
-    wake: Box<dyn Fn() + Send>,
 }
 
 impl WorkerCtx {
@@ -525,10 +534,7 @@ impl WorkerCtx {
     fn send(&self, bytes: Vec<u8>) -> bool {
         let host_us = self.epoch.elapsed().as_micros() as u64;
         match self.tx.try_send((host_us, bytes)) {
-            Ok(()) => {
-                (self.wake)();
-                true
-            }
+            Ok(()) => true,
             Err(TrySendError::Full(_)) => {
                 self.drops.fetch_add(1, Ordering::Relaxed);
                 true
@@ -723,7 +729,7 @@ mod tests {
     fn worker_streams_and_faults_are_counted() {
         let mut live = Live::default();
         live.log_root = None;
-        live.start(|| {});
+        live.start();
         wait(&mut live, 700);
         assert!(live.session.stats.frames > 10, "{:?}", live.session.stats);
         assert_eq!(live.session.state(live.now_us()), LinkState::Live);
@@ -760,7 +766,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
         let mut live = Live::default();
         live.log_root = Some(root.clone());
-        live.start(|| {});
+        live.start();
         wait(&mut live, 600);
         live.stop();
         let received = live.bytes;
@@ -799,7 +805,7 @@ mod tests {
             path: "/dev/mv-deck-no-such-port".into(),
             baud: 115_200,
         };
-        live.start(|| {});
+        live.start();
         wait(&mut live, 300);
         assert!(live.running());
         assert!(!live.port.open.load(Ordering::Relaxed));
@@ -837,7 +843,7 @@ mod tests {
             path: path.trim().to_owned(),
             baud: 115_200,
         };
-        live.start(|| {});
+        live.start();
         wait(&mut live, 1_500);
         assert!(live.port.error().is_none(), "{:?}", live.port.error());
         let s = live.session.stats;
@@ -874,5 +880,26 @@ mod tests {
         }
         .is_hardware());
         assert_eq!(SourceSpec::Simulator.label(), "Simulated controller");
+    }
+
+    /// A fast port fills the time between two screen updates with small
+    /// pieces; none may be dropped.
+    #[test]
+    fn the_queues_hold_a_quarter_second_of_the_fastest_port() {
+        let pieces = 921_600 / 10 / 16 / 4;
+        assert!(pieces < QUEUE);
+        let (tx, rx) = sync_channel(QUEUE);
+        let drops = Arc::new(AtomicU64::new(0));
+        let ctx = WorkerCtx {
+            tx,
+            stop: Arc::new(AtomicBool::new(false)),
+            drops: Arc::clone(&drops),
+            epoch: Instant::now(),
+        };
+        for _ in 0..pieces {
+            assert!(ctx.send(vec![0; 16]));
+        }
+        assert_eq!(drops.load(Ordering::Relaxed), 0);
+        assert_eq!(rx.try_iter().count(), pieces);
     }
 }
