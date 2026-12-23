@@ -95,13 +95,13 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 | 0x11 | GET_STATE | subsystem u8 | one STATE frame per supported field, then ACK |
 | 0x12 | TRANSMIT | subsystem u8 (8 to 10), then 1 to 60 bytes to send | ACK: accepted when the packet goes on the air, unsafe if the radio is not armed or ARMED is below 2 outside the licence-free limits, invalid where the deck never sends, busy while a packet is on the air or the permitted time is used up |
 
-RS485 transmit and any other output stay undefined. A controller answers any command it does not implement with ACK 1 (unsupported); the RP2040 firmware does so for SET and GET_STATE.
+RS485 transmit and any other output stay undefined. A controller answers any command it does not implement with ACK 1 (unsupported); the RP2040 firmware does so for SET and GET_STATE unless it is built with `speaker`.
 
 **ACK status:** 0 ok, 1 unsupported, 2 invalid arguments, 3 busy, 4 refused as unsafe.
 
 ### Subsystems and STATE fields
 
-A subsystem is something the host can read and, where the controller allows, set: today a DC power supply (subsystem 1), a waveform generator (2), an RF generator (3), a multimeter (4), the I²C modules (5), a CAN listener (6), the battery and power board (7) and the LoRa, CC1101 and nRF24 receivers (8, 9 and 10). **The controller describes itself.** It reports every field it supports with GET_STATE and whenever a value changes. Each STATE frame carries `flags` bit 0, **writable**. The host:
+A subsystem is something the host can read and, where the controller allows, set: today a DC power supply (subsystem 1), a waveform generator (2), an RF generator (3), a multimeter (4), the I²C modules (5), a CAN listener (6), the battery and power board (7) and the LoRa, CC1101 and nRF24 receivers (8, 9 and 10), and the panel's speaker (11). **The controller describes itself.** It reports every field it supports with GET_STATE and whenever a value changes. Each STATE frame carries `flags` bit 0, **writable**. The host:
 - offers a control only for a field the controller reports as writable;
 - accepts a value only inside the minimum and maximum the controller reports, and on its reported step;
 - offers nothing where nothing is reported.
@@ -158,6 +158,7 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x09 POWER | nominal power of the next packet, not measured; −2147483648 where the deck never sends | 0.01 dBm |
 | | 0x0A POWER_PERCENT | 1 to 100 % of the most the radio can do, writable. Starts at `TRANSMIT_POWER_PERCENT` | % |
 | | 0x0B RULE | these settings and the licence-free limits: 0 inside them, 1 outside every licence-free band, 2 stronger than the band allows, 3 never sent | |
+| 11 speaker | 0x01 TONE | 1 while the continuity tone sounds, else 0. Off at boot and after 1 s without a host frame (P-08) | |
 | | 0x10–0x12 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP | kHz |
 | | 0x13 PRESETS | bit n set when preset n is offered | |
 | | 0x14 MODES | bit n set when mode n is offered; only off while the radio is not ready | |
@@ -262,6 +263,7 @@ These were reviewed in the software session from the P03 pin map, the design not
 | P-05 | The panel's **FN key (F13) opens the launcher** from anywhere. Esc goes back one level, and from an application to the launcher. | FN had no action. A dedicated home key keeps the five-way pad free for moving between tiles. | None beyond B2 (each key once). |
 | P-06 | **DC output link watchdog.** While a DC supply output is on, the host sends a frame (a PING) at least every **250 ms**. The controller switches the output off (TPS55289 MODE register, OE = 0) when no valid host frame arrives for **1 000 ms**, latches PROTECTION bit 5 (link lost) and reports it. A reconnect leaves the output off; the person clears protection and switches on again with the two-step confirmation. The output is off at boot and after any reset. If the off cannot be read back from the converter, FAULT is latched and the host shows the output state as unknown. | Codex's HW-08 answer. The firmware rules live in `firmware/drivers/src/outputs.rs` and are tested on the host; the simulator follows the same rule. | Revision A1 cannot guarantee the off if the ESP32 hangs or the I²C bus fails: the converter keeps its last setting. An independent hardware shutdown is planned for A2. Until then the firmware is built with the output locked (`dc-output-unlocked` off). |
 | P-07 | **RF output link watchdog.** The same rule as P-06 for the RF generator's output: a host frame at least every 250 ms, off after 1 000 ms without one. Nothing latches; the output stays off until it is asked for again. | An unattended transmitter must stop by itself. The host sends the keepalive for either output. | Same limit as P-06: firmware cannot act if the controller hangs, so the synthesiser's enable line should default to off in hardware (HW-30). |
+| P-08 | **Tone watchdog.** The panel's tone stops after 1 000 ms without a valid host frame, and the host sends one at least every 250 ms while it sounds. | A program that crashes must not leave the deck beeping, and a stuck tone would report a contact that is no longer there. | Check B23. |
 
 ## Change log
 
@@ -282,3 +284,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.13, wire 1 | 23 Dec 2026 | Multimeter RANGE (subsystem 4, field 0x03), so that each range can have its own calibration. Additive. |
 | draft 0.14, wire 1 | 23 Dec 2026 | PACKET and LEVELS messages (0x14, 0x15), LoRa, CC1101 and nRF24 receivers (subsystems 8 to 10, capability bit 11). Additive: older receivers count the messages as unknown types and ignore them. |
 | draft 0.15, wire 1 | 23 Dec 2026 | TRANSMIT command (0x12), radio fields ARMED, SENT, AIR_LEFT, POWER, POWER_PERCENT and RULE, and PACKET flag bit 1, sent by this deck. Additive: a controller that cannot send leaves the fields out. |
+| draft 0.16, wire 1 | 23 Dec 2026 | Panel speaker (subsystem 11, capability bit 12, watchdog P-08). Additive. |

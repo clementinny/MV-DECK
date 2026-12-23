@@ -1,5 +1,5 @@
-//! Input logic for the MV-DECK ZERO panel controller, independent of any
-//! hardware so it can be tested on a workstation.
+//! Logic of the MV-DECK ZERO panel controller, independent of any hardware
+//! so it can be tested on a workstation.
 //!
 //! The firmware samples the switches, the encoder and the joystick, feeds
 //! them through these types and sends the resulting HID reports. Every
@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 pub mod serial;
+pub mod sound;
 
 /// MCP23017 inputs as bit positions: GPA0..7 are bits 0..7, GPB0..7 are
 /// bits 8..15. Switches pull to ground, so a pressed switch reads 0.

@@ -6,6 +6,7 @@ pub mod bluetooth;
 pub mod can;
 pub mod chart;
 pub mod compare;
+pub mod contact;
 pub mod dashboard;
 pub mod diagnostics;
 pub mod explain;
@@ -81,6 +82,7 @@ pub struct Shell {
     /// The bench checklist and its verdicts.
     pub bench: crate::bench::Bench,
     pub meter: meter::MeterState,
+    pub contact: contact::ContactSound,
     pub rf: crate::rfbench::RfState,
     pub bluetooth: crate::bluetooth::Bluetooth,
     pub terminal: crate::terminal::TerminalState,
@@ -149,6 +151,7 @@ impl Shell {
             diag: apps::DiagState::default(),
             bench: crate::bench::Bench::default(),
             meter: meter::MeterState::default(),
+            contact: contact::ContactSound::default(),
             rf: crate::rfbench::RfState::default(),
             bluetooth: crate::bluetooth::Bluetooth::default(),
             terminal: crate::terminal::TerminalState::default(),
@@ -820,6 +823,7 @@ impl Shell {
             None => &self.live,
         };
         self.meter.update(link);
+        self.contact_frame(&ctx);
         self.rf_frame(&ctx);
         let link = match self.link_index(can::SUB) {
             Some(i) => &mut self.extra[i],
@@ -1005,6 +1009,7 @@ impl Shell {
                 content,
                 self.link_for(mv_deck::protocol::capability::MULTIMETER),
                 &self.meter,
+                (self.prefs.settings.meter_sound, &self.contact.out),
             ),
             View::Rf => rf::show(
                 ui,

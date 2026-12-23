@@ -45,7 +45,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | DMM-ACV | AC voltage, 6 V RMS, 50 and 60 Hz sine | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | RMS over 200 ms; tested against a model of the board |
 | DMM-DCI | DC current | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | R100 shunt: less than 0.82 A |
 | DMM-RES | Resistance | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | Four ranges to 1 MΩ; the last may prove unusable |
-| DMM-CONT | Continuity with sound | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | The app shows contact; the tone will use the panel amplifier (M19) |
+| DMM-CONT | Continuity with sound | IMPLEMENTED | M17 |  | B19, B23 | [dmm.rs](../firmware/drivers/src/dmm.rs), [contact.rs](../desktop/src/ui/contact.rs), [sound.rs](../desktop/src/sound.rs), [speaker.rs](../firmware/panel-rp2040/src/speaker.rs) | Sound on the computer; on the deck's speaker with build feature speaker |
 | DMM-DIODE | Diode test | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | Up to 2.5 V at about 1 mA into a short |
 | DMM-CAP | Capacitance | IMPLEMENTED | M17 |  | B19 | [dmm.rs](../firmware/drivers/src/dmm.rs), [meter.rs](../desktop/src/ui/meter.rs) | 100 nF to 1000 µF, by the charging curve |
 | DMM-STAT | Minimum, maximum, average, hold and CSV export | IMPLEMENTED | M17 |  |  | [meter.rs](../rust/meter.rs), [meter.rs](../desktop/src/ui/meter.rs) | Works on whatever readings arrive |
@@ -112,7 +112,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SEN-IMU | Acceleration and rotation with the MPU6500 | PLANNED | M19 |  |  |  |  |
 | SEN-RTC | Time from the DS3231 when there is no network | PLANNED | M19 |  |  |  |  |
 | SEN-GPS | Position and speed from the MAX-M10S | IMPLEMENTED | M19 |  |  | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs), [terminal.rs](../rust/terminal.rs) | Shown in Terminal as NMEA. Only the GPS transmit line is drawn. The port expects 9600 baud; check what the module sends |
-| SEN-AUDIO | Speaker and microphone | PLANNED | M19 |  |  |  |  |
+| SEN-AUDIO | Speaker and microphone | PLANNED | M19 |  |  |  | The speaker plays only the continuity tone so far |
 | SEN-HAPTIC | Haptic feedback with the DRV2605L | OPTIONAL | M19 | HW-27 |  |  |  |
 
 ## Battery and power

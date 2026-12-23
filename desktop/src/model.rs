@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B22.
+    /// Guided bench checklist, B1 to B23.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -639,6 +639,8 @@ pub enum MeterCommand {
     StepReference(i8),
     SavePoint,
     ClearPoints,
+    /// Switch the continuity tone on or off.
+    Sound,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

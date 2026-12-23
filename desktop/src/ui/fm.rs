@@ -1,9 +1,10 @@
 //! FM radio: the frequency, a dial to touch, search, volume and the kept
 //! stations. The sound plays on when another view is shown.
 use super::widgets::{self, button, button_text, chip, eyebrow, toggle, Tone};
-use crate::fm::{FmState, Sound, FAVOURITES, VOLUME_MAX};
+use crate::fm::{FmState, FAVOURITES, VOLUME_MAX};
 use crate::i18n::t as tr;
 use crate::model::{Action, FmCommand as Cmd};
+use crate::sound::Sound;
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, Rect, Sense, Shape, Stroke, Ui, UiBuilder};
 use mv_deck::fm::{Reception, BAND_KHZ};
@@ -103,10 +104,7 @@ fn station(ui: &mut Ui, a: Rect, st: &FmState, out: &mut Vec<Action>) {
             tr("No station was found. An antenna, or a place near a window, helps.").into(),
             AMBER,
         )),
-        (.., Sound::Missing) if st.on() => Some((
-            tr("No sound: neither pacat, aplay nor ffplay could play on this computer.").into(),
-            ORANGE,
-        )),
+        (.., Sound::Missing) if st.on() => Some((crate::sound::missing().into(), ORANGE)),
         _ if st.status.lost > 0 => Some((
             crate::tf!(
                 "{} blocks lost: this computer was too slow.",

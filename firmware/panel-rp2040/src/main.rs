@@ -6,6 +6,9 @@
 //! - CDC ACM: status in wire format version 1 (HELLO, HEARTBEAT, LOG, ACK);
 //! - four more CDC ACM ports: RS232, RS485, GPS and the tag reader.
 //!
+//! With the build feature `speaker`, the status link also carries the
+//! continuity tone of the multimeter (subsystem 11).
+//!
 //! No input event is ever sent on CDC (protocol P-04). If the MCP23017
 //! stops answering, every key and button is released at once. A watchdog
 //! resets the controller if the input loop stalls; the host then sees the
@@ -16,6 +19,8 @@
 #![no_main]
 
 mod ports;
+#[cfg(feature = "speaker")]
+mod speaker;
 
 use core::cell::Cell;
 
@@ -39,9 +44,10 @@ use embassy_usb::class::hid::{self, HidBootProtocol, HidSubclass, HidWriter};
 use embassy_usb::Builder;
 use mv_deck_panel_logic as logic;
 use mv_deck_panel_logic::serial::Faults;
+use mv_deck_panel_logic::sound::{Answer, Answers, Speaker};
 use mv_deck_protocol::{
-    capability, command, heartbeat, level, panel_usb, status, Deframer, Device, Frame, Message,
-    MAX_WIRE,
+    capability, command, field, heartbeat, level, panel_usb, state_flag, status, subsystem,
+    Deframer, Device, Frame, Message, MAX_WIRE,
 };
 use panic_halt as _;
 
@@ -52,9 +58,13 @@ bind_interrupts!(struct Irqs {
     UART0_IRQ => uart::BufferedInterruptHandler<UART0>;
     UART1_IRQ => uart::BufferedInterruptHandler<UART1>;
     PIO1_IRQ_0 => pio::InterruptHandler<PIO1>;
+    #[cfg(feature = "speaker")]
+    PIO0_IRQ_0 => pio::InterruptHandler<embassy_rp::peripherals::PIO0>;
+    #[cfg(feature = "speaker")]
+    DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<embassy_rp::peripherals::DMA_CH0>;
 });
 
-const FIRMWARE: [u8; 3] = [0, 2, 0];
+const FIRMWARE: [u8; 3] = [0, 3, 0];
 const HW_REV: u8 = 3;
 
 /// MCP23017 with A0..A2 tied low (assumed; confirm on the board).
@@ -73,12 +83,21 @@ const INVERT_Y: bool = false;
 /// Longest wait for the host to take a HID report before moving on.
 const REPORT_TIMEOUT: Duration = Duration::from_millis(20);
 
+const CAPABILITIES: u32 = capability::HID_INPUT
+    | capability::STATUS
+    | if cfg!(feature = "speaker") {
+        capability::SOUND
+    } else {
+        0
+    };
+
 /// State shared between the concurrent futures of the single executor.
 struct Shared {
     wheel: Cell<i32>,
     expander_ok: Cell<bool>,
     expander_lost_log: Cell<bool>,
-    pending_ack: Cell<Option<(u16, u8)>>,
+    answers: Cell<Answers>,
+    speaker: Cell<Speaker>,
     hello_requested: Cell<bool>,
     seq: Cell<u16>,
     dropped: Cell<u32>,
@@ -197,7 +216,8 @@ async fn main(_spawner: Spawner) {
         wheel: Cell::new(0),
         expander_ok: Cell::new(false),
         expander_lost_log: Cell::new(false),
-        pending_ack: Cell::new(None),
+        answers: Cell::new(Answers::default()),
+        speaker: Cell::new(Speaker::default()),
         hello_requested: Cell::new(true),
         seq: Cell::new(0),
         dropped: Cell::new(0),
@@ -323,7 +343,7 @@ async fn main(_spawner: Spawner) {
             firmware: FIRMWARE,
             boot_id,
             tick_hz: 1_000_000,
-            capabilities: capability::HID_INPUT | capability::STATUS,
+            capabilities: CAPABILITIES,
         };
         let writer = async {
             let mut out = [0u8; MAX_WIRE];
@@ -333,18 +353,12 @@ async fn main(_spawner: Spawner) {
                 tx.wait_connection().await;
                 ticker.next().await;
                 n = n.wrapping_add(1);
-                let mut queue: [Option<Message<'_>>; 4] = [None; 4];
+                let mut queue: [Option<Message<'_>>; 3] = [None; 3];
                 if s.hello_requested.replace(false) || n.is_multiple_of(100) {
                     queue[0] = Some(hello);
                 }
-                if let Some((correlation, st)) = s.pending_ack.take() {
-                    queue[1] = Some(Message::Ack {
-                        correlation,
-                        status: st,
-                    });
-                }
                 if s.expander_lost_log.replace(false) {
-                    queue[2] = Some(Message::Log {
+                    queue[1] = Some(Message::Log {
                         level: level::WARNING,
                         text: b"MCP23017 not responding; keys released",
                     });
@@ -355,12 +369,28 @@ async fn main(_spawner: Spawner) {
                     } else {
                         heartbeat::DEGRADED
                     };
-                    queue[3] = Some(Message::Heartbeat {
+                    queue[2] = Some(Message::Heartbeat {
                         flags,
                         dropped: s.dropped.get(),
                     });
                 }
-                for m in queue.into_iter().flatten() {
+                let answers = s.answers.take();
+                let answers = answers.iter().map(|a| match a {
+                    Answer::Ack {
+                        correlation,
+                        status,
+                    } => Message::Ack {
+                        correlation,
+                        status,
+                    },
+                    Answer::Tone(value) => Message::State {
+                        subsystem: subsystem::SOUND,
+                        field: field::sound::TONE,
+                        flags: state_flag::WRITABLE,
+                        value,
+                    },
+                });
+                for m in queue.into_iter().flatten().chain(answers) {
                     let len = send(m, &mut out);
                     if write_frame(&mut tx, &out[..len]).await.is_err() {
                         s.dropped.set(s.dropped.get().wrapping_add(1));
@@ -394,33 +424,58 @@ async fn main(_spawner: Spawner) {
                     continue;
                 };
                 deframer.push(&buf[..n], |r| {
-                    if let Ok(Frame {
-                        message:
-                            Message::Request {
-                                correlation,
-                                command: c,
-                                ..
-                            },
-                        ..
-                    }) = r
+                    let Ok(frame) = r else { return };
+                    let mut speaker = s.speaker.get();
+                    speaker.heard(Instant::now().as_micros());
+                    if let Message::Request {
+                        correlation,
+                        command: c,
+                        args,
+                    } = frame.message
                     {
+                        let mut report = false;
                         let st = match c {
                             command::PING => status::OK,
                             command::GET_HELLO => {
                                 s.hello_requested.set(true);
                                 status::OK
                             }
+                            command::SET | command::GET_STATE if cfg!(feature = "speaker") => {
+                                let (st, r) = speaker.request(c, args);
+                                report = r;
+                                st
+                            }
                             _ => status::UNSUPPORTED,
                         };
-                        s.pending_ack.set(Some((correlation, st)));
+                        let mut answers = s.answers.get();
+                        if report {
+                            answers.push(Answer::Tone(speaker.on().into()));
+                        }
+                        answers.push(Answer::Ack {
+                            correlation,
+                            status: st,
+                        });
+                        s.answers.set(answers);
                     }
+                    s.speaker.set(speaker);
                 });
             }
         };
         join(writer, reader).await;
     };
 
-    join5(usb.run(), encoder, inputs, status_link, serial).await;
+    #[cfg(feature = "speaker")]
+    let sound = speaker::run(
+        speaker::output(p.PIO0, p.DMA_CH0, p.PIN_11, p.PIN_8, p.PIN_9),
+        s,
+    );
+    #[cfg(not(feature = "speaker"))]
+    let sound = core::future::pending::<()>();
+    join(
+        join5(usb.run(), encoder, inputs, status_link, serial),
+        sound,
+    )
+    .await;
 }
 
 /// Write one encoded frame as 64-byte packets, ending with a short packet.

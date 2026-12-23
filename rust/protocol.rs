@@ -7,7 +7,7 @@ use mv_deck_protocol as wire;
 
 pub use wire::{
     can, capability, channel, command, crc16, field, level, meter, module, panel_usb, power, radio,
-    state_flag, status, subsystem, transmit, Calibration, Device, EncodeError, FrameError, Quality,
+    state_flag, status, subsystem, tone, transmit, Calibration, Device, EncodeError, FrameError, Quality,
     Unit, HEADER_LEN, MAX_BODY, MAX_ENCODED, MAX_PAYLOAD, MAX_WIRE, VERSION,
 };
 

@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B22, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B23, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 22] = [
+pub const CHECKS: [Check; 23] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -211,6 +211,13 @@ pub const CHECKS: [Check; 22] = [
         steps: "Cables only, no antenna anywhere. With the board unpowered, measure PDR to 3V3. Then power it with the output off and measure CE and PDR. Join AOUT+ to the SDR through 30 dB and 20 dB, with 50 Ω on AOUT−. Firmware built with rf-output-unlocked. In RF bench state the cable and both attenuators, and switch on 100, 433.92, 868.3 and 1500 MHz, each with all four levels. Then stop the program with the output on. Last, with the output on, take the 5 V away from the board.",
         pass: "CE and PDR stay below 0.4 V at rest and while the ESP32 restarts. Every frequency locks, and the SDR sees it within 0.01 % and stronger at each higher level. Nothing is seen before the output is switched on or while a new frequency is set. After the program stops, the signal is gone within 1.5 s. Without 5 V, LOG says within 1 s that the ADF4351 does not lock, and the output is off.",
         evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B23",
+        title: "Tone on the deck's speaker",
+        steps: "Panel firmware built with speaker, MVZ-DMM connected, the volume of any other sound off. First measure the amplifier's supply current with the tone off. In Multimeter choose Continuity and touch the probes together 20 times, then hold them for 10 s. Record probe voltage and speaker with a scope. Turn the encoder and press keys during the tone. Last, stop the program while it sounds.",
+        pass: "The tone follows every touch within 100 ms and is clean, without clicks or gaps. At the end of the fade BCLK stops. No key press or detent is lost. After the program stops, the tone ends within 1.2 s.",
+        evidence: Evidence::Panel,
     },
 ];
 
@@ -531,13 +538,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 20);
+        assert_eq!(again.count(Verdict::Untested), 21);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 21);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 22);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -555,7 +562,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 21 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 22 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

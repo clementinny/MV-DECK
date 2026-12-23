@@ -1,17 +1,14 @@
 //! FM radio: a thread takes IQ from the RTL-SDR or from the simulated band,
-//! turns it into sound and hands that to a sound program of the computer.
+//! turns it into sound and hands that to the computer's sound output.
 //! The receiver only receives; nothing here can send.
+use crate::sound::{lock, Sound, Speaker, Way, RADIO};
 use mv_deck::dsp::Estimator;
 use mv_deck::fm::{
     FmReceiver, Quality, Reception, SimBand, AUDIO_RATE, BAND_KHZ, OFFSET_HZ, RATE, STEP_KHZ,
 };
-use std::io::Write;
-use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc::{
-    channel, sync_channel, Receiver, RecvTimeoutError, Sender, SyncSender, TryRecvError,
-};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{channel, sync_channel, Receiver, RecvTimeoutError, Sender, TryRecvError};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -30,10 +27,6 @@ pub const VOLUME_MAX: u8 = 20;
 pub fn clamp_khz(khz: i32) -> i32 {
     let k = (khz + STEP_KHZ / 2).div_euclid(STEP_KHZ) * STEP_KHZ;
     k.clamp(BAND_KHZ.0, BAND_KHZ.1)
-}
-
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
-    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// Where IQ comes from.
@@ -142,180 +135,6 @@ impl Front for SdrFront {
     }
 }
 
-/// Where the sound goes.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum Sound {
-    #[default]
-    Starting,
-    /// Through this program.
-    Playing(&'static str),
-    /// No program could play it.
-    Missing,
-}
-
-/// Programs that play raw sound from their input, best first.
-const PLAYERS: [(&str, &[&str]); 3] = [
-    (
-        "pacat",
-        &[
-            "--playback",
-            "--format=s16le",
-            "--rate=48000",
-            "--channels=1",
-            "--latency-msec=100",
-            "--client-name=MV-DECK ZERO",
-            "--stream-name=FM radio",
-        ],
-    ),
-    (
-        "aplay",
-        &[
-            "-q", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "1", "-",
-        ],
-    ),
-    (
-        "ffplay",
-        &[
-            "-nodisp",
-            "-loglevel",
-            "error",
-            "-f",
-            "s16le",
-            "-sample_rate",
-            "48000",
-            "-i",
-            "-",
-        ],
-    ),
-];
-
-fn spawn(program: &str, args: &[&str]) -> std::io::Result<Child> {
-    let mut c = Command::new(program);
-    c.args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        c.creation_flags(CREATE_NO_WINDOW);
-    }
-    c.spawn()
-}
-
-/// Plays blocks of samples. A block that finds the queue full is dropped:
-/// the clocks of the receiver and the sound card differ a little.
-struct Speaker {
-    tx: Option<SyncSender<Vec<i16>>>,
-    state: Arc<Mutex<Sound>>,
-    child: Arc<Mutex<Option<Child>>>,
-    stop: Arc<AtomicBool>,
-    thread: Option<JoinHandle<()>>,
-}
-
-impl Speaker {
-    fn start(players: &'static [(&'static str, &'static [&'static str])]) -> Self {
-        let (tx, rx) = sync_channel::<Vec<i16>>(25);
-        let state = Arc::new(Mutex::new(Sound::Starting));
-        let child = Arc::new(Mutex::new(None));
-        let stop = Arc::new(AtomicBool::new(false));
-        let (s, c, end) = (Arc::clone(&state), Arc::clone(&child), Arc::clone(&stop));
-        let thread = std::thread::Builder::new()
-            .name("fm-sound".into())
-            .spawn(move || play(players, &rx, &s, &c, &end))
-            .ok();
-        Self {
-            tx: Some(tx),
-            state,
-            child,
-            stop,
-            thread,
-        }
-    }
-
-    fn put(&self, samples: Vec<i16>) {
-        if let Some(tx) = &self.tx {
-            let _ = tx.try_send(samples);
-        }
-    }
-
-    fn state(&self) -> Sound {
-        lock(&self.state).clone()
-    }
-}
-
-impl Drop for Speaker {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-        self.tx = None;
-        // A program that no longer reads would hold the thread in a write.
-        if let Some(c) = lock(&self.child).as_mut() {
-            let _ = c.kill();
-        }
-        if let Some(t) = self.thread.take() {
-            let _ = t.join();
-        }
-    }
-}
-
-fn play(
-    players: &[(&'static str, &[&str])],
-    rx: &Receiver<Vec<i16>>,
-    state: &Mutex<Sound>,
-    child: &Mutex<Option<Child>>,
-    stop: &AtomicBool,
-) {
-    let mut n = 0;
-    while let Some((name, args)) = players.get(n) {
-        let input = {
-            let mut slot = lock(child);
-            if stop.load(Ordering::Relaxed) {
-                return;
-            }
-            let Ok(mut c) = spawn(name, args) else {
-                n += 1;
-                continue;
-            };
-            let input = c.stdin.take();
-            *slot = Some(c);
-            input
-        };
-        let since = Instant::now();
-        let mut open = true;
-        if let Some(mut to) = input {
-            loop {
-                let Ok(block) = rx.recv() else {
-                    open = false;
-                    break;
-                };
-                let bytes: Vec<u8> = block.iter().flat_map(|v| v.to_le_bytes()).collect();
-                if to.write_all(&bytes).is_err() {
-                    break;
-                }
-                // One that cannot reach the sound card ends at once.
-                if since.elapsed() > Duration::from_millis(700) {
-                    *lock(state) = Sound::Playing(name);
-                }
-            }
-        }
-        if let Some(mut c) = lock(child).take() {
-            let _ = c.kill();
-            let _ = c.wait();
-        }
-        if !open || stop.load(Ordering::Relaxed) {
-            return;
-        }
-        // Start it again if it had played for a while, else try the next.
-        if since.elapsed() < Duration::from_secs(3) {
-            n += 1;
-        }
-        *lock(state) = Sound::Starting;
-    }
-    *lock(state) = Sound::Missing;
-    while rx.recv().is_ok() {}
-}
-
 enum Cmd {
     Tune(i32),
     Seek(i32),
@@ -351,17 +170,11 @@ pub struct Radio {
 impl Radio {
     pub fn start(khz: i32, volume: u8, receiver: bool) -> Self {
         // Tests make no sound and leave this computer's receiver alone.
-        let players: &[_] = if cfg!(test) { &[] } else { &PLAYERS };
+        let players = if cfg!(test) { &[] } else { RADIO };
         Self::with(khz, volume, receiver, players, !cfg!(test))
     }
 
-    fn with(
-        khz: i32,
-        volume: u8,
-        receiver: bool,
-        players: &'static [(&'static str, &'static [&'static str])],
-        paced: bool,
-    ) -> Self {
+    fn with(khz: i32, volume: u8, receiver: bool, players: &'static [Way], paced: bool) -> Self {
         let khz = clamp_khz(khz);
         let status = Arc::new(Mutex::new(Status {
             khz,
@@ -730,34 +543,6 @@ mod tests {
             assert_eq!(lock(status).khz, 100_000);
             drop(tx);
         });
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_program_that_fails_is_followed_by_the_next() {
-        const NONE: &[&str] = &[];
-        let s = Speaker::start(&[("mv-deck-no-such-program", NONE), ("false", NONE)]);
-        let end = Instant::now() + Duration::from_secs(10);
-        while s.state() != Sound::Missing {
-            s.put(vec![0; 480]);
-            assert!(Instant::now() < end);
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        let s = Speaker::start(&[("false", NONE), ("cat", NONE)]);
-        while s.state() != Sound::Playing("cat") {
-            s.put(vec![0; 480]);
-            assert!(Instant::now() < end);
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        // A program that stops reading does not hold the radio.
-        let s = Speaker::start(&[("sleep", &["60"])]);
-        for _ in 0..300 {
-            s.put(vec![0; 480]);
-            std::thread::sleep(Duration::from_millis(1));
-        }
-        let t = Instant::now();
-        drop(s);
-        assert!(t.elapsed() < Duration::from_secs(2));
     }
 
     #[test]

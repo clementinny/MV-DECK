@@ -147,6 +147,7 @@ pub const ENTRIES: &[Entry] = &[
     e(&[Meter], "A DC", Board, "Measures the current through the meter, connected in series. In this function the meter is almost a short circuit: never put it across a battery."),
     e(&[Meter], "Resistance", Board, "Measures ohms. The part must have no power, otherwise the reading is wrong and the input can be damaged."),
     e(&[Meter], "Continuity", Board, "Tells whether two points are connected, for finding broken wires. The circuit must have no power."),
+    e(&[Meter], "Sound on contact", Here, "Plays a tone while the two probes are connected, also behind another screen: on the deck's speaker if it has one, else on this computer. Hold silences it."),
     e(&[Meter], "Diode", Board, "Measures the forward voltage of a diode or an LED. The circuit must have no power."),
     e(&[Meter], "Capacitance", Board, "Measures a capacitor. Discharge it before you connect it."),
     e(&[Meter], "Power, W", Board, "Multiplies the measured voltage and current into watts."),

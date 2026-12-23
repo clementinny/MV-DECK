@@ -7,3 +7,6 @@ description = "Hardware-independent input logic for the MV-DECK ZERO panel contr
 
 [lib]
 path = "src/lib.rs"
+
+[dependencies]
+mv-deck-protocol = { path = "../../protocol" }

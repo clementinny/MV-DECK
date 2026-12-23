@@ -15,6 +15,7 @@ use core::fmt;
 
 pub mod can;
 pub mod radio;
+pub mod tone;
 pub mod transmit;
 
 /// Wire version carried in every frame. Incompatible changes increment it.
@@ -100,6 +101,8 @@ pub mod subsystem {
     pub const LORA: u8 = 8;
     pub const CC1101: u8 = 9;
     pub const NRF24: u8 = 10;
+    /// The panel's speaker. Fields are in [`super::field::sound`].
+    pub const SOUND: u8 = 11;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -242,6 +245,11 @@ pub mod field {
         /// Bit n set when bit rate code n is offered.
         pub const BIT_RATES: u8 = 0x13;
     }
+    pub mod sound {
+        /// 1 while the continuity tone sounds, else 0. It stops by itself
+        /// when the host has sent nothing for a second.
+        pub const TONE: u8 = 0x01;
+    }
     /// Fields of each radio. There is none for sending.
     pub mod radio {
         /// One of [`super::radio_mode`]. Off at boot.
@@ -353,6 +361,8 @@ pub mod capability {
     pub const POWER: u32 = 1 << 10;
     /// Has the radio subsystems 8 to 10, which only listen.
     pub const RADIO: u32 = 1 << 11;
+    /// Has a speaker (STATE subsystem 11).
+    pub const SOUND: u32 = 1 << 12;
 }
 
 /// The I²C modules a controller can check. The same list serves the

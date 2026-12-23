@@ -1066,6 +1066,17 @@ fn pty_controller(caps: u32) -> (std::process::Child, String) {
             capabilities: caps,
         },
     );
+    if caps & mv_deck::protocol::capability::SOUND != 0 {
+        put(
+            1,
+            Message::State {
+                subsystem: mv_deck::protocol::subsystem::SOUND,
+                field: mv_deck::protocol::field::sound::TONE,
+                flags: mv_deck::protocol::state_flag::WRITABLE,
+                value: 0,
+            },
+        );
+    }
     for k in 1..600u32 {
         put(
             k * 100_000,
@@ -1092,6 +1103,50 @@ fn pty_controller(caps: u32) -> (std::process::Child, String) {
         .read_line(&mut path)
         .unwrap();
     (feeder, path.trim().to_owned())
+}
+
+/// A panel with a speaker plays the tone instead of the computer.
+#[cfg(unix)]
+#[test]
+fn the_panel_is_asked_to_sound() {
+    use crate::ui::contact::Out;
+    use mv_deck::protocol::{capability, field, subsystem};
+    let (mut feeder, path) = pty_controller(capability::STATUS | capability::SOUND);
+    let mut h = home_harness();
+    h.state_mut().live.log_root = None;
+    h.state_mut()
+        .start_source(crate::live::SourceSpec::Simulator);
+    h.state_mut().add_source(crate::live::SourceSpec::Serial {
+        path,
+        baud: 115_200,
+    });
+    h.state_mut().extra[0].log_root = None;
+    let tone = |s: &Shell| {
+        let d = &s.extra[0].devices;
+        d.value(subsystem::SOUND, field::sound::TONE)
+    };
+    wait_for(&mut h, 4_000, |s| {
+        let d = &s.live.devices;
+        let meter = d.value(subsystem::MULTIMETER, field::meter::FUNCTION);
+        tone(s).is_some() && meter.is_some()
+    });
+    assert_eq!(tone(h.state()), Some(0));
+    // Only the state was read so far.
+    let before = h.state().extra[0].devices.requests.sent;
+    let ctx = h.ctx.clone();
+    let f = field::meter_function::CONTINUITY;
+    let measure = Action::Meter(crate::model::MeterCommand::Function(f));
+    h.state_mut().act(&ctx, measure);
+    wait_for(&mut h, 8_000, |s| s.contact.on);
+    h.run_steps(1);
+    assert!(h.state().contact.on);
+    assert_eq!(h.state().contact.out, Out::Panel);
+    let after = h.state().extra[0].devices.requests.sent;
+    assert!(after > before, "{before} {after}");
+    h.state_mut().live.stop();
+    h.state_mut().extra[0].stop();
+    let _ = feeder.kill();
+    let _ = feeder.wait();
 }
 
 /// Two links at once: a hardware-like controller without a DC supply as
@@ -1382,7 +1437,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 20 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 21 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -1468,6 +1523,57 @@ fn holding_a_supply_key_raises_the_draft_and_sends_nothing() {
     assert_eq!(h.state().drafts.dc_current, Some(held), "release stops it");
     assert_eq!(h.state().live.devices.requests.sent, sent);
     h.state_mut().live.stop();
+}
+
+/// The simulated probes touch and part every 3 s.
+#[test]
+fn the_continuity_tone_follows_the_probes() {
+    use crate::ui::contact::Out;
+    use mv_deck::protocol::{field, subsystem};
+    let mut h = home_harness();
+    h.key_press(Key::M);
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    let read = |s: &Shell| {
+        let d = &s.live.devices;
+        d.value(subsystem::MULTIMETER, field::meter::FUNCTION)
+    };
+    wait_for(&mut h, 5_000, |s| read(s).is_some());
+    h.run_steps(2);
+    assert!(h.query_by_label("Sound on contact").is_none());
+    assert_eq!(h.state().contact.out, Out::None);
+    h.get_by_label("Continuity").click();
+    wait_for(&mut h, 8_000, |s| s.contact.on);
+    let connected = |s: &Shell| {
+        let r = s.meter.stats.last.unwrap();
+        mv_deck::meter::connected(&r)
+    };
+    assert!(h.state().contact.on && connected(h.state()));
+    assert!(matches!(h.state().contact.out, Out::Computer(_)));
+    wait_for(&mut h, 8_000, |s| !s.contact.on);
+    assert!(!h.state().contact.on && !connected(h.state()));
+    // It goes on behind another screen.
+    h.state_mut().app.apply(Action::Show(View::Files));
+    wait_for(&mut h, 8_000, |s| s.contact.on);
+    assert!(h.state().contact.on);
+    // A held display is silent, and so is a tone that is switched off.
+    h.state_mut().app.apply(Action::Show(View::Meter));
+    h.run_steps(2);
+    h.get_by_label("Hold").click();
+    h.run_steps(3);
+    assert!(connected(h.state()) && !h.state().contact.on);
+    h.get_by_label("Release").click();
+    h.get_by_label("Sound on contact").click();
+    h.run_steps(3);
+    assert!(!h.state().prefs.settings.meter_sound && !h.state().contact.on);
+    assert_eq!(h.state().contact.out, Out::None);
+    h.get_by_label("Sound on contact").click();
+    wait_for(&mut h, 8_000, |s| s.contact.on);
+    assert!(h.state().contact.on);
+    // The link is gone: silent at once, not after the last reading is old.
+    h.state_mut().live.stop();
+    h.run_steps(1);
+    assert!(!h.state().contact.on);
 }
 
 #[test]
@@ -1671,7 +1777,7 @@ fn meter_says_why_there_is_no_reading() {
     };
     let word =
         |h: &Harness<'_, Shell>| crate::ui::meter::outside(&h.state().live.devices, mf::RESISTANCE);
-    assert_eq!(word(&h), "OPEN");
+    assert_eq!(word(&h), "OPEN CIRCUIT");
     tell(&mut h, meter::STATUS, ms::VOLTAGE);
     h.run_steps(2);
     assert_eq!(word(&h), "—", "a voltage is not an open circuit");
@@ -2878,6 +2984,19 @@ fn every_control_in_every_state_has_an_explanation() {
     check(&mut h, View::Generator, &[dev(D::Output(GENERATOR, true))]);
     answer();
     check(&mut h, View::Generator, &[]);
+    use mv_deck::protocol::field::{meter, meter_function::CONTINUITY};
+    let function = |s: &Shell| {
+        let sub = mv_deck::protocol::subsystem::MULTIMETER;
+        s.live.devices.value(sub, meter::FUNCTION)
+    };
+    wait_for(&mut h, 5_000, |s| function(s).is_some());
+    check(
+        &mut h,
+        View::Meter,
+        &[Action::Meter(M::Function(CONTINUITY))],
+    );
+    wait_for(&mut h, 5_000, |s| function(s) == Some(CONTINUITY));
+    check(&mut h, View::Meter, &[]);
     check(&mut h, View::Meter, &[Action::Meter(M::Calibrate)]);
     let rf = Action::Rf;
     check(&mut h, View::Rf, &[rf(G::Type(true))]);

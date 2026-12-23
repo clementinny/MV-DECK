@@ -101,6 +101,9 @@ jobs:
         with:
           persist-credentials: false
       - run: cargo test --locked
+      - name: Sound output of Windows
+        working-directory: sdr
+        run: cargo test --locked --lib -- --nocapture
       - run: cargo build --release --locked
       - name: Name the program for people
         run: |
@@ -144,6 +147,8 @@ jobs:
         working-directory: firmware/panel-rp2040
         run: |
           cargo fmt --check
+          cargo clippy --locked --release --features speaker -- -D warnings
+          cargo build --locked --release --features speaker
           cargo clippy --locked --release -- -D warnings
           cargo build --locked --release
       - name: UF2 image

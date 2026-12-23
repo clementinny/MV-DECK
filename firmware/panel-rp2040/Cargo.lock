@@ -839,6 +839,9 @@ dependencies = [
 [[package]]
 name = "mv-deck-panel-logic"
 version = "0.1.0"
+dependencies = [
+ "mv-deck-protocol",
+]
 
 [[package]]
 name = "mv-deck-protocol"

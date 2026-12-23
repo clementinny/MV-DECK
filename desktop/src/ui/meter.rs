@@ -2,11 +2,13 @@
 //! minimum, maximum, average and hold. It shows what the controller reports
 //! and offers nothing else. Ranges and accuracy are not known until the
 //! measuring board exists, so none are claimed.
+use super::contact::Out;
 use super::trend;
 use super::widgets::{self, button, chip, eyebrow, paragraph, toggle, Tone};
 use crate::i18n::t as tr;
 use crate::live::Live;
 use crate::model::{Action, MeterCommand as Cmd};
+use crate::sound::Sound;
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Rect, Ui, UiBuilder};
 use mv_deck::meter::{self, Reading, Stats};
@@ -42,7 +44,7 @@ pub fn outside(d: &mv_deck::hal::Devices, f: i32) -> &'static str {
         return "—";
     }
     match f {
-        mf::RESISTANCE | mf::CONTINUITY | mf::DIODE => "OPEN",
+        mf::RESISTANCE | mf::CONTINUITY | mf::DIODE => "OPEN CIRCUIT",
         _ => "OVER RANGE",
     }
 }
@@ -155,7 +157,14 @@ impl MeterState {
     }
 }
 
-pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &MeterState) -> Vec<Action> {
+/// `sound` is whether the continuity tone is wanted, and where it goes.
+pub fn show(
+    ui: &mut Ui,
+    area: Rect,
+    live: &Live,
+    st: &MeterState,
+    sound: (bool, &Out),
+) -> Vec<Action> {
     let d = &live.devices;
     if !live.running() {
         return widgets::missing(
@@ -384,6 +393,18 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &MeterState) -> Vec<Action
         }
     }
     y += TOUCH + 16.0;
+    if function == mf::CONTINUITY && !recorded {
+        let r = Rect::from_min_size(pos2(b.left(), y - 8.0), vec2(b.width(), TOUCH));
+        let mut u = ui.new_child(UiBuilder::new().max_rect(r));
+        if toggle(&mut u, tr("Sound on contact"), sound.0, r.size()).clicked() {
+            out.push(Action::Meter(Cmd::Sound));
+        }
+        y = r.bottom() + 6.0;
+        if *sound.1 == Out::Computer(Sound::Missing) {
+            let at = pos2(b.left(), y);
+            y += paragraph(ui, at, b.width(), crate::sound::missing(), 13.0, ORANGE) + 8.0;
+        }
+    }
     y += paragraph(
         ui,
         pos2(b.left(), y),
@@ -392,18 +413,15 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, st: &MeterState) -> Vec<Action
         14.0,
         AMBER,
     ) + 10.0;
-    paragraph(
-        ui,
-        pos2(b.left(), y),
-        b.width(),
-        if live.source.is_hardware() {
-            tr("Ranges and accuracy are not validated yet. Compare with a trusted meter.")
-        } else {
-            tr("Made-up readings from the simulator.")
-        },
-        13.0,
-        FAINT,
-    );
+    let origin = if live.source.is_hardware() {
+        tr("Ranges and accuracy are not validated yet. Compare with a trusted meter.")
+    } else {
+        tr("Made-up readings from the simulator.")
+    };
+    // A missing sound takes its place; the badge above still tells it.
+    if y + 34.0 < b.bottom() - TOUCH {
+        paragraph(ui, pos2(b.left(), y), b.width(), origin, 13.0, FAINT);
+    }
     let r = Rect::from_min_max(pos2(b.left(), b.bottom() - TOUCH), b.max);
     let mut u = ui.new_child(UiBuilder::new().max_rect(r));
     if button(&mut u, tr("Calibrate"), Tone::Normal, r.size()).clicked() {

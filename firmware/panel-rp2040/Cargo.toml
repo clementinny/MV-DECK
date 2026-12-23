@@ -11,6 +11,11 @@ path = "src/main.rs"
 test = false
 bench = false
 
+[features]
+# The continuity tone from the MAX98357A amplifier. Off until the bench check
+# B23 has been passed.
+speaker = []
+
 [dependencies]
 mv-deck-protocol = { path = "../../protocol" }
 mv-deck-panel-logic = { path = "../panel-logic" }

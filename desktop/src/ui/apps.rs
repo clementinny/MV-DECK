@@ -210,6 +210,7 @@ impl Shell {
             subsystem::MULTIMETER => capability::MULTIMETER,
             subsystem::MODULES => capability::MODULES,
             subsystem::CAN => capability::CAN,
+            subsystem::SOUND => capability::SOUND,
             subsystem::LORA | subsystem::CC1101 | subsystem::NRF24 => capability::RADIO,
             _ => capability::DC_SUPPLY,
         };
@@ -608,6 +609,25 @@ impl Shell {
         }
     }
 
+    /// Let the continuity tone follow the probes, whatever is on screen.
+    pub(super) fn contact_frame(&mut self, ctx: &egui::Context) {
+        use super::contact::{measuring, touching, ContactSound};
+        let link = match self.link_index(subsystem::MULTIMETER) {
+            Some(i) => &self.extra[i],
+            None => &self.live,
+        };
+        let ready = self.prefs.settings.meter_sound && measuring(link);
+        let on = ready && touching(link, &self.meter);
+        let panel = std::iter::once(&mut self.live)
+            .chain(&mut self.extra)
+            .find(|l| ContactSound::panel(l));
+        self.contact.update(panel, ready, on);
+        if ready {
+            // The ear notices a late tone, so readings are taken in often.
+            ctx.request_repaint_after(std::time::Duration::from_millis(20));
+        }
+    }
+
     pub(super) fn meter_command(&mut self, c: crate::model::MeterCommand) {
         use crate::model::MeterCommand as M;
         let link = match self.link_index(subsystem::MULTIMETER) {
@@ -631,6 +651,10 @@ impl Shell {
             M::Reset => {
                 self.meter.stats.reset();
                 self.meter.history.clear();
+            }
+            M::Sound => {
+                self.prefs.settings.meter_sound = !self.prefs.settings.meter_sound;
+                self.save_settings();
             }
             M::Calibrate => {
                 self.meter.panel = super::meter_cal::Panel::new(!self.meter.panel.open);
