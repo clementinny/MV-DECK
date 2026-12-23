@@ -16,7 +16,7 @@ This is a proposal for the inside of the case, not a finished case. Nine of the 
 | MVZ-DMM | rear | 100 × 50 × 20 | 162, 55, 4 | drawn | Sockets at the right wall. Depth with plugs is an estimate |
 | Battery 2S2P | rear | 70 × 80 × 22 | 2, 66, 2 | estimate | Four 18650 cells side by side with their protection board. Measure the pack |
 | NanoPi R76S | rear | 58 × 60.5 × 20 | 101, 89.5, 4 | drawing | Network sockets at the bottom wall. Outline from FriendlyElec's DXF, depth is an estimate |
-| USB hub | rear | 85 × 36 × 18 | 175, 110, 4 | estimate | Model not chosen. |
+| USB hub | rear | 85 × 36 × 18 | 175, 110, 4 | estimate | Model not chosen |
 | RF box | middle | 86 × 134 × 24 | 2, 14, 29 | estimate | Closed metal box: ADF4351 board, amplifier and MVZ-RF |
 | MVZ-MAIN | middle | 170 × 110 × 24 | 92, 39, 29 | drawn | Screw terminals at the right wall. Depth with plugs is an estimate |
 | Radio modules | middle | 90 × 34 × 20 | 92, 2, 29 | estimate | LoRa, CC1101 and nRF24L01+ with sockets in the top wall |
