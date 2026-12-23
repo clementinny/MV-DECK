@@ -89,6 +89,7 @@ SW-DEVMAN,Software,"Device Manager: every module found, missing or failing, with
 SW-SELFTEST,Software,Automatic module check at start-up,IMPLEMENTED,M14,,,firmware/drivers/src/modules.rs,Reads only
 SW-ADDRESSES,Software,I²C address map checked for clashes in CI,IMPLEMENTED,M14,,,docs/addresses.csv tools/inventory.py,
 SW-INVENTORY,Software,"This inventory, checked in CI and read by the app",IMPLEMENTED,M14,,,docs/inventory.csv tools/inventory.py,
+SW-EXPLAIN,Software,"An i on every control that says what it does and what a press will do",IMPLEMENTED,M16,,,desktop/src/ui/explain.rs,Texts in English and Romanian
 SW-TIMELINE,Software,"One timeline for power, radio, serial messages and position",IMPLEMENTED,M16,,,rust/timeline.rs desktop/src/ui/timeline.rs,Tried with simulated sources only
 SW-TRIGGER,Software,Triggers: save the seconds around an event,PLANNED,M16,,,,Idea
 SW-FILES,Software,"File Manager: open, rename, copy and delete captures, with free space shown",PLANNED,M16,,,,A memory stick goes into the second small hub

@@ -29,7 +29,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
     ("Esc or F13 (FN)", "home"),
     ("F11", "full screen"),
     ("Tab or ← ↑ → ↓", "move between controls"),
-    ("H", "this help"),
+    ("H / I", "this help / explain the controls"),
     ("Esc", "back"),
 ];
 
@@ -109,6 +109,7 @@ pub fn keyboard(input: &mut InputState, focused: bool, pad: bool, typing: bool) 
     key(Key::O, Action::OpenBrowser, &mut out);
     key(Key::F11, Action::ToggleFullscreen, &mut out);
     key(Key::H, Action::ToggleHelp, &mut out);
+    key(Key::I, Action::Explain, &mut out);
     key(Key::Num1, Action::Show(View::Dashboard), &mut out);
     key(Key::Num2, Action::Show(View::Replay), &mut out);
     key(Key::Num3, Action::Show(View::Compare), &mut out);

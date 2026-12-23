@@ -50,6 +50,14 @@ cargo run --release -- --compare after.csv            # demo as A, after.csv as 
 
 `mv-deck --help` lists the options. A capture can also be dropped onto the window or opened with **Open CSV…**, which uses a built-in touch-friendly picker. The CSV contract is the same one the [CLI](../rust/README.md#replay-a-capture) reads.
 
+## What does this button do?
+
+Press **i** in the top bar, or the I key. Every control on the screen gets a small "i", and a touch explains it instead of pressing it: what it does, what happens when it is pressed or changed, and whether it reaches a board. Red marks a control with a real effect outside, such as a voltage on the terminals or a radio packet. A key that switches an output off keeps working while you read. The pad moves between the controls, and **Close**, I or Esc returns to normal use.
+
+![Explanations over the DC supply](screenshots/explain-1024x600.png)
+
+The controls are found in the accessibility tree of the last frame and the texts are in `src/ui/explain.rs`, in English, with the Romanian ones in `src/i18n_ro.rs`. A test opens every application in its states and fails when a control has no text.
+
 **Runtime libraries.** The binary links only to libc. The windowing and OpenGL libraries load at start-up: an X11 or Wayland session, `libxkbcommon` (for X11 also `libxkbcommon-x11`) and an OpenGL ES 2.0 or OpenGL 3 driver. On Debian or Ubuntu this is typically `libxkbcommon-x11-0` and `libgl1-mesa-dri`. Without a display the program exits with a clear error.
 
 ## What it does
@@ -204,6 +212,7 @@ The hardware abstraction layer behind these applications, and how a real backend
 | F13 (panel FN) | Home: the launcher, from anywhere |
 | F11 | Full screen. *Exit full screen* and *Quit* stay on screen. |
 | H | Help. Also **Keys and controls** in Settings. |
+| I | Explanations: what each control on this screen does. Also the **i** in the top bar. |
 | Arrows, or Tab | Move between controls; Enter presses, like the five-way pad. The first press enters the controls. In the launcher, Replay, Compare and Bench tests the arrows step instead, and Tab enters the controls. |
 | Esc | Back: closes help or the picker, pauses, returns to the launcher, leaves full screen |
 

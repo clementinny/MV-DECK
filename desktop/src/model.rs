@@ -494,6 +494,8 @@ pub enum Action {
     DismissError,
     ToggleFullscreen,
     ToggleHelp,
+    /// Open or close the explanations of the controls.
+    Explain,
     Live(LiveCommand),
     /// Pick a second capture for Compare.
     OpenCompare,
@@ -921,6 +923,8 @@ pub struct App {
     pub fullscreen: bool,
     pub browser_open: bool,
     pub help_open: bool,
+    /// A touch explains a control instead of pressing it.
+    pub explaining: bool,
     /// Where the next file chosen in the picker goes.
     pub browser_target: LoadTarget,
     /// The second capture for Compare, if one is loaded.
@@ -948,6 +952,7 @@ impl App {
             fullscreen: false,
             browser_open: false,
             help_open: false,
+            explaining: false,
             browser_target: LoadTarget::Main,
             compare: None,
             loading: None,
@@ -1009,6 +1014,7 @@ impl App {
         }
         match action {
             Action::Home => {
+                self.explaining = false;
                 self.help_open = false;
                 self.browser_open = false;
                 self.go_home();
@@ -1194,8 +1200,11 @@ impl App {
                 return Effect::SetFullscreen(self.fullscreen);
             }
             Action::ToggleHelp => self.help_open = !self.help_open,
+            Action::Explain => self.explaining = !self.explaining,
             Action::Back => {
-                if self.help_open {
+                if self.explaining {
+                    self.explaining = false;
+                } else if self.help_open {
                     self.help_open = false;
                 } else if self.browser_open {
                     self.browser_open = false;

@@ -8,6 +8,7 @@ pub mod chart;
 pub mod compare;
 pub mod dashboard;
 pub mod diagnostics;
+pub mod explain;
 pub mod fm;
 pub mod generator;
 pub mod home;
@@ -47,6 +48,8 @@ pub const MAX_EXTRA_LINKS: usize = 3;
 const NOTICE_SECONDS: f64 = 2.5;
 
 pub struct Shell {
+    /// What each control does, while that is asked.
+    explain: explain::Explain,
     pub app: App,
     loader: Loader,
     detents: Detents,
@@ -119,6 +122,7 @@ impl Shell {
             .unwrap_or_else(|| PathBuf::from("/"));
         let mut shell = Self {
             app,
+            explain: explain::Explain::default(),
             loader: Loader::new(move || wake_ctx.request_repaint()),
             detents: Detents::default(),
             browser: None,
@@ -185,7 +189,7 @@ impl Shell {
         self.loader.load(g, path, kind);
     }
 
-    fn act(&mut self, ctx: &egui::Context, a: Action) {
+    pub fn act(&mut self, ctx: &egui::Context, a: Action) {
         match self.app.apply(a) {
             Effect::SetFullscreen(on) => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(on))
@@ -606,7 +610,10 @@ impl Shell {
         let mut enter_controls = false;
         let mut actions = if self.power.asks() {
             // The battery panel takes every key and the pad.
+            self.app.explaining = false;
             Vec::new()
+        } else if self.app.explaining && !self.app.help_open && self.browser.is_none() {
+            self.explain.keys(&ctx)
         } else if self.app.help_open {
             ctx.input_mut(|i| {
                 let mut a = Vec::new();
@@ -905,6 +912,10 @@ impl Shell {
         self.notice(ui, full);
         if self.browser.is_some() {
             actions.extend(self.browser_overlay(ui, full));
+        } else if self.app.explaining && !self.app.help_open {
+            actions.extend(self.explain.show(ui, full, self.app.view));
+        } else {
+            self.explain.rest(&ctx);
         }
         if self.app.help_open {
             actions.extend(help_overlay(ui, full));
@@ -1094,6 +1105,19 @@ impl Shell {
         .on_hover_text("Settings (key 6)");
         if r.clicked() {
             actions.push(Action::Show(View::Settings));
+        }
+        let on = self.app.explaining;
+        let r = widgets::icon_button(
+            &mut ru,
+            widgets::Icon::Info,
+            None,
+            tr(explain::EXPLAIN),
+            if on { Tone::Primary } else { Tone::Quiet },
+            vec2(TOUCH, TOUCH),
+        )
+        .on_hover_text(tr("What each control does (key I)"));
+        if r.clicked() {
+            actions.push(Action::Explain);
         }
 
         let mut anchor = pos2(ru.min_rect().left() - 10.0, bar.center().y);
