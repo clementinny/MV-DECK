@@ -10,6 +10,7 @@ mod bench;
 mod bluetooth;
 mod browser;
 mod events;
+mod files;
 mod fm;
 pub mod i18n;
 mod i18n_ro;
@@ -18,6 +19,7 @@ mod inventory;
 mod live;
 mod loader;
 mod model;
+mod places;
 mod power;
 mod rfbench;
 mod sdr;
@@ -40,7 +42,7 @@ Opens the bundled synthetic demo, or the given capture.
   --size WxH     window size in logical pixels, default 1024x600
   --view NAME    first view: home, dashboard, replay, compare, power, supply,
                  sensors, generator, multimeter, rf, spectrum,
-                 terminal, can, radio, fm, timeline, diagnostics,
+                 terminal, can, radio, fm, timeline, files, diagnostics,
                  modules, bluetooth, bench, sources or settings
                  (default: the start view chosen in Settings, normally home)
   --simulate     start the simulated controller stream; opens Live unless

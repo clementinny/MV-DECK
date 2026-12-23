@@ -2500,6 +2500,129 @@ fn the_seconds_around_an_event_are_saved_on_any_screen() {
     let _ = std::fs::remove_dir_all(&data);
 }
 
+/// A captures folder with one of each kind, and a pretended memory stick.
+fn fill_files(h: &mut Harness<'static, Shell>, name: &str) -> std::path::PathBuf {
+    use crate::files::Place;
+    let data = std::env::temp_dir().join(format!("mv-deck-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    let (cap, stick) = (data.join("captures"), data.join("stick"));
+    let s = cap.join("sessions").join("simulated-5");
+    std::fs::create_dir_all(&s).unwrap();
+    std::fs::create_dir_all(&stick).unwrap();
+    std::fs::write(s.join("link-0000.bin"), [0; 10]).unwrap();
+    std::fs::write(cap.join("dip.csv"), mv_deck::DEMO_CSV).unwrap();
+    std::fs::write(cap.join("table.csv"), "t_s,lane\n0,CAN\n").unwrap();
+    h.state_mut().prefs.settings.captures_dir = Some(cap.clone());
+    let place = |root: std::path::PathBuf, name: &str| Place {
+        name: name.into(),
+        root,
+        space: Some((3 << 30, 8 << 30)),
+        writable: true,
+    };
+    let all = vec![place(cap, ""), place(stick, "MY STICK")];
+    h.state_mut().files.probe = std::sync::Arc::new(move |_| all.clone());
+    data
+}
+
+#[test]
+fn files_are_looked_at_copied_renamed_and_deleted() {
+    let mut h = home_harness();
+    let data = fill_files(&mut h, "files-ui");
+    let cap = data.join("captures");
+    h.key_press(Key::A);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Files);
+    wait_for(&mut h, 3_000, |s| s.files.places.len() == 2);
+    on_screen(&h, "3.0 GiB free of 8.0 GiB");
+    // Nothing selected: the whole folder can be copied, not deleted.
+    on_screen(&h, "Copy to MY STICK");
+    assert!(h.query_by_label("Delete…").is_none());
+    h.get_by_label("File: table.csv").click();
+    h.run_steps(2);
+    on_screen(&h, "15 B");
+    assert!(h.query_by_label("Open in Replay").is_none());
+    h.get_by_label("Copy to MY STICK").click();
+    h.run_steps(2);
+    wait_for(&mut h, 3_000, |s| s.files.job.is_none());
+    assert!(data.join("stick/MV-DECK/table.csv").is_file());
+    // A new name, typed.
+    h.get_by_label("Rename").click();
+    h.run_steps(3);
+    on_screen(&h, "New name");
+    h.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
+    h.event(egui::Event::Text("first try".into()));
+    h.run_steps(2);
+    h.get_by_label("Save name").click();
+    h.run_steps(2);
+    assert!(cap.join("first try.csv").is_file() && !cap.join("table.csv").exists());
+    assert_eq!(h.state().app.view, View::Files, "typing is not a shortcut");
+    // Back takes the question away first; confirming deletes.
+    h.get_by_label("Delete…").click();
+    h.run_steps(2);
+    assert_eq!(h.state().files.ask, crate::files::Ask::Delete);
+    on_screen(&h, "Delete for good");
+    let ctx = h.ctx.clone();
+    h.state_mut().act(&ctx, Action::Back);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Files);
+    assert!(cap.join("first try.csv").is_file());
+    h.get_by_label("Delete…").click();
+    h.run_steps(2);
+    h.get_by_label("Delete for good").click();
+    wait_for(&mut h, 3_000, |s| {
+        s.files.job.is_none() && s.files.items.len() == 2
+    });
+    assert!(!cap.join("first try.csv").exists());
+    // The dial marks rows; a folder opens at the second touch.
+    h.key_press(Key::CloseBracket);
+    h.run_steps(2);
+    let first = "Folder: sessions";
+    assert_eq!(h.state().files.item().unwrap().name, "sessions");
+    h.get_by_label(first).click();
+    h.run_steps(2);
+    on_screen(&h, "Folder: simulated-5");
+    h.get_by_label("Up a folder").click();
+    h.run_steps(2);
+    h.get_by_label("File: dip.csv").click();
+    h.run_steps(2);
+    h.get_by_label("Open in Replay").click();
+    wait_for(&mut h, 3_000, |s| s.app.view == View::Replay);
+    assert!(h.state().app.capture.source.label().contains("dip.csv"));
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+#[test]
+fn a_session_being_written_is_not_deleted() {
+    let mut h = home_harness();
+    let data = fill_files(&mut h, "files-busy");
+    let sessions = data.join("captures").join("sessions");
+    std::fs::remove_dir_all(sessions.join("simulated-5")).unwrap();
+    h.state_mut().live.log_root = Some(sessions.clone());
+    h.state_mut().start_simulation();
+    wait_for(&mut h, 5_000, |s| {
+        s.live.log_status().is_some_and(|l| l.1 > 0)
+    });
+    h.state_mut().app.apply(Action::Show(View::Files));
+    h.run_steps(3);
+    h.get_by_label("Folder: sessions").click();
+    h.run_steps(2);
+    assert!(h.query_by_label("Delete…").is_none());
+    h.get_by_label("Open").click();
+    h.run_steps(2);
+    h.key_press(Key::CloseBracket);
+    h.run_steps(2);
+    on_screen(&h, "Play again");
+    assert!(h.query_by_label("Delete…").is_none());
+    // Playing it back stops the source, and then it can be deleted.
+    h.get_by_label("Play again").click();
+    h.run_steps(2);
+    assert!(h.state().live.source.is_recording());
+    h.state_mut().app.apply(Action::Show(View::Files));
+    h.run_steps(3);
+    on_screen(&h, "Delete…");
+    let _ = std::fs::remove_dir_all(&data);
+}
+
 fn explained(h: &mut Harness<'static, Shell>) -> Vec<crate::ui::explain::Seen> {
     h.run_steps(3);
     h.ctx
@@ -2567,6 +2690,22 @@ fn every_control_in_every_state_has_an_explanation() {
     let saving = Action::Timeline(crate::model::TimelineCommand::Saving);
     check(&mut h, View::Timeline, &[saving]);
     check(&mut h, View::Timeline, &[saving]);
+    let files = fill_files(&mut h, "files-explained");
+    use crate::model::FilesCommand as Fi;
+    let act = Action::Files;
+    check(&mut h, View::Files, &[]);
+    wait_for(&mut h, 3_000, |s| s.files.places.len() == 2);
+    // Sessions folder, the capture and the table.
+    check(&mut h, View::Files, &[act(Fi::Touch(0))]);
+    check(&mut h, View::Files, &[act(Fi::Touch(1))]);
+    check(&mut h, View::Files, &[act(Fi::Touch(2))]);
+    check(&mut h, View::Files, &[act(Fi::Rename)]);
+    check(&mut h, View::Files, &[act(Fi::Cancel), act(Fi::Delete)]);
+    check(&mut h, View::Files, &[act(Fi::Touch(0)), act(Fi::Open)]);
+    check(&mut h, View::Files, &[act(Fi::Touch(0))]);
+    std::fs::write(files.join("stick").join("a.csv"), "x").unwrap();
+    check(&mut h, View::Files, &[act(Fi::Place(1)), act(Fi::Touch(0))]);
+    let _ = std::fs::remove_dir_all(&files);
     check(&mut h, View::Generator, &[dev(D::Output(GENERATOR, true))]);
     answer();
     check(&mut h, View::Generator, &[]);
@@ -2629,6 +2768,7 @@ fn every_control_in_every_state_has_an_explanation() {
     // be one that a view writes, or a misspelt one would go unnoticed.
     let views = [
         include_str!("ui/bluetooth.rs"),
+        include_str!("ui/files.rs"),
         include_str!("ui/meter_cal.rs"),
         include_str!("ui/mod.rs"),
         include_str!("ui/radio.rs"),

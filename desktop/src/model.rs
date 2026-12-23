@@ -343,6 +343,8 @@ pub enum View {
     Fm,
     /// Everything heard, on one time axis.
     Timeline,
+    /// Captures and memory sticks.
+    Files,
     Sources,
     Settings,
 }
@@ -350,7 +352,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 22] = [
+    pub const EVERY: [Self; 23] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -371,6 +373,7 @@ impl View {
         Self::Radio,
         Self::Fm,
         Self::Timeline,
+        Self::Files,
         Self::Sources,
         Self::Settings,
     ];
@@ -397,6 +400,7 @@ impl View {
             Self::Radio => tr("Radio"),
             Self::Fm => tr("FM radio"),
             Self::Timeline => tr("Timeline"),
+            Self::Files => tr("Files"),
             Self::Sources => tr("Sources"),
             Self::Settings => tr("Settings"),
         }
@@ -425,6 +429,7 @@ impl View {
             Self::Radio => "radio",
             Self::Fm => "fm",
             Self::Timeline => "timeline",
+            Self::Files => "files",
             Self::Sources => "sources",
             Self::Settings => "settings",
         }
@@ -444,7 +449,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 16] = [
+pub const TILES: [View; 17] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -459,6 +464,7 @@ pub const TILES: [View; 16] = [
     View::Radio,
     View::Fm,
     View::Timeline,
+    View::Files,
     View::Diagnostics,
     View::Sources,
 ];
@@ -526,6 +532,7 @@ pub enum Action {
     Radio(RadioCommand),
     Fm(FmCommand),
     Timeline(TimelineCommand),
+    Files(FilesCommand),
     Power(PowerCommand),
 }
 
@@ -709,6 +716,7 @@ pub enum Effect {
     Radio(RadioCommand),
     Fm(FmCommand),
     Timeline(TimelineCommand),
+    Files(FilesCommand),
     Power(PowerCommand),
 }
 
@@ -744,6 +752,34 @@ pub enum DeviceCommand {
     RunChecks,
     /// Ask the controller to check its modules again.
     CheckModules,
+}
+
+/// Requests from the file manager. They are about the selected entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FilesCommand {
+    /// The captures folder (0) or a memory stick.
+    Place(u8),
+    /// A row of the list was touched.
+    Touch(u16),
+    /// Move the selection.
+    Move(i32),
+    Up,
+    /// Go into the folder.
+    Open,
+    /// Play a session as the main link.
+    Play,
+    /// Load into Replay.
+    Replay,
+    /// Ask for a new name, then use it.
+    Rename,
+    SaveName,
+    /// Ask whether to delete, then do it.
+    Delete,
+    ConfirmDelete,
+    Cancel,
+    CopyTo(u8),
+    /// Stop the copy.
+    Stop,
 }
 
 /// Requests from the timeline. Times are µs on the main link's clock.
@@ -1041,6 +1077,7 @@ impl App {
             Action::Radio(c) => return Effect::Radio(c),
             Action::Fm(c) => return Effect::Fm(c),
             Action::Timeline(c) => return Effect::Timeline(c),
+            Action::Files(c) => return Effect::Files(c),
             Action::Power(c) => return Effect::Power(c),
             // The pad and the dial move through the checklist.
             Action::Faster | Action::StepBack if self.view == View::Bench => {
@@ -1055,6 +1092,10 @@ impl App {
             }
             Action::TogglePlay if self.view == View::Timeline => {
                 return Effect::Timeline(TimelineCommand::Follow);
+            }
+            // In the file manager the dial moves through the list.
+            Action::Scrub(n) if self.view == View::Files => {
+                return Effect::Files(FilesCommand::Move(n));
             }
             // On the FM radio the dial tunes and the push key switches it.
             Action::Scrub(n) if self.view == View::Fm => {

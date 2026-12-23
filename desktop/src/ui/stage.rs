@@ -389,6 +389,34 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Files => {
+                let f = &self.files;
+                if f.items.is_empty() {
+                    return empty(tr(
+                        "Nothing has been saved yet. Sessions, exports and saved events appear here.",
+                    ));
+                }
+                let size = |i: &crate::files::Item| {
+                    if i.dir {
+                        tr("folder").to_owned()
+                    } else {
+                        crate::browser::human_bytes(i.bytes)
+                    }
+                };
+                let rows = f.items.iter().take(5);
+                let rows = rows.map(|i| (size(i), super::truncate(&i.name, 44)));
+                let free = f.place().and_then(|p| p.space).map(|(free, _)| {
+                    let text = crate::browser::human_bytes(free);
+                    let (n, unit) = text.split_once(' ').unwrap_or((&text, ""));
+                    (n.to_owned(), crate::tf!("{} free", unit))
+                });
+                Stage {
+                    seam: String::new(),
+                    value: free,
+                    color: TEXT,
+                    art: Art::Rows(rows.collect()),
+                }
+            }
             View::Timeline => {
                 let (tl, now) = self.timeline_data();
                 if tl.range().is_none() {
