@@ -20,6 +20,7 @@ The panel's input logic (debounce, quadrature, joystick curve, HID reports) is a
 - Reads the joystick on GP26/GP27, calibrating its centre at boot (do not touch the stick while it starts), with a dead zone and a quadratic speed curve. The push on GP28 is the left mouse button.
 - **Passes four lines through as USB serial ports:** RS232 (GP0/GP1), RS485 (GP4/GP5, driver on GP6), and the GPS and tag reader, which only talk (GP14, GP15, fixed at 9600 baud 8N1). RS232 and RS485 take 300 to 1 000 000 baud, 5 to 8 bits, no, odd or even parity. Other settings leave the port closed, and a LOG says so.
 - On the first CDC port it sends HELLO (device 1, capabilities HID input and status), a HEARTBEAT every 500 ms and an ACK to PING and GET_HELLO.
+- With the build feature `speaker`, it plays the multimeter's continuity tone, 2 kHz, on the MAX98357A amplifier (GP8, GP9, GP11). The host switches it with SET on subsystem 11. The clocks to the amplifier run only while the tone sounds. The level is a tenth of full scale, about 30 mW, until the speaker's rating is known.
 
 **Safety behaviour:**
 - If the MCP23017 stops answering, every key and button is released immediately. A LOG frame says why, and HEARTBEAT carries the DEGRADED flag until the expander answers again.
@@ -27,6 +28,7 @@ The panel's input logic (debounce, quadrature, joystick curve, HID reports) is a
 - A serial port works only while a program holds it open. Closed, the RS232 output rests at its idle level and the RS485 driver is off. The RS485 driver is on only while bytes go out.
 - For 20 ms after a port opens, received data is dropped. Until a program has set the terminal mode, Linux would echo that data onto the line.
 - Overruns, framing and parity errors and breaks are counted and reported in a LOG, at most every five seconds.
+- The tone stops by itself after one second without a frame from the host.
 - HID writes time out after 20 ms, so a host that is not reading cannot freeze the panel.
 
 **Interfaces:** 0 keyboard, 1 mouse, 2 controller link, 4 RS232, 6 RS485, 8 GPS, 10 tag reader. They are defined once, in the `panel_usb` module of [`protocol`](../protocol/src/lib.rs). The Debian package adds a udev rule that names them `/dev/mv-deck-rs232` and so on, and keeps ModemManager from writing to them.
@@ -41,6 +43,8 @@ cd firmware/panel-rp2040
 cargo build --release
 python3 ../../tools/uf2.py target/thumbv6m-none-eabi/release/mv-deck-panel mv-deck-panel.uf2
 ```
+
+The feature `speaker` is off by default, and so it is in the published image: build with `--features speaker` for check B23. Without it the panel does not report a speaker, and the computer's sound output plays the tone.
 
 Hold **BOOT** on the RP2040-Zero while plugging it in. It appears as a drive named `RPI-RP2`. Copy `mv-deck-panel.uf2` onto it; the board restarts by itself.
 
@@ -148,3 +152,4 @@ Record the board revision, firmware commit and date with each result. None of th
 | B20 | Radio reception | Fit an antenna on every module. In Radio, open LoRa, CC1101 and nRF24 in turn. Send counted packets from a second module of each kind, 1 m away: LoRa SF7 at 868.1 MHz, 2-GFSK 38.4 kBaud with sync word D391 in the band of the CC1101 module, and 32 bytes to address MVDZ1 at 2476 MHz. Then use Scan while the sender repeats. A second SDR watches all three frequencies during the whole check. Every radio is ready within 5 s of start. At least 99 of 100 packets arrive with the right bytes, and Scan shows the peak within one step of the sender. Pulling a module's plug shows NOT FOUND within 6 s and the other two go on. The SDR sees nothing from the deck, and TXEN stays at 0 V. |
 | B21 | Radio sending | Firmware built with `radio-transmit`. Every radio has its antenna and a second receiver of its kind stands 1 m away. In Radio, open **Transmit**, leave the power at 1 % and send ten messages with each radio. Repeat at the strongest power that shows no warning. Then set LoRa to 915 MHz, with a cable and a 30 dB attenuator to the SDR instead of its antenna. Then stop the program while a transmitter is on. An SDR watches throughout. Nothing is sent before the second press, nor at 915 MHz before that is allowed. The other receiver gets every message with the right bytes. The SDR sees each radio only on its own frequency and only while it sends, and stronger at the higher power. After the program stops, the transmitter is off within 1.5 s. |
 | B22 | RF generator on cable | Cables only, no antenna anywhere. With the board unpowered, measure PDR to 3V3. Then power it with the output off and measure CE and PDR. Join AOUT+ to the SDR through 30 dB and 20 dB, with 50 Ω on AOUT−. Firmware built with `rf-output-unlocked`. In RF bench state the cable and both attenuators, and switch on 100, 433.92, 868.3 and 1500 MHz, each with all four levels. Then stop the program with the output on. Last, with the output on, take the 5 V away from the board. CE and PDR stay below 0.4 V at rest and while the ESP32 restarts. Every frequency locks, and the SDR sees it within 0.01 % and stronger at each higher level. Nothing is seen before the output is switched on or while a new frequency is set. After the program stops, the signal is gone within 1.5 s. Without 5 V, LOG says within 1 s that the ADF4351 does not lock, and the output is off. |
+| B23 | Tone on the deck's speaker | Panel firmware built with `speaker`, MVZ-DMM connected, the volume of any other sound off. First measure the amplifier's supply current with the tone off. In Multimeter choose **Continuity** and touch the probes together 20 times, then hold them for 10 s. Record probe voltage and speaker with a scope. Turn the encoder and press keys during the tone. Last, stop the program while it sounds. The tone follows every touch within 100 ms and is clean, without clicks or gaps. At the end of the fade BCLK stops. No key press or detent is lost. After the program stops, the tone ends within 1.2 s. |

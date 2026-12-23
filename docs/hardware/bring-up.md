@@ -116,7 +116,7 @@ MVZ-MAIN on J1. Keep the terminals free at first.
 | Current | Open, ±10, ±100, ±500 mA | Offset and factor | 0.5 % + 0.1 mA |
 | Resistance | Leads shorted, then 100 Ω, 1, 10, 100 kΩ and 1 MΩ, 0.1 % types; 1 kΩ and 100 Ω share a range | Lead resistance, one factor per range | 0.5 %, and 2 % in the 1 MΩ range |
 | Capacitance | 100 nF, 1, 10 and 1000 µF, measured by a reference | One factor per range | 5 % |
-| Continuity | 20 Ω and 40 Ω | None: uses the lowest resistance range | Sounds at 20, silent at 40, within 100 ms |
+| Continuity | 20 Ω and 40 Ω | None: uses the lowest resistance range | Sounds at 20, silent at 40, within 100 ms ([B23](../firmware.md#bench-checklist) for the deck's speaker) |
 | Diode | A 1N4148 against the reference | None | 1 % |
 
 A resistor of 0.1 % is a good reference without another meter.

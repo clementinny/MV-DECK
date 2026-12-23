@@ -448,6 +448,7 @@ fn is_switch(sub: u8, f: u8) -> bool {
             | (subsystem::GENERATOR, field::generator::OUTPUT)
             | (subsystem::RF_GENERATOR, field::rf::OUTPUT)
             | (subsystem::CAN, field::can::LISTEN)
+            | (subsystem::SOUND, field::sound::TONE)
     ) || f == field::radio::ARMED && Radio::from_subsystem(sub).is_some()
 }
 
@@ -635,6 +636,7 @@ impl Devices {
                     (capability::RADIO, subsystem::LORA),
                     (capability::RADIO, subsystem::CC1101),
                     (capability::RADIO, subsystem::NRF24),
+                    (capability::SOUND, subsystem::SOUND),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.to_read.push_back(sub);
@@ -848,12 +850,13 @@ impl Devices {
         Radio::ALL.into_iter().find(on)
     }
 
-    /// True while a DC or RF output or a transmitter is on and this host
-    /// keeps it alive.
+    /// True while a DC or RF output, a transmitter or the panel's tone is on
+    /// and this host keeps it alive.
     pub fn keeps_alive(&self) -> bool {
         !self.passive
             && (self.value(subsystem::DC_SUPPLY, field::dc::OUTPUT) == Some(1)
                 || self.value(subsystem::RF_GENERATOR, field::rf::OUTPUT) == Some(1)
+                || self.value(subsystem::SOUND, field::sound::TONE) == Some(1)
                 || self.armed().is_some())
     }
 

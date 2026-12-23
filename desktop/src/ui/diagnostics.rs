@@ -32,6 +32,7 @@ pub fn capability_names(bits: u32) -> Vec<&'static str> {
         (capability::MULTIMETER, tr("multimeter")),
         (capability::CAN, "CAN"),
         (capability::RADIO, "Radio"),
+        (capability::SOUND, tr("speaker")),
         (capability::POWER, tr("battery")),
     ]
     .iter()

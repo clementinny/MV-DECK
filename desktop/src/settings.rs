@@ -36,6 +36,8 @@ pub struct Settings {
     /// Which events are saved by themselves, and the seconds around them.
     pub event_watch: Watch,
     pub event_seconds: u8,
+    /// The multimeter sounds while the probes are connected.
+    pub meter_sound: bool,
     /// The open job, a folder in `jobs` of the captures folder.
     pub job: Option<String>,
 }
@@ -56,6 +58,7 @@ impl Default for Settings {
             fm_receiver: false,
             event_watch: Watch::default(),
             event_seconds: SECONDS[1],
+            meter_sound: true,
             job: None,
         }
     }
@@ -78,6 +81,14 @@ pub fn config_root() -> Option<PathBuf> {
         env("HOME").map(|h| h.join("Library").join("Application Support"))
     } else {
         env("XDG_CONFIG_HOME").or_else(|| env("HOME").map(|h| h.join(".config")))
+    }
+}
+
+fn on_off(text: &str) -> Option<bool> {
+    match text {
+        "on" => Some(true),
+        "off" => Some(false),
+        _ => None,
     }
 }
 
@@ -164,17 +175,8 @@ impl Settings {
                 "job" => crate::files::folder_name(value)
                     .map(|n| s.job = Some(n))
                     .is_ok(),
-                "motion" => match value {
-                    "on" => {
-                        s.motion = true;
-                        true
-                    }
-                    "off" => {
-                        s.motion = false;
-                        true
-                    }
-                    _ => false,
-                },
+                "motion" => on_off(value).map(|v| s.motion = v).is_some(),
+                "meter_sound" => on_off(value).map(|v| s.meter_sound = v).is_some(),
                 _ => {
                     notes.push(format!("line {}: unknown setting {key:?}", n + 1));
                     continue;
@@ -192,7 +194,9 @@ impl Settings {
         let _ = writeln!(t, "baud = {}", self.baud);
         let _ = writeln!(t, "start_view = {}", self.start_view.key());
         let _ = writeln!(t, "language = {}", self.language.key());
-        let _ = writeln!(t, "motion = {}", if self.motion { "on" } else { "off" });
+        let word = |on| if on { "on" } else { "off" };
+        let _ = writeln!(t, "motion = {}", word(self.motion));
+        let _ = writeln!(t, "meter_sound = {}", word(self.meter_sound));
         let mhz = |k: &i32| format!("{:.1}", f64::from(*k) / 1e3);
         let kept: Vec<String> = self.fm_favourites.iter().map(mhz).collect();
         let source = ["simulated", "rtl-sdr"][usize::from(self.fm_receiver)];
@@ -280,6 +284,7 @@ mod tests {
             fm_receiver: true,
             event_watch: Watch::Problems,
             event_seconds: 25,
+            meter_sound: false,
             job: Some("amp hums".into()),
         };
         let (back, notes) = Settings::parse(&s.to_text());
@@ -294,13 +299,13 @@ mod tests {
     #[test]
     fn bad_lines_are_skipped_with_notes() {
         let (s, notes) = Settings::parse(
-            "baud = 9600\nsupply_gain = 1.5\nshunt_milliohm = -3\nstart_view = nowhere\nfm_station = 120\nfm_kept = 91.2 x\nevent_save = all\nevent_seconds = 7\njob = ../up\nfuture = 1\nnonsense\n\n# fine\nbaud=921600\n",
+            "baud = 9600\nsupply_gain = 1.5\nshunt_milliohm = -3\nstart_view = nowhere\nfm_station = 120\nfm_kept = 91.2 x\nevent_save = all\nevent_seconds = 7\nmeter_sound = loud\njob = ../up\nfuture = 1\nnonsense\n\n# fine\nbaud=921600\n",
         );
         assert_eq!(s.baud, 921_600);
         assert_eq!(s.correction, Correction::default());
         assert_eq!(s.start_view, View::Home);
-        assert_eq!(notes.len(), 11, "{notes:?}");
-        assert!(notes[9].contains("unknown setting \"future\""));
+        assert_eq!(notes.len(), 12, "{notes:?}");
+        assert!(notes[10].contains("unknown setting \"future\""));
     }
 
     #[test]

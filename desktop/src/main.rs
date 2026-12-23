@@ -25,6 +25,7 @@ mod power;
 mod rfbench;
 mod sdr;
 mod settings;
+mod sound;
 mod terminal;
 mod theme;
 mod ui;

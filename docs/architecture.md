@@ -55,7 +55,7 @@ The software side settled these from data sheets and published working examples.
 1. **An MCP23017 does not fit on side 1 of the ISO1640.** At 3.3 V it needs a low level below 0.2 × VDD = **0.66 V**, and side 1 gives up to **0.71 V**. It may work on the bench and fail with temperature. *Settled:* a TCA9535 there, which accepts 0.3 × VCC = 0.99 V, as the ADS1115 and INA226 do. It sits at the same address, and the driver supports both parts.
 2. **All eight TCA9548A channels are taken.** *Settled:* side 2 of the isolator joins the main bus, before the multiplexer. The addresses pass the check.
 3. **12.5 V over-voltage protects a 12 V load only.** At a setting of 3.3 V, a fault can still put 12.5 V on the load. *Settled:* a fixed limit stays as the last, independent one, now 12.76 V. From PSU revision A3 on, the output meter's alert also trips the latch at a limit that follows the setting. The firmware also compares the output's own meter with the setting: two readings in a row above it by 5 % or 0.3 V, whichever is more, switch the output off. It allows 2 s to settle after a change. The margin is provisional until the converter is measured.
-4. **"The existing buzzer" is not in revision P03.** *Settled:* no buzzer is needed. The panel's MAX98357A amplifier is drawn, and the continuity tone will use it (M19).
+4. **"The existing buzzer" is not in revision P03.** *Settled:* no buzzer is needed. The panel's MAX98357A amplifier is drawn, and the panel's firmware plays the continuity tone on it when built with `speaker` (check B23).
 5. **1000 µF and 1 MΩ need very different test currents.** The front end needs switched ranges, with control lines from the isolated expander. This one is for the circuit.
 6. **No published input limit for the RTL-SDR V4.** Third parties give +10 dBm as the level that damages this family. The application's limit of −20 dBm leaves 30 dB below that.
 
@@ -145,7 +145,7 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 
 ## Milestones
 
-M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B22) goes ahead of everything below.
+M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B23) goes ahead of everything below.
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
@@ -153,7 +153,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, files of the seconds around a fault, the File Manager and jobs are done | none |
 | **M17** | **Multimeter**: message format, simulator, application, driver and calibration are written; the board remains | MVZ-DMM, check B19 |
 | **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-12 schematic, HW-13 |
-| **M19** | **Field sensors**: motion, clock, GPS, audio with the continuity tone, haptics | HW-27 for haptics |
+| **M19** | **Field sensors**: motion, clock, GPS, audio, haptics. The continuity tone is written, on the computer's sound output and in the panel's firmware (B23) | HW-27 for haptics |
 | **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so are the sending of single packets and the FM radio. Counted link tests and the signal map remain | the CC1101 module's band |
 | **M21** | **Tags and infrared**: NFC, 125 kHz, infrared | none |
 | **M22** | **Wireless diagnostics**: Bluetooth is done on the software side; Wi-Fi networks and channels follow | the module on the board |

@@ -44,7 +44,7 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 | M3 | PSU | The LM5050-1 data sheet gives no gate voltage for a supply pin below the input pin | Bench test |
 | M4 | DMM | AC reads 0.55 % low at 50 Hz and 0.80 % low at 60 Hz, because the converter averages | Corrected in the meter's firmware, tested off the board |
 | M5 | DMM | 1 MΩ range: 5 nA of leakage is up to 0.3 %, and the relay contact carries only 1.6 µA | Bench test. The range may have to end at 100 kΩ |
-| M6 | DMM | The continuity tone passes through I²C, the ESP32 and the RP2040 | Measure the delay. Below 100 ms is the aim |
+| M6 | DMM | The continuity tone passes through I²C, the ESP32, the computer and the RP2040 | Measure the delay in B23. Below 100 ms is the aim. By design: a reading of 20 ms, up to 20 ms until the application sees it, up to 21 ms in the RP2040, and the serial links. On a computer's own sound output, from the request to the sound: 36 to 60 ms with pacat, 72 to 94 ms with aplay, measured on a virtual sound card |
 | M7 | PWR, PSU | Coilcraft inductors cost 7 to 22 dollars each | Replaced by parts of the common 7.0 × 6.6 mm size, 0.17 dollars each |
 | M8 | PWR | The DRC warns about one narrow sliver in a copper area on the top, and gives no position | Open. Look for it in the copper drawing |
 | M9 | All | LCSC does not sell four of the parts it lists for assembly, and four had run out | Replaced on 2026-12-23: inductors by cjiang FXL0630 (sheet read, same land pattern), green LED, two capacitors, one resistor and the CAN chip. Stock and pack sizes now come from LCSC's own pages |
