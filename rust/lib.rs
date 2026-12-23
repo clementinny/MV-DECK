@@ -22,6 +22,7 @@ pub mod link;
 pub mod meter;
 pub mod meter_cal;
 pub mod modbus;
+pub mod motion;
 pub mod nmea;
 pub mod pages;
 pub mod plot;

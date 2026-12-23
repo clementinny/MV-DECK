@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.15, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.17, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -59,6 +59,7 @@ All values are integers. Physical values are in micro-units, so no floating poin
 | 0x13 | CAN | 1 to 23 records: id u32 (bit 31: 29-bit identifier, bit 30: remote request), len u8 (0 to 8), data (len bytes; none for a remote request) | 5 to 118 |
 | 0x14 | PACKET | radio u8 (0 LoRa, 1 CC1101, 2 nRF24), flags u8 (bit 0: damaged), frequency u32 in kHz, RSSI i16 in ½ dBm (−32768 not measured), SNR i8 in ¼ dB (−128 not measured), length u8 on the air, data (at most 108 bytes; the rest is cut off) | 10 to 118 |
 | 0x15 | LEVELS | radio u8, measure u8 (0 dBm, 1 percent of the time above −64 dBm), first frequency u32 in kHz, step u16 in kHz, values i8 (1 to 110). One value with step 0 is the level at the frequency in use | 9 to 118 |
+| 0x16 | MOTION | quality u8, calibration u8, acceleration i16 × 3 (X, Y, Z in mg, 1000 upwards at rest), rotation i16 × 3 (about X, Y, Z in 1/50 °/s, right-handed) | 14 |
 | 0x20 | REQUEST | correlation u16, command u8, arguments | 3 + n |
 | 0x21 | ACK | correlation u16, status u8 | 3 |
 | 0x30 | LOG | level u8, UTF-8 text | 1 + n |
@@ -168,6 +169,8 @@ Measured DC supply output arrives as SAMPLE channels 8 and 9, and the multimeter
 **Switching the deck off.** Channels 6 and 7 are sent twice a second, and only while BOARD is 1: without that board the meter at 0x40 measures something else. The computer decides when to shut down. As its last step, after the file systems are at rest, it sets OFF_IN to 10. When the time is up the controller switches the DC output off and raises PWR_OFF, which clears the power latch. Writing 0 before that calls it off. If the deck is still running 2 s later, the controller lets the line go and says so in a LOG frame. Capability bit 10 announces the subsystem, not the board. The simulator has a battery but nothing to switch off, so OFF_IN is read-only there.
 
 **CAN** (capability bit 9) only listens: there is no request to send a frame. Setting LISTEN or BIT_RATE starts both counters again, and the controller drops frames of the old bit rate before it reports the new one. LOST and ERRORS are sent with the heartbeat when they changed. Frames keep the order of the bus. A record has no time of its own: the time of the message is when the controller sent it, normally within 10 ms of the frames. At 115 200 baud the link carries about 750 full-length frames a second beside the other traffic; a busier bus shows up in LOST, never silently.
+
+**The motion sensor** (capability bit 13) sends MOTION 20 times a second while it answers: all axes read at the same moment, in the axes printed on the module, uncalibrated and through a 10 Hz filter. Quality is out of range when one axis is at its end (±4 g, ±500 °/s). It has no settings. The host works out the tilt, because only the person knows what is level and how the module sits in the deck.
 
 **The radios** (capability bit 11) listen, and a controller built to send can also send single packets, as described below. Each of the three has its own settings, and all may listen at once. While a radio listens, its packets arrive as PACKET, and the LoRa radio and the CC1101 send the level at their frequency five times a second. While it scans, LEVELS covers the band again and again: 863 to 870 MHz in steps of 100 kHz, 433.0 to 434.8 or 314 to 316 MHz in steps of 50 kHz, or 2400 to 2525 MHz in steps of 1 MHz, which takes two messages. The nRF24L01+ can only tell whether a signal is above −64 dBm, so its values are the share of 20 passes in which it was. A packet with a wrong checksum is passed on with its flag where the radio delivers it; the nRF24L01+ drops such packets by itself. nRF24L01+ nodes have to send 32 bytes to address `MVDZ1` with a 2-byte checksum and without asking for an acknowledgement.
 
@@ -285,3 +288,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.14, wire 1 | 23 Dec 2026 | PACKET and LEVELS messages (0x14, 0x15), LoRa, CC1101 and nRF24 receivers (subsystems 8 to 10, capability bit 11). Additive: older receivers count the messages as unknown types and ignore them. |
 | draft 0.15, wire 1 | 23 Dec 2026 | TRANSMIT command (0x12), radio fields ARMED, SENT, AIR_LEFT, POWER, POWER_PERCENT and RULE, and PACKET flag bit 1, sent by this deck. Additive: a controller that cannot send leaves the fields out. |
 | draft 0.16, wire 1 | 23 Dec 2026 | Panel speaker (subsystem 11, capability bit 12, watchdog P-08). Additive. |
+| draft 0.17, wire 1 | 23 Dec 2026 | MOTION message (0x16) with all six axes of the motion sensor, capability bit 13. Additive: older receivers count the message as an unknown type and ignore it. |

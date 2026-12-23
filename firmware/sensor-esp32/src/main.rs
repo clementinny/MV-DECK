@@ -39,6 +39,9 @@
 //!   off at boot: packets, and signal levels over a band. Every command
 //!   passes `radio::Guard`, which lets nothing through that transmits.
 //!
+//! - MPU6050 or MPU6500 on channel 3: all six axes as one MOTION message
+//!   every 50 ms, uncalibrated.
+//!
 //! Untested on hardware; see docs/firmware.md.
 #![no_std]
 #![no_main]
@@ -55,6 +58,7 @@ use esp_hal::Blocking;
 use mv_deck_drivers::bq25798;
 use mv_deck_drivers::dmm::Dmm;
 use mv_deck_drivers::ina226::{self, Ina226};
+use mv_deck_drivers::mpu::{self, Mpu};
 use mv_deck_drivers::power::{Act, Power};
 use mv_deck_drivers::rf;
 use mv_deck_drivers::{cutoff, cutoff::Cutoff, modules::Survey, outputs, tca9548a::Mux, th06};
@@ -73,7 +77,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     esp_hal::system::software_reset()
 }
 
-const FIRMWARE: [u8; 3] = [0, 6, 0];
+const FIRMWARE: [u8; 3] = [0, 7, 0];
 const HW_REV: u8 = 3;
 const BAUD: u32 = 115_200;
 
@@ -97,6 +101,7 @@ const CH_SUPPLY: u8 = 0;
 const CH_DISTANCE: u8 = 2;
 const CH_SHUNT: u8 = mv_deck_protocol::channel::SHUNT;
 const RANGE_US: u64 = 200_000;
+const MOTION_US: u64 = 50_000;
 
 const SAMPLE_US: u64 = 100_000;
 const HEARTBEAT_US: u64 = 500_000;
@@ -379,6 +384,7 @@ fn main() -> ! {
             | capability::POWER
             | capability::MULTIMETER
             | capability::RADIO
+            | capability::MOTION
             | if cfg!(feature = "generator") {
                 capability::GENERATOR
             } else {
@@ -473,6 +479,9 @@ fn main() -> ! {
     let mut th06_ok = false;
     let mut th06_started = false;
     let mut next_climate = CLIMATE_US;
+    let mut motion = Mpu::default();
+    let mut motion_reported: Option<Option<u8>> = None;
+    let mut next_motion = MOTION_US;
 
     let mut mux_ok = false;
     let mut ina_ok = false;
@@ -562,6 +571,31 @@ fn main() -> ! {
                         level::INFO,
                         core::str::from_utf8(&msg).unwrap_or("TH06 found"),
                     );
+                }
+            }
+            if mux_ok && !motion.present() {
+                // Log only when the outcome changes, not every retry.
+                let id = tca
+                    .with(&mut bus, mpu::CHANNEL, |b| motion.find(b, now))
+                    .ok();
+                if motion_reported != Some(id) {
+                    motion_reported = Some(id);
+                    if let Some(id) = id {
+                        let hex = b"0123456789ABCDEF";
+                        let mut msg = if motion.present() {
+                            *b"Motion sensor on channel 3, WHO_AM_I 0x00"
+                        } else {
+                            *b"Unknown part  on channel 3, WHO_AM_I 0x00"
+                        };
+                        msg[39] = hex[usize::from(id >> 4)];
+                        msg[40] = hex[usize::from(id & 15)];
+                        link.log(
+                            level::INFO,
+                            core::str::from_utf8(&msg).unwrap_or("Motion sensor found"),
+                        );
+                    } else {
+                        link.log(level::INFO, "No motion sensor on channel 3");
+                    }
                 }
             }
             // Starting the distance sensor blocks for tens of milliseconds, so
@@ -847,6 +881,21 @@ fn main() -> ! {
             }
         }
         meter_step(&mut dmm, &mut bus, &mut link);
+        if motion.present() && now >= next_motion {
+            // After a delay the readings go on from now, never in a burst.
+            next_motion = (next_motion + MOTION_US).max(now);
+            let r = tca.with(&mut bus, mpu::CHANNEL, |b| {
+                Ok::<_, esp_hal::i2c::master::Error>(motion.read(b, now))
+            });
+            if let Ok(m) = r {
+                link.send(Message::Motion { motion: m });
+            }
+            if !motion.present() {
+                motion_reported = None;
+                link.log(level::WARNING, "The motion sensor stopped answering");
+            }
+            meter_step(&mut dmm, &mut bus, &mut link);
+        }
         // The battery, only while the whole power board answers: without it
         // the meter at 0x40 measures something else.
         let before = power.clone();

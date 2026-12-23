@@ -17,6 +17,7 @@ pub mod dmm;
 pub mod expander;
 pub mod ina226;
 pub mod modules;
+pub mod mpu;
 pub mod outputs;
 pub mod power;
 pub mod radio;

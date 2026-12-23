@@ -8,7 +8,8 @@ use mv_deck_protocol as wire;
 pub use wire::{
     can, capability, channel, command, crc16, field, level, meter, module, panel_usb, power, radio,
     state_flag, status, subsystem, tone, transmit, Calibration, Device, EncodeError, FrameError,
-    Quality, Unit, HEADER_LEN, MAX_BODY, MAX_ENCODED, MAX_PAYLOAD, MAX_WIRE, VERSION,
+    Motion as WireMotion, Quality, Unit, HEADER_LEN, MAX_BODY, MAX_ENCODED, MAX_PAYLOAD, MAX_WIRE,
+    VERSION,
 };
 
 /// COBS-encode `data` and append it to `out`, without a delimiter.
@@ -77,6 +78,9 @@ pub enum Message {
     /// The payload of [`radio::Levels`].
     Levels {
         payload: Vec<u8>,
+    },
+    Motion {
+        motion: WireMotion,
     },
     Unknown {
         kind: u8,
@@ -179,6 +183,7 @@ impl Message {
                 },
                 |levels| wire::Message::Levels { levels },
             ),
+            Self::Motion { motion } => wire::Message::Motion { motion: *motion },
             Self::Unknown { kind, payload } => wire::Message::Unknown {
                 kind: *kind,
                 payload,
@@ -268,6 +273,7 @@ impl From<wire::Message<'_>> for Message {
             wire::Message::Can { records } => Self::Can {
                 records: records.to_vec(),
             },
+            wire::Message::Motion { motion } => Self::Motion { motion },
             wire::Message::Unknown { kind, payload } => Self::Unknown {
                 kind,
                 payload: payload.to_vec(),

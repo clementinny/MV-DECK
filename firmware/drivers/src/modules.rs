@@ -16,6 +16,8 @@ enum Check {
     /// Register, mask and expected value.
     Id8(u8, u8, u8),
     Id16(u8, u16),
+    /// Any motion sensor the driver can read.
+    Motion,
     /// The TH06's two-byte identity command. The type byte is reported but
     /// not judged, because the module is a reused one.
     Th06,
@@ -28,7 +30,7 @@ fn check_for(id: u8) -> Check {
         5 | 8 | 9 => Check::Id16(0xFF, 0x2260),
         7 => Check::Th06,
         10 => Check::Register(0x0F),
-        11 => Check::Id8(0x75, 0xFF, 0x70),
+        11 => Check::Motion,
         6 | 12 => Check::Register(0x01),
         // The measured temperature: the part has no fixed identity.
         17 => Check::Register(0x07),
@@ -54,6 +56,14 @@ fn ask<B: I2c>(bus: &mut B, m: &Module) -> Result<i32, B::Error> {
         Check::Id8(r, mask, want) => {
             bus.write_read(m.address, &[r], &mut b[..1])?;
             let ok = b[0] & mask == want;
+            pack(
+                if ok { status::FOUND } else { status::OTHER },
+                Some(u16::from(b[0])),
+            )
+        }
+        Check::Motion => {
+            bus.write_read(m.address, &[crate::mpu::WHO_AM_I], &mut b[..1])?;
+            let ok = crate::mpu::supported(b[0]);
             pack(
                 if ok { status::FOUND } else { status::OTHER },
                 Some(u16::from(b[0])),
@@ -170,7 +180,7 @@ mod tests {
             vec![0x06],       // TH06 type
             vec![0x22, 0x60], // INA226
             vec![0x00],       // DS3231
-            vec![0x71],       // an MPU9250 instead of an MPU6500
+            vec![0x47],       // some other motion sensor
             vec![0x85],       // ADS1115
             vec![0xC0],       // MCP4725
             vec![0xE0],       // DRV2605L
@@ -184,7 +194,7 @@ mod tests {
         assert_eq!(r[6], (status::ANSWERS, Some(0x06)));
         assert_eq!(r[7], (status::FOUND, Some(0x2260)));
         assert_eq!(r[8], (status::MISSING, None));
-        assert_eq!(r[10], (status::OTHER, Some(0x71)));
+        assert_eq!(r[10], (status::OTHER, Some(0x47)));
         assert_eq!(r[13], (status::FOUND, Some(0xE0)));
         assert_eq!(r[15], (status::FOUND, Some(0xEE)));
         assert_eq!(r[16], (status::ANSWERS, None));

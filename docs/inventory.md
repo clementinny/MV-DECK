@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 71 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 72 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 20 | Agreed, not built. |
+| PLANNED | 19 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -109,7 +109,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SEN-CLIMATE | Temperature and humidity with the TH06 | IMPLEMENTED | M13 | HW-09 | B11 | [th06.rs](../firmware/drivers/src/th06.rs) |  |
 | SEN-MUX | TCA9548A with one channel per transaction | IMPLEMENTED | M13 |  | B8 | [tca9548a.rs](../firmware/drivers/src/tca9548a.rs) |  |
 | SEN-IRTEMP | Surface temperature without contact with the MLX90614 | PLANNED | M19 |  |  |  | Shares channel 7 with the distance sensor |
-| SEN-IMU | Acceleration and rotation with the MPU6500 | PLANNED | M19 |  |  |  |  |
+| SEN-IMU | Tilt and rotation with the MPU6050 or MPU6500 | IMPLEMENTED | M19 |  | B25 | [mpu.rs](../firmware/drivers/src/mpu.rs), [motion.rs](../rust/motion.rs), [tilt.rs](../desktop/src/ui/tilt.rs) | A spirit level in degrees with a turn counter. Both chips are supported because the marking is not read yet. Accuracy is unmeasured |
 | SEN-RTC | Time from the DS3231 when there is no network | PLANNED | M19 |  |  |  |  |
 | SEN-GPS | Position and time from the MAX-M10S | IMPLEMENTED | M19 |  | B24 | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs), [gnss.rs](../rust/gnss.rs), [gps.rs](../desktop/src/gps.rs) | An application of its own, with satellites and a GPX file; also in Terminal as NMEA. Only the GPS transmit line is drawn. The port expects 9600 baud; check what the module sends |
 | SEN-AUDIO | Speaker and microphone | PLANNED | M19 |  |  |  | The speaker plays only the continuity tone so far |

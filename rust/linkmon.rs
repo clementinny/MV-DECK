@@ -111,6 +111,14 @@ fn describe(m: &Message) -> String {
             ),
             None => "LEVELS malformed".into(),
         },
+        Message::Motion { motion: m } => format!(
+            "MOTION {:?} mg {:.1?} °/s {:?} {:?}",
+            m.acceleration,
+            m.rotation
+                .map(|v| f64::from(v) / f64::from(mv_deck::protocol::WireMotion::PER_DEGREE)),
+            m.quality,
+            m.calibration
+        ),
         Message::Unknown { kind, payload } => {
             format!("UNKNOWN type {kind:#04x}, {} bytes", payload.len())
         }

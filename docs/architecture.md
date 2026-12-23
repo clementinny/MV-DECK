@@ -141,12 +141,13 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | Multimeter driver, against a model of MVZ-DMM A2 | written, with calibration in the application; check B19 and the points themselves wait for the board |
 | LoRa, CC1101 and nRF24 reception behind a transmit guard, and sending of single packets as a build feature (M20) | written; checks B20 and B21 wait for the board |
 | GPS application: position, time, satellites and a saved track (M19) | written; check B24 waits for the board |
+| Tilt application: spirit level, angles and turns from the motion sensor (M19) | written; check B25 waits for the board |
 | FM radio through the RTL-SDR, with search and sound (M20) | written; never run with a receiver |
 | RF generator in the ESP32 firmware, output locked unless built otherwise (M24) | written; check B22 waits for the board |
 
 ## Milestones
 
-M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B24) goes ahead of everything below.
+M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B25) goes ahead of everything below.
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
@@ -154,7 +155,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, files of the seconds around a fault, the File Manager and jobs are done | none |
 | **M17** | **Multimeter**: message format, simulator, application, driver and calibration are written; the board remains | MVZ-DMM, check B19 |
 | **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off, I–V sweep | HW-12 schematic, HW-13 |
-| **M19** | **Field sensors**: motion, clock, GPS, audio, haptics. The GPS application is written (B24). So is the continuity tone, on the computer's sound output and in the panel's firmware (B23) | HW-27 for haptics |
+| **M19** | **Field sensors**: motion, clock, GPS, audio, haptics. The GPS (B24) and Tilt (B25) applications are written. So is the continuity tone, on the computer's sound output and in the panel's firmware (B23) | HW-27 for haptics |
 | **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so are the sending of single packets and the FM radio. Counted link tests and the signal map remain | the CC1101 module's band |
 | **M21** | **Tags and infrared**: NFC, 125 kHz, infrared | none |
 | **M22** | **Wireless diagnostics**: Bluetooth is done on the software side; Wi-Fi networks and channels follow | the module on the board |

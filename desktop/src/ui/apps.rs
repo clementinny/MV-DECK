@@ -636,6 +636,28 @@ impl Shell {
         }
     }
 
+    /// A press in the tilt view, or without one what still waits.
+    pub(super) fn tilt_step(&mut self, c: Option<crate::model::TiltCommand>) {
+        let cap = mv_deck::protocol::capability::MOTION;
+        let link = self
+            .extra
+            .iter()
+            .chain([&self.live])
+            .find(|l| l.running() && l.devices.has(cap))
+            .unwrap_or(&self.live);
+        let set = &mut self.prefs.settings;
+        let (note, changed) = match c {
+            Some(c) => self.tilt.command(c, link, set),
+            None => self.tilt.update(link, set),
+        };
+        if let Some(n) = note {
+            self.app.notify(n);
+        }
+        if changed {
+            self.save_settings();
+        }
+    }
+
     pub(super) fn terminal_command(&mut self, c: crate::model::TerminalCommand) {
         use crate::model::TerminalCommand as T;
         let mut ports = Vec::new();

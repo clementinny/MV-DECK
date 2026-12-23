@@ -11,7 +11,7 @@ use crate::protocol::transmit::{
 };
 use crate::protocol::{
     can, capability, channel, command, field, level, module, state_flag, status, subsystem,
-    Calibration, Deframer, Device, Frame, Message, Quality, Unit, MAX_PAYLOAD,
+    Calibration, Deframer, Device, Frame, Message, Quality, Unit, WireMotion, MAX_PAYLOAD,
 };
 
 pub const SAMPLE_PERIOD_US: u64 = 100_000;
@@ -109,7 +109,8 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::MODULES
     | capability::CAN
     | capability::POWER
-    | capability::RADIO;
+    | capability::RADIO
+    | capability::MOTION;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
@@ -181,7 +182,13 @@ pub struct SimDevice {
     /// Its voltage in µV; it moves towards where the state wants it.
     battery_uv: i32,
     next_battery_us: u64,
+    next_motion_us: u64,
 }
+
+const MOTION_US: u64 = 50_000;
+/// The simulated deck rests for a while and is then tilted and turned.
+const MOTION_REST_S: f64 = 8.0;
+const MOTION_CYCLE_S: f64 = 24.0;
 
 /// The simulated battery, one step further with every press.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -285,6 +292,46 @@ const RF_OFF: Rf = Rf {
 /// host frame has arrived for this long (protocol P-06).
 pub const LINK_TIMEOUT_US: u64 = 1_000_000;
 
+/// Upwards in the sensor's axes, and the angle turned to the right, in
+/// radians, `t` seconds after the start.
+fn pose(t: f64) -> ([f64; 3], f64) {
+    let part = ((t % MOTION_CYCLE_S - MOTION_REST_S) / (MOTION_CYCLE_S - MOTION_REST_S)).max(0.0);
+    let swell = (part * std::f64::consts::PI).sin().powi(2);
+    let side = (0.6 + 22.0 * swell * (part * std::f64::consts::TAU).sin()).to_radians();
+    let near = (0.3 + 9.0 * swell).to_radians();
+    let up = [-side.tan(), near.tan(), 1.0];
+    let turned = (40.0 * swell).to_radians();
+    (crate::motion::unit(up).unwrap_or([0.0, 0.0, 1.0]), turned)
+}
+
+/// What the motion sensor would send at this moment, with noise and a small
+/// zero error of its gyroscope.
+fn motion_at(us: u64) -> WireMotion {
+    const STEP: f64 = 0.01;
+    let t = us as f64 / 1e6;
+    let ((up, turned), (next, turned_next)) = (pose(t), pose(t + STEP));
+    let change = [0, 1, 2].map(|k| (next[k] - up[k]) / STEP);
+    let lean = crate::motion::cross(change, up);
+    let turn = (turned_next - turned) / STEP;
+    // Not the simulator's own noise source, so that the other values stay as
+    // they were before there was a motion sensor.
+    let mut seed = us | 1;
+    let mut noise = |most: f64| {
+        seed = seed.wrapping_mul(0x5851_F42D_4C95_7F2D).wrapping_add(11);
+        ((seed >> 40) as f64 / (1u64 << 24) as f64 - 0.5) * 2.0 * most
+    };
+    let zero = [0.8, -0.5, 0.3];
+    WireMotion {
+        quality: Quality::Valid,
+        calibration: Calibration::Synthetic,
+        acceleration: up.map(|v| (v * 1e3 + noise(4.0)).round() as i16),
+        rotation: [0, 1, 2].map(|k| {
+            let w = (lean[k] - turn * up[k]).to_degrees() + zero[k] + noise(0.1);
+            (w * f64::from(WireMotion::PER_DEGREE)).round() as i16
+        }),
+    }
+}
+
 impl SimDevice {
     pub fn new(seed: u64) -> Self {
         let mut d = Self {
@@ -319,6 +366,7 @@ impl SimDevice {
             battery: Battery::Normal,
             battery_uv: Battery::Normal.target().0,
             next_battery_us: BATTERY_US,
+            next_motion_us: MOTION_US,
         };
         d.boot_id = d.random() as u32;
         d
@@ -358,6 +406,7 @@ impl SimDevice {
         self.checking = Some(0);
         self.next_module_us = MODULE_US;
         self.next_battery_us = BATTERY_US;
+        self.next_motion_us = MOTION_US;
         self.seen = [0; module::ALL.len()];
         self.requests.clear();
         self.psu = PSU_OFF;
@@ -1163,7 +1212,8 @@ impl SimDevice {
                 .min(self.next_module_us)
                 .min(self.next_can_us)
                 .min(self.next_radio_us)
-                .min(self.next_battery_us);
+                .min(self.next_battery_us)
+                .min(self.next_motion_us);
             if next > until_us {
                 self.now_us = until_us;
                 return;
@@ -1230,6 +1280,15 @@ impl SimDevice {
                         out,
                     );
                 }
+            }
+            if next == self.next_motion_us {
+                self.next_motion_us += MOTION_US;
+                self.frame(
+                    Message::Motion {
+                        motion: motion_at(next),
+                    },
+                    out,
+                );
             }
             if next == self.next_battery_us {
                 self.next_battery_us += BATTERY_US;
@@ -1379,6 +1438,25 @@ mod tests {
     use super::*;
     use crate::link::{Event, Session};
     use crate::protocol::Deframer;
+
+    #[test]
+    fn the_simulated_deck_moves_as_its_sensor_says() {
+        let mut m = crate::motion::Motion::default();
+        let mut worst = 0f64;
+        let mut turned = 0f64;
+        for k in 1..=960u64 {
+            let t = k * MOTION_US;
+            m.ingest(t, t, motion_at(t));
+            let (up, right) = pose(t as f64 / 1e6);
+            let s = crate::motion::cross(m.up(t).unwrap(), up);
+            worst = worst.max(crate::motion::dot(s, s).sqrt().asin().to_degrees());
+            if let Some(d) = m.turned() {
+                turned = turned.max((d - right.to_degrees()).abs());
+            }
+        }
+        assert!(worst < 1.0, "{worst}");
+        assert!(turned < 2.0, "{turned}");
+    }
 
     fn drive(
         dev: &mut SimDevice,

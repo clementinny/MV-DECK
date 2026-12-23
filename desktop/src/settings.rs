@@ -6,6 +6,7 @@
 //! are skipped with a note, so a newer or hand-edited file never stops the
 //! application from starting.
 use mv_deck::events::{Watch, SECONDS};
+use mv_deck::motion::{self, Level};
 use mv_deck::record::Correction;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -38,6 +39,8 @@ pub struct Settings {
     pub event_seconds: u8,
     /// The multimeter sounds while the probes are connected.
     pub meter_sound: bool,
+    /// What the motion sensor feels when the deck is level.
+    pub tilt: Level,
     /// The open job, a folder in `jobs` of the captures folder.
     pub job: Option<String>,
 }
@@ -59,6 +62,7 @@ impl Default for Settings {
             event_watch: Watch::default(),
             event_seconds: SECONDS[1],
             meter_sound: true,
+            tilt: Level::default(),
             job: None,
         }
     }
@@ -96,6 +100,16 @@ fn on_off(text: &str) -> Option<bool> {
 fn station(text: &str) -> Option<i32> {
     let khz = (text.parse::<f64>().ok()? * 1e3).round() as i32;
     (crate::fm::clamp_khz(khz) == khz).then_some(khz)
+}
+
+/// Three parts of the direction upwards, and quarter turns.
+fn level(text: &str) -> Option<Level> {
+    let v: Vec<&str> = text.split_whitespace().collect();
+    let [x, y, z, turns] = v[..] else { return None };
+    let up = [x.parse().ok()?, y.parse().ok()?, z.parse().ok()?];
+    let turns = turns.parse().ok().filter(|t| *t < 4)?;
+    let up = motion::unit(up)?;
+    Some(Level { up, turns })
 }
 
 impl Settings {
@@ -176,6 +190,7 @@ impl Settings {
                     .map(|n| s.job = Some(n))
                     .is_ok(),
                 "motion" => on_off(value).map(|v| s.motion = v).is_some(),
+                "tilt_level" => level(value).map(|l| s.tilt = l).is_some(),
                 "meter_sound" => on_off(value).map(|v| s.meter_sound = v).is_some(),
                 _ => {
                     notes.push(format!("line {}: unknown setting {key:?}", n + 1));
@@ -197,6 +212,10 @@ impl Settings {
         let word = |on| if on { "on" } else { "off" };
         let _ = writeln!(t, "motion = {}", word(self.motion));
         let _ = writeln!(t, "meter_sound = {}", word(self.meter_sound));
+        if self.tilt != Level::default() {
+            let ([x, y, z], turns) = (self.tilt.up, self.tilt.turns);
+            let _ = writeln!(t, "tilt_level = {x:.5} {y:.5} {z:.5} {turns}");
+        }
         let mhz = |k: &i32| format!("{:.1}", f64::from(*k) / 1e3);
         let kept: Vec<String> = self.fm_favourites.iter().map(mhz).collect();
         let source = ["simulated", "rtl-sdr"][usize::from(self.fm_receiver)];
@@ -285,6 +304,10 @@ mod tests {
             event_watch: Watch::Problems,
             event_seconds: 25,
             meter_sound: false,
+            tilt: Level {
+                up: [0.0, 1.0, 0.0],
+                turns: 3,
+            },
             job: Some("amp hums".into()),
         };
         let (back, notes) = Settings::parse(&s.to_text());
@@ -299,13 +322,13 @@ mod tests {
     #[test]
     fn bad_lines_are_skipped_with_notes() {
         let (s, notes) = Settings::parse(
-            "baud = 9600\nsupply_gain = 1.5\nshunt_milliohm = -3\nstart_view = nowhere\nfm_station = 120\nfm_kept = 91.2 x\nevent_save = all\nevent_seconds = 7\nmeter_sound = loud\njob = ../up\nfuture = 1\nnonsense\n\n# fine\nbaud=921600\n",
+            "baud = 9600\nsupply_gain = 1.5\nshunt_milliohm = -3\nstart_view = nowhere\nfm_station = 120\nfm_kept = 91.2 x\nevent_save = all\nevent_seconds = 7\nmeter_sound = loud\ntilt_level = 0 0 0 1\njob = ../up\nfuture = 1\nnonsense\n\n# fine\nbaud=921600\n",
         );
         assert_eq!(s.baud, 921_600);
         assert_eq!(s.correction, Correction::default());
         assert_eq!(s.start_view, View::Home);
-        assert_eq!(notes.len(), 12, "{notes:?}");
-        assert!(notes[10].contains("unknown setting \"future\""));
+        assert_eq!(notes.len(), 13, "{notes:?}");
+        assert!(notes[11].contains("unknown setting \"future\""));
     }
 
     #[test]
