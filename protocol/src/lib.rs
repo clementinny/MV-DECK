@@ -16,6 +16,7 @@ use core::fmt;
 pub mod can;
 pub mod clock;
 pub mod infrared;
+pub mod lights;
 pub mod nfc;
 pub mod onair;
 pub mod power;
@@ -149,6 +150,8 @@ pub mod subsystem {
     pub const UPDATE: u8 = 16;
     /// The vibration motor. Fields are in [`super::field::haptic`].
     pub const HAPTIC: u8 = 17;
+    /// The running lights. Fields are in [`super::field::lights`].
+    pub const LIGHTS: u8 = 18;
 }
 
 /// What [`command::VIBRATE`] takes. Every effect ends by itself.
@@ -372,6 +375,17 @@ pub mod field {
         /// 1 while it answers.
         pub const PRESENT: u8 = 0x01;
     }
+    /// The running lights. All writable.
+    pub mod lights {
+        /// One of [`crate::lights::effect`], 0 when dark.
+        pub const EFFECT: u8 = 0x01;
+        /// One of [`crate::lights::colour`].
+        pub const COLOUR: u8 = 0x02;
+        /// 1 to 100 %.
+        pub const BRIGHTNESS: u8 = 0x03;
+        /// 1 to 10.
+        pub const SPEED: u8 = 0x04;
+    }
     /// Replacing the controller's program. All read only.
     pub mod update {
         /// One of [`crate::update::state`].
@@ -524,6 +538,8 @@ pub mod capability {
     pub const LOADER: u32 = 1 << 19;
     /// Can shake the deck (STATE subsystem 17).
     pub const HAPTIC: u32 = 1 << 20;
+    /// Has running lights round its edge (STATE subsystem 18).
+    pub const LIGHTS: u32 = 1 << 21;
 }
 
 /// The I²C modules a controller can check. The same list serves the

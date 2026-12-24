@@ -7,7 +7,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 93 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 94 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
 | PLANNED | 3 | Agreed, not built. |
 | OPTIONAL | 5 | Only if the final hardware includes it. Not built. |
@@ -23,6 +23,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | PLT-BACKLIGHT | Screen brightness and sleep | IMPLEMENTED | M23 | HW-23 | B38 | [screen.rs](../desktop/src/screen.rs), [screen.rs](../desktop/src/ui/screen.rs), [screen.rs](../firmware/drivers/src/screen.rs) | Whether the ordered screen takes its brightness over HDMI is not known |
 | PLT-CAMERA | Camera: live picture, enlarged, held or saved as a photo | IMPLEMENTED | M23 |  | B40 | [camera.rs](../desktop/src/camera.rs), [camera.rs](../desktop/src/ui/camera.rs) | Works with any USB camera on Linux |
 | PLT-CAMFW | Program for the ESP32-S3-CAM that makes it a USB camera | PLANNED | later | HW-24 |  |  | On the second small hub without any pins |
+| PLT-LIGHTS | Running lights round the edge | IMPLEMENTED | M23 |  | B41 | [lights.rs](../protocol/src/lights.rs), [strip.rs](../firmware/panel-rp2040/src/strip.rs), [lights.rs](../desktop/src/lights.rs) | Drawn on MVZ-MAIN; the strip is not bought yet |
 
 ## DC supply
 

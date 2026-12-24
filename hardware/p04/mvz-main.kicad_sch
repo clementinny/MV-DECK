@@ -311,6 +311,47 @@
 			)
 		)
 	)
+	(sheet
+		(at 109.22 137.16)
+		(size 76.2 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.15)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "6df0ef13-2ec7-5527-b227-8b7d25639670")
+		(property "Sheetname" "Running lights round the edge"
+			(at 109.22 136.36 0)
+			(effects
+				(font
+					(size 1.5 1.5)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "lights.kicad_sch"
+			(at 109.22 158.36 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "mvz-main"
+				(path "/af5c2c09-faf3-53f4-bd49-f0f3c391eca1"
+					(page "9")
+				)
+			)
+		)
+	)
 	(sheet_instances
 		(path "/"
 			(page "1")

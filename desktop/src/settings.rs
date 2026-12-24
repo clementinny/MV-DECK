@@ -56,6 +56,8 @@ pub struct Settings {
     pub vibration: u8,
     /// Quarter turns of the camera's picture, as the camera is mounted.
     pub camera_turn: u8,
+    /// The running lights.
+    pub lights: mv_deck::protocol::lights::Wish,
     /// Equal battery packs side by side.
     pub packs: u8,
     /// Emissivity for the infrared thermometer.
@@ -90,6 +92,7 @@ impl Default for Settings {
             screen_off_after: 0,
             vibration: mv_deck::protocol::haptic::MEDIUM,
             camera_turn: 0,
+            lights: Default::default(),
             packs: 1,
             emissivity: mv_deck::surface::USUAL,
             job: None,
@@ -247,6 +250,17 @@ impl Settings {
                     .filter(|m| crate::screen::OFF_AFTER.contains(m))
                     .map(|m| s.screen_off_after = m)
                     .is_some(),
+                "lights" => {
+                    use mv_deck::protocol::field::lights as f;
+                    let v: Vec<i32> = value.split_whitespace().flat_map(str::parse).collect();
+                    let fields = [f::EFFECT, f::COLOUR, f::BRIGHTNESS, f::SPEED];
+                    let mut w = s.lights;
+                    let good = v.len() == 4 && fields.iter().zip(&v).all(|(x, v)| w.set(*x, *v));
+                    if good {
+                        s.lights = w;
+                    }
+                    good
+                }
                 "camera_turn" => value
                     .parse()
                     .ok()
@@ -309,6 +323,12 @@ impl Settings {
         let _ = writeln!(t, "screen_off_after = {}", self.screen_off_after);
         let _ = writeln!(t, "vibration = {}", self.vibration);
         let _ = writeln!(t, "camera_turn = {}", self.camera_turn);
+        let l = self.lights;
+        let _ = writeln!(
+            t,
+            "lights = {} {} {} {}",
+            l.effect, l.colour, l.brightness, l.speed
+        );
         let _ = writeln!(t, "surface_emissivity = {:.2}", self.emissivity);
         if self.tilt != Level::default() {
             let ([x, y, z], turns) = (self.tilt.up, self.tilt.turns);
@@ -414,6 +434,12 @@ mod tests {
             screen_off_after: 60,
             vibration: 0,
             camera_turn: 3,
+            lights: mv_deck::protocol::lights::Wish {
+                effect: 2,
+                colour: 4,
+                brightness: 70,
+                speed: 9,
+            },
             packs: 2,
             emissivity: 0.82,
             job: Some("amp hums".into()),

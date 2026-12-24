@@ -9,6 +9,7 @@ The loads are in [`hardware/loads.csv`](../../hardware/loads.csv). `python3 tool
 | 7 inch screen | 5V | 0.6 A | 1.5 A | limit: Switch U52 limits it to 1.5 A. Typical is an estimate |
 | USB hub with SDR and RP2040 and touch | 5V | 0.5 A | 1.5 A | limit: Switch U51 limits it to 1.5 A. Typical is an estimate |
 | Speaker amplifier | 5V | 0.05 A | 0.7 A | estimate: About 3.2 W into 4 ohm |
+| Running lights | 5V | 0.15 A | 0.4 A | limit: The panel's firmware keeps the 48 lights below 0.4 A. Switch U54 limits them to 0.5 A |
 | ADF4351 board | 5V | 0 A | 0.2 A | estimate: Board not measured |
 | RF amplifier | 5V | 0 A | 0.5 A | limit: Switch U53 limits it to 0.5 A |
 | Isolated multimeter | 5V | 0 A | 0.25 A | estimate: Budget given to the MVZ-DMM design |
@@ -26,18 +27,18 @@ The loads are in [`hardware/loads.csv`](../../hardware/loads.csv). `python3 tool
 | Result | Typical | Everything at its largest |
 | --- | ---: | ---: |
 | 3.3 V rail | 0.2 A | 1.1 A |
-| 5 V rail, all of it | 2.1 A | 8.1 A |
+| 5 V rail, all of it | 2.3 A | 8.5 A |
 | Into the DC supply | 0.0 W | 13.6 W |
-| From the battery | 11.6 W | 57.6 W |
-| Heat inside the case | 11.6 W | 45.6 W |
+| From the battery | 12.4 W | 59.8 W |
+| Heat inside the case | 12.4 W | 47.8 W |
 
 | Battery | Typical | Largest | Largest, as a multiple of capacity |
 | --- | ---: | ---: | ---: |
-| full, 8.4 V | 1.4 A | 6.9 A | 1.9 C |
-| nominal, 7.4 V | 1.6 A | 7.8 A | 2.2 C |
-| nearly empty, 6.4 V | 1.8 A | 9.0 A | 2.5 C |
+| full, 8.4 V | 1.5 A | 7.1 A | 2.0 C |
+| nominal, 7.4 V | 1.7 A | 8.1 A | 2.2 C |
+| nearly empty, 6.4 V | 1.9 A | 9.3 A | 2.6 C |
 
-At the typical load, 85 % of 26.64 Wh lasts about 2.0 hours.
+At the typical load, 85 % of 26.64 Wh lasts about 1.8 hours.
 <!-- budget:end -->
 
 Assumed efficiency: 92 % for the 5 V converter, 90 % for the 3.3 V converter and 88 % for the DC supply. The 12 W of the DC supply's load leaves the case and is not counted as heat.

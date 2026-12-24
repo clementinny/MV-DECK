@@ -21,6 +21,7 @@ pub mod generator;
 pub mod gps;
 pub mod home;
 pub mod jobs;
+mod lights;
 pub mod linktest;
 pub mod live_view;
 pub mod lock;
@@ -107,6 +108,7 @@ pub struct Shell {
     pub lock: crate::lock::Lock,
     pub screen: crate::screen::Screen,
     pub camera: crate::camera::Camera,
+    pub lights: crate::lights::Lights,
     haptics: crate::haptics::Haptics,
     pub terminal: crate::terminal::TerminalState,
     pub gps: crate::gps::Gps,
@@ -193,6 +195,7 @@ impl Shell {
             lock: Default::default(),
             screen: Default::default(),
             camera: Default::default(),
+            lights: Default::default(),
             haptics: Default::default(),
             terminal: crate::terminal::TerminalState::default(),
             gps: crate::gps::Gps::default(),
@@ -303,6 +306,7 @@ impl Shell {
             Effect::Lock(c) => self.lock_command(c),
             Effect::Screen(c) => self.screen_command(c),
             Effect::Camera(c) => self.camera_command(c),
+            Effect::Lights(c) => self.lights_command(c),
             Effect::Wifi(c) => match c {
                 crate::model::WifiCommand::Band(b) => self.wifi.band = b,
                 crate::model::WifiCommand::Choose(k) => self.wifi.choose(k),
@@ -948,6 +952,7 @@ impl Shell {
         }
         // The touch or key that wakes the screen does nothing else.
         let unseen = self.screen_frame(&ctx, now);
+        self.lights_frame();
 
         let mut enter_controls = false;
         let mut actions = if unseen {
@@ -1329,6 +1334,21 @@ impl Shell {
             ),
             View::Wifi => wifi::show(ui, content, &self.wifi),
             View::Camera => camera::show(ui, content, &self.camera),
+            View::Lights => {
+                use mv_deck::protocol::{field::lights::EFFECT, subsystem::LIGHTS};
+                let link = self.link_for(mv_deck::protocol::capability::LIGHTS);
+                let there = link.running() && link.devices.value(LIGHTS, EFFECT).is_some();
+                let ms = (now * 1000.0) as u32;
+                ctx.request_repaint_after(std::time::Duration::from_millis(33));
+                lights::show(
+                    ui,
+                    content,
+                    &self.lights,
+                    self.prefs.settings.lights,
+                    there,
+                    ms,
+                )
+            }
             View::Screen => {
                 use mv_deck::protocol::{capability, field, subsystem};
                 let link = self.link_for(capability::POWER);
@@ -1943,6 +1963,10 @@ impl Shell {
                         },
                         value,
                     )
+                }
+                View::Lights => {
+                    let w = self.prefs.settings.lights;
+                    st("", FAINT, Some(lights::name(w).to_owned()))
                 }
                 View::Camera => {
                     let (word, color) = camera::word(&self.camera);

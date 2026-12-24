@@ -1,5 +1,5 @@
 priority,shop,group,part,maker,what,package,need,buy,state,fitted_by,used_on,lcsc,unit_usd,search_1688,note
-1,LCSC,common,CC0603KRX7R9BB104,Yageo,"Capacitor 100nF, 50V, X7R, 10 %",C_0603_1608Metric,65,100,Buy,hand,MAIN:25 PSU:12 DMM:16 PWR:12,C14663,0.0045,贴片电容 0603 100nF 50V X7R,
+1,LCSC,common,CC0603KRX7R9BB104,Yageo,"Capacitor 100nF, 50V, X7R, 10 %",C_0603_1608Metric,67,100,Buy,hand,MAIN:27 PSU:12 DMM:16 PWR:12,C14663,0.0045,贴片电容 0603 100nF 50V X7R,
 2,LCSC,common,CC0805KKX5R8BB475,Yageo,"Capacitor 4.7uF, 25V, X5R, 10 %",C_0805_2012Metric,1,20,Buy,hand,DMM:1,C132173,0.0509,贴片电容 0805 4.7uF 25V X5R,
 1,LCSC,common,CL10A475KO8NNNC,Samsung Electro-Mechanics,"Capacitor 4.7uF, 16V, X5R, 10 %",C_0603_1608Metric,2,20,Buy,hand,PWR:2,C19666,0.0184,贴片电容 0603 4.7uF 16V X5R,
 2,LCSC,common,CL10B103KB8NNNC,Samsung Electro-Mechanics,"Capacitor 10nF, 50V, X7R, 10 %",C_0603_1608Metric,5,50,Buy,hand,PSU:1 DMM:4,C1589,0.0067,贴片电容 0603 10nF 50V X7R,
@@ -12,7 +12,7 @@ priority,shop,group,part,maker,what,package,need,buy,state,fitted_by,used_on,lcs
 1,LCSC,common,CL10C151JB8NNNC,Samsung Electro-Mechanics,"Capacitor 150pF, 50V, C0G, 5 %",C_0603_1608Metric,2,20,Buy,hand,PWR:2,C37298,0.0234,贴片电容 0603 150pF 50V C0G,
 1,LCSC,common,CL10C331JB8NNNC,Samsung Electro-Mechanics,"Capacitor 330pF, 50V, C0G, 5 %",C_0603_1608Metric,2,50,Buy,hand,PWR:2,C1664,0.0116,贴片电容 0603 330pF 50V C0G,
 1,LCSC,common,CL21A106KAYNNNE,Samsung Electro-Mechanics,"Capacitor 10uF, 25V, X5R, 10 %",C_0805_2012Metric,28,40,Buy,hand,MAIN:8 PSU:2 DMM:3 PWR:15,C15850,0.0222,贴片电容 0805 10uF 25V X5R,
-1,LCSC,common,CL21A226MAQNNNE,Samsung Electro-Mechanics,"Capacitor 22uF, 25V, X5R, 20 %",C_0805_2012Metric,14,20,Buy,hand,MAIN:12 DMM:2,C45783,0.0497,贴片电容 0805 22uF 25V X5R,
+1,LCSC,common,CL21A226MAQNNNE,Samsung Electro-Mechanics,"Capacitor 22uF, 25V, X5R, 20 %",C_0805_2012Metric,16,20,Buy,hand,MAIN:14 DMM:2,C45783,0.0497,贴片电容 0805 22uF 25V X5R,
 1,LCSC,common,CL32B226KAJNNNE,Samsung Electro-Mechanics,"Capacitor 22uF, 25V, X7R, 10 %",C_1210_3225Metric,19,30,Buy,hand,PSU:7 PWR:12,C309062,0.1584,贴片电容 1210 22uF 25V X7R,
 later,LCSC,common,GRM1555C1H102JA01D,Murata,"Capacitor 1nF, 50V, C0G, 5 %",C_0402_1005Metric,0,0,MVZ-RF only,hand,RF,C76947,0.0068,贴片电容 0402 1nF 50V C0G,
 2,LCSC,common,GRM1885C1H562JA01D,Murata,"Capacitor 5.6nF, 50V, C0G, 5 %",C_0603_1608Metric,1,50,Buy,hand,PSU:1,C440183,0.0204,贴片电容 0603 5.6nF 50V C0G,
@@ -20,14 +20,14 @@ later,LCSC,connectors,SMA-J-P-H-ST-EM1,Samtec,SMA edge socket,SMA_Samtec_SMA-J-P
 1,LCSC,connectors,B12B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 12 ways",JST_XH_B12B-XH-A_1x12_P2.50mm_Vertical,3,5,Buy,hand,MAIN:2 PSU:1,C158027,0.2035,JST XH 直针座 12P,Such kits usually stop at 5 ways. Check yours first
 1,LCSC,connectors,B2B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 2 ways",JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical,2,0,Ordered,hand,MAIN:1 PWR:1,C158012,0.0376,JST XH 直针座 2P,From the XH kit. Count what it holds
 1,LCSC,connectors,B2P-VH(LF)(SN),JST,"Header JST VH 3.96 mm, 2 ways",JST_VH_B2P-VH_1x02_P3.96mm_Vertical,7,10,Buy,hand,MAIN:2 PSU:2 PWR:3,C160315,0.056,JST VH 直针座 2P,
-1,LCSC,connectors,B3B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 3 ways",JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,7,0,Ordered,hand,MAIN:6 PWR:1,C144394,0.0484,JST XH 直针座 3P,From the XH kit. Count what it holds
+1,LCSC,connectors,B3B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 3 ways",JST_XH_B3B-XH-A_1x03_P2.50mm_Vertical,8,0,Ordered,hand,MAIN:7 PWR:1,C144394,0.0484,JST XH 直针座 3P,From the XH kit. Count what it holds
 2,LCSC,connectors,B3P-VH(LF)(SN),JST,"Header JST VH 3.96 mm, 3 ways",JST_VH_B3P-VH_1x03_P3.96mm_Vertical,1,5,Buy,hand,DMM:1,C160316,0.0892,JST VH 直针座 3P,
 1,LCSC,connectors,B4B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 4 ways",JST_XH_B4B-XH-A_1x04_P2.50mm_Vertical,9,0,Ordered,hand,MAIN:9,C144395,0.0505,JST XH 直针座 4P,From the XH kit. Count what it holds
 1,LCSC,connectors,B4P-VH(LF)(SN),JST,"Header JST VH 3.96 mm, 4 ways",JST_VH_B4P-VH_1x04_P3.96mm_Vertical,2,5,Buy,hand,MAIN:1 PWR:1,C160317,0.1229,JST VH 直针座 4P,
 1,LCSC,connectors,B5B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 5 ways",JST_XH_B5B-XH-A_1x05_P2.50mm_Vertical,3,0,Ordered,hand,MAIN:3,C157991,0.0906,JST XH 直针座 5P,From the XH kit. Count what it holds
 1,LCSC,connectors,B6B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 6 ways",JST_XH_B6B-XH-A_1x06_P2.50mm_Vertical,8,10,Buy,hand,MAIN:6 DMM:1 PWR:1,C144397,0.092,JST XH 直针座 6P,Such kits usually stop at 5 ways. Check yours first
 1,LCSC,connectors,B8B-XH-A(LF)(SN),JST,"Header JST XH 2.50 mm, 8 ways",JST_XH_B8B-XH-A_1x08_P2.50mm_Vertical,3,5,Buy,hand,MAIN:3,C157972,0.1306,JST XH 直针座 8P,Such kits usually stop at 5 ways. Check yours first
-1,LCSC,connectors,PZ254V-11-02P,XFCN,"Pin header 2 ways, 2.54 mm",PinHeader_1x02_P2.54mm_Vertical,2,0,You have it,hand,MAIN:2,C492401,0.0171,PZ254V-11-02P 2.54mm 排针,Cut from the strips you have
+1,LCSC,connectors,PZ254V-11-02P,XFCN,"Pin header 2 ways, 2.54 mm",PinHeader_1x02_P2.54mm_Vertical,3,0,You have it,hand,MAIN:3,C492401,0.0171,PZ254V-11-02P 2.54mm 排针,Cut from the strips you have
 1,LCSC,connectors,PZ254V-11-06P,XFCN,"Pin header 6 ways, 2.54 mm",PinHeader_1x06_P2.54mm_Vertical,1,0,You have it,hand,MAIN:1,C492405,0.0442,PZ254V-11-06P 2.54mm 排针,Cut from the strips you have
 2,LCSC,chips and small parts,1N4148W-7-F,Diodes Incorporated,Small diode,D_SOD-123,1,20,Buy,hand,DMM:1,C83528,0.029,1N4148W-7-F 贴片二极管 1N4148W,
 2,LCSC,power and protection,S3BB-13-F,Diodes Incorporated,Diode 3 A 100 V,D_SMB,2,5,Buy,hand,DMM:2,C110514,0.4221,S3BB-13-F S3B 二极管 SMB,
@@ -73,11 +73,12 @@ later,factory,chips and small parts,HMC849ALP4CE,Analog Devices,RF switch,LFCSP-
 1,LCSC,chips and small parts,NUP2105LT1G,onsemi,CAN surge protection,SOT-23,1,10,Buy,hand,MAIN:1,C14486,0.0705,NUP2105LT1G CAN 总线 ESD 保护,
 2,LCSC,precision,REF3030AIDBZR,Texas Instruments,3.0 V reference,SOT-23,1,2,Buy,hand,DMM:1,C38423,0.4881,REF3030AIDBZR 3.0V 基准电压芯片,
 1,LCSC,chips and small parts,SM712-02HTG,Littelfuse,RS485 surge protection,SOT-23,1,10,Buy,hand,MAIN:1,C5449363,0.0451,SM712-02HTG RS485 TVS 保护,
+1,LCSC,chips and small parts,SN74AHCT1G125DBVR,Texas Instruments,"Buffer, 3.3 V to 5 V",SOT-23-5,1,5,Buy,hand,MAIN:1,C7484,0.134,SN74AHCT1G125DBVR 单路缓冲器 SOT-23-5,"AHCT, not AHC: only this one takes 3.3 V as a high level at 5 V"
 2,LCSC,chips and small parts,SN74LVC1G04DBVR,Texas Instruments,Inverter,SOT-23-5,1,10,Buy,hand,PSU:1,C7827,0.0652,SN74LVC1G04DBVR 反相器 SOT-23-5,
 1,LCSC,chips and small parts,SN74LVC1G17DBVR,Texas Instruments,Schmitt buffer,SOT-23-5,2,10,Buy,hand,MAIN:2,C19829662,0.0469,SN74LVC1G17DBVR 施密特缓冲器 SOT-23-5,
 2,LCSC,precision,TLV431ACDBZR,Texas Instruments,Shunt regulator,SOT-23,1,2,Buy,hand,DMM:1,C165142,0.5849,TLV431ACDBZR 并联稳压 1.24V SOT-23,Another pin order than TL431
 2,LCSC,chips and small parts,TLV75533PDBVR,Texas Instruments,3.3 V regulator,SOT-23-5,1,5,Buy,hand,DMM:1,C404027,0.123,TLV75533PDBVR 3.3V LDO SOT-23-5,
-1,LCSC,chips and small parts,TPS2051CDBVR,Texas Instruments,Power switch 0.5 A,SOT-23-5,1,5,Buy,hand,MAIN:1,C129581,0.3866,TPS2051CDBVR USB 限流开关 0.5A,
+1,LCSC,chips and small parts,TPS2051CDBVR,Texas Instruments,Power switch 0.5 A,SOT-23-5,2,5,Buy,hand,MAIN:2,C129581,0.3866,TPS2051CDBVR USB 限流开关 0.5A,
 1,LCSC,chips and small parts,TPS2069CDBVR,Texas Instruments,Power switch 1.5 A,SOT-23-5,2,5,Buy,hand,MAIN:2,C181752,0.2507,TPS2069CDBVR USB 限流开关 1.5A,Low stock
 2,LCSC,chips and small parts,TPS3700DDCR,Texas Instruments,Window comparator,SOT-23-6,1,2,Buy,hand,PSU:1,C33002,1.5224,TPS3700DDCR 窗口比较器,
 1,LCSC,chips and small parts,TPS563201DDCR,Texas Instruments,3.3 V converter,SOT-23-6,1,10,Buy,hand,MAIN:1,C116592,0.0643,TPS563201DDCR 3A 降压芯片 SOT-23-6,
@@ -85,9 +86,9 @@ later,factory,chips and small parts,HMC849ALP4CE,Analog Devices,RF switch,LFCSP-
 1,LCSC,chips and small parts,ESP32-WROOM-32UE-N4,Espressif,Controller module,ESP32-WROOM-32UE,1,1,Buy,hand,MAIN:1,C701344,4.0363,ESP32-WROOM-32UE-N4 ESP32-WROOM-32UE 模块,Not the 32U without E: its older chip is not supported by the firmware's library. The bare metal module. Yours is a development board and stays on the bench
 2,LCSC,power and protection,G6K-2F-Y DC5,Omron,Signal relay 5 V,Relay_DPDT_Omron_G6K-2F-Y,1,2,Buy,hand,DMM:1,C326376,2.0979,G6K-2F-Y DC5 信号继电器 5V 贴片,
 2,LCSC,precision,ARG03BTC1004,Viking Tech,"Resistor 1M, 0.1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,DMM:2,C335092,0.0257,贴片电阻 0603 1M 0.1% 25ppm,
-1,LCSC,common,RC0603FR-07100KL,Yageo,"Resistor 100k, 1 %, 0.1 W",R_0603_1608Metric,14,100,Buy,hand,MAIN:3 PSU:5 DMM:2 PWR:4,C14675,0.0018,贴片电阻 0603 100k 1%,
-1,LCSC,common,RC0603FR-07100RL,Yageo,"Resistor 100R, 1 %, 0.1 W",R_0603_1608Metric,2,100,Buy,hand,MAIN:1 PWR:1,C105588,0.0021,贴片电阻 0603 100R 1%,
-1,LCSC,common,RC0603FR-0710KL,Yageo,"Resistor 10k, 1 %, 0.1 W",R_0603_1608Metric,63,100,Buy,hand,MAIN:48 PSU:2 DMM:6 PWR:7,C98220,0.0017,贴片电阻 0603 10k 1%,
+1,LCSC,common,RC0603FR-07100KL,Yageo,"Resistor 100k, 1 %, 0.1 W",R_0603_1608Metric,15,100,Buy,hand,MAIN:4 PSU:5 DMM:2 PWR:4,C14675,0.0018,贴片电阻 0603 100k 1%,
+1,LCSC,common,RC0603FR-07100RL,Yageo,"Resistor 100R, 1 %, 0.1 W",R_0603_1608Metric,3,100,Buy,hand,MAIN:2 PWR:1,C105588,0.0021,贴片电阻 0603 100R 1%,
+1,LCSC,common,RC0603FR-0710KL,Yageo,"Resistor 10k, 1 %, 0.1 W",R_0603_1608Metric,64,100,Buy,hand,MAIN:49 PSU:2 DMM:6 PWR:7,C98220,0.0017,贴片电阻 0603 10k 1%,
 1,LCSC,common,RC0603FR-0710RL,Yageo,"Resistor 10R, 1 %, 0.1 W",R_0603_1608Metric,7,100,Buy,hand,PSU:3 DMM:2 PWR:2,C109318,0.0042,贴片电阻 0603 10R 1%,
 1,LCSC,common,RC0603FR-07127KL,Yageo,"Resistor 127k, 1 %, 0.1 W",R_0603_1608Metric,1,100,Buy,hand,PWR:1,C245905,0.0019,贴片电阻 0603 127k 1%,
 2,LCSC,common,RC0603FR-0718KL,Yageo,"Resistor 18k, 1 %, 0.1 W",R_0603_1608Metric,1,100,Buy,hand,DMM:1,C114610,0.0036,贴片电阻 0603 18k 1%,
@@ -149,4 +150,5 @@ later,LCSC,common,RC0603FR-0735R7L,Yageo,"Resistor 35R7, 1 %, 0.1 W",R_0603_1608
 1,Superbuy,cables and walls,Flux and solder wick,,"No-clean gel, 2 mm wick",,1,1,Buy,hand,case,,,免洗助焊膏 吸锡带 2mm,For the parts with 0.65 mm pitch
 3,Superbuy,cables and walls,FM transmitter module Si4713,,"76 to 108 MHz, 3.3 V, I2C, 3.5 mm audio input",,1,1,Buy,hand,case,,,Si4713 FM 发射模块 调频 I2C,"Only for the FM transmitter, inside a closed shielded box. The chip must be an Si4713 (Si4712, Si4711 and Si4710 work too); a KT0803 or QN8027 does not. RST needs 10 kohm to 3.3 V and 100 nF to ground"
 3,Superbuy,cables and walls,USB sound card,,"Separate 3.5 mm sockets for microphone and headphones, no driver needed",,1,1,Buy,hand,case,,,USB 声卡 免驱 麦克风 耳机 双孔,Only for the FM transmitter. Its headphone output goes to the module; takes one port of the small hub. The deck's own microphone can be used instead of one on this card
+3,Superbuy,cables and walls,"LED strip WS2812B, 1 m",,"5 V, 60 lights a metre, not waterproof (IP30), black board",,1,1,Buy,hand,case,,,WS2812B 灯带 5V 60灯/米 黑板 裸板 1米,"The running lights: 48 of its 60 are used, cut into 15, 9, 15 and 9. It must say 5 V and WS2812B, not 12 V and not WS2811"
 3,Superbuy,cables and walls,"Cable 3.5 mm to 3.5 mm, 20 cm",,Stereo plugs on both ends,,1,1,Buy,hand,case,,,3.5mm 公对公 音频线 20cm,Only for the FM transmitter. From the sound card to the module

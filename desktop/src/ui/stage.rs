@@ -304,6 +304,18 @@ impl Shell {
                         .unwrap_or_else(|| Art::Rows(Vec::new())),
                 }
             }
+            View::Lights => {
+                let w = self.prefs.settings.lights;
+                Stage {
+                    seam: tr("BRIGHTNESS").into(),
+                    value: Some((w.brightness.to_string(), "%".into())),
+                    color: TEXT,
+                    art: Art::Rows(vec![
+                        (tr("Effect").to_owned(), super::lights::name(w).to_owned()),
+                        (tr("Speed").to_owned(), format!("{} / 10", w.speed)),
+                    ]),
+                }
+            }
             View::Camera => empty(tr("The camera is on only while its page is open.")),
             View::Screen => {
                 let s = &self.prefs.settings;

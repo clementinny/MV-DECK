@@ -13,7 +13,7 @@ use core::sync::atomic::{AtomicBool, Ordering};
 use embassy_futures::join::join3;
 use embassy_rp::multicore::{spawn_core1, Stack};
 use embassy_rp::peripherals::{CORE1, PIN_10, PIN_11, PIN_8, PIN_9, PIO0, USB};
-use embassy_rp::pio::{Config, Direction, Pio, ShiftConfig, ShiftDirection, StateMachine};
+use embassy_rp::pio::{Common, Config, Direction, ShiftConfig, ShiftDirection, StateMachine};
 use embassy_rp::usb::Driver;
 use embassy_rp::{gpio::Pull, Peri};
 use embassy_time::{block_for, with_timeout, Duration, Instant, Timer};
@@ -23,7 +23,7 @@ use mv_deck_panel_logic::audio::{self, Duplex, Ring, DIVIDER};
 use mv_deck_panel_logic::sound::Answer;
 use mv_deck_panel_logic::usb_audio::{SoundCard, MICROPHONE_SAMPLES, SPEAKER_SAMPLES};
 
-use crate::{Irqs, Shared};
+use crate::Shared;
 
 /// Between the cores: samples, and who needs the clocks.
 static TO_SPEAKER: Ring<1024> = Ring::new();
@@ -50,17 +50,13 @@ fn divider(d: u16) -> FixedU32<U8> {
 /// Give the sound to the second core.
 pub fn start(
     core: Peri<'static, CORE1>,
-    pio: Peri<'static, PIO0>,
+    common: &mut Common<'static, PIO0>,
+    mut sm0: StateMachine<'static, PIO0, 0>,
     bclk: Peri<'static, PIN_8>,
     ws: Peri<'static, PIN_9>,
     microphone: Peri<'static, PIN_10>,
     amplifier: Peri<'static, PIN_11>,
 ) {
-    let Pio {
-        mut common,
-        mut sm0,
-        ..
-    } = Pio::new(pio, Irqs);
     let program = common.load_program(&audio::program());
     let bclk = common.make_pio_pin(bclk);
     let ws = common.make_pio_pin(ws);

@@ -9,7 +9,7 @@ from pcb import Board, rules
 
 DIR, NAME, SIZE = "hardware/p04", "mvz-main", (170, 110)
 CLASSES = {"Default": (.15, .2, .6, .3), "Power": (.2, 1.0, .6, .3), "Rail": (.15, .4, .6, .3)}
-PATTERNS = {"Power": ["+5V", "+5V_HUB", "+5V_LCD", "SW3V3"], "Rail": ["GND", "+3V3", "+3V3_RF", "V3V3", "+5V_AMP", "IR_A", "IR_K"]}
+PATTERNS = {"Power": ["+5V", "+5V_HUB", "+5V_LCD", "SW3V3"], "Rail": ["GND", "+3V3", "+3V3_RF", "V3V3", "+5V_AMP", "+5V_LED", "IR_A", "IR_K"]}
 
 
 def row(x, y, *items):
@@ -65,6 +65,9 @@ PLACE = {
     # Audio, GPS, tags, infrared
     "C54": (128, 98), "C55": (128, 95.8), "U49": (155.5, 74), "C56": (155.5, 77), "U48": (155.5, 86), "C57": (155.5, 89),
     "Q46": (151, 98.5), "R107": (146.6, 96.6), "R108": (146.6, 98.4), "R109": (157.5, 98), "R110": (157.5, 100.6),
+    # Running lights: the switch over the 5 V strip, the connectors above it
+    "U54": (137.5, 97), "C80": (133, 98), "R125": (133, 95.8), "C81": (142.2, 95.6), "C82": (142.2, 98), "J155": (133.5, 87.5),
+    "U55": (128, 83.5), "C83": (128, 86.8), "R127": (132.4, 82.2), "R126": (128, 80.2), "J154": (126.8, 75.5, 90),
 }
 
 

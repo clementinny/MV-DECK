@@ -1465,7 +1465,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 38 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 39 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -3224,6 +3224,7 @@ fn every_control_in_every_state_has_an_explanation() {
         check(&mut h, View::Update, &[update(Uc::Install(Sensor))]);
         check(&mut h, View::Update, &[update(Uc::Stop)]);
         check(&mut h, View::Screen, &[]);
+        check(&mut h, View::Lights, &[]);
         use crate::model::CameraCommand as Mc;
         let camera = Action::Camera;
         check(&mut h, View::Camera, &[]);
@@ -4167,6 +4168,53 @@ fn numbered_packets_are_counted_behind_other_screens() {
         (h.state().app.view, h.state().radio.tab),
         (View::Radio, Radio::Nrf24)
     );
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn the_lights_follow_the_page_and_go_dark_for_the_battery() {
+    use mv_deck::protocol::lights::{colour, effect};
+    use mv_deck::protocol::{field::lights as f, subsystem::LIGHTS};
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Lights));
+    h.run_steps(2);
+    on_screen(&h, "NO CONTROLLER");
+    h.state_mut().live.log_root = None;
+    h.state_mut().start_simulation();
+    h.state_mut().app.apply(Action::Show(View::Lights));
+    wait_for(&mut h, 3_000, |s| s.live.devices.settled());
+    let is = |s: &Shell, x: u8| s.live.devices.value(LIGHTS, x);
+    assert_eq!(is(h.state(), f::EFFECT), Some(effect::OFF), "dark at first");
+    h.get_by_label("Running").click();
+    h.run_steps(1);
+    h.get_by_label("Magenta").click();
+    h.run_steps(1);
+    h.get_by_label("70 %").click();
+    h.run_steps(1);
+    h.get_by_label("Faster").click();
+    wait_for(&mut h, 4_000, |s| {
+        [f::EFFECT, f::COLOUR, f::BRIGHTNESS, f::SPEED].map(|x| is(s, x))
+            == [effect::RUN, colour::MAGENTA, 70, 5].map(Some)
+    });
+    on_screen(&h, "5 / 10");
+    h.key_press(Key::OpenBracket);
+    wait_for(&mut h, 3_000, |s| is(s, f::BRIGHTNESS) == Some(65));
+    // A protection shows on them, whatever was chosen.
+    h.state_mut()
+        .live
+        .command(crate::model::LiveCommand::TripProtection);
+    wait_for(&mut h, 4_000, |s| {
+        is(s, f::EFFECT) == Some(effect::BLINK) && is(s, f::COLOUR) == Some(colour::RED)
+    });
+    h.run_steps(2);
+    on_screen(&h, "ALARM");
+    // Leaving the page changes nothing; an empty battery does.
+    h.state_mut().app.apply(Action::Show(View::Settings));
+    h.state_mut()
+        .live
+        .command(crate::model::LiveCommand::Battery);
+    wait_for(&mut h, 25_000, |s| is(s, f::EFFECT) == Some(effect::OFF));
+    assert_eq!(h.state().prefs.settings.lights.effect, effect::RUN);
     h.state_mut().live.stop();
 }
 

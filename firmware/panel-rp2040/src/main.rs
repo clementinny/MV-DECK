@@ -12,6 +12,9 @@
 //!
 //! On request it restarts into the loader in the ROM, for a new program.
 //!
+//! It draws the running lights round the deck's edge (subsystem 18), dark
+//! until the computer asks for them and again when that falls silent.
+//!
 //! It also hears infrared remote controls and sends their signals (subsystem
 //! 14).
 //!
@@ -28,6 +31,7 @@ mod infrared;
 mod ports;
 #[cfg(feature = "speaker")]
 mod speaker;
+mod strip;
 
 use core::cell::Cell;
 
@@ -37,11 +41,13 @@ use embassy_futures::select::select;
 use embassy_rp::adc::{self, Adc, Channel as AdcChannel};
 use embassy_rp::bind_interrupts;
 use embassy_rp::clocks::RoscRng;
+use embassy_rp::dma;
 use embassy_rp::gpio::{Input, Level, Output, Pull};
 use embassy_rp::i2c::{self, I2c};
-use embassy_rp::peripherals::{I2C1, PIO1, UART0, UART1, USB};
+use embassy_rp::peripherals::{DMA_CH0, I2C1, PIO0, PIO1, UART0, UART1, USB};
 use embassy_rp::pio::{self, Pio};
 use embassy_rp::pio_programs::uart::{PioUartRx, PioUartRxProgram};
+use embassy_rp::pio_programs::ws2812::{PioWs2812, PioWs2812Program};
 use embassy_rp::uart;
 use embassy_rp::usb::{self, Driver};
 use embassy_rp::watchdog::Watchdog;
@@ -50,6 +56,7 @@ use embassy_usb::class::cdc_acm::{self, CdcAcmClass};
 use embassy_usb::class::hid::{self, HidBootProtocol, HidSubclass, HidWriter};
 use embassy_usb::Builder;
 use mv_deck_panel_logic as logic;
+use mv_deck_panel_logic::lights::Lights;
 use mv_deck_panel_logic::serial::Faults;
 use mv_deck_panel_logic::sound::{Answer, Answers, Speaker};
 use mv_deck_protocol::{
@@ -65,8 +72,8 @@ bind_interrupts!(struct Irqs {
     UART0_IRQ => uart::BufferedInterruptHandler<UART0>;
     UART1_IRQ => uart::BufferedInterruptHandler<UART1>;
     PIO1_IRQ_0 => pio::InterruptHandler<PIO1>;
-    #[cfg(feature = "speaker")]
-    PIO0_IRQ_0 => pio::InterruptHandler<embassy_rp::peripherals::PIO0>;
+    PIO0_IRQ_0 => pio::InterruptHandler<PIO0>;
+    DMA_IRQ_0 => dma::InterruptHandler<DMA_CH0>;
 });
 
 /// The version in `Cargo.toml`.
@@ -81,6 +88,9 @@ const MCP_ADDR: u8 = 0x20;
 const MCP_IODIRA: u8 = 0x00;
 const MCP_GPPUA: u8 = 0x0C;
 const MCP_GPIOA: u8 = 0x12;
+const MCP_OLATB: u8 = 0x15;
+/// GPB3 opens the 5 V of the running lights (LED_EN). All others are keys.
+const LED_EN: u8 = 1 << 3;
 
 /// Switch poll period (design target 5 ms) and pointer report period.
 const POLL: Duration = Duration::from_millis(5);
@@ -96,6 +106,7 @@ const CAPABILITIES: u32 = capability::HID_INPUT
     | capability::STATUS
     | capability::INFRARED
     | capability::LOADER
+    | capability::LIGHTS
     | if cfg!(feature = "speaker") {
         capability::SOUND
     } else {
@@ -110,6 +121,11 @@ struct Shared {
     answers: Cell<Answers>,
     speaker: Cell<Speaker>,
     infrared: infrared::Shared,
+    lights: Cell<Lights>,
+    /// The strip wants its 5 V.
+    light_power: Cell<bool>,
+    /// When the computer was last heard, µs.
+    heard: Cell<u64>,
     hello_requested: Cell<bool>,
     /// The computer wants to replace this program.
     leave: Cell<bool>,
@@ -241,6 +257,9 @@ async fn main(_spawner: Spawner) {
         answers: Cell::new(Answers::default()),
         speaker: Cell::new(Speaker::default()),
         infrared: infrared::Shared::default(),
+        lights: Cell::new(Lights::default()),
+        light_power: Cell::new(false),
+        heard: Cell::new(0),
         hello_requested: Cell::new(true),
         leave: Cell::new(false),
         seq: Cell::new(0),
@@ -274,6 +293,7 @@ async fn main(_spawner: Spawner) {
         let mut last_keys = [0u8; 8];
         let mut last_buttons = 0u8;
         let mut push_history = 0u8;
+        let mut led_en = false;
         let mut tick = 0u32;
         let mut ticker = Ticker::every(POLL);
         loop {
@@ -283,15 +303,25 @@ async fn main(_spawner: Spawner) {
 
             if !s.expander_ok.get() {
                 // Inputs with pull-ups; GPA7 (touchpad reset) stays an input.
-                let ok = bus
-                    .write_async(MCP_ADDR, [MCP_IODIRA, 0xFF, 0xFF])
-                    .await
-                    .is_ok()
+                // The level of LED_EN before the pin drives it.
+                led_en = false;
+                let ok = bus.write_async(MCP_ADDR, [MCP_OLATB, 0x00]).await.is_ok()
+                    && bus
+                        .write_async(MCP_ADDR, [MCP_IODIRA, 0xFF, !LED_EN])
+                        .await
+                        .is_ok()
                     && bus
                         .write_async(MCP_ADDR, [MCP_GPPUA, 0xFF, 0x07])
                         .await
                         .is_ok();
                 s.expander_ok.set(ok);
+            }
+            let want = s.light_power.get();
+            if s.expander_ok.get() && want != led_en {
+                let level = if want { LED_EN } else { 0 };
+                if bus.write_async(MCP_ADDR, [MCP_OLATB, level]).await.is_ok() {
+                    led_en = want;
+                }
             }
             let mut ports = [0xFFu8; 2];
             let pressed = if s.expander_ok.get() {
@@ -398,6 +428,13 @@ async fn main(_spawner: Spawner) {
                         dropped: s.dropped.get(),
                     });
                 }
+                let mut lights = s.lights.get();
+                if lights.tick(Instant::now().as_micros(), s.heard.get()) {
+                    let mut a = s.answers.get();
+                    a.push(lights.gone());
+                    s.answers.set(a);
+                }
+                s.lights.set(lights);
                 let answers = s.answers.take();
                 let answers = answers.iter().map(|a| match a {
                     Answer::Ack {
@@ -469,6 +506,7 @@ async fn main(_spawner: Spawner) {
                     let Ok(frame) = r else { return };
                     let mut speaker = s.speaker.get();
                     speaker.heard(Instant::now().as_micros());
+                    s.heard.set(Instant::now().as_micros());
                     if let Message::Request {
                         correlation,
                         command: c,
@@ -483,6 +521,14 @@ async fn main(_spawner: Spawner) {
                                 if args.first() == Some(&subsystem::INFRARED) =>
                             {
                                 s.infrared.request(c, args, &mut answers)
+                            }
+                            command::SET | command::GET_STATE
+                                if args.first() == Some(&subsystem::LIGHTS) =>
+                            {
+                                let mut lights = s.lights.get();
+                                let st = lights.request(c, args, &mut answers);
+                                s.lights.set(lights);
+                                st
                             }
                             command::PING => status::OK,
                             command::ENTER_LOADER => {
@@ -520,9 +566,20 @@ async fn main(_spawner: Spawner) {
         join(writer, reader).await;
     };
 
+    let mut pio0 = Pio::new(p.PIO0, Irqs);
+    let bits = PioWs2812Program::new(&mut pio0.common);
+    let strip = PioWs2812::new(&mut pio0.common, pio0.sm1, p.DMA_CH0, Irqs, p.PIN_17, &bits);
     #[cfg(feature = "speaker")]
     let sound = {
-        speaker::start(p.CORE1, p.PIO0, p.PIN_8, p.PIN_9, p.PIN_10, p.PIN_11);
+        speaker::start(
+            p.CORE1,
+            &mut pio0.common,
+            pio0.sm0,
+            p.PIN_8,
+            p.PIN_9,
+            p.PIN_10,
+            p.PIN_11,
+        );
         speaker::serve(card, s)
     };
     #[cfg(not(feature = "speaker"))]
@@ -531,7 +588,7 @@ async fn main(_spawner: Spawner) {
     join3(
         join5(usb.run(), encoder, inputs, status_link, serial),
         sound,
-        remote,
+        join(remote, strip::run(strip, s)),
     )
     .await;
 }

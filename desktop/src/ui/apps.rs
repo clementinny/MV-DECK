@@ -216,6 +216,7 @@ impl Shell {
             subsystem::CAN => capability::CAN,
             subsystem::POWER => capability::POWER,
             subsystem::HAPTIC => capability::HAPTIC,
+            subsystem::LIGHTS => capability::LIGHTS,
             subsystem::SOUND => capability::SOUND,
             subsystem::FM_TRANSMITTER => capability::FM_TRANSMITTER,
             subsystem::CLOCK => capability::CLOCK,
@@ -984,6 +985,44 @@ impl Shell {
             C::Vibration(v) => s.vibration = v.min(3),
         }
         self.save_settings();
+    }
+
+    pub(super) fn lights_command(&mut self, c: crate::model::LightsCommand) {
+        use crate::model::LightsCommand as C;
+        let w = &mut self.prefs.settings.lights;
+        match c {
+            C::Effect(e) => w.effect = e,
+            C::Colour(k) => w.colour = k,
+            C::Brightness(b) => w.brightness = b.clamp(1, 100),
+            C::Step(n) => {
+                let b = w.brightness.saturating_add(n.saturating_mul(5));
+                w.brightness = b.clamp(5, 100);
+            }
+            C::Speed(n) => w.speed = w.speed.saturating_add(n).clamp(1, 10),
+        }
+        self.save_settings();
+    }
+
+    /// Keep the running lights as they should be now.
+    pub(super) fn lights_frame(&mut self) {
+        use mv_deck::battery::State;
+        use State::{Countdown, Low, Shutdown};
+        let battery_low = matches!(self.power.state(), Low | Countdown { .. } | Shutdown);
+        let now = crate::lights::Now {
+            alarm: self.links().any(crate::haptics::tripped),
+            receiver: self.spectrum.source.origin() == mv_deck::hal::Origin::Hardware
+                && !self.spectrum.resting
+                || self.fm.on() && self.fm.uses_receiver(),
+            battery_low,
+            dark: self.screen.stage == crate::screen::Stage::Off,
+        };
+        (self.lights.shown, self.lights.reason) =
+            crate::lights::wanted(self.prefs.settings.lights, now);
+        let link = match self.link_index(subsystem::LIGHTS) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        self.lights.drive(link, Instant::now());
     }
 
     pub(super) fn camera_command(&mut self, c: crate::model::CameraCommand) {

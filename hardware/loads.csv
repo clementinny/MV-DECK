@@ -3,6 +3,7 @@ NanoPi R76S without its USB port,5V,0.8,2.5,limit,Schematic: 5 V at 4 A input le
 7 inch screen,5V,0.6,1.5,limit,Switch U52 limits it to 1.5 A. Typical is an estimate
 USB hub with SDR and RP2040 and touch,5V,0.5,1.5,limit,Switch U51 limits it to 1.5 A. Typical is an estimate
 Speaker amplifier,5V,0.05,0.7,estimate,About 3.2 W into 4 ohm
+Running lights,5V,0.15,0.4,limit,The panel's firmware keeps the 48 lights below 0.4 A. Switch U54 limits them to 0.5 A
 ADF4351 board,5V,0,0.2,estimate,Board not measured
 RF amplifier,5V,0,0.5,limit,Switch U53 limits it to 0.5 A
 Isolated multimeter,5V,0,0.25,estimate,Budget given to the MVZ-DMM design

@@ -1,6 +1,6 @@
 [package]
 name = "mv-deck-panel"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 publish = false
 description = "MV-DECK ZERO panel controller firmware for the RP2040-Zero: USB HID input and CDC status"
@@ -25,6 +25,7 @@ embassy-rp = { version = "0.10", features = ["rp2040", "time-driver", "critical-
 embassy-time = "0.5"
 embassy-usb = "0.6"
 embassy-futures = "0.1"
+smart-leds = "0.4"
 embedded-io-async = "0.7"
 cortex-m-rt = "0.7"
 cortex-m = { version = "0.7", optional = true }

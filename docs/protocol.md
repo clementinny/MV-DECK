@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.27, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.28, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -81,7 +81,7 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 
 **Calibration:** 0 uncalibrated, 1 factory, 2 user, 3 synthetic. The user interface shows this state next to every measurement.
 
-**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem, bit 6 an RF generator, bit 7 a multimeter, bit 8 checks its I²C modules, bit 9 a CAN listener, bit 10 looks for the battery and power board, bit 11 receives with its radios, bits 12 to 17 in the change log, bit 18 takes a new program over the link, bit 19 restarts into its ROM loader, bit 20 can shake the deck. HELLO carries those that the running program was built with.
+**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem, bit 6 an RF generator, bit 7 a multimeter, bit 8 checks its I²C modules, bit 9 a CAN listener, bit 10 looks for the battery and power board, bit 11 receives with its radios, bits 12 to 17 in the change log, bit 18 takes a new program over the link, bit 19 restarts into its ROM loader, bit 20 can shake the deck, bit 21 has running lights. HELLO carries those that the running program was built with.
 
 **HEARTBEAT flags:** bit 0 DEGRADED, meaning a peripheral the controller needs is not responding. A LOG frame names it when the condition starts.
 
@@ -222,6 +222,12 @@ All three are held to 1 % of the time: 3.6 s on the air, refilled over six minut
 
 Read only: PRESENT (0x01, 1 while the DRV2605L answers). The host sends VIBRATE after the request that the press itself caused, and never a second one before the first is answered: a click that comes late is worse than none.
 
+### Running lights, subsystem 18
+
+Four writable fields: EFFECT (0x01: 0 dark, 1 steady, 2 running, 3 breathing, 4 sweep, 5 blinking), COLOUR (0x02: 0 neon, 1 cyan, 2 magenta, 3 yellow, 4 green, 5 red, 6 white), BRIGHTNESS (0x03, 1 to 100 %) and SPEED (0x04, 1 to 10). What each one looks like is in [`lights.rs`](../protocol/src/lights.rs), the same for the strip and for the application's picture.
+
+The panel keeps the strip below 400 mA by darkening the whole picture. Dark also takes away its 5 V. It is dark after every start and after 3 s without a frame from the host. It never blinks more than 2.5 times a second.
+
 ### New programs, subsystem 16
 
 Read only: STATUS (0x01: 0 idle, 1 receiving, 2 restarting, 3 on trial, 4 checking), RECEIVED (0x02, bytes), PLACE (0x03, which of the two places runs) and SPACE (0x10, the largest program that fits).
@@ -347,3 +353,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.25, wire 1 | 24 Dec 2026 | New programs: commands 0x14 to 0x18, subsystem 16, capability bits 18 and 19. Additive. |
 | draft 0.26, wire 1 | 24 Dec 2026 | SCREEN (0x06) of the power subsystem and P-10. Additive. |
 | draft 0.27, wire 1 | 24 Dec 2026 | VIBRATE (0x19), subsystem 17 and capability bit 20 for the vibration motor. Additive. |
+| draft 0.28, wire 1 | 24 Dec 2026 | Running lights: subsystem 18 and capability bit 21. Additive. |
