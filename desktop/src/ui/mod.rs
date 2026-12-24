@@ -4,6 +4,7 @@ pub mod apps;
 pub mod battery;
 pub mod bench;
 pub mod bluetooth;
+pub mod calbook;
 pub mod can;
 pub mod chart;
 pub mod clock;
@@ -97,6 +98,7 @@ pub struct Shell {
     pub rf: crate::rfbench::RfState,
     pub bluetooth: crate::bluetooth::Bluetooth,
     pub wifi: crate::wifi::Wifi,
+    pub calbook: crate::calbook::CalBook,
     pub terminal: crate::terminal::TerminalState,
     pub gps: crate::gps::Gps,
     pub tilt: tilt::TiltState,
@@ -176,6 +178,7 @@ impl Shell {
             rf: crate::rfbench::RfState::default(),
             bluetooth: crate::bluetooth::Bluetooth::default(),
             wifi: crate::wifi::Wifi::default(),
+            calbook: Default::default(),
             terminal: crate::terminal::TerminalState::default(),
             gps: crate::gps::Gps::default(),
             tilt: Default::default(),
@@ -279,6 +282,7 @@ impl Shell {
             Effect::Rf(c) => self.rf_command(c),
             Effect::Curve(c) => self.curve_command(c),
             Effect::Link(c) => self.link_command(c),
+            Effect::CalBook(c) => self.calbook_command(c),
             Effect::Wifi(c) => match c {
                 crate::model::WifiCommand::Band(b) => self.wifi.band = b,
                 crate::model::WifiCommand::Choose(k) => self.wifi.choose(k),
@@ -366,6 +370,7 @@ impl Shell {
                     .push(format!("meter-calibration.csv: {skipped} lines skipped"));
             }
         }
+        self.open_calbook();
     }
 
     /// Folder for session logs, saved captures and reports.
@@ -403,7 +408,9 @@ impl Shell {
 
     pub fn settings_command(&mut self, c: crate::model::SettingsCommand) {
         use crate::model::SettingsCommand as C;
+        use mv_deck::calbook::{Entry, Item};
         use mv_deck::record::Correction;
+        let mut noted = None;
         let st = &mut self.prefs;
         let fail = |st: &mut settings::SettingsState, e: String| st.error = Some(e);
         match c {
@@ -424,9 +431,17 @@ impl Shell {
                 ) else {
                     return fail(st, tr("No live supply reading to correct.").into());
                 };
-                match Correction::gain_for(raw, reference.saturating_mul(1000)) {
+                let reference = reference.saturating_mul(1000);
+                match Correction::gain_for(raw, reference) {
                     Ok(g) => {
-                        st.settings.correction.supply_gain = Some(g);
+                        let before = st.settings.correction.supply_gain.replace(g);
+                        noted = Some(Entry::supply(
+                            before,
+                            raw,
+                            reference,
+                            crate::bench::unix_now(),
+                            &st.settings.instrument,
+                        ));
                         st.reference_mv = None;
                         self.app
                             .notify(crate::tf!("Supply correction ×{} saved", format!("{g:.4}")));
@@ -435,7 +450,9 @@ impl Shell {
                 }
             }
             C::ResetGain => {
-                st.settings.correction.supply_gain = None;
+                if st.settings.correction.supply_gain.take().is_some() {
+                    noted = Some(Entry::cleared(Item::Supply, crate::bench::unix_now()));
+                }
                 st.reference_mv = None;
             }
             C::ShuntPreset(r) => st.settings.correction.shunt_milliohm = Some(f64::from(r)),
@@ -502,6 +519,9 @@ impl Shell {
                 st.error = None;
                 return;
             }
+        }
+        if let Some(e) = noted {
+            self.note_calibration(e);
         }
         self.save_settings();
     }
@@ -1175,6 +1195,12 @@ impl Shell {
                 (self.prefs.settings.meter_sound, &self.contact.out),
             ),
             View::Wifi => wifi::show(ui, content, &self.wifi),
+            View::CalBook => calbook::show(
+                ui,
+                content,
+                &mut self.calbook,
+                &self.prefs.settings.instrument,
+            ),
             View::LinkTest => linktest::show(
                 ui,
                 content,
@@ -1726,6 +1752,10 @@ impl Shell {
                         },
                         value,
                     )
+                }
+                View::CalBook => {
+                    let n = self.calbook.book.items().len();
+                    st("", FAINT, (n > 0).then(|| crate::tf!("{} calibrated", n)))
                 }
                 View::Wifi => {
                     let (word, color) = wifi::word(&self.wifi);

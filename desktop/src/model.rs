@@ -363,6 +363,8 @@ pub enum View {
     LinkTest,
     /// Wi-Fi networks nearby.
     Wifi,
+    /// The history of every calibration.
+    CalBook,
     /// Everything heard, on one time axis.
     Timeline,
     /// Captures and memory sticks.
@@ -376,7 +378,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 35] = [
+    pub const EVERY: [Self; 36] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -407,6 +409,7 @@ impl View {
         Self::Curve,
         Self::LinkTest,
         Self::Wifi,
+        Self::CalBook,
         Self::Timeline,
         Self::Files,
         Self::Jobs,
@@ -446,6 +449,7 @@ impl View {
             Self::Curve => tr("I–V curve"),
             Self::LinkTest => tr("Link test"),
             Self::Wifi => "Wi-Fi",
+            Self::CalBook => tr("Calibrations"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
             Self::Jobs => tr("Jobs"),
@@ -487,6 +491,7 @@ impl View {
             Self::Curve => "curve",
             Self::LinkTest => "link-test",
             Self::Wifi => "wifi",
+            Self::CalBook => "calibrations",
             Self::Timeline => "timeline",
             Self::Files => "files",
             Self::Jobs => "jobs",
@@ -509,13 +514,14 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 29] = [
+pub const TILES: [View; 30] = [
     View::Dashboard,
     View::Bench,
     View::Live,
     View::Supply,
     View::Curve,
     View::Meter,
+    View::CalBook,
     View::Generator,
     View::Rf,
     View::Spectrum,
@@ -603,6 +609,7 @@ pub enum Action {
     Curve(CurveCommand),
     Link(LinkCommand),
     Wifi(WifiCommand),
+    CalBook(CalBookCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -631,6 +638,17 @@ pub enum PowerCommand {
     Dismiss,
     /// Equal packs side by side, 1 or 2.
     Packs(u8),
+}
+
+/// Requests from the calibration book.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CalBookCommand {
+    Choose(mv_deck::calbook::Item),
+    /// Use the typed name for the next calibrations.
+    Instrument,
+    /// An invented book, or the real one.
+    Example(bool),
+    Export,
 }
 
 /// Requests from the list of Wi-Fi networks.
@@ -844,6 +862,7 @@ pub enum Effect {
     Curve(CurveCommand),
     Link(LinkCommand),
     Wifi(WifiCommand),
+    CalBook(CalBookCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -1338,6 +1357,7 @@ impl App {
             Action::Curve(c) => return Effect::Curve(c),
             Action::Link(c) => return Effect::Link(c),
             Action::Wifi(c) => return Effect::Wifi(c),
+            Action::CalBook(c) => return Effect::CalBook(c),
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),
             Action::Can(c) => return Effect::Can(c),

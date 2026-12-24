@@ -41,6 +41,8 @@ pub struct Settings {
     pub meter_sound: bool,
     /// What the motion sensor feels when the deck is level.
     pub tilt: Level,
+    /// The instrument that calibrations are compared with.
+    pub instrument: String,
     /// Equal battery packs side by side.
     pub packs: u8,
     /// Emissivity for the infrared thermometer.
@@ -67,6 +69,7 @@ impl Default for Settings {
             event_seconds: SECONDS[1],
             meter_sound: true,
             tilt: Level::default(),
+            instrument: String::new(),
             packs: 1,
             emissivity: mv_deck::surface::USUAL,
             job: None,
@@ -196,6 +199,10 @@ impl Settings {
                     .map(|n| s.job = Some(n))
                     .is_ok(),
                 "motion" => on_off(value).map(|v| s.motion = v).is_some(),
+                "reference_instrument" => {
+                    s.instrument = mv_deck::calbook::clean(value);
+                    !s.instrument.is_empty()
+                }
                 "battery_packs" => value
                     .parse()
                     .ok()
@@ -230,6 +237,9 @@ impl Settings {
         let word = |on| if on { "on" } else { "off" };
         let _ = writeln!(t, "motion = {}", word(self.motion));
         let _ = writeln!(t, "meter_sound = {}", word(self.meter_sound));
+        if !self.instrument.is_empty() {
+            let _ = writeln!(t, "reference_instrument = {}", self.instrument);
+        }
         let _ = writeln!(t, "battery_packs = {}", self.packs);
         let _ = writeln!(t, "surface_emissivity = {:.2}", self.emissivity);
         if self.tilt != Level::default() {
@@ -328,6 +338,7 @@ mod tests {
                 up: [0.0, 1.0, 0.0],
                 turns: 3,
             },
+            instrument: "Meter = 5, old".into(),
             packs: 2,
             emissivity: 0.82,
             job: Some("amp hums".into()),

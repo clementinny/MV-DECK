@@ -10,6 +10,7 @@
 
 pub mod analysis;
 pub mod battery;
+pub mod calbook;
 pub mod can;
 pub mod capture;
 pub mod curve;

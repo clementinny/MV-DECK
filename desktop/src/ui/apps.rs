@@ -6,6 +6,7 @@ use super::Shell;
 use crate::i18n::t as tr;
 use crate::live::Live;
 use crate::model::DeviceCommand;
+use mv_deck::calbook::{Book, Entry, Item};
 use mv_deck::hal::{SpectrumSource, Sweep, SyntheticSpectrum, SYNTHETIC_PRESETS};
 use mv_deck::hostcheck::Finding;
 use mv_deck::protocol::{field, subsystem};
@@ -805,13 +806,24 @@ impl Shell {
             }
             M::StepReference(by) => self.meter.panel.step(link, by),
             M::SaveZero | M::SavePoint => {
+                let before = std::sync::Arc::clone(&link.devices.meter_cal);
                 if let Some(cal) = self.meter.panel.take(link, c == M::SaveZero) {
+                    let with = &self.prefs.settings.instrument;
+                    let e = cal.all().last().map(|p| Entry::point(&before, p, with));
                     self.set_meter_cal(cal);
+                    if let Some(e) = e {
+                        self.note_calibration(e);
+                    }
                 }
             }
             M::ClearPoints => {
+                let slot = super::meter_cal::slot(link);
                 if let Some(cal) = self.meter.panel.clear(link) {
                     self.set_meter_cal(cal);
+                    if let Some(s) = slot {
+                        let now = crate::bench::unix_now();
+                        self.note_calibration(Entry::cleared(Item::Meter(s), now));
+                    }
                 }
             }
             M::Export => {
@@ -835,6 +847,67 @@ impl Shell {
         self.share_meter_cal(std::sync::Arc::new(cal));
         self.meter.stats.reset();
         self.meter.history.clear();
+    }
+
+    /// Add to the calibration book, on disk as well.
+    pub(super) fn note_calibration(&mut self, e: Entry) {
+        if let Some(p) = self.calbook_path() {
+            if let Err(e) = crate::calbook::append(&p, &e) {
+                self.app
+                    .notify(crate::tf!("Could not save {}: {}", p.display(), e));
+            }
+        }
+        self.calbook.book.add(e);
+    }
+
+    pub(super) fn calbook_path(&self) -> Option<std::path::PathBuf> {
+        Some(
+            self.meter_cal_path()?
+                .with_file_name("calibration-book.csv"),
+        )
+    }
+
+    /// Read the book, or begin it with the multimeter's dated points.
+    pub(super) fn open_calbook(&mut self) {
+        let Some(path) = self.calbook_path() else {
+            return;
+        };
+        match std::fs::read(&path) {
+            Ok(bytes) => {
+                let (book, skipped) = Book::parse(&String::from_utf8_lossy(&bytes));
+                self.calbook.book = book;
+                if skipped > 0 {
+                    let note = format!("calibration-book.csv: {skipped} lines skipped");
+                    self.prefs.notes.push(note);
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let book = Book::from_points(&self.live.devices.meter_cal);
+                if !book.is_empty() {
+                    let _ = crate::settings::write_atomic(&path, &book.text());
+                }
+                self.calbook.book = book;
+            }
+            Err(e) => self.prefs.notes.push(format!("calibration-book.csv: {e}")),
+        }
+    }
+
+    pub fn calbook_command(&mut self, c: crate::model::CalBookCommand) {
+        use crate::model::CalBookCommand as C;
+        match c {
+            C::Choose(i) => self.calbook.chosen = Some(i),
+            C::Instrument => {
+                let name = std::mem::take(&mut self.calbook.text);
+                self.prefs.settings.instrument = mv_deck::calbook::clean(&name);
+                self.save_settings();
+            }
+            C::Example(on) => self.calbook.show_example(on),
+            C::Export => {
+                let csv = self.calbook.shown().text();
+                let real = self.calbook.example.is_none();
+                self.save_csv("calibrations", real, &csv);
+            }
+        }
     }
 
     /// Beside the settings file; nowhere when settings are not kept.
