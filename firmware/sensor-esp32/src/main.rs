@@ -1060,6 +1060,7 @@ fn main() -> ! {
                 (Some(c), Some(r)) => {
                     power.external = Some(c.external);
                     power.charge = Some(c.charge);
+                    power.notes = Some(c.notes);
                     let ua = r.current_ua(ina226::DECK_SHUNT_MILLIOHM);
                     if supply.battery(ua.map(|ua| (r.bus_uv, ua))) {
                         link.log(

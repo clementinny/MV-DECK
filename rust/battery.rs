@@ -289,9 +289,58 @@ impl Runtime {
     }
 }
 
+/// Printed on each pack, Ah.
+const PACK_AH: f64 = 3.6;
+/// At the end the current falls slowly; that takes up to this long, hours.
+const TAIL_H: f64 = 1.0;
+
+/// Hours until the packs are full, at least and at most, while they charge
+/// with a steady current. As uncertain as the time on battery.
+pub fn hours_to_full(r: Reading, packs: u8) -> Option<[f64; 2]> {
+    let packs = f64::from(packs.max(1));
+    let a = -f64::from(r.ua?) / 1e6;
+    // A tiny current says that something else takes the charger's power.
+    if a < 0.1 {
+        return None;
+    }
+    let v = f64::from(r.uv) / 1e6;
+    let missing = |v: f64| 1.0 - charge(v / 2.0);
+    // Charging raises the voltage, so the cells hold less than it seems.
+    let rest = v - a * HIDDEN / packs;
+    Some([
+        missing(v) * GIVES[0] * PACK_AH * packs / a,
+        missing(rest) * GIVES[1] * PACK_AH * packs / a + TAIL_H,
+    ])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_time_to_full_grows_with_what_is_missing() {
+        let at = |uv: i32, ua: i32, packs: u8| {
+            let r = Reading {
+                at_us: 0,
+                uv,
+                ua: Some(ua),
+                external: Some(true),
+            };
+            hours_to_full(r, packs)
+        };
+        let [lo, hi] = at(7_500_000, -1_000_000, 1).unwrap();
+        assert!(
+            (1.0..2.0).contains(&lo) && (2.5..4.0).contains(&hi),
+            "{lo} {hi}"
+        );
+        let [lo2, hi2] = at(7_500_000, -1_000_000, 2).unwrap();
+        assert!(lo2 > lo * 1.9 && hi2 > hi);
+        let [lo3, hi3] = at(8_300_000, -1_000_000, 1).unwrap();
+        assert!(lo3 < 0.4 && hi3 < 1.8 && lo3 <= hi3, "{lo3} {hi3}");
+        for ua in [1_000_000, 0, -50_000] {
+            assert_eq!(at(7_500_000, ua, 1), None, "not charging");
+        }
+    }
 
     #[test]
     fn the_processor_is_slowed_soon_and_released_late() {

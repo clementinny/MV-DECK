@@ -9,15 +9,23 @@ use crate::power::PowerGuard;
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Color32, Rect, Stroke, Ui, UiBuilder};
 use mv_deck::battery::State;
+use mv_deck::protocol::power::charge;
 use mv_deck::protocol::{channel, field, subsystem, Unit};
 
 /// The battery's state in words, and its colour.
 pub fn word(st: &PowerGuard) -> (&'static str, Color32) {
-    if st.shown.is_none() {
+    let Some(b) = st.shown else {
         return (tr("NO BATTERY REPORTED"), FAINT);
-    }
+    };
     match st.state() {
-        State::External => (tr("CHARGER CONNECTED"), MINT),
+        State::External => match b.charge {
+            None => (tr("CHARGER CONNECTED"), MINT),
+            Some(charge::NONE) if b.trouble() != 0 => (tr("NOT CHARGING"), ORANGE),
+            Some(charge::NONE) => (tr("NOT CHARGING"), AMBER),
+            Some(charge::TAPER | charge::TOP_OFF) => (tr("ALMOST FULL"), MINT),
+            Some(charge::DONE) => (tr("FULL"), MINT),
+            Some(_) => (tr("CHARGING"), MINT),
+        },
         State::Good => (tr("ON BATTERY"), MINT),
         State::Low => (tr("LOW"), ORANGE),
         State::Countdown { .. } | State::Shutdown => (tr("ALMOST EMPTY"), ORANGE),
@@ -37,7 +45,10 @@ fn hours(h: f64) -> String {
 
 /// The time left as a range.
 pub fn time_left(st: &PowerGuard) -> Option<String> {
-    let [least, most] = st.hours_left()?;
+    range(st.hours_left()?)
+}
+
+fn range([least, most]: [f64; 2]) -> Option<String> {
     let (a, b) = (hours(least), hours(most));
     Some(if most < 0.09 {
         tr("a few minutes").into()
@@ -87,14 +98,27 @@ pub fn show(ui: &mut Ui, area: Rect, link: &Live, supply: &Live, st: &PowerGuard
         None => "—".into(),
     };
     let power = st.watts().map_or("—".into(), |w| format!("{w:.1} W"));
-    let left_for = time_left(st).unwrap_or_else(|| "—".into());
-    for (k, (name, value)) in [
-        (tr("Current"), current),
-        (tr("Use, last minute"), power),
-        (tr("Time left, estimated"), left_for),
-    ]
-    .into_iter()
-    .enumerate()
+    // While it charges, the same places tell about the charging.
+    let into = amps.filter(|i| *i < -0.05).map(|i| -i * v);
+    let second = match into {
+        Some(w) => (tr("Into the battery"), format!("{w:.1} W")),
+        None => (tr("Use, last minute"), power),
+    };
+    let taper = matches!(b.charge, Some(charge::TAPER | charge::TOP_OFF));
+    let third = if into.is_some() || taper {
+        let time = if taper {
+            Some(tr("less than an hour").to_owned())
+        } else {
+            st.hours_to_full().and_then(range)
+        };
+        (tr("Time to full, estimated"), time)
+    } else {
+        (tr("Time left, estimated"), time_left(st))
+    };
+    let third = (third.0, third.1.unwrap_or_else(|| "—".into()));
+    for (k, (name, value)) in [(tr("Current"), current), second, third]
+        .into_iter()
+        .enumerate()
     {
         let at = pos2(a.left() + k as f32 * w * 0.86, y + 10.0);
         let p = ui.painter();
@@ -196,6 +220,18 @@ pub fn show(ui: &mut Ui, area: Rect, link: &Live, supply: &Live, st: &PowerGuard
         13.0,
         MUTED,
     );
+    y += 6.0;
+    eyebrow(ui, pos2(a.left(), y), tr("CHARGER"), MUTED);
+    let charger = Rect::from_min_size(pos2(a.left(), y), vec2(a.width(), 40.0));
+    y += 20.0;
+    let text = b.charger_says();
+    let color = if b.trouble() != 0 || b.too_weak() {
+        ORANGE
+    } else {
+        TEXT
+    };
+    say(ui, &mut y, text, 14.0, color);
+    widgets::announce(ui, charger, "battery-charger", text);
     let state = match (&st.pace_error, st.paces()) {
         (Some(e), _) => Some((
             crate::tf!("The processor could not be slowed: {}", e),

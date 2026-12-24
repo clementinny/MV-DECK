@@ -32,6 +32,69 @@ pub enum Off {
 pub struct Shown {
     pub reading: Reading,
     pub hardware: bool,
+    /// The charger's state and what it says about itself, once reported.
+    pub charge: Option<i32>,
+    pub notes: i32,
+}
+
+impl Shown {
+    fn external(&self) -> bool {
+        self.reading.external == Some(true)
+    }
+
+    /// The charger is connected, but the battery empties all the same.
+    pub fn too_weak(&self) -> bool {
+        self.external() && self.reading.ua.is_some_and(|ua| ua > 100_000)
+    }
+
+    /// What needs the person: the bits of `charger` that stop the charging.
+    pub fn trouble(&self) -> i32 {
+        use mv_deck::protocol::power::charger::*;
+        let stops = if self.external() && self.charge == Some(0) {
+            COLD | HOT | TIMEOUT | NO_BATTERY | FAULT
+        } else {
+            0
+        };
+        self.notes & (stops | BAD_SOURCE)
+    }
+
+    /// The charger's situation in words.
+    pub fn charger_says(&self) -> &'static str {
+        use mv_deck::protocol::power::{charge, charger::*};
+        let trouble = self.trouble();
+        let has = |bit| trouble & bit != 0;
+        if has(FAULT) {
+            tr("The charger reports a voltage or current out of its limits. Unplug it, and check the board before you try again.")
+        } else if has(NO_BATTERY) {
+            tr("The charger sees no battery. Unplug it, then check the battery's fuse and plug.")
+        } else if has(HOT) {
+            tr("Too hot to charge: above about 60 °C. Unplug the charger and let the pack cool down.")
+        } else if has(COLD) {
+            tr("Too cold to charge: below about 0 °C. It says the same when the temperature sensor is not connected.")
+        } else if has(TIMEOUT) {
+            tr("Charging took too long and was given up. Unplug the charger; the pack may be worn and needs a test.")
+        } else if has(BAD_SOURCE) {
+            tr("The USB source is not accepted. Try another charger or cable.")
+        } else if !self.external() {
+            tr("No charger connected.")
+        } else if self.too_weak() {
+            tr("The USB charger is too weak: the battery goes on emptying. Use a USB PD charger with 15 V.")
+        } else if self.charge == Some(charge::DONE) {
+            tr("Full. The deck runs from the charger.")
+        } else if self.charge == Some(charge::NONE) {
+            tr("It is not charging, and the charger gives no reason.")
+        } else if self.notes & CHIP_HOT != 0 {
+            tr("The charging circuit is hot, so it charges more slowly.")
+        } else if self.notes & COOL != 0 {
+            tr("The cells are cool, so it charges with less current.")
+        } else if self.notes & WARM != 0 {
+            tr("The cells are warm, so it stops before they are full.")
+        } else if self.notes & AT_LIMIT != 0 {
+            tr("The USB charger gives all it can. A stronger one, with 15 V, may fill the battery sooner.")
+        } else {
+            tr("Charging as it should.")
+        }
+    }
 }
 
 pub struct PowerGuard {
@@ -53,6 +116,10 @@ pub struct PowerGuard {
     pub cpu: Box<dyn FnMut(bool) -> Result<(), String>>,
     /// Equal packs side by side, for the time left.
     pub packs: u8,
+    /// What stops the charging, since when, and whether it was said.
+    trouble: (i32, u64, bool),
+    /// To be shown once, whatever is on screen.
+    pub news: Option<&'static str>,
 }
 
 impl Default for PowerGuard {
@@ -73,6 +140,8 @@ impl Default for PowerGuard {
             pace_error: None,
             cpu: Box::new(|slow| crate::cpu::pace(std::path::Path::new(crate::cpu::DIR), slow)),
             packs: 1,
+            trouble: (0, 0, false),
+            news: None,
         }
     }
 }
@@ -128,6 +197,13 @@ impl PowerGuard {
         self.runtime.hours(self.shown?.reading, self.packs)
     }
 
+    /// Hours until the battery is full, while it charges steadily.
+    pub fn hours_to_full(&self) -> Option<[f64; 2]> {
+        use mv_deck::protocol::power::charge;
+        let b = self.shown.filter(|b| b.charge == Some(charge::FAST))?;
+        mv_deck::battery::hours_to_full(b.reading, self.packs)
+    }
+
     /// The battery is too low for the processor's full speed.
     pub fn slow(&self) -> bool {
         self.pace.slow()
@@ -145,6 +221,16 @@ impl PowerGuard {
             .map(|b| b.reading)
             .filter(|r| now_us.saturating_sub(r.at_us) < 3_000_000);
         self.runtime.update(fresh);
+        // A charger that has just been plugged in needs a moment to decide.
+        let trouble = self.shown.map_or(0, |b| b.trouble());
+        if trouble != self.trouble.0 {
+            self.trouble = (trouble, now_us, false);
+        }
+        let (_, since, said) = self.trouble;
+        if trouble != 0 && !said && now_us.saturating_sub(since) >= 5_000_000 {
+            self.trouble.2 = true;
+            self.news = self.shown.map(|b| b.charger_says());
+        }
         let slow = self.pace.update(now_us, fresh.map(|r| r.uv));
         let wait = self
             .failed
@@ -174,6 +260,14 @@ impl PowerGuard {
         self.shown = found.map(|(l, reading)| Shown {
             reading,
             hardware: l.source.is_hardware(),
+            charge: l
+                .devices
+                .value(subsystem::POWER, field::power::CHARGE)
+                .filter(|c| *c >= 0),
+            notes: l
+                .devices
+                .value(subsystem::POWER, field::power::CHARGER)
+                .map_or(0, |n| n.max(0)),
         });
         let now = found
             .filter(|(l, _)| !l.source.is_recording())
@@ -390,6 +484,57 @@ mod tests {
     }
 
     #[test]
+    fn what_stops_the_charging_is_said_once() {
+        use mv_deck::protocol::power::{charge, charger};
+        let mut g = PowerGuard::default();
+        let mut at_us = 0;
+        let mut run = |g: &mut PowerGuard, ua, state, notes, seconds| {
+            for _ in 0..seconds * 2 {
+                at_us += 500_000;
+                let reading = Reading {
+                    at_us,
+                    uv: 7_600_000,
+                    ua: Some(ua),
+                    external: Some(true),
+                };
+                g.shown = Some(Shown {
+                    reading,
+                    hardware: true,
+                    charge: Some(state),
+                    notes,
+                });
+                g.follow(at_us);
+            }
+            (g.news.take(), g.shown.unwrap().charger_says())
+        };
+        let (news, says) = run(&mut g, -900_000, charge::FAST, 0, 20);
+        assert!(news.is_none() && says.starts_with("Charging as"), "{says}");
+        assert!(g.hours_to_full().is_some());
+        let (news, says) = run(&mut g, -900_000, charge::FAST, charger::AT_LIMIT, 20);
+        assert!(news.is_none() && says.contains("all it can"), "{says}");
+        let (news, says) = run(&mut g, 600_000, charge::FAST, charger::AT_LIMIT, 20);
+        assert!(news.is_none() && says.contains("too weak"), "{says}");
+        // A moment without charging is no trouble.
+        let (news, _) = run(&mut g, 0, charge::NONE, charger::COLD, 3);
+        assert_eq!(news, None);
+        let (news, says) = run(&mut g, 0, charge::NONE, charger::COLD, 20);
+        assert!(says.starts_with("Too cold"));
+        assert_eq!(news, Some(says));
+        let (news, _) = run(&mut g, 0, charge::NONE, charger::COLD, 60);
+        assert_eq!(news, None, "once");
+        assert_eq!(g.hours_to_full(), None);
+        // The worst comes first, and another reason is said again.
+        let both = charger::COLD | charger::FAULT;
+        let (news, says) = run(&mut g, 0, charge::NONE, both, 20);
+        assert!(
+            news.is_some() && says.contains("out of its limits"),
+            "{says}"
+        );
+        let (news, says) = run(&mut g, 0, charge::DONE, 0, 20);
+        assert!(news.is_none() && says.starts_with("Full"));
+    }
+
+    #[test]
     fn the_processor_is_slowed_only_on_the_deck_with_a_measured_battery() {
         use std::cell::RefCell;
         use std::rc::Rc;
@@ -417,7 +562,12 @@ mod tests {
                     ua: Some(1_400_000),
                     external: Some(false),
                 };
-                g.shown = Some(Shown { reading, hardware });
+                g.shown = Some(Shown {
+                    reading,
+                    hardware,
+                    charge: None,
+                    notes: 0,
+                });
                 g.follow(at_us);
             }
         };

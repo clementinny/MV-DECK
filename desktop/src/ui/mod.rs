@@ -918,6 +918,9 @@ impl Shell {
                 .collect();
             self.power.update(&mut links);
         }
+        if let Some(text) = self.power.news.take() {
+            self.app.notify(text.to_owned());
+        }
         if self.power.asks() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }

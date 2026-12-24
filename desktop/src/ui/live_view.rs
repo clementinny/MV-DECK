@@ -726,7 +726,7 @@ fn controls(ui: &mut Ui, bar: Rect, live: &Live) -> Vec<Action> {
                 (
                     tr("Battery"),
                     LiveCommand::Battery,
-                    tr("The simulated battery: normal, then empty, then charging"),
+                    tr("The simulated battery: normal, empty, charging, too cold, full"),
                     96.0,
                 ),
             ] {

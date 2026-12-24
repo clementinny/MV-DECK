@@ -256,6 +256,10 @@ enum Battery {
     Normal,
     Empty,
     Charging,
+    /// The charger is there, but the cells are too cold.
+    Cold,
+    /// Charged, and carried by the charger.
+    Full,
 }
 
 impl Battery {
@@ -265,6 +269,8 @@ impl Battery {
             Self::Normal => (7_620_000, 1_400_000),
             Self::Empty => (6_520_000, 1_650_000),
             Self::Charging => (7_900_000, -900_000),
+            Self::Cold => (7_850_000, 0),
+            Self::Full => (8_380_000, 0),
         }
     }
 }
@@ -552,7 +558,9 @@ impl SimDevice {
         self.battery = match self.battery {
             Battery::Normal => Battery::Empty,
             Battery::Empty => Battery::Charging,
-            Battery::Charging => Battery::Normal,
+            Battery::Charging => Battery::Cold,
+            Battery::Cold => Battery::Full,
+            Battery::Full => Battery::Normal,
         };
         self.requests.push((u16::MAX, POWER_CHANGED, Vec::new()));
     }
@@ -740,10 +748,17 @@ impl SimDevice {
             }
             subsystem::POWER => {
                 use field::power as p;
-                let charging = self.battery == Battery::Charging;
+                use power::{charge, charger};
+                let (external, state, notes) = match self.battery {
+                    Battery::Normal | Battery::Empty => (0, charge::NONE, 0),
+                    Battery::Charging => (1, charge::FAST, charger::AT_LIMIT),
+                    Battery::Cold => (1, charge::NONE, charger::COLD),
+                    Battery::Full => (1, charge::DONE, 0),
+                };
                 vec![
-                    (p::EXTERNAL, i32::from(charging), false),
-                    (p::CHARGE, if charging { 3 } else { 0 }, false),
+                    (p::EXTERNAL, external, false),
+                    (p::CHARGE, state, false),
+                    (p::CHARGER, notes, false),
                     // There is nothing here that could be switched off.
                     (p::OFF_IN, 0, false),
                     (p::BOARD, 1, false),

@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B35, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B36, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 35] = [
+pub const CHECKS: [Check; 36] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -301,6 +301,13 @@ pub const CHECKS: [Check; 35] = [
         title: "Wi-Fi networks",
         steps: "On the deck with the M.2 module and its antennas, with FriendlyELEC's image. Open Wi-Fi and wait for the list. Compare it with a phone's list in the same place, and the channel of your own router with its settings page. Follow your own network and walk to another room and back. Switch Wi-Fi off in Linux, then on. Watch a ping to the router for 2 min with this screen open and 2 min with it closed.",
         pass: "Your own network is listed with the right channel and marked IN USE. The signal falls with the distance and rises again. Switched off, the screen says so, and it recovers by itself. Note how many pings are lost or slow while it searches.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B36",
+        title: "Charging",
+        steps: "Only after the battery test, with its sensor on J2 and somebody beside the deck. Discharge to about 7.4 V. Open Battery and plug in, one after the other: a USB PD charger with 15 V, one with 9 V and a plain 5 V one. Compare the current with a meter in the battery's red wire. With the 15 V charger, put the sensor into a bag of ice water for 5 min, then back; unplug the sensor, then plug it in again. Last, charge until it is full.",
+        pass: "Each charger is recognised within 5 s, and the current agrees within 3 %. With 5 V the screen says that the charger is too weak or at its limit. In ice water and without the sensor charging stops and the screen says why; it goes on by itself afterwards. At the end it says FULL at 8.35 to 8.45 V, and the estimated time covered the real one. The pack stays below 45 °C.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -622,13 +629,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 33);
+        assert_eq!(again.count(Verdict::Untested), 34);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 34);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 35);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -646,7 +653,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 34 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 35 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

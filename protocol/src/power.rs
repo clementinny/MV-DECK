@@ -6,6 +6,40 @@
 pub const OFF_MIN_S: i32 = 3;
 pub const OFF_MAX_S: i32 = 60;
 
+/// Charge states, CHG_STAT of the BQ25798.
+pub mod charge {
+    pub const NONE: i32 = 0;
+    pub const TRICKLE: i32 = 1;
+    pub const PRE: i32 = 2;
+    pub const FAST: i32 = 3;
+    pub const TAPER: i32 = 4;
+    pub const TOP_OFF: i32 = 6;
+    pub const DONE: i32 = 7;
+}
+
+/// What the charger says about itself, field CHARGER.
+pub mod charger {
+    /// The USB source gives all that it can or may.
+    pub const AT_LIMIT: i32 = 1 << 0;
+    /// Below about 0 °C, or no temperature sensor: charging waits.
+    pub const COLD: i32 = 1 << 1;
+    /// Cool: it charges with less current.
+    pub const COOL: i32 = 1 << 2;
+    /// Warm: it charges to a lower voltage.
+    pub const WARM: i32 = 1 << 3;
+    /// Above about 60 °C: charging waits.
+    pub const HOT: i32 = 1 << 4;
+    /// Charging took too long and was given up.
+    pub const TIMEOUT: i32 = 1 << 5;
+    /// The charger itself is hot and holds back.
+    pub const CHIP_HOT: i32 = 1 << 6;
+    pub const NO_BATTERY: i32 = 1 << 7;
+    /// Over-voltage, over-current or a short circuit.
+    pub const FAULT: i32 = 1 << 8;
+    /// Something is plugged in, but not accepted as a source.
+    pub const BAD_SOURCE: i32 = 1 << 9;
+}
+
 /// The main switch may begin to limit at this current, and the whole deck
 /// goes dark with it. It belongs to R24 = 7.5 kOhm.
 pub const LIMIT_UA: i32 = 2_230_000;

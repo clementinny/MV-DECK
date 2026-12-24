@@ -1463,7 +1463,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 33 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 34 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -3962,6 +3962,43 @@ fn wifi_networks_are_listed_and_one_is_followed() {
     h.get_by_label("Back to real networks").click();
     h.run_steps(2);
     assert!(!h.state().wifi.example && h.state().wifi.chosen.is_none());
+}
+
+#[test]
+fn the_charger_says_what_it_does_and_why_not() {
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Battery));
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    wait_for(&mut h, 5_000, |s| s.power.shown.is_some());
+    h.run_steps(2);
+    on_screen(&h, "No charger connected.");
+    let next = |h: &mut Harness<'_, Shell>, charge: i32| {
+        let live = &mut h.state_mut().live;
+        live.command(crate::model::LiveCommand::Battery);
+        wait_for(h, 5_000, move |s| {
+            s.power.shown.is_some_and(|b| b.charge == Some(charge))
+        });
+        h.run_steps(3);
+    };
+    // Empty, then charging.
+    next(&mut h, 0);
+    next(&mut h, 3);
+    wait_for(&mut h, 5_000, |s| s.power.hours_to_full().is_some());
+    h.run_steps(2);
+    on_screen(&h, "CHARGING");
+    assert!(h
+        .query_by_label_contains("The USB charger gives all it can")
+        .is_some());
+    assert!(h
+        .query_by_label_contains("Time to full, estimated: ")
+        .is_some());
+    next(&mut h, 0);
+    on_screen(&h, "NOT CHARGING");
+    assert!(h.query_by_label_contains("Too cold to charge").is_some());
+    next(&mut h, 7);
+    on_screen(&h, "FULL");
+    h.state_mut().live.stop();
 }
 
 /// One port cannot serve two applications, and the second says why.
