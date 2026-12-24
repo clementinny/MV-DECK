@@ -760,8 +760,9 @@ fn start_simulator_here(h: &mut Harness<'_, Shell>) {
     h.state_mut().live.log_root = None;
     h.get_by_label("Start simulator").click();
     h.run_steps(2);
-    wait_for(h, 3_000, |s| {
-        s.live.devices.requests.accepted >= 2 && !s.live.devices.sensors.is_empty()
+    wait_for(h, 6_000, |s| {
+        // With its questions answered, so that a test can count its own.
+        s.live.devices.settled() && !s.live.devices.sensors.is_empty()
     });
     h.run_steps(2);
 }
@@ -1515,8 +1516,6 @@ fn holding_a_supply_key_raises_the_draft_and_sends_nothing() {
     h.state_mut().app.apply(Action::Show(View::Supply));
     h.run_steps(2);
     start_simulator_here(&mut h);
-    // The questions of the start are no answer to the key.
-    wait_for(&mut h, 5_000, |s| s.live.devices.settled());
     let pos = on_screen(&h, "+10 mA").center();
     let sent = h.state().live.devices.requests.sent;
     let button = |pressed| egui::Event::PointerButton {
@@ -2855,7 +2854,7 @@ fn a_job_gives_its_settings_back_without_sending() {
     h.state_mut().prefs.settings.captures_dir = Some(cap.clone());
     h.state_mut().live.log_root = None;
     h.state_mut().start_simulation();
-    wait_for(&mut h, 5_000, |s| s.live.devices.epoch.is_some());
+    wait_for(&mut h, 5_000, |s| s.live.devices.settled());
     let ctx = h.ctx.clone();
     let act = |h: &mut Harness<'static, Shell>, c| {
         h.state_mut().act(&ctx, Action::Jobs(c));
