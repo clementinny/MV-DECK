@@ -33,6 +33,7 @@ pub mod rawlog;
 pub mod record;
 pub mod rf;
 pub mod sim;
+pub mod tags;
 pub mod terminal;
 pub mod timeline;
 

@@ -20,6 +20,7 @@ pub mod ina226;
 pub mod modules;
 pub mod mpu;
 pub mod outputs;
+pub mod pn532;
 pub mod power;
 pub mod radio;
 pub mod rf;

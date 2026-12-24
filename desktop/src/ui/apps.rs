@@ -214,6 +214,7 @@ impl Shell {
             subsystem::FM_TRANSMITTER => capability::FM_TRANSMITTER,
             subsystem::CLOCK => capability::CLOCK,
             subsystem::INFRARED => capability::INFRARED,
+            subsystem::NFC => capability::NFC,
             subsystem::LORA | subsystem::CC1101 | subsystem::NRF24 => capability::RADIO,
             _ => capability::DC_SUPPLY,
         };
@@ -636,6 +637,47 @@ impl Shell {
             }
         } else if let Some(note) = self.gps.command(c, &ports) {
             self.app.notify(note);
+        }
+    }
+
+    pub(super) fn tags_command(&mut self, c: crate::model::TagsCommand) {
+        use crate::model::TagsCommand as T;
+        let starts = c == T::Toggle && !self.tags.reading();
+        if starts {
+            self.tags.choose(&crate::live::list_ports());
+            if let Some(path) = self.tags.line.port.clone() {
+                let used = self
+                    .port_user(&path, &self.terminal, tr("Terminal"))
+                    .or_else(|| self.port_user(&path, &self.gps.line, "GPS"));
+                if let Some(why) = used {
+                    return self.app.notify(why);
+                }
+            }
+        }
+        let link = match self.link_index(subsystem::NFC) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        match c {
+            T::Toggle if starts => {
+                if let Some(why) = self.tags.start(link) {
+                    self.app.notify(why);
+                }
+            }
+            T::Toggle => self.tags.stop(link),
+            T::Select(k) => {
+                let seen = self.tags.seen(link);
+                let number = seen.get(usize::from(k)).map(|s| s.1.what.number());
+                self.tags.selected = number;
+            }
+            T::Clear => self.tags.clear(link),
+            T::Save => {
+                let hardware = !link.running() || link.source.is_hardware();
+                let seen = self.tags.seen(link);
+                let ages = seen.iter().map(|(us, s)| (*us as f64 / 1e6, *s));
+                let csv = mv_deck::tags::csv(ages);
+                self.save_csv("tags", hardware, &csv);
+            }
         }
     }
 

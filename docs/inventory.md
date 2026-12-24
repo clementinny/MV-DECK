@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 76 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 78 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 16 | Agreed, not built. |
+| PLANNED | 14 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -85,8 +85,8 @@ The one list of what the project does and will do. [Architecture, milestones and
 | RF-TXGUARD | Transmitters off by default, with a warning and confirmation outside the permitted band and power | IMPLEMENTED | M20 |  | B21 | [transmit.rs](../protocol/src/transmit.rs), [send.rs](../firmware/drivers/src/radio/send.rs), [radio.rs](../desktop/src/ui/radio.rs) | Build feature radio-transmit; 1 % power at the start. A transmit light on the case is not drawn |
 | RF-WIFI | Wi-Fi networks, channels and signal strength | PLANNED | M22 |  |  |  | Linux side |
 | RF-BT | Bluetooth adapter, search and device list | IMPLEMENTED | M22 |  |  | [bluetooth.rs](../desktop/src/bluetooth.rs), [bluetooth.rs](../desktop/src/ui/bluetooth.rs) | Through BlueZ; no real adapter tried |
-| RF-NFC | NFC tags with the PN532 | PLANNED | M21 |  |  |  | Interrupt and reset not drawn; polling |
-| RF-RFID | 125 kHz tags with the RDM6300 | PLANNED | M21 |  |  | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs) | Receive line only: reads, never writes. The raw data has a USB port; the decoder is missing |
+| RF-NFC | NFC tags with the PN532: number and message | IMPLEMENTED | M21 |  | B30 | [pn532.rs](../firmware/drivers/src/pn532.rs), [nfc.rs](../protocol/src/nfc.rs), [tags.rs](../rust/tags.rs), [tags.rs](../desktop/src/tags.rs), [tags.rs](../desktop/src/ui/tags.rs) | Reads only; protected cards show their number. Interrupt and reset not drawn; polling |
+| RF-RFID | 125 kHz tags with the RDM6300 | IMPLEMENTED | M21 |  | B30 | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs), [tags.rs](../rust/tags.rs), [tags.rs](../desktop/src/tags.rs) | Receive line only: reads, never writes |
 | RF-IR | Infrared remotes: learn keys and send them | IMPLEMENTED | M21 |  | B29 | [infrared.rs](../rust/infrared.rs), [remote.rs](../desktop/src/remote.rs), [remote.rs](../desktop/src/ui/remote.rs), [infrared.rs](../firmware/panel-logic/src/infrared.rs), [infrared.rs](../firmware/panel-rp2040/src/infrared.rs) | Files in the .ir form of the Flipper Zero. NEC, Samsung, Sony, RC5 and RC6 are recognised; anything else is kept as it was heard |
 
 ## Wired interfaces

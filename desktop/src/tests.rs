@@ -1454,7 +1454,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 27 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 28 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -3061,6 +3061,16 @@ fn every_control_in_every_state_has_an_explanation() {
     check(&mut h, View::Gps, &[]);
     check(&mut h, View::Gps, &[Action::Gps(GpsCommand::Toggle)]);
     check(&mut h, View::Clock, &[]);
+    use crate::model::TagsCommand as Tc;
+    check(&mut h, View::Tags, &[]);
+    check(&mut h, View::Tags, &[Action::Tags(Tc::Toggle)]);
+    for n in 1..=3 {
+        wait_for(&mut h, 8_000, |s| s.live.devices.nfc.log.total >= n);
+        check(&mut h, View::Tags, &[]);
+    }
+    wait_for(&mut h, 8_000, |s| s.tags.line.term.tags.log.total >= 1);
+    check(&mut h, View::Tags, &[Action::Tags(Tc::Select(0))]);
+    check(&mut h, View::Tags, &[Action::Tags(Tc::Clear)]);
     use crate::model::RemoteCommand as Rc;
     let folder = std::env::temp_dir().join(format!("mv-deck-keys-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
@@ -3560,6 +3570,66 @@ fn a_remote_learns_keys_sends_them_and_keeps_them_in_its_file() {
     h.run_steps(2);
     let names: Vec<_> = keys().iter().map(|k| k.name.clone()).collect();
     assert_eq!(names, ["Vol_up"]);
+    h.state_mut().live.stop();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn tags_are_read_only_while_their_screen_is_open() {
+    use mv_deck::protocol::{field::nfc as f, subsystem::NFC};
+    let dir = std::env::temp_dir().join(format!("mv-deck-tags-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut h = home_harness();
+    h.state_mut().prefs.settings.captures_dir = Some(dir.clone());
+    h.state_mut().start_simulation();
+    let reads = |s: &Shell| s.live.devices.value(NFC, f::READ);
+    h.key_press(Key::U);
+    wait_for(&mut h, 5_000, |s| {
+        reads(s) == Some(0) && s.live.devices.settled()
+    });
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Tags);
+    h.get_by_label("Start reading").click();
+    h.run_steps(2);
+    wait_for(&mut h, 3_000, |s| reads(s) == Some(1));
+    wait_for(&mut h, 5_000, |s| s.live.devices.nfc.log.total == 1);
+    h.run_steps(2);
+    on_screen(&h, "NFC reads");
+    on_screen(&h, "04:00:00:00:00:00:01");
+    on_screen(&h, "Link: https://example.org");
+    on_screen(&h, "Text: Made-up tag, box 12");
+    // A 125 kHz card, with the number as it is printed.
+    wait_for(&mut h, 8_000, |s| s.tags.line.term.tags.log.total == 1);
+    h.run_steps(2);
+    h.get_by_label("Tag 010000002A").click();
+    h.run_steps(2);
+    on_screen(&h, "Printed on the card as: 0000000042 or 000,00042");
+    // A protected card: its number, and nothing from inside.
+    wait_for(&mut h, 8_000, |s| s.live.devices.nfc.log.total == 2);
+    h.run_steps(2);
+    h.get_by_label("Tag F0:00:00:02").click();
+    h.run_steps(2);
+    assert!(h.query_by_label_contains("Contents:").is_none());
+    h.get_by_label("Save the list").click();
+    h.run_steps(2);
+    let file = std::fs::read_dir(&dir).unwrap().flatten().next().unwrap();
+    assert!(file
+        .file_name()
+        .to_string_lossy()
+        .starts_with("tags-simulated-"));
+    let csv = std::fs::read_to_string(file.path()).unwrap();
+    assert_eq!(csv.lines().count(), 4, "{csv}");
+    assert!(csv.contains("https://example.org | Made-up tag, box 12"));
+    // Leaving the screen switches the field off; the list stays.
+    h.state_mut().app.apply(Action::Show(View::Home));
+    wait_for(&mut h, 3_000, |s| reads(s) == Some(0));
+    assert!(!h.state().tags.reading());
+    h.key_press(Key::U);
+    h.run_steps(3);
+    h.get_by_label("Tag 010000002A");
+    h.get_by_label("Clear the list").click();
+    h.run_steps(2);
+    assert!(h.query_by_label("Tag 010000002A").is_none());
     h.state_mut().live.stop();
     let _ = std::fs::remove_dir_all(&dir);
 }

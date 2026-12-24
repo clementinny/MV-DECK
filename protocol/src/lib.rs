@@ -16,6 +16,7 @@ use core::fmt;
 pub mod can;
 pub mod clock;
 pub mod infrared;
+pub mod nfc;
 pub mod onair;
 pub mod radio;
 pub mod tone;
@@ -117,6 +118,8 @@ pub mod subsystem {
     pub const CLOCK: u8 = 13;
     /// Infrared receiver and LED. Fields are in [`super::field::infrared`].
     pub const INFRARED: u8 = 14;
+    /// The reader for NFC tags. Fields are in [`super::field::nfc`].
+    pub const NFC: u8 = 15;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -303,6 +306,15 @@ pub mod field {
         pub const MODES: u8 = 0x14;
     }
     /// How a frequency and power stand to the licence-free limits.
+    /// NFC tags. Reading goes off when no host frame arrives for 1 s.
+    pub mod nfc {
+        /// 1 while tags are looked for. Off at boot.
+        pub const READ: u8 = 0x01;
+        /// 1 while the module answers.
+        pub const PRESENT: u8 = 0x02;
+        /// The number of the tag on the reader, 0 for none.
+        pub const TAG: u8 = 0x03;
+    }
     /// Infrared remote controls.
     pub mod infrared {
         /// 1 while signals are heard and passed on as INFRARED messages. Off
@@ -436,6 +448,8 @@ pub mod capability {
     pub const CLOCK: u32 = 1 << 15;
     /// Hears and sends infrared signals (STATE subsystem 14).
     pub const INFRARED: u32 = 1 << 16;
+    /// Reads NFC tags (STATE subsystem 15).
+    pub const NFC: u32 = 1 << 17;
 }
 
 /// The I²C modules a controller can check. The same list serves the
@@ -817,6 +831,14 @@ pub enum Message<'a> {
     Infrared {
         part: infrared::Part<'a>,
     },
+    /// An NFC tag was laid on the reader.
+    Tag {
+        tag: nfc::Tag<'a>,
+    },
+    /// Part of the memory of that tag.
+    TagMemory {
+        part: nfc::Memory<'a>,
+    },
     Request {
         correlation: u16,
         command: u8,
@@ -859,6 +881,8 @@ impl Message<'_> {
             Self::Levels { .. } => 0x15,
             Self::Motion { .. } => 0x16,
             Self::Infrared { .. } => 0x17,
+            Self::Tag { .. } => 0x18,
+            Self::TagMemory { .. } => 0x19,
             Self::Request { .. } => 0x20,
             Self::Ack { .. } => 0x21,
             Self::Log { .. } => 0x30,
@@ -987,6 +1011,8 @@ impl<'a> Frame<'a> {
                 }
             }
             Message::Infrared { part } => w.put(part.write(&mut [0; MAX_PAYLOAD]))?,
+            Message::Tag { tag } => w.put(tag.write(&mut [0; MAX_PAYLOAD]))?,
+            Message::TagMemory { part } => w.put(part.write(&mut [0; MAX_PAYLOAD]))?,
             Message::Unknown { payload, .. } => w.put(payload)?,
         }
         let len = w.len;
@@ -1105,6 +1131,12 @@ fn parse(kind: u8, p: &[u8]) -> Result<Message<'_>, FrameError> {
         }
         0x17 => Message::Infrared {
             part: infrared::Part::parse(p).ok_or(FrameError::Length { kind })?,
+        },
+        0x18 => Message::Tag {
+            tag: nfc::Tag::parse(p).ok_or(FrameError::Length { kind })?,
+        },
+        0x19 => Message::TagMemory {
+            part: nfc::Memory::parse(p).ok_or(FrameError::Length { kind })?,
         },
         0x20 => {
             if p.len() < 3 {
