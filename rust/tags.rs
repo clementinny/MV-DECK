@@ -422,7 +422,7 @@ pub fn encode(n: [u8; 5]) -> Vec<u8> {
 
 /// The tags of both readers for a table, each with its age in seconds.
 pub fn csv<'a>(seen: impl Iterator<Item = (f64, &'a Seen)>) -> String {
-    let quote = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
+    use crate::table::cell as quote;
     let mut out = String::from("seconds_ago,times,kind,number,contents\n");
     for (age, s) in seen {
         let said = match s.what.contents() {

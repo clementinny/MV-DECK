@@ -9,6 +9,13 @@ Before=display-manager.service
 Type=oneshot
 ExecStart=/usr/bin/mv-deck-clock --deck --set /dev/ttyS6
 TimeoutStartSec=10
+# It needs root for one thing; everything else is taken away.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_SYS_TIME CAP_DAC_OVERRIDE
 
 [Install]
 WantedBy=multi-user.target

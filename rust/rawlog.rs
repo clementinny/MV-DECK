@@ -185,6 +185,9 @@ pub fn read_named(dir: &Path, prefix: &str) -> io::Result<Vec<(u64, Vec<u8>)>> {
         let (b, i) = named_paths(dir, prefix, n);
         let mut data = Vec::new();
         File::open(&b)?.read_to_end(&mut data)?;
+        // No byte belongs to two chunks. A forged index could otherwise turn a
+        // small folder into more than the memory holds.
+        let mut left = data.len() as u64;
         for (k, line) in BufReader::new(File::open(&i)?).lines().enumerate() {
             let line = line?;
             let bad = || {
@@ -199,9 +202,9 @@ pub fn read_named(dir: &Path, prefix: &str) -> io::Result<Vec<(u64, Vec<u8>)>> {
             else {
                 return Err(bad());
             };
-            let chunk = data
-                .get(off as usize..(off + len) as usize)
-                .ok_or_else(bad)?;
+            left = left.checked_sub(len).ok_or_else(bad)?;
+            let end = off.checked_add(len).ok_or_else(bad)?;
+            let chunk = data.get(off as usize..end as usize).ok_or_else(bad)?;
             out.push((t, chunk.to_vec()));
         }
     }
@@ -344,6 +347,27 @@ mod tests {
         fs::write(dir.join("link-0000.idx"), "5,0,99\n").unwrap();
         let e = read_session(&dir).unwrap_err();
         assert!(e.to_string().ends_with("link-0000.idx:1"), "{e}");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_forged_index_is_refused() {
+        let dir = temp("forged");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("link-0000.bin"), [7u8; 1_000]).unwrap();
+        let read = |index: &str| {
+            fs::write(dir.join("link-0000.idx"), index).unwrap();
+            read_session(&dir)
+        };
+        assert_eq!(read("1,0,400\n2,400,600\n").unwrap().len(), 2);
+        for index in [
+            "1,0,1000\n2,0,1000\n".to_owned(),
+            format!("1,{},2\n", u64::MAX),
+            format!("1,1,{}\n", u64::MAX),
+            "1,900,200\n".to_owned(),
+        ] {
+            assert!(read(&index).is_err(), "{index}");
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 }
