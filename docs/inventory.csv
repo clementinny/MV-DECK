@@ -4,7 +4,8 @@ PLT-DOCTOR,Platform,"Computer checks: system, GPU, ports, groups, touch, tempera
 PLT-UART6,Platform,UART6 link between the NanoPi and the ESP32,IMPLEMENTED,M4,,B6 B7,desktop/src/live.rs,Tested through a pseudo-terminal
 PLT-DISPLAY,Platform,"1024 × 600 interface by touch, pad, dial and keyboard",IMPLEMENTED,M10,HW-02,,desktop/src/ui/mod.rs,Panel brightness and daylight legibility unknown
 PLT-BACKLIGHT,Platform,Screen brightness and sleep,IMPLEMENTED,M23,HW-23,B38,desktop/src/screen.rs desktop/src/ui/screen.rs firmware/drivers/src/screen.rs,Whether the ordered screen takes its brightness over HDMI is not known
-PLT-CAMERA,Platform,Camera preview from the ESP32-S3-CAM over USB video,PLANNED,later,,,,On the second small hub without any pins; firmware after the first boards work
+PLT-CAMERA,Platform,"Camera: live picture, enlarged, held or saved as a photo",IMPLEMENTED,M23,,B40,desktop/src/camera.rs desktop/src/ui/camera.rs,Works with any USB camera on Linux
+PLT-CAMFW,Platform,Program for the ESP32-S3-CAM that makes it a USB camera,PLANNED,later,HW-24,,,On the second small hub without any pins
 PSU-SET,DC supply,Voltage and current-limit setpoints on the TPS55289,IMPLEMENTED,M13,HW-08,B13,firmware/drivers/src/tps55289.rs desktop/src/ui/supply.rs,Output locked in the default firmware
 PSU-METER,DC supply,"Measured output voltage, current and power with graphs",IMPLEMENTED,M18,,B14,firmware/drivers/src/ina226.rs firmware/sensor-esp32/src/main.rs desktop/src/ui/supply.rs,Read only when an INA226 identifies itself at 0x41 on channel 1
 PSU-OFF,DC supply,"Output off at boot, on only after two confirmations",IMPLEMENTED,M13,,B13,firmware/drivers/src/outputs.rs,

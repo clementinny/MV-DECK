@@ -5,6 +5,7 @@ pub mod battery;
 pub mod bench;
 pub mod bluetooth;
 pub mod calbook;
+mod camera;
 pub mod can;
 pub mod chart;
 pub mod clock;
@@ -105,6 +106,7 @@ pub struct Shell {
     pub updates: crate::update::Updates,
     pub lock: crate::lock::Lock,
     pub screen: crate::screen::Screen,
+    pub camera: crate::camera::Camera,
     haptics: crate::haptics::Haptics,
     pub terminal: crate::terminal::TerminalState,
     pub gps: crate::gps::Gps,
@@ -190,6 +192,7 @@ impl Shell {
             updates: Default::default(),
             lock: Default::default(),
             screen: Default::default(),
+            camera: Default::default(),
             haptics: Default::default(),
             terminal: crate::terminal::TerminalState::default(),
             gps: crate::gps::Gps::default(),
@@ -299,6 +302,7 @@ impl Shell {
             Effect::Update(c) => self.update_command(c),
             Effect::Lock(c) => self.lock_command(c),
             Effect::Screen(c) => self.screen_command(c),
+            Effect::Camera(c) => self.camera_command(c),
             Effect::Wifi(c) => match c {
                 crate::model::WifiCommand::Band(b) => self.wifi.band = b,
                 crate::model::WifiCommand::Choose(k) => self.wifi.choose(k),
@@ -1160,6 +1164,19 @@ impl Shell {
             self.wifi.poll();
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
+        // Nobody is filmed behind a lock or a dark screen.
+        if self.app.view == View::Camera && !unseen && !self.lock.asks() {
+            self.camera.turn = self.prefs.settings.camera_turn;
+            self.camera.poll(std::time::Instant::now());
+            let ms = if self.camera.picture.is_some() {
+                50
+            } else {
+                250
+            };
+            ctx.request_repaint_after(std::time::Duration::from_millis(ms));
+        } else {
+            self.camera.stop();
+        }
         if self.app.view == View::Bluetooth {
             self.bluetooth.poll();
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
@@ -1311,6 +1328,7 @@ impl Shell {
                 (self.prefs.settings.meter_sound, &self.contact.out),
             ),
             View::Wifi => wifi::show(ui, content, &self.wifi),
+            View::Camera => camera::show(ui, content, &self.camera),
             View::Screen => {
                 use mv_deck::protocol::{capability, field, subsystem};
                 let link = self.link_for(capability::POWER);
@@ -1925,6 +1943,10 @@ impl Shell {
                         },
                         value,
                     )
+                }
+                View::Camera => {
+                    let (word, color) = camera::word(&self.camera);
+                    st(word, color, None)
                 }
                 View::Screen => {
                     let p = self.prefs.settings.screen_percent;

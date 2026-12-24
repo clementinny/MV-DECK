@@ -75,6 +75,7 @@ The controls are found in the accessibility tree of the last frame and the texts
 | Link test | From the launcher (every letter is taken). Another device sends text that ends in a number which rises by one, such as `node 41`; the deck counts how many are lost while you walk away. With the GPS running, a map shows the strength along the way and where packets were lost. The deck sends nothing. The CSV holds the places where you were, so think before sharing it |
 | Wi-Fi | From the launcher. The networks nearby with channel, protection and strength, drawn over the channels they fill, and the least crowded of channels 1, 6 and 11 for a router. Press a network to follow its signal while you walk. It searches only while the screen is open, joins nothing and keeps nothing. It needs NetworkManager on Linux; **Show an example** has invented networks for any computer |
 | Calibrations | From the launcher. A diary that fills itself when you calibrate in Multimeter or Settings: date, reference, what you compared with, and how far off the reading was just before. That is the drift since the last time, drawn over the years. After a year an entry is marked. Write the name of your trusted instrument once. The book is `calibration-book.csv` beside the settings; it is only ever added to and changes no reading |
+| Camera | From the launcher. The live picture of a USB camera, enlarged up to 6 times by key or dial, turned, held still, or saved as a photo |
 | Lock | From the launcher. A PIN of 4 to 8 digits, asked after every start, after the padlock at the top is pressed, and after 5, 15 or 60 minutes without a touch. Outputs can be switched off without it. It keeps others from using the deck, and it is no encryption: [what it does and does not do](../docs/security.md#the-screen-lock) |
 | Sensors | Key 8. Every sensor channel the controller sends, with calibration, quality, age and a 60 s sparkline. |
 | Generator | Key 9. The AD9833 waveform generator, separate from the DC supply: waveform, frequency, step and output switch, with a calculated preview of the shape. |
@@ -225,6 +226,10 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 
 ![Screen: brightness at 75 %, and when it gets darker and goes off](screenshots/screen-1024x600.png)
 
+**Camera** shows any USB camera that Linux knows, for a close look at a solder joint. `ffmpeg` reads it, so nothing else has to be installed. It is on only while the page is open: leaving the page, the lock and a dark screen switch it off, and nothing is kept unless you take a photo. The deck's own module, an ESP32-S3-CAM, still needs a program before it is such a camera. Under Windows only the example works.
+
+![Camera: an invented circuit board, not a real camera](screenshots/camera-1024x600.png)
+
 ![Calibrations: the drift of V DC over two years, from an invented book](screenshots/calibrations-1024x600.png)
 
 ![The lock's page, with what it does and does not do](screenshots/lock-1024x600.png)
@@ -365,6 +370,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/update.rs` | Finds program files, sends the ESP32's and copies the RP2040's; the checks and the sending are in [`../rust/update.rs`](../rust/update.rs) |
 | `src/wifi.rs` | Asks `nmcli` for the networks nearby; reading its answer and judging the channels is in [`../rust/wifi.rs`](../rust/wifi.rs) |
 | `src/calbook.rs` | Adds to the calibration book on disk; what an entry means is in [`../rust/calbook.rs`](../rust/calbook.rs) |
+| `src/camera.rs` | Finds USB cameras and reads their pictures through `ffmpeg` |
 | `src/remote.rs` | Remote controls: their files, learning and sending; the signals are in [`../rust/infrared.rs`](../rust/infrared.rs) |
 | `src/tags.rs` | Both tag readers, started and stopped together; what a tag says is worked out in [`../rust/tags.rs`](../rust/tags.rs) |
 | `src/ui/tilt.rs` | The spirit level; the direction upwards is worked out in [`../rust/motion.rs`](../rust/motion.rs) |

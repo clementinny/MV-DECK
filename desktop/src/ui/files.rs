@@ -9,6 +9,7 @@ use crate::model::{Action, FilesCommand as Cmd};
 use crate::theme::*;
 use egui::{pos2, vec2, Align2, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder};
 use std::path::PathBuf;
+use std::sync::Arc;
 
 const LIST_W: f32 = 590.0;
 /// Memory sticks offered at once.
@@ -219,6 +220,7 @@ fn selected(ui: &mut Ui, a: Rect, st: &mut Files, busy: &[PathBuf], out: &mut Ve
         Kind::SessionPart => tr("PART OF A SESSION"),
         Kind::Capture => tr("CAPTURE FOR REPLAY"),
         Kind::Table => tr("CSV TABLE"),
+        Kind::Picture => tr("PICTURE"),
         Kind::Other => tr("FILE"),
     };
     eyebrow(ui, a.min, kind, MUTED);
@@ -337,6 +339,26 @@ fn selected(ui: &mut Ui, a: Rect, st: &mut Files, busy: &[PathBuf], out: &mut Ve
 
     // The first lines of the file, in what is left.
     let room = Rect::from_min_max(pos2(a.left(), y), pos2(a.right(), top - 10.0));
+    if let Some(image) = &d.picture {
+        let id = egui::Id::unique("files-picture");
+        let known: Option<(PathBuf, egui::TextureHandle)> = ui.data(|d| d.get_temp(id));
+        let texture = match known {
+            Some((p, t)) if p == i.path => t,
+            _ => {
+                let how = egui::TextureOptions::LINEAR;
+                let t = ui.ctx().load_texture("photo", Arc::clone(image), how);
+                ui.data_mut(|d| d.insert_temp(id, (i.path.clone(), t.clone())));
+                t
+            }
+        };
+        let size = texture.resolution_vec2();
+        let scale = (room.width() / size.x).min(room.height() / size.y).max(0.0);
+        let r = Align2::CENTER_CENTER.align_size_within_rect(size * scale, room);
+        let whole = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        ui.painter()
+            .image(texture.id(), r, whole, egui::Color32::WHITE);
+        widgets::announce(ui, r, "file-picture", tr("Picture"));
+    }
     let p = ui.painter().with_clip_rect(room);
     for (k, l) in d.preview.iter().enumerate() {
         let y = room.top() + k as f32 * 17.0;

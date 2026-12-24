@@ -304,6 +304,7 @@ impl Shell {
                         .unwrap_or_else(|| Art::Rows(Vec::new())),
                 }
             }
+            View::Camera => empty(tr("The camera is on only while its page is open.")),
             View::Screen => {
                 let s = &self.prefs.settings;
                 let after = |m: u16| match m {
