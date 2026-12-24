@@ -67,7 +67,7 @@ PWR-BATTERY,Battery and power,Battery voltage and current in the header,IMPLEMEN
 PWR-CHARGE,Battery and power,USB-C charging: state and reason and time to full,IMPLEMENTED,M23,HW-18,B36,firmware/drivers/src/bq25798.rs protocol/src/power.rs desktop/src/power.rs desktop/src/ui/battery.rs,"The charger is only read. The temperature is known as ranges, not in degrees. The protection board inside the packs reports nothing"
 PWR-RUNTIME,Battery and power,Remaining time from measured consumption,IMPLEMENTED,M23,HW-18,B32,rust/battery.rs desktop/src/power.rs desktop/src/ui/battery.rs,"A wide range, from an ordinary cell's voltage curve and 55 to 80 % of the printed energy. The packs have not been tested"
 PWR-LIMIT,Battery and power,DC supply and processor held within what the battery can carry,IMPLEMENTED,M23,HW-18,B32,protocol/src/power.rs firmware/drivers/src/outputs.rs desktop/src/cpu.rs,"The limits belong to R24 = 7.5 kOhm; they change with it"
-PWR-SAVE,Battery and power,Unused modules and radios switched off,PLANNED,M23,HW-18,,,
+PWR-SAVE,Battery and power,Unused SDR receiver and radios switched off,IMPLEMENTED,M23,HW-18,,desktop/src/saver.rs desktop/src/ui/apps.rs,"The savings are estimates from the power budget. The screen's brightness is a separate item (HW-23)"
 PWR-SAFE,Battery and power,Clean shutdown and outputs off on low battery,IMPLEMENTED,M23,HW-18 HW-12,B18,rust/battery.rs desktop/src/power.rs firmware/drivers/src/power.rs desktop/packaging/mv-deck-poweroff,Only while the app runs; voltages provisional until the pack is tested
 HMI-KEYS,Controls,"Five-way pad, FN, ESC and click keys",IMPLEMENTED,M3,,B1 B2 B3,firmware/panel-rp2040/src/main.rs,
 HMI-DIAL,Controls,EC11 dial,IMPLEMENTED,M3,HW-03,B4,firmware/panel-logic/src/lib.rs,

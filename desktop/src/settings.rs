@@ -43,6 +43,8 @@ pub struct Settings {
     pub tilt: Level,
     /// The instrument that calibrations are compared with.
     pub instrument: String,
+    /// Parts that nobody uses rest.
+    pub save_battery: bool,
     /// Equal battery packs side by side.
     pub packs: u8,
     /// Emissivity for the infrared thermometer.
@@ -70,6 +72,7 @@ impl Default for Settings {
             meter_sound: true,
             tilt: Level::default(),
             instrument: String::new(),
+            save_battery: true,
             packs: 1,
             emissivity: mv_deck::surface::USUAL,
             job: None,
@@ -203,6 +206,7 @@ impl Settings {
                     s.instrument = mv_deck::calbook::clean(value);
                     !s.instrument.is_empty()
                 }
+                "save_battery" => on_off(value).map(|v| s.save_battery = v).is_some(),
                 "battery_packs" => value
                     .parse()
                     .ok()
@@ -240,6 +244,11 @@ impl Settings {
         if !self.instrument.is_empty() {
             let _ = writeln!(t, "reference_instrument = {}", self.instrument);
         }
+        let _ = writeln!(
+            t,
+            "save_battery = {}",
+            if self.save_battery { "on" } else { "off" }
+        );
         let _ = writeln!(t, "battery_packs = {}", self.packs);
         let _ = writeln!(t, "surface_emissivity = {:.2}", self.emissivity);
         if self.tilt != Level::default() {
@@ -339,6 +348,7 @@ mod tests {
                 turns: 3,
             },
             instrument: "Meter = 5, old".into(),
+            save_battery: false,
             packs: 2,
             emissivity: 0.82,
             job: Some("amp hums".into()),

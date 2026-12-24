@@ -169,7 +169,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so are the sending of single packets, the FM radio and the FM transmitter for a shielded box (B26). So are the counted link test and the signal map (B34) | the CC1101 module's band |
 | **M21** | **Tags and infrared**: infrared (B29) and reading NFC and 125 kHz tags (B30) are written | none |
 | **M22** | **Wireless diagnostics**: Bluetooth and the list of Wi-Fi networks (B35) are done on the software side | the module on the board |
-| **M23** | **Battery and power**: battery voltage and current, the safe shutdown, the time left, the limits for the battery (B32) and the state of charging (B36) are written; switching off unused modules follows | HW-18, HW-23 |
+| **M23** | **Battery and power**: battery voltage and current, the safe shutdown, the time left, the limits for the battery (B32) and the state of charging (B36) are written, and so is letting unused parts rest; the screen's brightness follows | HW-18, HW-23 |
 | **M24** | **RF bench**: generator, sweep and component tester are done on the simulator; the firmware is written, check B22 remains | HW-30, HW-31 |
 
 M16 needs no decision and can start now.

@@ -638,6 +638,8 @@ pub enum PowerCommand {
     Dismiss,
     /// Equal packs side by side, 1 or 2.
     Packs(u8),
+    /// Let unused parts rest.
+    Save(bool),
 }
 
 /// Requests from the calibration book.

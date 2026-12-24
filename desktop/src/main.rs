@@ -31,6 +31,7 @@ mod places;
 mod power;
 mod remote;
 mod rfbench;
+mod saver;
 mod sdr;
 mod settings;
 mod sound;

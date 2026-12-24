@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 87 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 88 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 6 | Agreed, not built. |
+| PLANNED | 5 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -124,7 +124,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | PWR-CHARGE | USB-C charging: state and reason and time to full | IMPLEMENTED | M23 | HW-18 | B36 | [bq25798.rs](../firmware/drivers/src/bq25798.rs), [power.rs](../protocol/src/power.rs), [power.rs](../desktop/src/power.rs), [battery.rs](../desktop/src/ui/battery.rs) | The charger is only read. The temperature is known as ranges, not in degrees. The protection board inside the packs reports nothing |
 | PWR-RUNTIME | Remaining time from measured consumption | IMPLEMENTED | M23 | HW-18 | B32 | [battery.rs](../rust/battery.rs), [power.rs](../desktop/src/power.rs), [battery.rs](../desktop/src/ui/battery.rs) | A wide range, from an ordinary cell's voltage curve and 55 to 80 % of the printed energy. The packs have not been tested |
 | PWR-LIMIT | DC supply and processor held within what the battery can carry | IMPLEMENTED | M23 | HW-18 | B32 | [power.rs](../protocol/src/power.rs), [outputs.rs](../firmware/drivers/src/outputs.rs), [cpu.rs](../desktop/src/cpu.rs) | The limits belong to R24 = 7.5 kOhm; they change with it |
-| PWR-SAVE | Unused modules and radios switched off | PLANNED | M23 | HW-18 |  |  |  |
+| PWR-SAVE | Unused SDR receiver and radios switched off | IMPLEMENTED | M23 | HW-18 |  | [saver.rs](../desktop/src/saver.rs), [apps.rs](../desktop/src/ui/apps.rs) | The savings are estimates from the power budget. The screen's brightness is a separate item (HW-23) |
 | PWR-SAFE | Clean shutdown and outputs off on low battery | IMPLEMENTED | M23 | HW-18, HW-12 | B18 | [battery.rs](../rust/battery.rs), [power.rs](../desktop/src/power.rs), [power.rs](../firmware/drivers/src/power.rs), [mv-deck-poweroff](../desktop/packaging/mv-deck-poweroff) | Only while the app runs; voltages provisional until the pack is tested |
 
 ## Controls
