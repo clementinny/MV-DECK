@@ -15,6 +15,7 @@ use core::fmt;
 
 pub mod can;
 pub mod clock;
+pub mod infrared;
 pub mod onair;
 pub mod radio;
 pub mod tone;
@@ -77,6 +78,11 @@ pub mod command {
     /// BUSY while a packet is on the air or its time is used up. A PACKET
     /// with the SENT flag follows when the radio has finished.
     pub const TRANSMIT: u8 = 0x12;
+    /// Arguments: lengths in the whole signal u16, place of the first one in
+    /// this part u16, carrier in 0.1 kHz u16, then 1 to 54 lengths u16 in
+    /// 10 µs, marks and spaces in turn. Parts come in order. The infrared
+    /// LED sends the signal once it is complete, see [`super::infrared`].
+    pub const SEND_INFRARED: u8 = 0x13;
 }
 
 /// STATE subsystems. A device reports only the subsystems and fields it
@@ -109,6 +115,8 @@ pub mod subsystem {
     pub const FM_TRANSMITTER: u8 = 12;
     /// The deck's clock. Fields are in [`super::field::clock`].
     pub const CLOCK: u8 = 13;
+    /// Infrared receiver and LED. Fields are in [`super::field::infrared`].
+    pub const INFRARED: u8 = 14;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -295,6 +303,14 @@ pub mod field {
         pub const MODES: u8 = 0x14;
     }
     /// How a frequency and power stand to the licence-free limits.
+    /// Infrared remote controls.
+    pub mod infrared {
+        /// 1 while signals are heard and passed on as INFRARED messages. Off
+        /// at boot.
+        pub const LISTEN: u8 = 0x01;
+        /// 1 while the LED sends.
+        pub const SENDING: u8 = 0x02;
+    }
     /// The clock that runs on its own battery.
     pub mod clock {
         /// Seconds since the start of 2000, UTC. Sent when each second
@@ -418,6 +434,8 @@ pub mod capability {
     pub const FM_TRANSMITTER: u32 = 1 << 14;
     /// Looks for a clock that runs on battery (STATE subsystem 13).
     pub const CLOCK: u32 = 1 << 15;
+    /// Hears and sends infrared signals (STATE subsystem 14).
+    pub const INFRARED: u32 = 1 << 16;
 }
 
 /// The I²C modules a controller can check. The same list serves the
@@ -795,6 +813,10 @@ pub enum Message<'a> {
     Motion {
         motion: Motion,
     },
+    /// Part of an infrared signal that was heard.
+    Infrared {
+        part: infrared::Part<'a>,
+    },
     Request {
         correlation: u16,
         command: u8,
@@ -836,6 +858,7 @@ impl Message<'_> {
             Self::Packet { .. } => 0x14,
             Self::Levels { .. } => 0x15,
             Self::Motion { .. } => 0x16,
+            Self::Infrared { .. } => 0x17,
             Self::Request { .. } => 0x20,
             Self::Ack { .. } => 0x21,
             Self::Log { .. } => 0x30,
@@ -963,6 +986,7 @@ impl<'a> Frame<'a> {
                     w.put(&v.to_le_bytes())?;
                 }
             }
+            Message::Infrared { part } => w.put(part.write(&mut [0; MAX_PAYLOAD]))?,
             Message::Unknown { payload, .. } => w.put(payload)?,
         }
         let len = w.len;
@@ -1079,6 +1103,9 @@ fn parse(kind: u8, p: &[u8]) -> Result<Message<'_>, FrameError> {
                 },
             }
         }
+        0x17 => Message::Infrared {
+            part: infrared::Part::parse(p).ok_or(FrameError::Length { kind })?,
+        },
         0x20 => {
             if p.len() < 3 {
                 return Err(FrameError::Length { kind });

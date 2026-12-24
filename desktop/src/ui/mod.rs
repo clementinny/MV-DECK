@@ -24,6 +24,7 @@ pub mod modules;
 pub mod onair;
 pub mod plate;
 pub mod radio;
+pub mod remote;
 pub mod replay;
 pub mod rf;
 pub mod sensors;
@@ -93,6 +94,7 @@ pub struct Shell {
     pub gps: crate::gps::Gps,
     pub tilt: tilt::TiltState,
     pub onair: onair::OnAirState,
+    pub remote: crate::remote::RemoteState,
     pub clock: crate::clock::ClockState,
     pub can: can::CanState,
     pub radio: radio::RadioState,
@@ -166,6 +168,7 @@ impl Shell {
             gps: crate::gps::Gps::default(),
             tilt: Default::default(),
             onair: Default::default(),
+            remote: Default::default(),
             clock: Default::default(),
             can: can::CanState::default(),
             radio: radio::RadioState::default(),
@@ -215,6 +218,9 @@ impl Shell {
             }
             return;
         }
+        if self.app.view == View::Remote {
+            return self.remote.import(&path);
+        }
         let kind = crate::model::kind_for(&path);
         self.load_as(path, kind);
     }
@@ -262,6 +268,13 @@ impl Shell {
             Effect::Gps(c) => self.gps_command(c),
             Effect::Tilt(c) => self.tilt_step(Some(c)),
             Effect::OnAir(c) => self.onair_step(Some(c)),
+            Effect::Remote(c) => {
+                let link = match self.link_index(mv_deck::protocol::subsystem::INFRARED) {
+                    Some(i) => &mut self.extra[i],
+                    None => &mut self.live,
+                };
+                self.remote.command(c, link);
+            }
             Effect::SetClock(s) => self.clock.ask(s),
             Effect::Timeline(c) => self.timeline_command(c),
             Effect::Files(c) => self.files_command(c),
@@ -847,7 +860,7 @@ impl Shell {
             let ms = match self.app.view {
                 _ if self.links().any(Live::urgent) => 50,
                 View::Live | View::Supply | View::Sensors | View::Meter | View::Tilt => 50,
-                View::Can | View::Radio | View::Timeline | View::Clock => 100,
+                View::Can | View::Radio | View::Timeline | View::Clock | View::Remote => 100,
                 _ => 250,
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
@@ -868,6 +881,13 @@ impl Shell {
         if self.can.update(link) {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
+        let here = self.app.view == View::Remote;
+        let root = self.captures_root();
+        let link = match self.link_index(mv_deck::protocol::subsystem::INFRARED) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        self.remote.update(here, &root, link);
         let satellites = self.gps.time_ms();
         let link = match self.link_index(mv_deck::protocol::subsystem::CLOCK) {
             Some(i) => &mut self.extra[i],
@@ -1099,6 +1119,11 @@ impl Shell {
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
             View::Fm => fm::show(ui, content, &self.fm),
             View::Gps => gps::show(ui, content, &self.gps),
+            View::Remote => {
+                let i = self.link_index(mv_deck::protocol::subsystem::INFRARED);
+                let link = i.map_or(&self.live, |i| &self.extra[i]);
+                remote::show(ui, content, link, &mut self.remote)
+            }
             View::Clock => clock::show(
                 ui,
                 content,
@@ -1670,6 +1695,19 @@ impl Shell {
                     let t = fresh(channel::TEMPERATURE, Unit::MilliCelsius)
                         .map(|x| format!("{:.1} °C", f64::from(x) / 1000.0));
                     st(origin, if sim { AMBER } else { MINT }, t)
+                }
+                View::Remote => {
+                    if !self.links().any(Live::running) {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    let link = self.link_for(capability::INFRARED);
+                    if !link.devices.has(capability::INFRARED) {
+                        st("NOT REPORTED", FAINT, None)
+                    } else if link.source.is_hardware() {
+                        st("READY", MINT, None)
+                    } else {
+                        st(link.source.origin_tag(), AMBER, None)
+                    }
                 }
                 View::Clock => {
                     if !self.links().any(Live::running) {

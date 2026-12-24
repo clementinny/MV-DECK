@@ -213,6 +213,7 @@ impl Shell {
             subsystem::SOUND => capability::SOUND,
             subsystem::FM_TRANSMITTER => capability::FM_TRANSMITTER,
             subsystem::CLOCK => capability::CLOCK,
+            subsystem::INFRARED => capability::INFRARED,
             subsystem::LORA | subsystem::CC1101 | subsystem::NRF24 => capability::RADIO,
             _ => capability::DC_SUPPLY,
         };

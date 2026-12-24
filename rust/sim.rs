@@ -10,8 +10,8 @@ use crate::protocol::transmit::{
     airtime_us, longest, power_cdbm, rule, Air, TRANSMIT_POWER_PERCENT,
 };
 use crate::protocol::{
-    can, capability, channel, clock, command, field, level, module, onair, state_flag, status,
-    subsystem, Calibration, Deframer, Device, Frame, Message, Quality, Unit, WireMotion,
+    can, capability, channel, clock, command, field, infrared, level, module, onair, state_flag,
+    status, subsystem, Calibration, Deframer, Device, Frame, Message, Quality, Unit, WireMotion,
     MAX_PAYLOAD,
 };
 
@@ -121,7 +121,8 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::RADIO
     | capability::MOTION
     | capability::FM_TRANSMITTER
-    | capability::CLOCK;
+    | capability::CLOCK
+    | capability::INFRARED;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
@@ -198,9 +199,14 @@ pub struct SimDevice {
     /// The clock's time in µs since 1970 when the device started.
     clock_us: i64,
     next_clock_us: u64,
+    listens: bool,
+    /// When somebody presses a made-up remote control next.
+    next_infrared_us: u64,
+    pressed: u8,
 }
 
 const MOTION_US: u64 = 50_000;
+const INFRARED_US: u64 = 3_000_000;
 /// The simulated deck rests for a while and is then tilted and turned.
 const MOTION_REST_S: f64 = 8.0;
 const MOTION_CYCLE_S: f64 = 24.0;
@@ -392,6 +398,9 @@ impl SimDevice {
             next_motion_us: MOTION_US,
             clock_us: (clock::EPOCH + i64::from(clock::PLAUSIBLE)) * 1_000_000,
             next_clock_us: 1_000_000,
+            listens: false,
+            next_infrared_us: u64::MAX,
+            pressed: 0,
         };
         d.boot_id = d.random() as u32;
         d
@@ -589,6 +598,10 @@ impl SimDevice {
             subsystem::DC_SUPPLY => self.dc_fields().to_vec(),
             subsystem::GENERATOR => self.gen_fields().to_vec(),
             subsystem::RF_GENERATOR => self.rf_fields(),
+            subsystem::INFRARED => vec![
+                (field::infrared::LISTEN, self.listens.into(), true),
+                (field::infrared::SENDING, 0, false),
+            ],
             subsystem::CLOCK => {
                 use field::clock as c;
                 let s = (self.clock_us + self.now_us as i64).div_euclid(1_000_000) - clock::EPOCH;
@@ -741,6 +754,25 @@ impl SimDevice {
     }
 
     /// Apply a SET. Returns the ACK status.
+    /// Somebody presses the next key of a made-up remote control.
+    fn press(&mut self, out: &mut Vec<u8>) {
+        use crate::infrared::{Code, Kind};
+        let key = u32::from(self.pressed % 10);
+        self.pressed = self.pressed.wrapping_add(1);
+        let Some(code) = Code::new(Kind::Nec, 0x04, 0x10 + key) else {
+            return;
+        };
+        let lengths = code.signal(false).lengths;
+        let steps: Vec<u16> = lengths.iter().map(|v| (v / 10) as u16).collect();
+        let mut first = 0;
+        while first < steps.len() {
+            let mut b = [0; 118];
+            let payload = infrared::Part::cut(self.pressed, &steps, first, &mut b).to_vec();
+            self.frame(Message::Infrared { payload }, out);
+            first += infrared::HEARD_PART;
+        }
+    }
+
     /// Give the clock its time in µs since 1970 at the start of the device.
     pub fn set_clock(&mut self, unix_us: i64) {
         self.clock_us = unix_us;
@@ -807,6 +839,16 @@ impl SimDevice {
                 }
                 self.gen.waveform = v;
             }
+            (subsystem::INFRARED, field::infrared::LISTEN) => match v {
+                0 | 1 => {
+                    self.listens = v == 1;
+                    self.next_infrared_us = match v {
+                        1 => self.now_us + INFRARED_US,
+                        _ => u64::MAX,
+                    };
+                }
+                _ => return status::INVALID,
+            },
             (subsystem::CLOCK, field::clock::TIME) => {
                 if v < 0 {
                     return status::INVALID;
@@ -1145,6 +1187,7 @@ impl SimDevice {
                     }
                     st
                 }
+                command::SEND_INFRARED if args.len() >= 8 => status::OK,
                 command::GET_STATE => match args.first() {
                     Some(&sub) if !self.fields_of(sub).is_empty() => {
                         let fields: Vec<u8> = self.fields_of(sub).iter().map(|x| x.0).collect();
@@ -1310,7 +1353,8 @@ impl SimDevice {
                 .min(self.next_radio_us)
                 .min(self.next_battery_us)
                 .min(self.next_motion_us)
-                .min(self.next_clock_us);
+                .min(self.next_clock_us)
+                .min(self.next_infrared_us);
             if next > until_us {
                 self.now_us = until_us;
                 return;
@@ -1396,6 +1440,10 @@ impl SimDevice {
                         out,
                     );
                 }
+            }
+            if next == self.next_infrared_us {
+                self.next_infrared_us += INFRARED_US;
+                self.press(out);
             }
             if next == self.next_clock_us {
                 self.next_clock_us += 1_000_000;

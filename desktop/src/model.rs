@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B28.
+    /// Guided bench checklist, B1 to B29.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -343,6 +343,8 @@ pub enum View {
     Fm,
     /// The FM transmitter.
     OnAir,
+    /// Infrared remote controls.
+    Remote,
     /// Position, time and satellites.
     Gps,
     /// How the deck lies, from the motion sensor.
@@ -362,7 +364,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 28] = [
+    pub const EVERY: [Self; 29] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -383,6 +385,7 @@ impl View {
         Self::Radio,
         Self::Fm,
         Self::OnAir,
+        Self::Remote,
         Self::Gps,
         Self::Tilt,
         Self::Clock,
@@ -415,6 +418,7 @@ impl View {
             Self::Radio => tr("Radio"),
             Self::Fm => tr("FM radio"),
             Self::OnAir => tr("FM transmitter"),
+            Self::Remote => tr("Remote control"),
             Self::Gps => "GPS",
             Self::Tilt => tr("Tilt"),
             Self::Clock => tr("Clock"),
@@ -449,6 +453,7 @@ impl View {
             Self::Radio => "radio",
             Self::Fm => "fm",
             Self::OnAir => "onair",
+            Self::Remote => "remote",
             Self::Gps => "gps",
             Self::Tilt => "tilt",
             Self::Clock => "clock",
@@ -474,7 +479,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 22] = [
+pub const TILES: [View; 23] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -491,6 +496,7 @@ pub const TILES: [View; 22] = [
     View::Radio,
     View::Fm,
     View::OnAir,
+    View::Remote,
     View::Gps,
     View::Timeline,
     View::Files,
@@ -566,6 +572,7 @@ pub enum Action {
     Gps(GpsCommand),
     Tilt(TiltCommand),
     OnAir(OnAirCommand),
+    Remote(RemoteCommand),
     /// Give the deck's clock this time.
     SetClock(crate::clock::Source),
     Timeline(TimelineCommand),
@@ -758,6 +765,7 @@ pub enum Effect {
     Gps(GpsCommand),
     Tilt(TiltCommand),
     OnAir(OnAirCommand),
+    Remote(RemoteCommand),
     /// Give the deck's clock this time.
     SetClock(crate::clock::Source),
     Timeline(TimelineCommand),
@@ -892,6 +900,26 @@ pub enum GpsCommand {
     Save,
     /// Forget the way so far.
     Clear,
+}
+
+/// Requests from the remote control's view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RemoteCommand {
+    /// The next or previous remote.
+    Pick(i32),
+    New,
+    Create,
+    Learn,
+    /// Another of the usual names.
+    Suggest(i32),
+    Save,
+    /// Forget what was heard and listen again.
+    Again,
+    Cancel,
+    /// The next key touched is removed.
+    Remove,
+    /// Send this key.
+    Press(u16),
 }
 
 /// Requests from the FM transmitter's view.
@@ -1202,6 +1230,7 @@ impl App {
             Action::Gps(c) => return Effect::Gps(c),
             Action::Tilt(c) => return Effect::Tilt(c),
             Action::OnAir(c) => return Effect::OnAir(c),
+            Action::Remote(c) => return Effect::Remote(c),
             Action::SetClock(s) => return Effect::SetClock(s),
             Action::Timeline(c) => return Effect::Timeline(c),
             Action::Files(c) => return Effect::Files(c),

@@ -20,8 +20,15 @@ pub enum Answer {
         correlation: u16,
         status: u8,
     },
-    /// The state of the tone, 0 or 1.
-    Tone(i32),
+    /// One field of a subsystem, and whether it can be set.
+    State(u8, u8, i32, bool),
+}
+
+impl Answer {
+    /// The state of the tone.
+    pub fn tone(on: bool) -> Self {
+        Self::State(subsystem::SOUND, f::TONE, on.into(), true)
+    }
 }
 
 impl Speaker {
@@ -64,7 +71,7 @@ impl Speaker {
 /// Answers waiting for the next frame, oldest first.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Answers {
-    list: [Option<Answer>; 8],
+    list: [Option<Answer>; 16],
 }
 
 impl Answers {
@@ -146,10 +153,11 @@ mod tests {
     #[test]
     fn answers_keep_their_order_and_their_number() {
         let mut q = Answers::default();
-        for k in 0..8 {
-            assert!(q.push(Answer::Tone(k)));
+        let a = |k| Answer::State(1, 2, k, false);
+        for k in 0..16 {
+            assert!(q.push(a(k)));
         }
-        assert!(!q.push(Answer::Tone(8)));
-        assert!(q.iter().eq((0..8).map(Answer::Tone)));
+        assert!(!q.push(a(16)));
+        assert!(q.iter().eq((0..16).map(a)));
     }
 }

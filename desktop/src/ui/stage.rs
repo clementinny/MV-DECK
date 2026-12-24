@@ -469,6 +469,9 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Remote => empty(tr(
+                "Learns the keys of your remote controls and sends them.",
+            )),
             View::Clock => {
                 if !any {
                     return empty(none);

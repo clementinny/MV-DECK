@@ -25,6 +25,7 @@ mod model;
 mod onair;
 mod places;
 mod power;
+mod remote;
 mod rfbench;
 mod sdr;
 mod settings;
@@ -47,8 +48,8 @@ Opens the bundled synthetic demo, or the given capture.
   --size WxH     window size in logical pixels, default 1024x600
   --view NAME    first view: home, dashboard, replay, compare, power, supply,
                  sensors, generator, multimeter, rf, spectrum,
-                 terminal, can, radio, fm, onair, gps, tilt, clock, timeline, files, jobs,
-                 diagnostics, modules, bluetooth, bench, sources or settings
+                 terminal, can, radio, fm, onair, remote, gps, tilt, clock, timeline,
+                 files, jobs, diagnostics, modules, bluetooth, bench, sources or settings
                  (default: the start view chosen in Settings, normally home)
   --simulate     start the simulated controller stream; opens Live unless
                  --view names another

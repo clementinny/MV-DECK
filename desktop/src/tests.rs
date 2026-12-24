@@ -1453,7 +1453,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 26 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 27 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -1515,6 +1515,8 @@ fn holding_a_supply_key_raises_the_draft_and_sends_nothing() {
     h.state_mut().app.apply(Action::Show(View::Supply));
     h.run_steps(2);
     start_simulator_here(&mut h);
+    // The questions of the start are no answer to the key.
+    wait_for(&mut h, 5_000, |s| s.live.devices.settled());
     let pos = on_screen(&h, "+10 mA").center();
     let sent = h.state().live.devices.requests.sent;
     let button = |pressed| egui::Event::PointerButton {
@@ -3060,6 +3062,29 @@ fn every_control_in_every_state_has_an_explanation() {
     check(&mut h, View::Gps, &[]);
     check(&mut h, View::Gps, &[Action::Gps(GpsCommand::Toggle)]);
     check(&mut h, View::Clock, &[]);
+    use crate::model::RemoteCommand as Rc;
+    let folder = std::env::temp_dir().join(format!("mv-deck-keys-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let before = h
+        .state_mut()
+        .prefs
+        .settings
+        .captures_dir
+        .replace(folder.clone());
+    let remote = Action::Remote;
+    check(&mut h, View::Remote, &[]);
+    check(&mut h, View::Remote, &[remote(Rc::New)]);
+    check(&mut h, View::Remote, &[remote(Rc::Create)]);
+    wait_for(&mut h, 8_000, |s| s.live.devices.infrared.total > 0);
+    check(&mut h, View::Remote, &[]);
+    check(
+        &mut h,
+        View::Remote,
+        &[remote(Rc::Save), remote(Rc::Cancel)],
+    );
+    check(&mut h, View::Remote, &[remote(Rc::Remove)]);
+    h.state_mut().prefs.settings.captures_dir = before;
+    let _ = std::fs::remove_dir_all(&folder);
     use crate::model::OnAirCommand as O;
     let onair = Action::OnAir;
     check(&mut h, View::OnAir, &[]);
@@ -3456,6 +3481,88 @@ fn the_clock_is_compared_and_set_as_a_second_begins() {
     h.state_mut().live.stop();
     h.run_steps(2);
     assert!(h.query_by_label("This computer: agrees").is_none());
+}
+
+#[test]
+fn a_remote_learns_keys_sends_them_and_keeps_them_in_its_file() {
+    use mv_deck::infrared::{parse, Code, Kind, What};
+    use mv_deck::protocol::{field::infrared as f, subsystem::INFRARED};
+    let dir = std::env::temp_dir().join(format!("mv-deck-remote-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut h = home_harness();
+    h.state_mut().prefs.settings.captures_dir = Some(dir.clone());
+    h.state_mut().start_simulation();
+    h.key_press(Key::Q);
+    let listens = |s: &Shell| s.live.devices.value(INFRARED, f::LISTEN);
+    wait_for(&mut h, 5_000, |s| listens(s) == Some(0));
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Remote);
+    h.get_by_label("New remote").click();
+    h.run_steps(2);
+    h.get_by_label("Create").click();
+    h.run_steps(2);
+    // The receiver is on only while a key is being learned.
+    wait_for(&mut h, 3_000, |s| listens(s) == Some(1));
+    let file = dir.join("remotes").join("TV.ir");
+    let keys = || parse(&std::fs::read_to_string(&file).unwrap()).unwrap().0;
+    for n in 1..=2 {
+        wait_for(&mut h, 8_000, |s| {
+            matches!(
+                &s.remote.mode,
+                crate::remote::Mode::Learning { heard: Some(_), .. }
+            )
+        });
+        h.run_steps(2);
+        assert!(h.query_by_label_contains("Heard: NEC 04 1").is_some());
+        h.get_by_label("Save key").click();
+        h.run_steps(2);
+        assert_eq!(keys().len(), n);
+    }
+    let names: Vec<_> = keys().iter().map(|k| k.name.clone()).collect();
+    assert_eq!(names, ["Power", "Vol_up"]);
+    assert_eq!(
+        keys()[0].what,
+        What::Code(Code::new(Kind::Nec, 0x04, 0x10).unwrap())
+    );
+    h.get_by_label("Done").click();
+    h.run_steps(2);
+    wait_for(&mut h, 3_000, |s| listens(s) == Some(0));
+    let sent = |s: &Shell| s.live.devices.requests.accepted;
+    let before = sent(h.state());
+    h.get_by_label("Key Volume +").click();
+    h.run_steps(2);
+    // The signal takes two requests.
+    wait_for(&mut h, 3_000, |s| sent(s) >= before + 2);
+    assert_eq!(h.state().live.devices.requests.refused, 0);
+    h.run_steps(2);
+    assert!(h
+        .query_by_label_contains("Sent: Volume + · NEC 04")
+        .is_some());
+    // A file from elsewhere, with a key of a kind not known here.
+    let other = dir.join("Fan.ir");
+    let text = "Filetype: IR signals file\nVersion: 1\n#\nname: Speed\ntype: raw\nfrequency: 38000\nduty_cycle: 0.33\ndata: 1200 400 1200 400 400 1200\n#\nname: Odd\ntype: parsed\nprotocol: Kaseikyo\naddress: 00 00 00 00\ncommand: 00 00 00 00\n";
+    std::fs::write(&other, text).unwrap();
+    h.state_mut().load(other);
+    h.run_steps(2);
+    assert_eq!(h.state().remote.remote().unwrap().name, "Fan");
+    h.get_by_label("Key Speed");
+    // It is never written, or the unknown key would be lost.
+    h.get_by_label("Remove a key").click();
+    h.run_steps(2);
+    let copy = dir.join("remotes").join("Fan.ir");
+    assert_eq!(std::fs::read_to_string(&copy).unwrap(), text);
+    assert!(h.query_by_label("TOUCH THE KEY TO REMOVE").is_none());
+    // Back to the first, and one key goes.
+    h.get_by_label("Next remote").click();
+    h.run_steps(2);
+    h.get_by_label("Remove a key").click();
+    h.run_steps(2);
+    h.get_by_label("Key On / off").click();
+    h.run_steps(2);
+    let names: Vec<_> = keys().iter().map(|k| k.name.clone()).collect();
+    assert_eq!(names, ["Vol_up"]);
+    h.state_mut().live.stop();
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// One port cannot serve two applications, and the second says why.

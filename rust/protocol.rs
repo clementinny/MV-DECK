@@ -6,10 +6,10 @@
 use mv_deck_protocol as wire;
 
 pub use wire::{
-    can, capability, channel, clock, command, crc16, field, level, meter, module, onair, panel_usb,
-    power, radio, state_flag, status, subsystem, tone, transmit, Calibration, Device, EncodeError,
-    FrameError, Motion as WireMotion, Quality, Unit, HEADER_LEN, MAX_BODY, MAX_ENCODED,
-    MAX_PAYLOAD, MAX_WIRE, VERSION,
+    can, capability, channel, clock, command, crc16, field, infrared, level, meter, module, onair,
+    panel_usb, power, radio, state_flag, status, subsystem, tone, transmit, Calibration, Device,
+    EncodeError, FrameError, Motion as WireMotion, Quality, Unit, HEADER_LEN, MAX_BODY,
+    MAX_ENCODED, MAX_PAYLOAD, MAX_WIRE, VERSION,
 };
 
 /// COBS-encode `data` and append it to `out`, without a delimiter.
@@ -81,6 +81,10 @@ pub enum Message {
     },
     Motion {
         motion: WireMotion,
+    },
+    /// The payload of an [`infrared::Part`].
+    Infrared {
+        payload: Vec<u8>,
     },
     Unknown {
         kind: u8,
@@ -184,6 +188,13 @@ impl Message {
                 |levels| wire::Message::Levels { levels },
             ),
             Self::Motion { motion } => wire::Message::Motion { motion: *motion },
+            Self::Infrared { payload } => infrared::Part::parse(payload).map_or(
+                wire::Message::Unknown {
+                    kind: 0x17,
+                    payload,
+                },
+                |part| wire::Message::Infrared { part },
+            ),
             Self::Unknown { kind, payload } => wire::Message::Unknown {
                 kind: *kind,
                 payload,
@@ -274,6 +285,9 @@ impl From<wire::Message<'_>> for Message {
                 records: records.to_vec(),
             },
             wire::Message::Motion { motion } => Self::Motion { motion },
+            wire::Message::Infrared { part } => Self::Infrared {
+                payload: part.write(&mut [0; MAX_PAYLOAD]).to_vec(),
+            },
             wire::Message::Unknown { kind, payload } => Self::Unknown {
                 kind,
                 payload: payload.to_vec(),

@@ -26,7 +26,7 @@ pub const SHORTCUTS: &[(&str, &str)] = &[
         "files, bench, diagnostics, timeline, FM, GPS",
     ),
     ("J K L M R T", "jobs, CAN, radio, meter, RF, terminal"),
-    ("V W X", "tilt, clock, FM transmitter"),
+    ("Q V W X", "remote, tilt, clock, FM transmitter"),
     ("Esc / F13 (FN)", "back / home"),
     ("F11", "full screen"),
     ("Tab or ← ↑ → ↓", "move between controls"),
@@ -134,6 +134,7 @@ pub fn keyboard(input: &mut InputState, focused: bool, pad: bool, typing: bool) 
     key(Key::T, Action::Show(View::Terminal), &mut out);
     key(Key::V, Action::Show(View::Tilt), &mut out);
     key(Key::X, Action::Show(View::OnAir), &mut out);
+    key(Key::Q, Action::Show(View::Remote), &mut out);
     key(Key::W, Action::Show(View::Clock), &mut out);
     // The panel's FN key goes home from anywhere.
     key(Key::F13, Action::Home, &mut out);

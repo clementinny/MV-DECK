@@ -10,6 +10,9 @@
 //! and a microphone, and the status link carries the continuity tone of the
 //! multimeter (subsystem 11).
 //!
+//! It also hears infrared remote controls and sends their signals (subsystem
+//! 14).
+//!
 //! No input event is ever sent on CDC (protocol P-04). If the MCP23017
 //! stops answering, every key and button is released at once. A watchdog
 //! resets the controller if the input loop stalls; the host then sees the
@@ -19,6 +22,7 @@
 #![no_std]
 #![no_main]
 
+mod infrared;
 mod ports;
 #[cfg(feature = "speaker")]
 mod speaker;
@@ -26,7 +30,7 @@ mod speaker;
 use core::cell::Cell;
 
 use embassy_executor::Spawner;
-use embassy_futures::join::{join, join4, join5};
+use embassy_futures::join::{join, join3, join4, join5};
 use embassy_futures::select::select;
 use embassy_rp::adc::{self, Adc, Channel as AdcChannel};
 use embassy_rp::bind_interrupts;
@@ -47,8 +51,8 @@ use mv_deck_panel_logic as logic;
 use mv_deck_panel_logic::serial::Faults;
 use mv_deck_panel_logic::sound::{Answer, Answers, Speaker};
 use mv_deck_protocol::{
-    capability, command, field, heartbeat, level, panel_usb, state_flag, status, subsystem,
-    Deframer, Device, Frame, Message, MAX_WIRE,
+    capability, command, heartbeat, level, panel_usb, state_flag, status, subsystem, Deframer,
+    Device, Frame, Message, MAX_WIRE,
 };
 use panic_halt as _;
 
@@ -63,7 +67,7 @@ bind_interrupts!(struct Irqs {
     PIO0_IRQ_0 => pio::InterruptHandler<embassy_rp::peripherals::PIO0>;
 });
 
-const FIRMWARE: [u8; 3] = [0, 4, 0];
+const FIRMWARE: [u8; 3] = [0, 5, 0];
 const HW_REV: u8 = 3;
 
 /// MCP23017 with A0..A2 tied low (assumed; confirm on the board).
@@ -84,6 +88,7 @@ const REPORT_TIMEOUT: Duration = Duration::from_millis(20);
 
 const CAPABILITIES: u32 = capability::HID_INPUT
     | capability::STATUS
+    | capability::INFRARED
     | if cfg!(feature = "speaker") {
         capability::SOUND
     } else {
@@ -97,6 +102,7 @@ struct Shared {
     expander_lost_log: Cell<bool>,
     answers: Cell<Answers>,
     speaker: Cell<Speaker>,
+    infrared: infrared::Shared,
     hello_requested: Cell<bool>,
     seq: Cell<u16>,
     dropped: Cell<u32>,
@@ -178,11 +184,15 @@ async fn main(_spawner: Spawner) {
         mut common,
         sm0,
         sm1,
+        sm2,
+        sm3,
         ..
     } = Pio::new(p.PIO1, Irqs);
     let program = PioUartRxProgram::new(&mut common);
     let gps = PioUartRx::new(9_600, &mut common, sm0, p.PIN_14, &program);
     let rfid = PioUartRx::new(9_600, &mut common, sm1, p.PIN_15, &program);
+    let ir_receiver = infrared::Receiver::new(&mut common, sm2, p.PIN_7);
+    let ir_led = infrared::Led::new(&mut common, sm3, p.PIN_29);
     let driver = Output::new(p.PIN_6, Level::Low);
     let serial = join4(
         ports::uart_port(p.UART0, p.PIN_0, p.PIN_1, Irqs, None, usb_rs232, &faults[0]),
@@ -219,6 +229,7 @@ async fn main(_spawner: Spawner) {
         expander_lost_log: Cell::new(false),
         answers: Cell::new(Answers::default()),
         speaker: Cell::new(Speaker::default()),
+        infrared: infrared::Shared::default(),
         hello_requested: Cell::new(true),
         seq: Cell::new(0),
         dropped: Cell::new(0),
@@ -384,15 +395,26 @@ async fn main(_spawner: Spawner) {
                         correlation,
                         status,
                     },
-                    Answer::Tone(value) => Message::State {
-                        subsystem: subsystem::SOUND,
-                        field: field::sound::TONE,
-                        flags: state_flag::WRITABLE,
+                    Answer::State(subsystem, field, value, writable) => Message::State {
+                        subsystem,
+                        field,
+                        flags: if writable { state_flag::WRITABLE } else { 0 },
                         value,
                     },
                 });
                 for m in queue.into_iter().flatten().chain(answers) {
                     let len = send(m, &mut out);
+                    if write_frame(&mut tx, &out[..len]).await.is_err() {
+                        s.dropped.set(s.dropped.get().wrapping_add(1));
+                    }
+                }
+                // What the infrared receiver heard, three parts at a time.
+                for _ in 0..3 {
+                    let mut part = [0; 118];
+                    let Some(part) = s.infrared.next_part(&mut part) else {
+                        break;
+                    };
+                    let len = send(Message::Infrared { part }, &mut out);
                     if write_frame(&mut tx, &out[..len]).await.is_err() {
                         s.dropped.set(s.dropped.get().wrapping_add(1));
                     }
@@ -435,7 +457,14 @@ async fn main(_spawner: Spawner) {
                     } = frame.message
                     {
                         let mut report = false;
+                        let mut answers = s.answers.get();
                         let st = match c {
+                            command::SEND_INFRARED => s.infrared.part(args),
+                            command::SET | command::GET_STATE
+                                if args.first() == Some(&subsystem::INFRARED) =>
+                            {
+                                s.infrared.request(c, args, &mut answers)
+                            }
                             command::PING => status::OK,
                             command::GET_HELLO => {
                                 s.hello_requested.set(true);
@@ -448,9 +477,8 @@ async fn main(_spawner: Spawner) {
                             }
                             _ => status::UNSUPPORTED,
                         };
-                        let mut answers = s.answers.get();
                         if report {
-                            answers.push(Answer::Tone(speaker.on().into()));
+                            answers.push(Answer::tone(speaker.on()));
                         }
                         answers.push(Answer::Ack {
                             correlation,
@@ -472,9 +500,11 @@ async fn main(_spawner: Spawner) {
     };
     #[cfg(not(feature = "speaker"))]
     let sound = core::future::pending::<()>();
-    join(
+    let remote = join(ir_receiver.run(s), ir_led.run(s));
+    join3(
         join5(usb.run(), encoder, inputs, status_link, serial),
         sound,
+        remote,
     )
     .await;
 }

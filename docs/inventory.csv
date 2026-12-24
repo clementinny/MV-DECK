@@ -45,7 +45,7 @@ RF-WIFI,Radio,"Wi-Fi networks, channels and signal strength",PLANNED,M22,,,,Linu
 RF-BT,Radio,"Bluetooth adapter, search and device list",IMPLEMENTED,M22,,,desktop/src/bluetooth.rs desktop/src/ui/bluetooth.rs,Through BlueZ; no real adapter tried
 RF-NFC,Radio,NFC tags with the PN532,PLANNED,M21,,,,Interrupt and reset not drawn; polling
 RF-RFID,Radio,125 kHz tags with the RDM6300,PLANNED,M21,,,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs,"Receive line only: reads, never writes. The raw data has a USB port; the decoder is missing"
-RF-IR,Radio,Infrared receive and transmit for own equipment,PLANNED,M21,,,,
+RF-IR,Radio,Infrared remotes: learn keys and send them,IMPLEMENTED,M21,,B29,rust/infrared.rs desktop/src/remote.rs desktop/src/ui/remote.rs firmware/panel-logic/src/infrared.rs firmware/panel-rp2040/src/infrared.rs,"Files in the .ir form of the Flipper Zero. NEC, Samsung, Sony, RC5 and RC6 are recognised; anything else is kept as it was heard"
 IO-RS232,Wired interfaces,RS232 port,IMPLEMENTED,M15,HW-22,B15,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs,"TX and RX only, no flow control"
 IO-RS485,Wired interfaces,RS485 port with direction control,IMPLEMENTED,M15,HW-22,B16,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs,Receiver off while sending
 IO-CAN,Wired interfaces,"CAN bus, listening only",IMPLEMENTED,M15,HW-22,B17,firmware/sensor-esp32/src/canbus.rs firmware/drivers/src/can.rs rust/can.rs desktop/src/ui/can.rs,About 750 full frames a second at most; lost frames are counted
