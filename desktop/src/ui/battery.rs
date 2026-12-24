@@ -59,7 +59,39 @@ fn range([least, most]: [f64; 2]) -> Option<String> {
     })
 }
 
-pub fn show(ui: &mut Ui, area: Rect, link: &Live, supply: &Live, st: &PowerGuard) -> Vec<Action> {
+/// Whether unused parts rest, and which do.
+fn saving(ui: &mut Ui, a: Rect, on: bool, resting: &[String], out: &mut Vec<Action>) {
+    let key = vec2(150.0, TOUCH);
+    let y = a.bottom() - TOUCH;
+    for (k, (label, set)) in [(tr("Save battery"), true), (tr("Keep all on"), false)]
+        .into_iter()
+        .enumerate()
+    {
+        let r = Rect::from_min_size(pos2(a.left() + k as f32 * (key.x + 6.0), y), key);
+        let mut u = ui.new_child(UiBuilder::new().max_rect(r));
+        if widgets::toggle(&mut u, label, on == set, key).clicked() {
+            out.push(Action::Power(Cmd::Save(set)));
+        }
+    }
+    let x = a.left() + 2.0 * key.x + 24.0;
+    let text = if resting.is_empty() {
+        tr("Nothing rests now.").to_owned()
+    } else {
+        crate::tf!("Resting until needed: {}.", resting.join(", "))
+    };
+    let r = Rect::from_min_max(pos2(x, y + 6.0), a.max);
+    widgets::paragraph(ui, r.min, r.width(), &text, 13.0, MUTED);
+    widgets::announce(ui, r, "battery-resting", &text);
+}
+
+pub fn show(
+    ui: &mut Ui,
+    area: Rect,
+    link: &Live,
+    supply: &Live,
+    st: &PowerGuard,
+    (save, resting): (bool, &[String]),
+) -> Vec<Action> {
     let Some(b) = st.shown else {
         return widgets::missing(
             ui,
@@ -132,7 +164,9 @@ pub fn show(ui: &mut Ui, area: Rect, link: &Live, supply: &Live, st: &PowerGuard
             &format!("{name}: {value}"),
         );
     }
-    let plot = Rect::from_min_max(pos2(a.left(), y + 78.0), a.max);
+    saving(ui, a, save, resting, &mut out);
+    let foot = pos2(a.right(), a.bottom() - TOUCH - 12.0);
+    let plot = Rect::from_min_max(pos2(a.left(), y + 78.0), foot);
     eyebrow(ui, plot.min, tr("LAST 60 s"), FAINT);
     let plot = Rect::from_min_max(plot.min + vec2(0.0, 18.0), plot.max);
     ui.painter().rect_filled(plot, 0, BG);

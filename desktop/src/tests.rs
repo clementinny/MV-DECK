@@ -2393,6 +2393,21 @@ fn the_screen_is_drawn_no_more_often_than_needed() {
     h.state_mut().app.apply(Action::Show(View::Live));
     h.run_steps(8);
     assert_eq!(next_frame_ms(&h), 50, "charts move at 20 a second");
+    // On battery, a screen that nobody touches for two minutes is calmer.
+    wait_for(&mut h, 5_000, |s| s.power.shown.is_some());
+    h.key_press(Key::I);
+    h.key_press(Key::Escape);
+    h.run_steps(4);
+    assert_eq!(h.state().app.view, View::Live);
+    assert_eq!(next_frame_ms(&h), 50, "just touched");
+    let begun = h.ctx.input(|i| i.time);
+    while h.ctx.input(|i| i.time) < begun + 125.0 {
+        h.run_steps(1);
+    }
+    assert_eq!(next_frame_ms(&h), 250);
+    h.state_mut().saver.on = false;
+    h.run_steps(2);
+    assert_eq!(next_frame_ms(&h), 50, "only when it may save");
     h.state_mut().live.stop();
 }
 
@@ -3998,6 +4013,99 @@ fn the_charger_says_what_it_does_and_why_not() {
     assert!(h.query_by_label_contains("Too cold to charge").is_some());
     next(&mut h, 7);
     on_screen(&h, "FULL");
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn what_nobody_uses_rests_and_wakes_by_itself() {
+    use crate::model::{PowerCommand, RadioCommand};
+    use mv_deck::hal::Origin;
+    use mv_deck::protocol::{field::radio, field::radio_mode as mode, subsystem};
+    use std::sync::{Arc, Weak};
+    use std::time::{Duration, Instant};
+    /// Lives as long as the receiver is open.
+    struct Noise(#[allow(dead_code)] Arc<()>);
+    impl crate::sdr::IqReader for Noise {
+        fn read(&mut self, buf: &mut [u8]) -> Result<usize, String> {
+            buf.fill(127);
+            std::thread::sleep(Duration::from_millis(2));
+            Ok(buf.len())
+        }
+        fn tune(&mut self, _hz: u32) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let open = |h: &mut Harness<'_, Shell>| -> Weak<()> {
+        let alive = Arc::new(());
+        let weak = Arc::downgrade(&alive);
+        let source = crate::sdr::ReceiverSpectrum::start(
+            Box::new(Noise(alive)),
+            433_920_000,
+            "test receiver".into(),
+        );
+        h.state_mut().spectrum.source = Box::new(source.unwrap());
+        weak
+    };
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Spectrum));
+    let receiver = open(&mut h);
+    let later = |s: u64| Instant::now() + Duration::from_secs(s);
+    h.run_steps(2);
+    h.state_mut().saver_step(later(3_600));
+    assert!(receiver.upgrade().is_some(), "it is on screen");
+    h.state_mut().app.apply(Action::Show(View::Home));
+    h.run_steps(2);
+    h.state_mut().saver_step(later(50));
+    assert!(receiver.upgrade().is_some(), "a short look elsewhere");
+    h.state_mut().saver_step(later(61));
+    assert!(receiver.upgrade().is_none(), "closed");
+    let s = &h.state().spectrum;
+    assert!(s.resting && s.latest.is_none());
+    assert_eq!(
+        (s.source.describe().as_str(), s.source.center_hz()),
+        ("test receiver", 433_920_000)
+    );
+    // Its screen opens it again. Here there is none, and the screen says so
+    // and marks what it shows as made up.
+    h.state_mut().app.apply(Action::Show(View::Spectrum));
+    h.run_steps(2);
+    let s = &h.state().spectrum;
+    assert!(!s.resting);
+    if s.source.origin() == Origin::Simulated {
+        assert!(s.receiver_error.is_some());
+    }
+
+    // Radios rest only on battery, and only after ten minutes.
+    h.state_mut().app.apply(Action::Show(View::Battery));
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    wait_for(&mut h, 5_000, |s| s.power.shown.is_some());
+    let get = |s: &Shell| s.live.devices.value(subsystem::LORA, radio::MODE);
+    let act = |h: &mut Harness<'_, Shell>, a| {
+        let ctx = h.ctx.clone();
+        h.state_mut().act(&ctx, a);
+        h.run_steps(2);
+    };
+    act(&mut h, Action::Show(View::Radio));
+    act(&mut h, Action::Radio(RadioCommand::Mode(mode::LISTEN)));
+    wait_for(&mut h, 3_000, |s| get(s) == Some(mode::LISTEN));
+    act(&mut h, Action::Show(View::Battery));
+    on_screen(&h, "Nothing rests now.");
+    act(&mut h, Action::Power(PowerCommand::Save(false)));
+    let _ = open(&mut h);
+    h.state_mut().saver_step(later(3_600));
+    h.run_steps(2);
+    assert_eq!(get(h.state()), Some(mode::LISTEN), "everything stays on");
+    assert!(!h.state().spectrum.resting);
+    act(&mut h, Action::Power(PowerCommand::Save(true)));
+    h.state_mut().saver_step(later(599));
+    assert_eq!(h.state().live.devices.pending.len(), 0);
+    h.state_mut().saver_step(later(602));
+    wait_for(&mut h, 3_000, |s| get(s) == Some(mode::OFF));
+    h.run_steps(2);
+    on_screen(&h, "Resting until needed: test receiver, LoRa.");
+    act(&mut h, Action::Show(View::Radio));
+    wait_for(&mut h, 3_000, |s| get(s) == Some(mode::LISTEN));
     h.state_mut().live.stop();
 }
 

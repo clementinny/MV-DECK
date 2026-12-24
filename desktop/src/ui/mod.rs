@@ -113,6 +113,7 @@ pub struct Shell {
     pub radio: radio::RadioState,
     /// Watches the battery and shuts the deck down in time.
     pub power: crate::power::PowerGuard,
+    pub saver: crate::saver::Saver,
     frame_ms: f32,
     /// The view on screen and when it appeared, for the entrance animation.
     shown: (View, f64),
@@ -192,6 +193,7 @@ impl Shell {
             can: can::CanState::default(),
             radio: radio::RadioState::default(),
             power: crate::power::PowerGuard::default(),
+            saver: Default::default(),
             frame_ms: 0.0,
             shown: (View::Home, 0.0),
             picked: (0, 0.0),
@@ -359,6 +361,7 @@ impl Shell {
         let s = &self.prefs.settings;
         (self.fm.khz, self.fm.volume) = (s.fm_khz, s.fm_volume);
         self.power.packs = s.packs;
+        self.saver.on = s.save_battery;
         self.fm.receiver = s.fm_receiver;
         self.fm.favourites.clone_from(&s.fm_favourites);
         if let Some(Ok(text)) = self.meter_cal_path().map(std::fs::read_to_string) {
@@ -924,6 +927,7 @@ impl Shell {
         if self.power.asks() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
+        self.saver_step(std::time::Instant::now());
         if self.links().any(Live::running) {
             // Rolling charts move at 20 Hz; elsewhere four updates a second
             // are enough to show values and the stale transition.
@@ -940,6 +944,14 @@ impl Shell {
                 | View::Battery
                 | View::LinkTest => 100,
                 _ => 250,
+            };
+            let idle = ctx.input(|i| i.time) - self.dust.1 > crate::saver::SCREEN_AFTER_S;
+            // Not while something is switched on or answered.
+            let calm = !self.links().any(Live::urgent);
+            let ms = if idle && calm && self.saver.on && self.on_battery() {
+                ms.max(crate::saver::SCREEN_MS)
+            } else {
+                ms
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
         }
@@ -1244,6 +1256,7 @@ impl Shell {
                     .unwrap_or(&self.live),
                 self.link_for(mv_deck::protocol::capability::DC_SUPPLY),
                 &self.power,
+                (self.saver.on, &self.resting()),
             ),
             View::Surface => surface::show(
                 ui,
@@ -1955,7 +1968,9 @@ impl Shell {
                     st(s.word, s.color, value)
                 }
                 View::Spectrum => {
-                    if self.spectrum.source.origin() == mv_deck::hal::Origin::Hardware {
+                    if self.receiver_rests() {
+                        st("RESTING", MUTED, None)
+                    } else if self.spectrum.source.origin() == mv_deck::hal::Origin::Hardware {
                         st("RTL-SDR", MINT, None)
                     } else {
                         st("SYNTHETIC", AMBER, None)

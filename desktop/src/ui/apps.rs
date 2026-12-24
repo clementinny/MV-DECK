@@ -92,6 +92,8 @@ pub struct SpectrumState {
     pub sweeps: u64,
     /// Why the receiver could not be used, shown in the view.
     pub receiver_error: Option<String>,
+    /// The receiver is closed until its screens are opened again.
+    pub resting: bool,
 }
 
 impl Default for SpectrumState {
@@ -108,6 +110,7 @@ impl Default for SpectrumState {
             dirty: false,
             sweeps: 0,
             receiver_error: None,
+            resting: false,
         }
     }
 }
@@ -310,11 +313,16 @@ impl Shell {
             self.power.packs = n;
             return self.save_settings();
         }
+        if let C::Save(on) = c {
+            self.prefs.settings.save_battery = on;
+            self.saver.on = on;
+            return self.save_settings();
+        }
         let mut links: Vec<&mut Live> = std::iter::once(&mut self.live)
             .chain(&mut self.extra)
             .collect();
         match c {
-            C::Packs(_) => {}
+            C::Packs(_) | C::Save(_) => {}
             C::ShutDown => self.power.stop(&mut links),
             C::KeepOn => {
                 self.power.keep_on(&links);
@@ -478,6 +486,98 @@ impl Shell {
         if let Some(w) = warning {
             self.app.notify(tr(w).to_owned());
         }
+    }
+
+    /// The receiver is closed for now, and opens with its screens.
+    pub(super) fn receiver_rests(&self) -> bool {
+        self.spectrum.resting
+    }
+
+    /// Running from the battery, as far as is known.
+    pub(super) fn on_battery(&self) -> bool {
+        let shown = self.power.shown;
+        shown.is_some_and(|b| b.reading.external != Some(true))
+    }
+
+    /// Let unused parts rest, and wake them when they are needed.
+    pub fn saver_step(&mut self, now: Instant) {
+        use crate::model::View;
+        use crate::saver::{RestingReceiver, RADIOS_AFTER, RECEIVER_AFTER};
+        use field::{radio as f, radio_mode as mode};
+        use mv_deck::protocol::radio::Radio;
+        let view = self.app.view;
+
+        let wanted = matches!(view, View::Spectrum | View::Rf) || self.rf.running.is_some();
+        let real = self.spectrum.source.origin() == mv_deck::hal::Origin::Hardware;
+        if self.spectrum.resting && wanted {
+            self.spectrum.resting = false;
+            self.device_command(DeviceCommand::UseReceiver(true));
+            if let Some(e) = self.spectrum.receiver_error.take() {
+                // Nothing real to show: say so instead of an empty picture.
+                self.device_command(DeviceCommand::UseReceiver(false));
+                self.spectrum.receiver_error = Some(e);
+            }
+        } else {
+            let used = wanted || !real || !self.saver.on || self.spectrum.resting;
+            if self.saver.receiver.due(used, RECEIVER_AFTER, now) {
+                self.spectrum.source = Box::new(RestingReceiver {
+                    name: self.spectrum.source.describe(),
+                    center_hz: self.spectrum.source.center_hz(),
+                });
+                self.spectrum.clear();
+                self.spectrum.resting = true;
+            }
+        }
+
+        let battery = self.on_battery();
+        let link = match self.link_index(subsystem::LORA) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        let watched = matches!(view, View::Radio | View::LinkTest | View::Timeline)
+            || self.link_test.running
+            || link.devices.armed().is_some();
+        let on = self.saver.on && battery && link.running();
+        if self.saver.radios.due(watched || !on, RADIOS_AFTER, now) {
+            for r in Radio::ALL {
+                let m = link.devices.value(r.subsystem(), f::MODE);
+                let busy = m.is_some_and(|m| m != mode::OFF);
+                let what = "radio rests";
+                if busy
+                    && link.devices.pending_for(r.subsystem(), f::MODE).is_none()
+                    && link.set(r.subsystem(), f::MODE, mode::OFF, what).is_ok()
+                {
+                    self.saver.rested[r as usize] = m;
+                }
+            }
+        } else if watched {
+            for r in Radio::ALL {
+                let Some(m) = self.saver.rested[r as usize].take() else {
+                    continue;
+                };
+                if link.devices.value(r.subsystem(), f::MODE) == Some(mode::OFF) {
+                    let _ = link.set(r.subsystem(), f::MODE, m, "radio wakes");
+                }
+            }
+        }
+        if !link.running() {
+            self.saver.rested = [None; 3];
+        }
+    }
+
+    /// Names of what rests now.
+    pub(super) fn resting(&self) -> Vec<String> {
+        use mv_deck::protocol::radio::Radio;
+        let mut all = Vec::new();
+        if self.spectrum.resting {
+            all.push(self.spectrum.source.describe());
+        }
+        for r in Radio::ALL {
+            if self.saver.rested[r as usize].is_some() {
+                all.push(mv_deck::radio::name(r).to_owned());
+            }
+        }
+        all
     }
 
     /// Only one part of the program can hold the receiver.
@@ -1321,6 +1421,7 @@ impl Shell {
                 let center = self.spectrum.source.center_hz();
                 match crate::sdr::ReceiverSpectrum::open_rtlsdr(center) {
                     Ok(r) => {
+                        self.spectrum.resting = false;
                         self.spectrum.source = Box::new(r);
                         self.spectrum.receiver_error = None;
                         self.spectrum.clear();
@@ -1329,6 +1430,7 @@ impl Shell {
                 }
             }
             DeviceCommand::UseReceiver(false) => {
+                self.spectrum.resting = false;
                 if self.spectrum.source.origin() != mv_deck::hal::Origin::Simulated {
                     let center = self.spectrum.source.center_hz();
                     let mut synthetic = SyntheticSpectrum::new(7);

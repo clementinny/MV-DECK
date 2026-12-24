@@ -367,6 +367,8 @@ pub const ENTRIES: &[Entry] = &[
     e(&[Curve], "Keep to compare", Here, "Keeps this curve in grey, so that the next part can be compared with it: a good one with a doubtful one."),
     e(&[Curve], "Forget the kept one", Here, "Removes the grey curve."),
     // Battery.
+    e(&[Battery], "Save battery", Here, "What nobody uses rests: the SDR receiver a minute after you leave its screens and, on battery, listening radios after ten minutes and the fast redrawing of an untouched screen after two. Everything wakes by itself when you open it."),
+    e(&[Battery], "Keep all on", Here, "Nothing is switched off by itself. A forgotten SDR receiver may cost about a tenth of the running time or more."),
     e(&[Battery], "One pack", Here, "For working out the time left: one pack of 7.4 V and 3600 mAh is connected."),
     e(&[Battery], "Two packs", Here, "For working out the time left: two such packs are connected side by side, each with its own fuse."),
     // Thermometer.
