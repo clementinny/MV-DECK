@@ -61,9 +61,35 @@ pub mod sim_limits {
     pub const METER_FUNCTIONS: i32 = 0b1_1111_1111;
 }
 
-/// The simulated DC supply: a regulator into a load that switches between
-/// 10 Ω and 4 Ω every 8 s, so both constant-voltage and constant-current
-/// operation appear.
+/// What hangs on the simulated DC supply.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Load {
+    /// Switches between 10 Ω and 4 Ω every 8 s, so both constant-voltage and
+    /// constant-current operation appear.
+    #[default]
+    Changing,
+    /// 47 Ω.
+    Resistor,
+    /// A red one with 100 Ω in series.
+    Led,
+    /// A small filament lamp, whose resistance rises as it warms up.
+    Lamp,
+}
+
+impl Load {
+    /// Current at this voltage, A.
+    fn amps(self, v: f64, t_us: u64) -> f64 {
+        match self {
+            Self::Changing if (t_us / 8_000_000).is_multiple_of(2) => v / 10.0,
+            Self::Changing => v / 4.0,
+            Self::Resistor => v / 47.0,
+            Self::Led => 0.05 * ((v - 1.9) / 0.05).exp().ln_1p() / 100.0,
+            Self::Lamp => 0.08 * v.max(0.0).powf(0.55),
+        }
+    }
+}
+
+/// The simulated DC supply: a regulator into a [`Load`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Psu {
     output: bool,
@@ -194,6 +220,7 @@ pub struct SimDevice {
     sending: Option<(Radio, u64, Vec<u8>)>,
     battery: Battery,
     /// Its voltage in µV; it moves towards where the state wants it.
+    pub load: Load,
     battery_uv: i32,
     /// Battery readings in a row above its limit, with the output on.
     heavy: u8,
@@ -404,6 +431,7 @@ impl SimDevice {
             next_radio_us: RADIO_US,
             sending: None,
             battery: Battery::Normal,
+            load: Load::default(),
             battery_uv: Battery::Normal.target().0,
             heavy: 0,
             next_battery_us: BATTERY_US,
@@ -1367,17 +1395,24 @@ impl SimDevice {
 
     /// One regulator step of 100 ms.
     fn step_psu(&mut self, t_us: u64) {
-        let load_ohm = if (t_us / 8_000_000).is_multiple_of(2) {
-            10.0
-        } else {
-            4.0
-        };
+        let load = self.load;
         let p = &mut self.psu;
         if p.output && p.protection == 0 {
             let v_target = f64::from(p.v_set);
             let i_limit = f64::from(p.i_set);
-            let (v, mode) = if v_target / load_ohm > i_limit {
-                (i_limit * load_ohm, 2)
+            let takes = |uv: f64| load.amps(uv / 1e6, t_us) * 1e6;
+            let (v, mode) = if takes(v_target) > i_limit {
+                // The voltage at which the load takes just the limit.
+                let (mut low, mut high) = (0.0, v_target);
+                for _ in 0..40 {
+                    let mid = (low + high) / 2.0;
+                    if takes(mid) > i_limit {
+                        high = mid;
+                    } else {
+                        low = mid;
+                    }
+                }
+                (low, 2)
             } else {
                 (v_target, 1)
             };
@@ -1388,7 +1423,7 @@ impl SimDevice {
             p.v_out *= 0.3;
             p.mode = 0;
         }
-        p.i_out = p.v_out / load_ohm;
+        p.i_out = load.amps(p.v_out / 1e6, t_us) * 1e6;
     }
 
     /// Noise-free supply (mV) and load current (mA) at device time `t_us`.

@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 81 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 82 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 12 | Agreed, not built. |
+| PLANNED | 11 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -34,7 +34,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | PSU-CUTOFF | Independent hardware watchdog and physical disconnect | SIMULATED | M18 | HW-12, HW-13 |  | [sim.rs](../rust/sim.rs), [cutoff.rs](../firmware/drivers/src/cutoff.rs), [outputs.rs](../firmware/drivers/src/outputs.rs), [supply.rs](../desktop/src/ui/supply.rs) | Drawn in MVZ-PSU A3 and firmware written; neither has run |
 | PSU-FAULT | Converter faults detected, latched and shown | IMPLEMENTED | M13 |  | B13 | [outputs.rs](../firmware/drivers/src/outputs.rs) | Also compares the measured output with the setting |
 | PSU-FAULTLOG | Fault history kept on disk with the readings around each fault | IMPLEMENTED | M16 |  |  | [events.rs](../rust/events.rs), [events.rs](../desktop/src/events.rs) | One file per trip; tried with simulated sources only |
-| PSU-SWEEP | Voltage sweep with an I–V curve of the load | PLANNED | M18 | HW-11 |  |  | Idea: needs only the supply and its meter |
+| PSU-SWEEP | Voltage sweep with an I–V curve of the load | IMPLEMENTED | M18 | HW-11 | B33 | [curve.rs](../rust/curve.rs), [curve.rs](../desktop/src/curve.rs), [curve.rs](../desktop/src/ui/curve.rs) | Ends at the measured current; the converter's own limit is only good to about 40 mA |
 
 ## Multimeter
 

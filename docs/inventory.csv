@@ -12,7 +12,7 @@ PSU-LINK,DC supply,"Output off after 1 s without the host, latched",IMPLEMENTED,
 PSU-CUTOFF,DC supply,Independent hardware watchdog and physical disconnect,SIMULATED,M18,HW-12 HW-13,,rust/sim.rs firmware/drivers/src/cutoff.rs firmware/drivers/src/outputs.rs desktop/src/ui/supply.rs,Drawn in MVZ-PSU A3 and firmware written; neither has run
 PSU-FAULT,DC supply,"Converter faults detected, latched and shown",IMPLEMENTED,M13,,B13,firmware/drivers/src/outputs.rs,Also compares the measured output with the setting
 PSU-FAULTLOG,DC supply,Fault history kept on disk with the readings around each fault,IMPLEMENTED,M16,,,rust/events.rs desktop/src/events.rs,One file per trip; tried with simulated sources only
-PSU-SWEEP,DC supply,Voltage sweep with an I–V curve of the load,PLANNED,M18,HW-11,,,Idea: needs only the supply and its meter
+PSU-SWEEP,DC supply,Voltage sweep with an I–V curve of the load,IMPLEMENTED,M18,HW-11,B33,rust/curve.rs desktop/src/curve.rs desktop/src/ui/curve.rs,"Ends at the measured current; the converter's own limit is only good to about 40 mA"
 DMM-APP,Multimeter,"Multimeter application, protocol and simulator",SIMULATED,M17,,,desktop/src/ui/meter.rs rust/meter.rs rust/sim.rs,Every function on made-up readings
 DMM-DCV,Multimeter,DC voltage,IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,"±12 V; open leads read about 1.5 V, which the app says"
 DMM-ACV,Multimeter,"AC voltage, 6 V RMS, 50 and 60 Hz sine",IMPLEMENTED,M17,,B19,firmware/drivers/src/dmm.rs desktop/src/ui/meter.rs,RMS over 200 ms; tested against a model of the board

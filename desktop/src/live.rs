@@ -449,6 +449,13 @@ impl Live {
         }
     }
 
+    /// Choose what hangs on the simulated DC supply.
+    pub fn simulate_load(&self, load: mv_deck::sim::Load) {
+        if let (Some(w), false) = (&self.worker, self.source.is_hardware()) {
+            let _ = w.ctl.send(Control::Sim(SimControl::Load(load)));
+        }
+    }
+
     /// Check a SET against what the controller reported and queue it.
     pub fn set(&mut self, sub: u8, field: u8, value: i32, what: &str) -> Result<u16, SetError> {
         let now = self.now_us();

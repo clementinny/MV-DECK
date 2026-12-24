@@ -65,6 +65,8 @@ pub enum SimControl {
     TripCutoff,
     /// Unplug the simulated distance sensor, or plug it back in.
     ToggleModule,
+    /// What hangs on the simulated DC supply.
+    Load(crate::sim::Load),
 }
 
 /// A byte link to one controller.
@@ -157,6 +159,7 @@ impl Transport for SimTransport {
             SimControl::TripCutoff => self.dev.trip_cutoff(),
             SimControl::ToggleModule => self.dev.toggle_module(),
             SimControl::Battery => self.dev.next_battery(),
+            SimControl::Load(l) => self.dev.load = l,
         }
         true
     }

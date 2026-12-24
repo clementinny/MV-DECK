@@ -304,6 +304,21 @@ impl Shell {
                         .unwrap_or_else(|| Art::Rows(Vec::new())),
                 }
             }
+            View::Curve => {
+                if !any {
+                    return empty(none);
+                }
+                let Some(t) = &self.curve.trace else {
+                    return empty(tr("Nothing measured yet."));
+                };
+                let points = t.points.len().to_string();
+                Stage {
+                    seam: super::curve::describe(t),
+                    value: None,
+                    color: TEXT,
+                    art: Art::Rows(vec![(tr("Points").to_owned(), points)]),
+                }
+            }
             View::Rf => {
                 let link = self.link_for(capability::RF_GENERATOR);
                 if !any {

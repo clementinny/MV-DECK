@@ -12,6 +12,7 @@ pub mod analysis;
 pub mod battery;
 pub mod can;
 pub mod capture;
+pub mod curve;
 pub mod dsp;
 pub mod events;
 pub mod fm;

@@ -9,6 +9,7 @@ pub mod chart;
 pub mod clock;
 pub mod compare;
 pub mod contact;
+pub mod curve;
 pub mod dashboard;
 pub mod diagnostics;
 pub mod explain;
@@ -100,6 +101,7 @@ pub struct Shell {
     pub remote: crate::remote::RemoteState,
     pub tags: crate::tags::Tags,
     pub surface: crate::surface::Surface,
+    pub curve: crate::curve::CurveState,
     pub clock: crate::clock::ClockState,
     pub can: can::CanState,
     pub radio: radio::RadioState,
@@ -176,6 +178,7 @@ impl Shell {
             remote: Default::default(),
             tags: Default::default(),
             surface: Default::default(),
+            curve: crate::curve::CurveState::default(),
             clock: Default::default(),
             can: can::CanState::default(),
             radio: radio::RadioState::default(),
@@ -268,6 +271,7 @@ impl Shell {
             Effect::Bench(c) => self.bench_command(c),
             Effect::Meter(c) => self.meter_command(c),
             Effect::Rf(c) => self.rf_command(c),
+            Effect::Curve(c) => self.curve_command(c),
             Effect::Terminal(c) => self.terminal_command(c),
             Effect::Can(c) => self.can_command(c),
             Effect::Radio(c) => self.radio_command(c),
@@ -912,6 +916,7 @@ impl Shell {
         self.meter.update(link);
         self.contact_frame(&ctx);
         self.rf_frame(&ctx);
+        self.curve_frame(&ctx);
         let link = match self.link_index(can::SUB) {
             Some(i) => &mut self.extra[i],
             None => &mut self.live,
@@ -1148,6 +1153,12 @@ impl Shell {
                 self.link_for(mv_deck::protocol::capability::MULTIMETER),
                 &self.meter,
                 (self.prefs.settings.meter_sound, &self.contact.out),
+            ),
+            View::Curve => curve::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::DC_SUPPLY),
+                &self.curve,
             ),
             View::Rf => rf::show(
                 ui,
@@ -1687,6 +1698,21 @@ impl Shell {
                         },
                         value,
                     )
+                }
+                View::Curve => {
+                    let link = self.link_for(capability::DC_SUPPLY);
+                    if !self.links().any(Live::running) {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    if !link.devices.has(capability::DC_SUPPLY) {
+                        return st("NOT REPORTED", FAINT, None);
+                    }
+                    let color = if link.source.is_hardware() {
+                        MINT
+                    } else {
+                        AMBER
+                    };
+                    st(tr(link.source.origin_tag()), color, None)
                 }
                 View::Rf => {
                     let link = self.link_for(capability::RF_GENERATOR);

@@ -852,6 +852,64 @@ impl Shell {
 
     /// Advance a running sweep, and stop everything when the RF bench is
     /// left: its output is never on behind another screen.
+    pub(super) fn curve_frame(&mut self, ctx: &egui::Context) {
+        let link = match self.link_index(subsystem::DC_SUPPLY) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        let open = self.app.view == crate::model::View::Curve;
+        self.curve.simulate(link, open);
+        // Leaving ends a sweep: nobody is watching the part any more.
+        if !open {
+            self.curve.cancel(link);
+        }
+        if self.curve.poll(link) {
+            ctx.request_repaint_after(Duration::from_millis(30));
+        } else if self.curve.armed() {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+    }
+
+    pub(super) fn curve_command(&mut self, c: crate::model::CurveCommand) {
+        use crate::curve::LIMITS_UA;
+        use crate::model::CurveCommand as C;
+        let link = match self.link_index(subsystem::DC_SUPPLY) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        let st = &mut self.curve;
+        if st.running.is_some() && c != C::Stop {
+            return;
+        }
+        if c != C::Save {
+            st.message = None;
+        }
+        match c {
+            C::From(n) => st.edge(link, false, n),
+            C::To(n) => st.edge(link, true, n),
+            C::Limit(n) => {
+                let last = LIMITS_UA.len() as i32 - 1;
+                st.limit = (st.limit as i32 + n).clamp(0, last) as usize;
+            }
+            C::Points(n) => st.points = n,
+            C::Load(l) => st.load = l,
+            C::Arm => return st.arm(),
+            C::Start if st.armed() => st.start(link),
+            C::Start => {}
+            C::Stop => st.cancel(link),
+            C::Keep => st.kept = st.trace.clone(),
+            C::Forget => st.kept = None,
+            C::Save => {
+                if let Some(t) = &st.trace {
+                    let (csv, hardware) = (t.csv(), t.hardware);
+                    self.save_csv("iv-curve", hardware, &csv);
+                }
+            }
+        }
+        // Changing the plan takes the confirmation back.
+        self.curve.armed_until = None;
+    }
+
     pub(super) fn rf_frame(&mut self, ctx: &egui::Context) {
         let link = match self.link_index(subsystem::RF_GENERATOR) {
             Some(i) => &mut self.extra[i],
