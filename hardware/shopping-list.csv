@@ -82,7 +82,7 @@ later,factory,chips and small parts,HMC849ALP4CE,Analog Devices,RF switch,LFCSP-
 2,LCSC,chips and small parts,TPS3700DDCR,Texas Instruments,Window comparator,SOT-23-6,1,2,Buy,hand,PSU:1,C33002,1.5224,TPS3700DDCR 窗口比较器,
 1,LCSC,chips and small parts,TPS563201DDCR,Texas Instruments,3.3 V converter,SOT-23-6,1,10,Buy,hand,MAIN:1,C116592,0.0643,TPS563201DDCR 3A 降压芯片 SOT-23-6,
 1,LCSC,chips and small parts,TPS70933DBVR,Texas Instruments,"3.3 V regulator, 30 V input",SOT-23-5,1,5,Buy,hand,PWR:1,C89347,0.3294,TPS70933DBVR 30V 输入 3.3V LDO,
-1,LCSC,chips and small parts,ESP32-WROOM-32U-N4,Espressif,Controller module,ESP32-WROOM-32U,1,1,Buy,hand,MAIN:1,C328062,4.1384,ESP32-WROOM-32U-N4 ESP32-WROOM-32U 模块,The bare metal module. Yours is a development board and stays on the bench
+1,LCSC,chips and small parts,ESP32-WROOM-32UE-N4,Espressif,Controller module,ESP32-WROOM-32UE,1,1,Buy,hand,MAIN:1,C701344,4.0363,ESP32-WROOM-32UE-N4 ESP32-WROOM-32UE 模块,Not the 32U without E: its older chip is not supported by the firmware's library. The bare metal module. Yours is a development board and stays on the bench
 2,LCSC,power and protection,G6K-2F-Y DC5,Omron,Signal relay 5 V,Relay_DPDT_Omron_G6K-2F-Y,1,2,Buy,hand,DMM:1,C326376,2.0979,G6K-2F-Y DC5 信号继电器 5V 贴片,
 2,LCSC,precision,ARG03BTC1004,Viking Tech,"Resistor 1M, 0.1 %, 0.1 W",R_0603_1608Metric,2,20,Buy,hand,DMM:2,C335092,0.0257,贴片电阻 0603 1M 0.1% 25ppm,
 1,LCSC,common,RC0603FR-07100KL,Yageo,"Resistor 100k, 1 %, 0.1 W",R_0603_1608Metric,14,100,Buy,hand,MAIN:3 PSU:5 DMM:2 PWR:4,C14675,0.0018,贴片电阻 0603 100k 1%,
@@ -102,7 +102,7 @@ later,LCSC,common,RC0603FR-07191RL,Yageo,"Resistor 191R, 1 %, 0.1 W",R_0603_1608
 1,LCSC,common,RC0603FR-0733RL,Yageo,"Resistor 33R, 1 %, 0.1 W",R_0603_1608Metric,2,100,Buy,hand,MAIN:2,C108661,0.0018,贴片电阻 0603 33R 1%,
 later,LCSC,common,RC0603FR-0735R7L,Yageo,"Resistor 35R7, 1 %, 0.1 W",R_0603_1608Metric,0,0,MVZ-RF only,hand,RF,C245956,0.0023,贴片电阻 0603 35R7 1%,
 2,LCSC,common,RC0603FR-073K3L,Yageo,"Resistor 3k3, 1 %, 0.1 W",R_0603_1608Metric,2,100,Buy,hand,DMM:2,C108078,0.0016,贴片电阻 0603 3k3 1%,
-1,LCSC,common,RC0603FR-0745K3L,Yageo,"Resistor 45k3, 1 %, 0.1 W",R_0603_1608Metric,1,100,Buy,hand,PWR:1,C245971,0.0016,贴片电阻 0603 45k3 1%,
+1,LCSC,common,RC0603FR-0745K3L,Yageo,"Resistor 45k3, 1 %, 0.1 W",R_0603_1608Metric,1,100,Buy,hand,PWR:1,C227910,0.0033,贴片电阻 0603 45k3 1%,Sold out on 2026-12-24. AC0603FR-0745K3L is the same value and size from the same maker
 1,LCSC,common,RC0603FR-0747KL,Yageo,"Resistor 47k, 1 %, 0.1 W",R_0603_1608Metric,1,100,Buy,hand,PWR:1,C105579,0.0022,贴片电阻 0603 47k 1%,
 2,LCSC,common,RC0603FR-07499RL,Yageo,"Resistor 499R, 1 %, 0.1 W",R_0603_1608Metric,1,100,Buy,hand,DMM:1,C137714,0.0024,贴片电阻 0603 499R 1%,
 2,LCSC,common,RC0603FR-0749K9L,Yageo,"Resistor 49k9, 1 %, 0.1 W",R_0603_1608Metric,1,100,Buy,hand,PSU:1,C114624,0.0028,贴片电阻 0603 49k9 1%,

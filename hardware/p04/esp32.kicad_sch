@@ -6,7 +6,7 @@
 	(paper "User" 420 325)
 	(title_block
 		(title "MVZ-MAIN · ESP32 and its links")
-		(date "2026-12-22")
+		(date "2026-12-24")
 		(rev "P04")
 		(company "MV-DECK ZERO")
 		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
@@ -814,7 +814,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "RF_Module:ESP32-WROOM-32U"
+		(symbol "RF_Module:ESP32-WROOM-32UE"
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
@@ -827,7 +827,7 @@
 					(justify left)
 				)
 			)
-			(property "Value" "ESP32-WROOM-32U"
+			(property "Value" "ESP32-WROOM-32UE"
 				(at 1.27 34.29 0)
 				(effects
 					(font
@@ -836,8 +836,8 @@
 					(justify left)
 				)
 			)
-			(property "Footprint" "RF_Module:ESP32-WROOM-32U"
-				(at 0 -38.1 0)
+			(property "Footprint" "RF_Module:ESP32-WROOM-32UE"
+				(at 16.51 -34.29 0)
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -845,8 +845,8 @@
 					(hide yes)
 				)
 			)
-			(property "Datasheet" "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf"
-				(at -7.62 1.27 0)
+			(property "Datasheet" "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.pdf"
+				(at 0 0 0)
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -854,7 +854,7 @@
 					(hide yes)
 				)
 			)
-			(property "Description" "RF Module, ESP32-D0WD SoC, Wi-Fi 802.11b/g/n, Bluetooth, BLE, 32-bit, 2.7-3.6V, external antenna, SMD"
+			(property "Description" "RF Module, ESP32-D0WD-V3 SoC, without PSRAM, Wi-Fi 802.11b/g/n, Bluetooth, BLE, 32-bit, 2.7-3.6V, external antenna, SMD"
 				(at 0 0 0)
 				(effects
 					(font
@@ -872,7 +872,7 @@
 					(hide yes)
 				)
 			)
-			(property "ki_fp_filters" "ESP32?WROOM?32U*"
+			(property "ki_fp_filters" "ESP32?WROOM?32UE*"
 				(at 0 0 0)
 				(effects
 					(font
@@ -881,7 +881,7 @@
 					(hide yes)
 				)
 			)
-			(symbol "ESP32-WROOM-32U_0_1"
+			(symbol "ESP32-WROOM-32UE_0_1"
 				(rectangle
 					(start -12.7 33.02)
 					(end 12.7 -33.02)
@@ -894,7 +894,7 @@
 					)
 				)
 			)
-			(symbol "ESP32-WROOM-32U_1_1"
+			(symbol "ESP32-WROOM-32UE_1_1"
 				(pin input line
 					(at -15.24 30.48 0)
 					(length 2.54)
@@ -949,10 +949,11 @@
 						)
 					)
 				)
-				(pin bidirectional line
-					(at -15.24 0 0)
+				(pin no_connect line
+					(at -12.7 0 0)
 					(length 2.54)
-					(name "SDO/SD0"
+					(hide yes)
+					(name "NC"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -967,10 +968,11 @@
 						)
 					)
 				)
-				(pin bidirectional line
-					(at -15.24 -2.54 0)
+				(pin no_connect line
+					(at -12.7 -2.54 0)
 					(length 2.54)
-					(name "SDI/SD1"
+					(hide yes)
+					(name "NC"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -985,10 +987,11 @@
 						)
 					)
 				)
-				(pin bidirectional line
-					(at -15.24 -5.08 0)
+				(pin no_connect line
+					(at -12.7 -5.08 0)
 					(length 2.54)
-					(name "SHD/SD2"
+					(hide yes)
+					(name "NC"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1003,10 +1006,11 @@
 						)
 					)
 				)
-				(pin bidirectional line
-					(at -15.24 -7.62 0)
+				(pin no_connect line
+					(at -12.7 -7.62 0)
 					(length 2.54)
-					(name "SWP/SD3"
+					(hide yes)
+					(name "NC"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1021,10 +1025,11 @@
 						)
 					)
 				)
-				(pin bidirectional line
-					(at -15.24 -10.16 0)
+				(pin no_connect line
+					(at -12.7 -10.16 0)
 					(length 2.54)
-					(name "SCK/CLK"
+					(hide yes)
+					(name "NC"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1039,10 +1044,11 @@
 						)
 					)
 				)
-				(pin bidirectional line
-					(at -15.24 -12.7 0)
+				(pin no_connect line
+					(at -12.7 -12.7 0)
 					(length 2.54)
-					(name "SCS/CMD"
+					(hide yes)
+					(name "NC"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1873,27 +1879,27 @@
 		(uuid "a7663cd4-5ef9-5f00-babc-c40dd5e83b2b")
 	)
 	(no_connect
-		(at 95.25 105.41)
+		(at 97.79 105.41)
 		(uuid "e9dc7f33-8c1d-5646-8634-654fc99c1613")
 	)
 	(no_connect
-		(at 95.25 107.95)
+		(at 97.79 107.95)
 		(uuid "f67da512-4774-5ece-8f9b-4e666821c5d9")
 	)
 	(no_connect
-		(at 95.25 110.49)
+		(at 97.79 110.49)
 		(uuid "7e806b5b-60bc-5b91-b9b3-8d3dd550dc76")
 	)
 	(no_connect
-		(at 95.25 113.03)
+		(at 97.79 113.03)
 		(uuid "86f65803-b0a8-5e85-b4e2-995b606b27f3")
 	)
 	(no_connect
-		(at 95.25 115.57)
+		(at 97.79 115.57)
 		(uuid "110827a6-a1e6-592d-a9ec-edfb3b8c758a")
 	)
 	(no_connect
-		(at 95.25 118.11)
+		(at 97.79 118.11)
 		(uuid "9df6973a-8b6f-5739-a38b-fb1c92baf3c0")
 	)
 	(no_connect
@@ -2318,7 +2324,7 @@
 		(uuid "7ac757a2-6cc3-5cf7-884b-dd7964af57d7")
 	)
 	(symbol
-		(lib_id "RF_Module:ESP32-WROOM-32U")
+		(lib_id "RF_Module:ESP32-WROOM-32UE")
 		(at 110.49 105.41 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2335,7 +2341,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "ESP32-WROOM-32U-N4"
+		(property "Value" "ESP32-WROOM-32UE-N4"
 			(at 96.25 65.45 0)
 			(effects
 				(font
@@ -2344,7 +2350,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "RF_Module:ESP32-WROOM-32U"
+		(property "Footprint" "RF_Module:ESP32-WROOM-32UE"
 			(at 110.49 105.41 0)
 			(effects
 				(font
@@ -2353,7 +2359,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32d_esp32-wroom-32u_datasheet_en.pdf"
+		(property "Datasheet" "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.pdf"
 			(at 110.49 105.41 0)
 			(effects
 				(font
@@ -2362,7 +2368,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "RF Module, ESP32-D0WD SoC, Wi-Fi 802.11b/g/n, Bluetooth, BLE, 32-bit, 2.7-3.6V, external antenna, SMD"
+		(property "Description" "RF Module, ESP32-D0WD-V3 SoC, without PSRAM, Wi-Fi 802.11b/g/n, Bluetooth, BLE, 32-bit, 2.7-3.6V, external antenna, SMD"
 			(at 110.49 105.41 0)
 			(effects
 				(font
@@ -2371,7 +2377,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "ESP32-WROOM-32U-N4"
+		(property "MPN" "ESP32-WROOM-32UE-N4"
 			(at 110.49 105.41 0)
 			(effects
 				(font
@@ -2389,7 +2395,7 @@
 				(hide yes)
 			)
 		)
-		(property "Note" "Pins 17 to 22 belong to the module's own flash"
+		(property "Note" "Chip of revision 3, which esp-hal asks for. Pins 17 to 22 are not connected"
 			(at 110.49 105.41 0)
 			(effects
 				(font

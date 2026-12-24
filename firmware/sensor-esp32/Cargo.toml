@@ -3,7 +3,7 @@ name = "mv-deck-sensor"
 version = "0.8.0"
 edition = "2021"
 publish = false
-description = "MV-DECK ZERO radio and sensor controller firmware for the ESP32-WROOM-32U: status and samples over UART"
+description = "MV-DECK ZERO radio and sensor controller firmware for the ESP32-WROOM-32UE: status and samples over UART"
 
 [[bin]]
 name = "mv-deck-sensor"

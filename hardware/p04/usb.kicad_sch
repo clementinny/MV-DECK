@@ -6,7 +6,7 @@
 	(paper "User" 420 325)
 	(title_block
 		(title "MVZ-MAIN · Power for the USB hub and the screen")
-		(date "2026-12-22")
+		(date "2026-12-24")
 		(rev "P04")
 		(company "MV-DECK ZERO")
 		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")

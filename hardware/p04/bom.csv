@@ -57,7 +57,7 @@
 "R109,R110","82R 0.25W","RC1206FR-0782RL","Yageo","Resistor_SMD:R_1206_3216Metric","2"
 "R122,R124","120R 0.25W","RC1206FR-07120RL","Yageo","Resistor_SMD:R_1206_3216Metric","2"
 "U14","RP2040-Zero","RP2040-Zero","Waveshare","mvdeck:Waveshare_RP2040-Zero","1"
-"U20","ESP32-WROOM-32U-N4","ESP32-WROOM-32U-N4","Espressif","RF_Module:ESP32-WROOM-32U","1"
+"U20","ESP32-WROOM-32UE-N4","ESP32-WROOM-32UE-N4","Espressif","RF_Module:ESP32-WROOM-32UE","1"
 "U25,U26","MCP23017-E/SO","MCP23017-E/SO","Microchip","Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm","2"
 "U27","TPS563201DDCR","TPS563201DDCR","Texas Instruments","Package_TO_SOT_SMD:SOT-23-6","1"
 "U30","TCA9548APWR","TCA9548APWR","Texas Instruments","Package_SO:TSSOP-24_4.4x7.8mm_P0.65mm","1"

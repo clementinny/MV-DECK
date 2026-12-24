@@ -13,7 +13,7 @@ The central page for the whole device. Start here, then follow the links.
 | Part | Job | Talks to |
 | --- | --- | --- |
 | NanoPi R76S, Linux | Screen, applications, recording, spectrum processing, Wi-Fi | everything below |
-| ESP32-WROOM-32U (U20) | I²C sensors through the TCA9548A, DC supply converter, generator, SPI radios, CAN | NanoPi over UART6 |
+| ESP32-WROOM-32UE (U20) | I²C sensors through the TCA9548A, DC supply converter, generator, SPI radios, CAN | NanoPi over UART6 |
 | RP2040-Zero (U14) | Keys, dial, joystick, RS232, RS485, GPS, RFID, infrared, audio | NanoPi over USB |
 | USB hub (U11) | Touchscreen, RP2040, RTL-SDR, and a second small hub: camera and three free ports | NanoPi's USB-A port |
 | Multimeter board, isolated | INA226 R100, ADS1115 and its own control lines, behind an ISO1640 and an isolated supply | ESP32 over I²C |

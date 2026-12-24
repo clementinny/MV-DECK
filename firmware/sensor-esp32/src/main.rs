@@ -1,4 +1,4 @@
-//! MV-DECK ZERO radio and sensor controller, ESP32-WROOM-32U (U20), P03.
+//! MV-DECK ZERO radio and sensor controller, ESP32-WROOM-32UE (U20), P04.
 //!
 //! No radio transmission is possible from this build:
 //! - UART2 to the NanoPi R76S (`/dev/ttyS6`): RX on IO16, TX on IO17,

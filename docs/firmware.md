@@ -7,7 +7,7 @@ Both controllers are written in Rust and link the same [wire-format crate](../pr
 | Controller | Folder | Toolchain | Image |
 | --- | --- | --- | --- |
 | U14 RP2040-Zero, panel | [`firmware/panel-rp2040`](../firmware/panel-rp2040/) | stable Rust, `thumbv6m-none-eabi`, [Embassy](https://embassy.dev) | about 44 KB, UF2 |
-| U20 ESP32-WROOM-32U, radio and sensors | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | esp-rs Xtensa Rust 1.100.0.0, Espressif GCC 16.2.0 linker, [esp-hal](https://github.com/esp-rs/esp-hal) 1.3 | `espflash save-image` produces a 189 KB application image |
+| U20 ESP32-WROOM-32UE, radio and sensors | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | esp-rs Xtensa Rust 1.100.0.0, Espressif GCC 16.2.0 linker, [esp-hal](https://github.com/esp-rs/esp-hal) 1.3 | `espflash save-image` produces a 189 KB application image |
 
 The panel's input logic (debounce, quadrature, joystick curve, HID reports) is a separate dependency-free crate, [`firmware/panel-logic`](../firmware/panel-logic/), so it is unit-tested on a workstation.
 
@@ -116,7 +116,7 @@ Example: `cargo build --release --features generator,dc-supply`. The driver code
 
 The published bootloader does not go back by itself, so the program does: its first work at every start is to see whether it was started before without being confirmed.
 
-**Chip revision:** the program accepts revision 1 and later. `esp-hal` supports revision 3 and later only, so revision 1 is without its maker's support. The emulator can only imitate revision 3.
+**Chip revision:** the board's ESP32-WROOM-32UE has a chip of revision 3, which `esp-hal` supports. The program also accepts revision 1, so that it runs on the older ESP32-WROOM-32U development board; `esp-hal` does not support that one. The emulator can only imitate revision 3.
 
 ## Watching a link on the bench
 
