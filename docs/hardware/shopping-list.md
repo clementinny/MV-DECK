@@ -2,7 +2,7 @@
 
 For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left out for now, see [Decisions](#decisions). The [table with every part](../../hardware/shopping-list.csv) also shows what you have, what is ordered and what the factory fits. [Your stock](../../hardware/owned.csv) lists the use of each thing you own.
 
-> **Two carts.** Superbuy: order whenever you like, nothing there depends on the boards. LCSC: order after the independent review, because a correction can change a part.
+> **Two carts.** Superbuy: the first cart is ordered; what is still missing stands below, and nothing there depends on the boards. LCSC: order after the independent review, because a correction can change a part.
 
 - LCSC codes, stock and prices were read on 22 December 2026 and change daily. Search by code there, and compare the maker's number.
 - On 1688, compare the full code with the photo. For chips prefer LCSC: copies are common elsewhere.
@@ -12,7 +12,7 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 <!-- list:start -->
 ## Superbuy
 
-### Already in the cart
+### Ordered on 23 December 2026
 
 | Item | Quantity | Why or where |
 | --- | --- | --- |
@@ -45,6 +45,7 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | FM transmitter module Si4713 | 76 to 108 MHz, 3.3 V, I2C, 3.5 mm audio input | 1 | 1 | Si4713 FM 发射模块 调频 I2C | Only for the FM transmitter, inside a closed shielded box. The chip must be an Si4713 (Si4712, Si4711 and Si4710 work too); a KT0803 or QN8027 does not. RST needs 10 kohm to 3.3 V and 100 nF to ground |
 | HDMI cable, right angle | Flat, 20 to 30 cm | 1 | 1 | HDMI 弯头 软排线 30cm | Choose the direction after measuring |
 | IPEX to SMA cable, 15 cm | SMA socket for a panel | 4 | 5 | IPEX 转 SMA 母 面板 15cm | LoRa, CC1101, nRF24 and GPS. Check the socket on each module first |
+| LED strip WS2812B, 1 m | 5 V, 60 lights a metre, not waterproof (IP30), black board | 1 | 1 | WS2812B 灯带 5V 60灯/米 黑板 裸板 1米 | The running lights: 48 of its 60 are used, cut into 15, 9, 15 and 9. It must say 5 V and WS2812B, not 12 V and not WS2811 |
 | Screws M3, nylon and steel | 6 and 8 mm | 40 | 60 | M3 尼龙螺丝 套装 | Nylon only on H2 and H4 of MVZ-DMM |
 | USB hub, small, 4 ports | USB 2.0, short cable, no supply socket needed | 1 | 1 | USB2.0 分线器 4口 迷你 HUB 短线 | In the fourth port of the main hub: the camera, and three free ports for a memory stick, keyboard and mouse. Not for a hard disk or for charging a phone |
 | USB sound card | Separate 3.5 mm sockets for microphone and headphones, no driver needed | 1 | 1 | USB 声卡 免驱 麦克风 耳机 双孔 | Only for the FM transmitter. Its headphone output goes to the module; takes one port of the small hub. The deck's own microphone can be used instead of one on this card |
@@ -102,9 +103,10 @@ Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lc
 | 1 | NUP2105LT1G | CAN surge protection | 1 | 10 | C14486 |  |
 | 1 | SM712-02HTG | RS485 surge protection | 1 | 10 | C5449363 |  |
 | 1 | SN65HVD230QDR | CAN transceiver, bare chip | 1 | 1 | C16468 | The ordered module stays as a spare |
+| 1 | SN74AHCT1G125DBVR | Buffer, 3.3 V to 5 V | 1 | 5 | C7484 | AHCT, not AHC: only this one takes 3.3 V as a high level at 5 V |
 | 1 | SN74LVC1G17DBVR | Schmitt buffer | 2 | 10 | C19829662 |  |
 | 1 | TCA9548APWR | I2C multiplexer, bare chip | 1 | 2 | C130026 | The ordered module stays for the bench |
-| 1 | TPS2051CDBVR | Power switch 0.5 A | 1 | 5 | C129581 |  |
+| 1 | TPS2051CDBVR | Power switch 0.5 A | 2 | 5 | C129581 |  |
 | 1 | TPS2069CDBVR | Power switch 1.5 A | 2 | 5 | C181752 | Low stock |
 | 1 | TPS563201DDCR | 3.3 V converter | 1 | 10 | C116592 |  |
 | 1 | TPS70933DBVR | 3.3 V regulator, 30 V input | 1 | 5 | C89347 |  |
@@ -136,7 +138,7 @@ Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lc
 
 | Priority | Part | What | Need | Buy | LCSC | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | CC0603KRX7R9BB104 | Capacitor 100nF, 50V, X7R, 10 % | 65 | 100 | C14663 |  |
+| 1 | CC0603KRX7R9BB104 | Capacitor 100nF, 50V, X7R, 10 % | 67 | 100 | C14663 |  |
 | 1 | CL10A475KO8NNNC | Capacitor 4.7uF, 16V, X5R, 10 % | 2 | 20 | C19666 |  |
 | 1 | CL10B105KA8NNNC | Capacitor 1uF, 25V, X7R, 10 % | 9 | 20 | C29936 |  |
 | 1 | CL10B223KB8NNNC | Capacitor 22nF, 50V, X7R, 10 % | 1 | 50 | C21122 |  |
@@ -145,11 +147,11 @@ Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lc
 | 1 | CL10C151JB8NNNC | Capacitor 150pF, 50V, C0G, 5 % | 2 | 20 | C37298 |  |
 | 1 | CL10C331JB8NNNC | Capacitor 330pF, 50V, C0G, 5 % | 2 | 50 | C1664 |  |
 | 1 | CL21A106KAYNNNE | Capacitor 10uF, 25V, X5R, 10 % | 28 | 40 | C15850 |  |
-| 1 | CL21A226MAQNNNE | Capacitor 22uF, 25V, X5R, 20 % | 14 | 20 | C45783 |  |
+| 1 | CL21A226MAQNNNE | Capacitor 22uF, 25V, X5R, 20 % | 16 | 20 | C45783 |  |
 | 1 | CL32B226KAJNNNE | Capacitor 22uF, 25V, X7R, 10 % | 19 | 30 | C309062 |  |
-| 1 | RC0603FR-07100KL | Resistor 100k, 1 %, 0.1 W | 14 | 100 | C14675 |  |
-| 1 | RC0603FR-07100RL | Resistor 100R, 1 %, 0.1 W | 2 | 100 | C105588 |  |
-| 1 | RC0603FR-0710KL | Resistor 10k, 1 %, 0.1 W | 63 | 100 | C98220 |  |
+| 1 | RC0603FR-07100KL | Resistor 100k, 1 %, 0.1 W | 15 | 100 | C14675 |  |
+| 1 | RC0603FR-07100RL | Resistor 100R, 1 %, 0.1 W | 3 | 100 | C105588 |  |
+| 1 | RC0603FR-0710KL | Resistor 10k, 1 %, 0.1 W | 64 | 100 | C98220 |  |
 | 1 | RC0603FR-0710RL | Resistor 10R, 1 %, 0.1 W | 7 | 100 | C109318 |  |
 | 1 | RC0603FR-07127KL | Resistor 127k, 1 %, 0.1 W | 1 | 100 | C245905 |  |
 | 1 | RC0603FR-071KL | Resistor 1k, 1 %, 0.1 W | 11 | 100 | C22548 |  |
@@ -218,7 +220,7 @@ The factory takes these from its own stock. **Do not buy them yourself.**
 | TPS56637RPAR | 5 V converter 6 A | 2 | C841386 |  |
 | TYPE-C-31-M-12 | USB-C socket, 16 pins | 1 | C165948 |  |
 
-At the shop's prices of 2026-12-23, the electronic parts to buy cost about **123 US dollars**, and the factory's parts about **30 dollars for each set**. Boards, assembly fees, delivery, taxes, cables and wall parts are not included.
+At the shop's prices of 2026-12-23, the electronic parts to buy cost about **124 US dollars**, and the factory's parts about **30 dollars for each set**. Boards, assembly fees, delivery, taxes, cables and wall parts are not included.
 <!-- list:end -->
 
 ## Decisions

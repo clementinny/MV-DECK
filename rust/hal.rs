@@ -697,6 +697,7 @@ impl Devices {
                     (capability::NFC, subsystem::NFC),
                     (capability::UPDATE, subsystem::UPDATE),
                     (capability::HAPTIC, subsystem::HAPTIC),
+                    (capability::LIGHTS, subsystem::LIGHTS),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.to_read.push_back(sub);
@@ -940,10 +941,12 @@ impl Devices {
     }
 
     /// True while this host has to keep something going: an output, a
-    /// transmitter, or the dark of a screen that is switched off.
+    /// transmitter, the running lights, or the dark of a screen that is
+    /// switched off.
     pub fn keeps_alive(&self) -> bool {
         let dark = self.value(subsystem::POWER, field::power::SCREEN) == Some(0);
-        self.something_on() || !self.passive && dark
+        let lights = self.value(subsystem::LIGHTS, field::lights::EFFECT);
+        self.something_on() || !self.passive && (dark || lights.unwrap_or(0) != 0)
     }
 
     /// True while a DC or RF output, a transmitter, the NFC reader or the
@@ -1096,6 +1099,9 @@ impl Devices {
         }
         let percent = f == field::radio::POWER_PERCENT && Radio::from_subsystem(sub).is_some()
             || (sub, f) == (subsystem::FM_TRANSMITTER, field::fm::PERCENT);
+        if sub == subsystem::LIGHTS && !crate::protocol::lights::valid(f, value) {
+            return Err(SetError::NotOffered);
+        }
         if percent && !(1..=100).contains(&value) {
             return Err(SetError::OutOfRange { min: 1, max: 100 });
         }
@@ -1661,7 +1667,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 16, "every GET_STATE answered");
+        assert_eq!(d.requests.accepted, 17, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(

@@ -58,7 +58,7 @@ MCP23017-E/SO,"I/O expander, bare chip, wide SOIC-28",buy,hand,C47023,1271,1.738
 OPA2333AIDGKR,Precision amplifier,buy,hand,C19608,873,2.5784,1,OPA2333AIDGKR 零漂移运放,
 SN65HVD230QDR,"CAN transceiver, bare chip",buy,hand,C16468,3061,4.0383,1,SN65HVD230QDR CAN 收发器芯片,The ordered module stays as a spare
 SN74LVC2G74DCUR,Flip-flop for the latches,buy,factory,C7851,6497,1.1444,1,SN74LVC2G74DCUR D 触发器,
-TCA9535PWR,I/O expander of the multimeter,cart,hand,C130204,13459,1.2867,1,TCA9535PWR IO 扩展芯片 TSSOP-24,One is needed. The second is the spare
+TCA9535PWR,I/O expander of the multimeter,ordered,hand,C130204,13459,1.2867,1,TCA9535PWR IO 扩展芯片 TSSOP-24,One is needed. The second is the spare
 TCA9548APWR,"I2C multiplexer, bare chip",buy,hand,C130026,14737,0.8559,1,TCA9548APWR I2C 多路复用芯片,The ordered module stays for the bench
 TMUX1108PWR,8-way analogue switch,buy,hand,C1021800,6585,3.5369,1,TMUX1108PWR 模拟开关芯片,
 TPS16630PWPR,Electronic fuse and main switch,buy,factory,C1849461,2000,2.813,1,TPS16630PWPR 电子保险丝芯片,"PWPR, not RGER"
@@ -75,6 +75,7 @@ REF3030AIDBZR,3.0 V reference,buy,hand,C38423,113275,0.4881,1,REF3030AIDBZR 3.0V
 SM712-02HTG,RS485 surge protection,buy,hand,C5449363,179420,0.0451,10,SM712-02HTG RS485 TVS 保护,
 SN74LVC1G04DBVR,Inverter,buy,hand,C7827,69190,0.0652,10,SN74LVC1G04DBVR 反相器 SOT-23-5,
 SN74LVC1G17DBVR,Schmitt buffer,buy,hand,C19829662,30250,0.0469,10,SN74LVC1G17DBVR 施密特缓冲器 SOT-23-5,
+SN74AHCT1G125DBVR,"Buffer, 3.3 V to 5 V",buy,hand,C7484,12015,0.134,5,SN74AHCT1G125DBVR 单路缓冲器 SOT-23-5,"AHCT, not AHC: only this one takes 3.3 V as a high level at 5 V"
 TLV431ACDBZR,Shunt regulator,buy,hand,C165142,556,0.5849,1,TLV431ACDBZR 并联稳压 1.24V SOT-23,Another pin order than TL431
 TLV75533PDBVR,3.3 V regulator,buy,hand,C404027,11335,0.123,5,TLV75533PDBVR 3.3V LDO SOT-23-5,
 TPS2051CDBVR,Power switch 0.5 A,buy,hand,C129581,21515,0.3866,5,TPS2051CDBVR USB 限流开关 0.5A,

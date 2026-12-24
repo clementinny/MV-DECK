@@ -76,6 +76,7 @@ The controls are found in the accessibility tree of the last frame and the texts
 | Wi-Fi | From the launcher. The networks nearby with channel, protection and strength, drawn over the channels they fill, and the least crowded of channels 1, 6 and 11 for a router. Press a network to follow its signal while you walk. It searches only while the screen is open, joins nothing and keeps nothing. It needs NetworkManager on Linux; **Show an example** has invented networks for any computer |
 | Calibrations | From the launcher. A diary that fills itself when you calibrate in Multimeter or Settings: date, reference, what you compared with, and how far off the reading was just before. That is the drift since the last time, drawn over the years. After a year an entry is marked. Write the name of your trusted instrument once. The book is `calibration-book.csv` beside the settings; it is only ever added to and changes no reading |
 | Camera | From the launcher. The live picture of a USB camera, enlarged up to 6 times by key or dial, turned, held still, or saved as a photo |
+| Lights | From the launcher. The strip of 48 lights round the deck's edge: effect, colour, brightness and speed, drawn as they run |
 | Lock | From the launcher. A PIN of 4 to 8 digits, asked after every start, after the padlock at the top is pressed, and after 5, 15 or 60 minutes without a touch. Outputs can be switched off without it. It keeps others from using the deck, and it is no encryption: [what it does and does not do](../docs/security.md#the-screen-lock) |
 | Sensors | Key 8. Every sensor channel the controller sends, with calibration, quality, age and a 60 s sparkline. |
 | Generator | Key 9. The AD9833 waveform generator, separate from the DC supply: waveform, frequency, step and output switch, with a calculated preview of the shape. |
@@ -226,6 +227,10 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 
 ![Screen: brightness at 75 %, and when it gets darker and goes off](screenshots/screen-1024x600.png)
 
+**Lights** chooses what the strip round the deck's edge does. The picture runs with the same formulas as the strip. The lights go dark by themselves when the battery is low, while the SDR receiver runs, with a dark screen and when the program ends. If a protection of the DC supply trips they blink red.
+
+![Lights: comets running round a drawing of the deck, with the simulated controller](screenshots/lights-1024x600.png)
+
 **Camera** shows any USB camera that Linux knows, for a close look at a solder joint. `ffmpeg` reads it, so nothing else has to be installed. It is on only while the page is open: leaving the page, the lock and a dark screen switch it off, and nothing is kept unless you take a photo. The deck's own module, an ESP32-S3-CAM, still needs a program before it is such a camera. Under Windows only the example works.
 
 ![Camera: an invented circuit board, not a real camera](screenshots/camera-1024x600.png)
@@ -353,6 +358,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | --- | --- |
 | `src/model.rs` | Application state, views, launcher entries, actions and playback clock. No GUI types. |
 | `src/loader.rs` | Worker-thread CSV loading with progress and cancellation |
+| `src/lights.rs` | What the running lights should do now, and telling the panel |
 | `src/live.rs` | One worker loop for every `Transport` (simulator, `SerialTransport` or a recording), bounded queue, deframer, session, recorder, `Devices`, and the session log in both directions |
 | `src/sound.rs` | Sound output of this computer, and the continuity tone; `src/ui/contact.rs` decides when it sounds |
 | `src/fm.rs` | FM radio: IQ from the receiver or the simulated band, and search; the demodulator is [`../rust/fm.rs`](../rust/fm.rs) |

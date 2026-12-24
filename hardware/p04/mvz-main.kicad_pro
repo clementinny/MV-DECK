@@ -334,6 +334,10 @@
       },
       {
         "netclass": "Rail",
+        "pattern": "+5V_LED"
+      },
+      {
+        "netclass": "Rail",
         "pattern": "IR_A"
       },
       {

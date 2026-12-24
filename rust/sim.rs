@@ -151,7 +151,8 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::INFRARED
     | capability::NFC
     | capability::UPDATE
-    | capability::HAPTIC;
+    | capability::HAPTIC
+    | capability::LIGHTS;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
@@ -250,6 +251,7 @@ pub struct SimDevice {
     restart: bool,
     /// What the motor would have done last, newest first: effect, strength.
     pub shaken: Vec<(u8, u8)>,
+    lights: crate::protocol::lights::Wish,
     /// The deck's screen has power. Nothing real is switched.
     screen: bool,
 }
@@ -470,6 +472,7 @@ impl SimDevice {
             next_program_fails: false,
             restart: false,
             shaken: Vec::new(),
+            lights: Default::default(),
             screen: true,
         };
         d.boot_id = d.random() as u32;
@@ -714,6 +717,12 @@ impl SimDevice {
             subsystem::RF_GENERATOR => self.rf_fields(),
             subsystem::UPDATE => self.update.fields(),
             subsystem::HAPTIC => vec![(field::haptic::PRESENT, 1, false)],
+            subsystem::LIGHTS => {
+                use field::lights as f;
+                [f::EFFECT, f::COLOUR, f::BRIGHTNESS, f::SPEED]
+                    .map(|x| (x, self.lights.get(x).unwrap_or(0), true))
+                    .into()
+            }
             subsystem::NFC => vec![
                 (field::nfc::PRESENT, 1, false),
                 (field::nfc::READ, self.reads_tags.into(), true),
@@ -1031,6 +1040,11 @@ impl SimDevice {
                 }
                 _ => return status::INVALID,
             },
+            (subsystem::LIGHTS, x) if self.lights.get(x).is_some() => {
+                if !self.lights.set(x, v) {
+                    return status::INVALID;
+                }
+            }
             (subsystem::INFRARED, field::infrared::LISTEN) => match v {
                 0 | 1 => {
                     self.listens = v == 1;

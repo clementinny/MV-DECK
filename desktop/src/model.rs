@@ -333,7 +333,7 @@ pub enum View {
     Modules,
     /// The controllers' programs. Opens from Modules.
     Update,
-    /// Guided bench checklist, B1 to B40.
+    /// Guided bench checklist, B1 to B41.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -371,6 +371,8 @@ pub enum View {
     Screen,
     /// The deck's camera.
     Camera,
+    /// The running lights round the edge.
+    Lights,
     /// The PIN and when it locks.
     Lock,
     /// Everything heard, on one time axis.
@@ -386,7 +388,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 40] = [
+    pub const EVERY: [Self; 41] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -421,6 +423,7 @@ impl View {
         Self::CalBook,
         Self::Screen,
         Self::Camera,
+        Self::Lights,
         Self::Lock,
         Self::Timeline,
         Self::Files,
@@ -465,6 +468,7 @@ impl View {
             Self::CalBook => tr("Calibrations"),
             Self::Screen => tr("Screen"),
             Self::Camera => tr("Camera"),
+            Self::Lights => tr("Lights"),
             Self::Lock => tr("Lock"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
@@ -511,6 +515,7 @@ impl View {
             Self::CalBook => "calibrations",
             Self::Screen => "screen",
             Self::Camera => "camera",
+            Self::Lights => "lights",
             Self::Lock => "lock",
             Self::Timeline => "timeline",
             Self::Files => "files",
@@ -534,7 +539,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 33] = [
+pub const TILES: [View; 34] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -565,6 +570,7 @@ pub const TILES: [View; 33] = [
     View::Files,
     View::Jobs,
     View::Diagnostics,
+    View::Lights,
     View::Screen,
     View::Lock,
     View::Sources,
@@ -637,6 +643,7 @@ pub enum Action {
     Lock(LockCommand),
     Screen(ScreenCommand),
     Camera(CameraCommand),
+    Lights(LightsCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -712,6 +719,19 @@ pub enum ScreenCommand {
     OffNow,
     /// How strong the deck shakes at a press, 0 to 3.
     Vibration(u8),
+}
+
+/// Requests from the lights' page. The numbers are the protocol's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LightsCommand {
+    Effect(i32),
+    Colour(i32),
+    /// In %.
+    Brightness(i32),
+    /// Steps of 5 %.
+    Step(i32),
+    /// Steps, 1 to 10 in all.
+    Speed(i32),
 }
 
 /// Requests from the camera's page.
@@ -957,6 +977,7 @@ pub enum Effect {
     Lock(LockCommand),
     Screen(ScreenCommand),
     Camera(CameraCommand),
+    Lights(LightsCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -1456,6 +1477,7 @@ impl App {
             Action::Lock(c) => return Effect::Lock(c),
             Action::Screen(c) => return Effect::Screen(c),
             Action::Camera(c) => return Effect::Camera(c),
+            Action::Lights(c) => return Effect::Lights(c),
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),
             Action::Can(c) => return Effect::Can(c),
@@ -1518,6 +1540,9 @@ impl App {
                 return Effect::Tilt(TiltCommand::From)
             }
             Action::TogglePlay if self.view == View::Gps => return Effect::Gps(GpsCommand::Toggle),
+            Action::Scrub(n) if self.view == View::Lights => {
+                return Effect::Lights(LightsCommand::Step(n));
+            }
             Action::Scrub(n) if self.view == View::Camera => {
                 return Effect::Camera(CameraCommand::ZoomBy(n));
             }

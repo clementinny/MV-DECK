@@ -93,7 +93,7 @@ def lines(table, head, cells):
 
 def render(table):
     out = ["## Superbuy", ""]
-    for title, use in (("Take out of the cart", "remove"), ("Already in the cart", "buy")):
+    for title, use in (("Take out of the cart", "remove"), ("Ordered on 23 December 2026", "buy")):
         items = [r for r in read("owned.csv") if r["use"] == use]
         if items:
             out += [f"### {title}", "", *lines(items, ("Item", "Quantity", "Why or where"),

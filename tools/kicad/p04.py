@@ -14,7 +14,7 @@ NOTES = ("Not ready for manufacture: independent review and bench checks are pen
 
 def build():
     p = Project("mvz-main", "MVZ-MAIN", "P04", "2026-12-24", {"+5V", "+3V3", "+3V3_RF", "V3V3"}, [LIB], NOTES)
-    supply(p), esp32(p), i2c(p), radios(p), panel(p), field(p), usb(p)
+    supply(p), esp32(p), i2c(p), radios(p), panel(p), field(p), usb(p), lights(p)
     return p
 
 
@@ -170,7 +170,7 @@ def panel(p):
         "SDA": "HMI_SDA", "SCK": "HMI_SCL", "INTA": NC, "INTB": NC, "~{RESET}": "V3V3", "A0": "GND", "A1": "GND",
         "A2": "GND", "VDD": "V3V3", "VSS": "GND", "GPA0": "NAV_UP", "GPA1": "NAV_DOWN", "GPA2": "NAV_LEFT",
         "GPA3": "NAV_RIGHT", "GPA4": "NAV_OK", "GPA5": "KEY_FN", "GPA6": "KEY_ESC", "GPA7": "TP_RST",
-        "GPB0": "CLICK_L", "GPB1": "CLICK_R", "GPB2": "ENC_SW", "GPB3": NC, "GPB4": NC, "GPB5": NC, "GPB6": NC,
+        "GPB0": "CLICK_L", "GPB1": "CLICK_R", "GPB2": "ENC_SW", "GPB3": "LED_EN", "GPB4": NC, "GPB5": NC, "GPB6": NC,
         "GPB7": NC}, mpn="MCP23017-E/SO", maker="Microchip", note="Address 0x20, internal pull-ups on the keys")
     k.c("C50", "100n", 22, 140, "V3V3"), k.c("C51", "10u", 22, 115, "V3V3")
     k.r("R100", "4k7", 45, 220, "V3V3", "HMI_SDA"), k.r("R101", "4k7", 45, 233, "V3V3", "HMI_SCL")
@@ -277,6 +277,28 @@ def usb(p):
     for i in range(4):
         s.part("Mechanical:MountingHole_Pad", f"H{i + 1}", "M3", (40 + i * 30, 255), {"1": "GND"}, bom=False,
                fp="MountingHole:MountingHole_3.2mm_M3_Pad_Via")
+
+
+def lights(p):
+    s = p.sheet("lights", "Running lights round the edge")
+    k = Kit(s)
+    s.box(15, 15, 385, 95, "SUPPLY", "Off at rest. The switch limits the strip to 0.5 A, the panel's firmware keeps it below 0.4 A")
+    s.part("Power_Management:TPS2051CDBV", "U54", "TPS2051CDBVR", (110, 60),
+           {"IN": "+5V", "EN": "LED_EN", "GND": "GND", "OUT": "+5V_LED", "~{FLT}": NC},
+           mpn="TPS2051CDBVR", maker="Texas Instruments", note="LED_EN comes from the panel's expander U25")
+    k.c("C80", "100n", 50, 60, "+5V"), k.r("R125", "10k", 75, 85, "LED_EN", "GND")
+    k.c("C81", "22u", 180, 60, "+5V_LED"), k.c("C82", "22u", 205, 60, "+5V_LED")
+    s.box(15, 120, 385, 95, "DATA", "WS2812B wants 3.5 V for a high level at 5 V. The AHCT gate takes 2 V and gives 5 V")
+    s.part("Connector_Generic:Conn_01x02", "J154", "LED DATA", (50, 165), {"1": "LED_IN", "2": "GND"},
+           fp="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical", mpn="PZ254V-11-02P", maker="XFCN",
+           note="A wire from the solder point GP17 on the back of the RP2040-Zero: every pin at its edge is taken")
+    k.r("R126", "100k", 85, 185, "LED_IN", "GND")
+    s.part("74xGxx:74AHCT1G125", "U55", "SN74AHCT1G125DBVR", (140, 165),
+           {"1": "GND", "2": "LED_IN", "3": "GND", "4": "LED_Y", "5": "+5V_LED"},
+           fp="Package_TO_SOT_SMD:SOT-23-5", mpn="SN74AHCT1G125DBVR", maker="Texas Instruments",
+           note="Its input may be driven while it has no supply", label_at=(8, -9, "left"))
+    k.c("C83", "100n", 185, 180, "+5V_LED"), k.r("R127", "100R", 215, 165, "LED_Y", "LED_DATA")
+    k.xh("J155", "WS2812B strip, 48 lights", (290, 165), ["GND", "LED_DATA", "+5V_LED"])
 
 
 def write_tables(p):
