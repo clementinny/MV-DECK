@@ -4178,7 +4178,14 @@ fn the_camera_is_enlarged_held_and_photographed_only_on_its_page() {
     h.state_mut().camera = crate::camera::Camera::with("/nonexistent", "/nonexistent");
     h.state_mut().app.apply(Action::Show(View::Camera));
     h.run_steps(2);
-    on_screen(&h, "No USB camera is connected. It appears here by itself.");
+    on_screen(
+        &h,
+        if cfg!(windows) {
+            "The camera works only on the deck, under Linux."
+        } else {
+            "No USB camera is connected. It appears here by itself."
+        },
+    );
     h.get_by_label("Show an example").click();
     h.run_steps(3);
     on_screen(&h, "INVENTED PICTURE");
