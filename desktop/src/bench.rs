@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B34, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B35, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 34] = [
+pub const CHECKS: [Check; 35] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -294,6 +294,13 @@ pub const CHECKS: [Check; 34] = [
         title: "Link test",
         steps: "On the deck with one radio and its antenna, after B21. Let a second device send “node 1”, “node 2” and so on once a second, with the same frequency and modulation. In Link test count 100 packets from 5 m away. Switch the sender off for 10 s without restarting its count, then restart it. Start the GPS outside, walk away until packets are lost, and come back. Save the CSV. Repeat for the other radios you have.",
         pass: "At 5 m fewer than 2 % are lost. The count on the sender minus the lost ones equals Arrived. The pause appears as lost packets, and the restart does not. On the map the signal gets weaker with the distance, and the way agrees with the real one.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B35",
+        title: "Wi-Fi networks",
+        steps: "On the deck with the M.2 module and its antennas, with FriendlyELEC's image. Open Wi-Fi and wait for the list. Compare it with a phone's list in the same place, and the channel of your own router with its settings page. Follow your own network and walk to another room and back. Switch Wi-Fi off in Linux, then on. Watch a ping to the router for 2 min with this screen open and 2 min with it closed.",
+        pass: "Your own network is listed with the right channel and marked IN USE. The signal falls with the distance and rises again. Switched off, the screen says so, and it recovers by itself. Note how many pings are lost or slow while it searches.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -615,13 +622,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 32);
+        assert_eq!(again.count(Verdict::Untested), 33);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 33);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 34);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -639,7 +646,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 33 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 34 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

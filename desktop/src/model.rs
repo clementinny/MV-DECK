@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B34.
+    /// Guided bench checklist, B1 to B35.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -361,6 +361,8 @@ pub enum View {
     Curve,
     /// Numbered packets counted along the way.
     LinkTest,
+    /// Wi-Fi networks nearby.
+    Wifi,
     /// Everything heard, on one time axis.
     Timeline,
     /// Captures and memory sticks.
@@ -374,7 +376,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 34] = [
+    pub const EVERY: [Self; 35] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -404,6 +406,7 @@ impl View {
         Self::Battery,
         Self::Curve,
         Self::LinkTest,
+        Self::Wifi,
         Self::Timeline,
         Self::Files,
         Self::Jobs,
@@ -442,6 +445,7 @@ impl View {
             Self::Battery => tr("Battery"),
             Self::Curve => tr("I–V curve"),
             Self::LinkTest => tr("Link test"),
+            Self::Wifi => "Wi-Fi",
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
             Self::Jobs => tr("Jobs"),
@@ -482,6 +486,7 @@ impl View {
             Self::Battery => "battery",
             Self::Curve => "curve",
             Self::LinkTest => "link-test",
+            Self::Wifi => "wifi",
             Self::Timeline => "timeline",
             Self::Files => "files",
             Self::Jobs => "jobs",
@@ -504,7 +509,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 28] = [
+pub const TILES: [View; 29] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -523,6 +528,7 @@ pub const TILES: [View; 28] = [
     View::Can,
     View::Radio,
     View::LinkTest,
+    View::Wifi,
     View::Fm,
     View::OnAir,
     View::Remote,
@@ -596,6 +602,7 @@ pub enum Action {
     Rf(RfCommand),
     Curve(CurveCommand),
     Link(LinkCommand),
+    Wifi(WifiCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -624,6 +631,16 @@ pub enum PowerCommand {
     Dismiss,
     /// Equal packs side by side, 1 or 2.
     Packs(u8),
+}
+
+/// Requests from the list of Wi-Fi networks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WifiCommand {
+    Band(mv_deck::wifi::Band),
+    /// Follow the network at this place in the list.
+    Choose(usize),
+    /// Made-up networks, or the real ones.
+    Example(bool),
 }
 
 /// Requests from the link test.
@@ -826,6 +843,7 @@ pub enum Effect {
     Rf(RfCommand),
     Curve(CurveCommand),
     Link(LinkCommand),
+    Wifi(WifiCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -1319,6 +1337,7 @@ impl App {
             Action::Rf(c) => return Effect::Rf(c),
             Action::Curve(c) => return Effect::Curve(c),
             Action::Link(c) => return Effect::Link(c),
+            Action::Wifi(c) => return Effect::Wifi(c),
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),
             Action::Can(c) => return Effect::Can(c),

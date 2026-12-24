@@ -139,7 +139,7 @@ impl Job {
             total,
             done,
             stop,
-            thread: Some(std::thread::spawn(move || work(&p))),
+            thread: Some(crate::i18n::spawn(move || work(&p))),
         }
     }
 
@@ -261,7 +261,7 @@ impl Files {
         if self.probing.is_none() && old(self.probed, PROBE_EVERY) {
             self.probed = Some(Instant::now());
             let (probe, root) = (Arc::clone(&self.probe), captures.to_owned());
-            self.probing = Some(std::thread::spawn(move || probe(&root)));
+            self.probing = Some(crate::i18n::spawn(move || probe(&root)));
         }
         if self
             .measuring
@@ -390,7 +390,7 @@ impl Files {
         self.detail = path.as_deref().map(detail);
         if let Some(p) = path.clone().filter(|p| p.is_dir()) {
             let dir = p.clone();
-            self.measuring = Some((p, std::thread::spawn(move || measure(&dir))));
+            self.measuring = Some((p, crate::i18n::spawn(move || measure(&dir))));
         }
         self.selected = path;
     }
