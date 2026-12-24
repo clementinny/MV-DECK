@@ -3018,6 +3018,22 @@ fn every_control_in_every_state_has_an_explanation() {
     let dev = Action::Device;
     let answer = || std::thread::sleep(std::time::Duration::from_millis(400));
     {
+        use crate::model::LockCommand as Pc;
+        let dir = temp_settings("lock-explained");
+        h.state_mut().lock.rounds = Some(2);
+        assert!(h.state_mut().lock.open(Some(dir.join("lock.conf"))));
+        check(&mut h, View::Lock, &[]);
+        h.state_mut().lock_command(Pc::Set);
+        for _ in 0..2 {
+            for c in "4711".chars() {
+                h.state_mut().lock_command(Pc::Key(c));
+            }
+            h.state_mut().lock_command(Pc::Enter);
+        }
+        assert!(h.state().lock.is_set());
+        check(&mut h, View::Lock, &[]);
+        assert!(h.state_mut().lock.open(None));
+        let _ = std::fs::remove_dir_all(&dir);
         let book = Action::CalBook(crate::model::CalBookCommand::Example(true));
         check(&mut h, View::CalBook, &[book]);
         use crate::model::WifiCommand as Wc;
@@ -4107,6 +4123,133 @@ fn what_nobody_uses_rests_and_wakes_by_itself() {
     act(&mut h, Action::Show(View::Radio));
     wait_for(&mut h, 3_000, |s| get(s) == Some(mode::LISTEN));
     h.state_mut().live.stop();
+}
+
+#[test]
+fn nothing_gets_past_the_lock() {
+    use mv_deck::protocol::{field::dc, subsystem::DC_SUPPLY};
+    let dir = temp_settings("lock");
+    let file = dir.join("settings.conf");
+    let digits = |h: &mut Harness<'_, Shell>, pin: &str| {
+        for c in pin.chars() {
+            let key = Key::from_name(&c.to_string()).unwrap();
+            h.key_press(key);
+            h.run_steps(1);
+        }
+        h.key_press(Key::Enter);
+        h.run_steps(2);
+    };
+    let mut h = home_harness();
+    h.state_mut().lock.rounds = Some(3);
+    h.state_mut().use_settings_file(Some(file.clone()), None);
+    h.state_mut().app.apply(Action::Show(View::Lock));
+    h.run_steps(2);
+    on_screen(&h, "NO PIN");
+    h.get_by_label("Set a PIN…").click();
+    h.run_steps(2);
+    on_screen(&h, "NEW PIN");
+    digits(&mut h, "4711");
+    on_screen(&h, "Type it once more.");
+    digits(&mut h, "4711");
+    on_screen(&h, "PIN SET");
+    // With an output on, the padlock hides everything but goes on.
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    let get = |s: &Shell, f| s.live.devices.value(DC_SUPPLY, f);
+    let set = |h: &mut Harness<'_, Shell>, v| {
+        h.state_mut()
+            .live
+            .set(DC_SUPPLY, dc::OUTPUT, v, "test")
+            .unwrap();
+        wait_for(h, 3_000, |s| get(s, dc::OUTPUT) == Some(v));
+    };
+    set(&mut h, 1);
+    h.get_by_label("Lock now").click();
+    h.run_steps(2);
+    on_screen(&h, "LOCKED");
+    for hidden in ["Switch output off", "Home", "Settings", "battery"] {
+        assert!(h.query_by_label(hidden).is_none(), "{hidden}");
+    }
+    // Shortcuts, dropped files and Escape do nothing.
+    for k in [Key::T, Key::O, Key::F11, Key::Escape, Key::H, Key::Space] {
+        h.key_press(k);
+        h.run_steps(2);
+    }
+    assert!(h.state().lock.locked());
+    assert_eq!(h.state().app.view, View::Supply);
+    assert!(!h.state().app.browser_open && !h.state().app.help_open);
+    assert_eq!(get(h.state(), dc::OUTPUT), Some(1));
+    // Switching off needs no PIN.
+    h.get_by_label("Switch all of it off").click();
+    wait_for(&mut h, 3_000, |s| get(s, dc::OUTPUT) == Some(0));
+    h.run_steps(2);
+    assert!(h.query_by_label("Switch all of it off").is_none());
+    digits(&mut h, "4712");
+    on_screen(&h, "Wrong PIN");
+    // By touch, and by the pad: it enters the keys and presses one.
+    for c in ["4", "7", "1", "1"] {
+        on_screen(&h, c);
+        h.get_by_label(c).click();
+        h.run_steps(2);
+    }
+    h.get_by_label("OK").click();
+    h.run_steps(2);
+    assert!(!h.state().lock.asks());
+    assert_eq!(h.state().app.view, View::Supply);
+    h.state_mut().lock.now();
+    h.run_steps(2);
+    h.key_press(Key::ArrowDown);
+    h.run_steps(2);
+    assert!(h.state().lock.typed.is_empty());
+    h.key_press(Key::Enter);
+    h.run_steps(2);
+    assert_eq!(h.state().lock.typed.len(), 1, "the pad pressed a digit");
+    h.key_press(Key::Backspace);
+    h.run_steps(2);
+
+    // The empty battery still speaks up, with nothing of the deck behind it.
+    h.state_mut().power.off = Some(crate::power::Off::NotHere { simulated: true });
+    h.run_steps(2);
+    on_screen(&h, "Battery almost empty");
+    assert!(h.query_by_label("LOCKED").is_none() && h.query_by_label("Home").is_none());
+    h.get_by_label("Close").click();
+    h.run_steps(2);
+    on_screen(&h, "LOCKED");
+    h.state_mut().power.off = None;
+    let ctx = h.ctx.clone();
+    ctx.memory_mut(|m| {
+        if let Some(id) = m.focused() {
+            m.surrender_focus(id);
+        }
+    });
+    h.run_steps(2);
+    digits(&mut h, "4711");
+    assert!(!h.state().lock.asks());
+
+    // Untouched, it locks by itself, but not while an output is on.
+    h.state_mut().prefs.settings.lock_after = 5;
+    set(&mut h, 1);
+    let idle = |h: &mut Harness<'_, Shell>| {
+        let begun = h.ctx.input(|i| i.time);
+        while h.ctx.input(|i| i.time) < begun + 310.0 {
+            h.run_steps(1);
+        }
+    };
+    idle(&mut h);
+    assert!(!h.state().lock.asks());
+    set(&mut h, 0);
+    h.run_steps(2);
+    assert!(h.state().lock.locked());
+    h.state_mut().live.stop();
+
+    // The next start is locked from its first picture.
+    let mut again = home_harness();
+    again.state_mut().use_settings_file(Some(file), None);
+    again.run_steps(1);
+    assert!(again.state().lock.locked());
+    on_screen(&again, "LOCKED");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// One port cannot serve two applications, and the second says why.

@@ -304,6 +304,23 @@ impl Shell {
                         .unwrap_or_else(|| Art::Rows(Vec::new())),
                 }
             }
+            View::Lock => {
+                let set = self.lock.is_set();
+                let word = if set { tr("PIN SET") } else { tr("NO PIN") };
+                Stage {
+                    seam: word.into(),
+                    value: None,
+                    color: TEXT,
+                    art: Art::Rows(vec![(
+                        tr("Locks by itself").to_owned(),
+                        match self.prefs.settings.lock_after {
+                            _ if !set => "—".into(),
+                            0 => tr("Never").into(),
+                            m => format!("{m} min"),
+                        },
+                    )]),
+                }
+            }
             View::CalBook => {
                 let book = &self.calbook.book;
                 if book.is_empty() {

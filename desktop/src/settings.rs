@@ -43,6 +43,8 @@ pub struct Settings {
     pub tilt: Level,
     /// The instrument that calibrations are compared with.
     pub instrument: String,
+    /// Minutes without a touch until the screen locks; 0 for never.
+    pub lock_after: u16,
     /// Parts that nobody uses rest.
     pub save_battery: bool,
     /// Equal battery packs side by side.
@@ -72,6 +74,7 @@ impl Default for Settings {
             meter_sound: true,
             tilt: Level::default(),
             instrument: String::new(),
+            lock_after: 15,
             save_battery: true,
             packs: 1,
             emissivity: mv_deck::surface::USUAL,
@@ -206,6 +209,12 @@ impl Settings {
                     s.instrument = mv_deck::calbook::clean(value);
                     !s.instrument.is_empty()
                 }
+                "lock_after" => value
+                    .parse()
+                    .ok()
+                    .filter(|m| crate::lock::AFTER_MIN.contains(m))
+                    .map(|m| s.lock_after = m)
+                    .is_some(),
                 "save_battery" => on_off(value).map(|v| s.save_battery = v).is_some(),
                 "battery_packs" => value
                     .parse()
@@ -244,6 +253,7 @@ impl Settings {
         if !self.instrument.is_empty() {
             let _ = writeln!(t, "reference_instrument = {}", self.instrument);
         }
+        let _ = writeln!(t, "lock_after = {}", self.lock_after);
         let _ = writeln!(
             t,
             "save_battery = {}",
@@ -348,6 +358,7 @@ mod tests {
                 turns: 3,
             },
             instrument: "Meter = 5, old".into(),
+            lock_after: 60,
             save_battery: false,
             packs: 2,
             emissivity: 0.82,

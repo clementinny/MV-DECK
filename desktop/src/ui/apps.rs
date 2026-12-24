@@ -960,6 +960,46 @@ impl Shell {
         self.calbook.book.add(e);
     }
 
+    pub fn lock_command(&mut self, c: crate::model::LockCommand) {
+        use crate::lock::Next;
+        use crate::model::LockCommand as C;
+        match c {
+            C::Key(k) => self.lock.key(k),
+            C::Enter => {
+                if let Some(text) = self.lock.enter(crate::bench::unix_now()) {
+                    self.app.notify(text);
+                }
+            }
+            C::Cancel => self.lock.cancel(),
+            C::Now => self.lock.now(),
+            C::Set => self.lock.begin(Next::Change),
+            C::Remove => self.lock.begin(Next::Remove),
+            C::After(m) => {
+                self.prefs.settings.lock_after = m;
+                self.save_settings();
+            }
+            C::OutputsOff => {
+                let mut links: Vec<&mut Live> = std::iter::once(&mut self.live)
+                    .chain(&mut self.extra)
+                    .collect();
+                for hardware in [true, false] {
+                    crate::power::outputs_off(&mut links, hardware);
+                }
+                for l in links {
+                    use mv_deck::protocol::field::radio;
+                    if let Some(r) = l.devices.armed() {
+                        let _ = l.set(r.subsystem(), radio::ARMED, 0, "transmitter off");
+                    }
+                }
+            }
+        }
+    }
+
+    /// Something that the ESP32 keeps on only while this program runs.
+    pub(super) fn something_is_on(&self) -> bool {
+        self.links().any(|l| l.running() && l.devices.keeps_alive())
+    }
+
     pub(super) fn calbook_path(&self) -> Option<std::path::PathBuf> {
         Some(
             self.meter_cal_path()?

@@ -22,6 +22,7 @@ pub mod home;
 pub mod jobs;
 pub mod linktest;
 pub mod live_view;
+pub mod lock;
 pub mod meter;
 pub mod meter_cal;
 pub mod modules;
@@ -99,6 +100,7 @@ pub struct Shell {
     pub bluetooth: crate::bluetooth::Bluetooth,
     pub wifi: crate::wifi::Wifi,
     pub calbook: crate::calbook::CalBook,
+    pub lock: crate::lock::Lock,
     pub terminal: crate::terminal::TerminalState,
     pub gps: crate::gps::Gps,
     pub tilt: tilt::TiltState,
@@ -180,6 +182,7 @@ impl Shell {
             bluetooth: crate::bluetooth::Bluetooth::default(),
             wifi: crate::wifi::Wifi::default(),
             calbook: Default::default(),
+            lock: Default::default(),
             terminal: crate::terminal::TerminalState::default(),
             gps: crate::gps::Gps::default(),
             tilt: Default::default(),
@@ -285,6 +288,7 @@ impl Shell {
             Effect::Curve(c) => self.curve_command(c),
             Effect::Link(c) => self.link_command(c),
             Effect::CalBook(c) => self.calbook_command(c),
+            Effect::Lock(c) => self.lock_command(c),
             Effect::Wifi(c) => match c {
                 crate::model::WifiCommand::Band(b) => self.wifi.band = b,
                 crate::model::WifiCommand::Choose(k) => self.wifi.choose(k),
@@ -374,6 +378,16 @@ impl Shell {
             }
         }
         self.open_calbook();
+        let file = self
+            .prefs
+            .path
+            .as_ref()
+            .map(|p| p.with_file_name("lock.conf"));
+        if !self.lock.open(file) {
+            let text =
+                tr("The file with the PIN was damaged, so there is no PIN now. Set it again.");
+            self.app.notify(text.to_owned());
+        }
     }
 
     /// Folder for session logs, saved captures and reports.
@@ -862,7 +876,10 @@ impl Shell {
         if let Some(path) =
             ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()))
         {
-            self.load(path);
+            // Nothing gets in past the lock.
+            if !self.lock.locked() {
+                self.load(path);
+            }
         }
         self.sync_browser();
 
@@ -871,6 +888,8 @@ impl Shell {
             // The battery panel takes every key and the pad.
             self.app.explaining = false;
             Vec::new()
+        } else if self.lock.asks() {
+            lock::keys(&ctx, self.had_focus)
         } else if self.app.explaining && !self.app.help_open && self.browser.is_none() {
             self.explain.keys(&ctx)
         } else if self.app.help_open {
@@ -1116,6 +1135,13 @@ impl Shell {
         if now - self.dust.1 < DUST_REST {
             self.dust.0 += dt;
         }
+        let after = f64::from(self.prefs.settings.lock_after) * 60.0;
+        if after > 0.0 && now - self.dust.1 >= after && !self.something_is_on() {
+            self.lock.now();
+        }
+        if self.lock.asks() {
+            return self.locked_frame(ui, full, actions);
+        }
         let since = (now - self.shown.1) as f32;
         let picked = (now - self.picked.1) as f32;
         ui.painter().rect_filled(full, 0, BG);
@@ -1210,6 +1236,7 @@ impl Shell {
                 (self.prefs.settings.meter_sound, &self.contact.out),
             ),
             View::Wifi => wifi::show(ui, content, &self.wifi),
+            View::Lock => lock::page(ui, content, &self.lock, self.prefs.settings.lock_after),
             View::CalBook => calbook::show(
                 ui,
                 content,
@@ -1376,6 +1403,31 @@ impl Shell {
         if self.power.asks() {
             // Nothing behind the panel reacts, the dial included.
             actions = power_overlay(ui, full, &self.power);
+        }
+        for a in actions {
+            self.act(&ctx, a);
+        }
+        self.had_focus = ctx.memory(|m| m.focused().is_some());
+    }
+
+    /// Only the number keys: nothing of the deck is shown or reacts behind
+    /// them.
+    fn locked_frame(&mut self, ui: &mut Ui, full: Rect, mut actions: Vec<Action>) {
+        let ctx = ui.ctx().clone();
+        ui.painter().rect_filled(full, 0, BG);
+        self.boot = None;
+        if self.lock.locked() && ctx.input(|i| i.viewport().close_requested()) {
+            // Closing the program would show the desktop behind it.
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        }
+        if self.power.asks() {
+            actions = power_overlay(ui, full, &self.power);
+        } else {
+            let on = self.something_is_on();
+            let now = crate::bench::unix_now();
+            actions.extend(lock::show(ui, full, &mut self.lock, on, now));
+            // The seconds of a wait, and an output that goes off.
+            ctx.request_repaint_after(std::time::Duration::from_millis(500));
         }
         for a in actions {
             self.act(&ctx, a);
@@ -1566,6 +1618,20 @@ impl Shell {
         .on_hover_text(tr("What each control does (key I)"));
         if r.clicked() {
             actions.push(Action::Explain);
+        }
+
+        if self.lock.is_set() {
+            let r = widgets::icon_button(
+                &mut ru,
+                widgets::Icon::Lock,
+                None,
+                tr("Lock now"),
+                Tone::Quiet,
+                vec2(TOUCH, TOUCH),
+            );
+            if r.clicked() {
+                actions.push(Action::Lock(crate::model::LockCommand::Now));
+            }
         }
 
         let mut anchor = pos2(ru.min_rect().left() - 10.0, bar.center().y);
@@ -1768,6 +1834,13 @@ impl Shell {
                         },
                         value,
                     )
+                }
+                View::Lock => {
+                    if self.lock.is_set() {
+                        st("PIN SET", MINT, None)
+                    } else {
+                        st("NO PIN", FAINT, None)
+                    }
                 }
                 View::CalBook => {
                     let n = self.calbook.book.items().len();

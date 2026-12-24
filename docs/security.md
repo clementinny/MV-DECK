@@ -16,6 +16,16 @@ What could go wrong when somebody else has a hand in it, what the software does 
 | Links on a USB stick that point elsewhere | Reading or deleting other files | Neither shown nor followed |
 | A controller with foreign firmware | Wild values and frames | In the same test. Outputs still need their own confirmation, and their limits are in the ESP32 |
 
+## The screen lock
+
+**Lock**, in the launcher, sets a PIN of 4 to 8 digits. The deck is then locked after every start, with the padlock at the top, and after 5, 15 or 60 minutes without a touch.
+
+- While it is locked, the screens are not drawn, and keys, touches and dropped files reach only the number keys. Recording and a running output go on. An output can be switched off without the PIN, and the warning of an empty battery still appears. It does not lock by itself while an output or transmitter is on.
+- After five wrong PINs each further try has to wait 30 s, then twice as long each time, up to 15 minutes. A restart gives no fresh tries. The owner is told how many there were.
+- Stored is a salted PBKDF2-HMAC-SHA-256 hash with 60 000 rounds in `~/.config/mv-deck/lock.conf`, which only the owner's account can read. The hash is checked against the published values of FIPS 180-4 and RFC 7914.
+- **It is no encryption.** Who reads the storage does not need the PIN, and a PIN of a few digits can be tried out from its hash within hours at most. On the Linux desktop another program can be opened beside the app: use the app in full screen, started at login, and do not leave a keyboard connected.
+- Forgotten: `rm ~/.config/mv-deck/lock.conf`. A damaged file also means no PIN, and the app says so. Who can damage it could also delete it, so staying locked would only shut out the owner.
+
 ## On the deck
 
 - The app runs as the ordinary user. Three small programs run as root: the clock at the start, the permission for the processor's speed, and the request to cut the power. None of them reads the network, and each acts only on the deck. The first two run with most rights taken away.

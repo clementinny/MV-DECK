@@ -160,7 +160,7 @@ fn power_off() -> Result<(), String> {
 }
 
 /// Switch off every DC and RF output and the FM transmitter of this kind of link.
-fn outputs_off(links: &mut [&mut Live], hardware: bool) {
+pub fn outputs_off(links: &mut [&mut Live], hardware: bool) {
     for l in links.iter_mut().filter(|l| l.running()) {
         if l.source.is_hardware() != hardware {
             continue;

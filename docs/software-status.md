@@ -43,7 +43,7 @@ No application has been validated on real hardware yet. *Simulated* means that t
 
 | Feature | Where | Evidence |
 | --- | --- | --- |
-| Desktop app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 202 tests |
+| Desktop app at 1024 × 600, windowed or full screen, no hardware needed | [`desktop/`](../desktop/) | [Screenshots](../desktop/screenshots/), 204 tests |
 | **Launcher** as the home screen: nineteen application entries, each with an honest status (SIMULATED, DEMO, NO CONTROLLER, SYNTHETIC…) and a live value only when one is streaming. Touch, five-way pad (arrows and OK), dial, Esc back, panel FN (F13) home from anywhere | `desktop/src/ui/home.rs`, `desktop/src/model.rs` | Model test for pad and dial; UI test opens apps by touch, pad, digits and FN |
 | **Hardware abstraction layer**: `Transport` trait with `SimTransport` and `SerialTransport` driven by one worker loop; `Devices` service with reported STATE, sensor series, logs, requests with outcome and 1 s timeout, host-side checks against reported limits; `SpectrumSource` trait | [`rust/hal.rs`](../rust/hal.rs), `desktop/src/live.rs`, [hal.md](hal.md) | 6 HAL tests drive the simulator through deframer, session and `Devices`; the earlier pseudo-terminal tests now run through `SerialTransport` |
 | **Protocol draft 0.8**: STATE message, SET and GET_STATE, DC supply and generator subsystems described by the device, channels 4, 5, 8, 9, error-handling rules | [protocol.md](protocol.md), [`protocol/`](../protocol/) | Golden STATE vector computed independently in Python; checked in the `no_std` crate and the host |
@@ -88,6 +88,7 @@ No application has been validated on real hardware yet. *Simulated* means that t
 | **Charging** (M23): the charger's state, the reason when it charges slowly or not at all, said once on any screen, and the time to full as a range. The charger is only read: a write would start its watchdog and could change its settings | [`bq25798.rs`](../firmware/drivers/src/bq25798.rs), [`protocol/src/power.rs`](../protocol/src/power.rs), [`desktop/src/power.rs`](../desktop/src/power.rs) |
 | **Battery saving** (M23): the SDR receiver is closed a minute after its screens are left (before, it ran until the app ended); on battery, listening radios rest after ten minutes unwatched and an untouched screen is drawn four times a second. Everything wakes with its screen. Can be switched off. The savings are estimated, not measured | [`desktop/src/saver.rs`](../desktop/src/saver.rs) |
 | **Security review**: every parser is fed with hostile data; a disguised playlist, a forged session folder and formulas in exported tables are refused or defused; the system services have fewer rights; no known vulnerability in the libraries | [`security.md`](security.md), [`rust/hostile.rs`](../rust/hostile.rs), [`rust/table.rs`](../rust/table.rs) |
+| **Screen lock**: a PIN after every start, by the padlock and after a while untouched; waits after wrong PINs that a restart does not shorten; outputs can be switched off without it. No encryption | [`rust/lock.rs`](../rust/lock.rs), [`desktop/src/lock.rs`](../desktop/src/lock.rs), [`ui/lock.rs`](../desktop/src/ui/lock.rs) |
 | **I–V curve** (M18): raises the DC supply step by step, averages its meter at every voltage, ends at the current limit, switches off and puts the settings back; names a resistor, a lamp, a diode-like part, an open and a short circuit; keeps one curve for comparison; CSV | [`rust/curve.rs`](../rust/curve.rs), [`desktop/src/curve.rs`](../desktop/src/curve.rs), [`ui/curve.rs`](../desktop/src/ui/curve.rs) |
 | **Link test** (M20): counts packets whose text ends in a rising number, tells lost, repeated and late ones and a restarted sender apart, and shows the level of the latest 80 and, with the GPS, a map of where they arrived and where they were lost; goes on behind other applications; CSV | [`rust/linktest.rs`](../rust/linktest.rs), [`desktop/src/linktest.rs`](../desktop/src/linktest.rs), [`ui/linktest.rs`](../desktop/src/ui/linktest.rs) |
 | **Wi-Fi** (M22): networks nearby with channel, protection and strength through `nmcli`, drawn over their channels; the least crowded of channels 1, 6 and 11; one network's signal followed while walking. Searches only while the screen is open, joins nothing, stores nothing. An invented list to try it without Linux | [`rust/wifi.rs`](../rust/wifi.rs), [`desktop/src/wifi.rs`](../desktop/src/wifi.rs), [`ui/wifi.rs`](../desktop/src/ui/wifi.rs) |
@@ -160,7 +161,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `python3 -m unittest discover -s tests -v` | 53 passed, including the UF2 converter, the feature inventory and the I²C address map |
 | `cd rust && cargo fmt --check` | clean |
 | `cd rust && cargo clippy --locked --offline --all-targets -- -D warnings` | clean |
-| `cd rust && cargo test --locked --offline` | 200 passed (185 library, 3 clock, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
+| `cd rust && cargo test --locked --offline` | 204 passed (189 library, 3 clock, 2 fixture, 1 linkmon, 6 replay, 3 runtime) |
 | `cd sdr && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked` | clean; 5 passed, one of them with a stand-in for librtlsdr |
 | `cd protocol && cargo test --locked` and `cargo build --target thumbv6m-none-eabi` | 32 passed; builds without std |
 | `cd firmware/panel-logic && cargo test --locked` | 25 passed |
@@ -173,7 +174,7 @@ Environment: x86-64 Linux container, rustc 1.97.0, Python 3.13.18, Xvfb with Mes
 | `target/release/fixture 1000000 \| target/release/replay - > report.svg` and grep | `256 of 1000000 samples shown` found |
 | `cd desktop && cargo fmt --check` | clean |
 | `cd desktop && cargo clippy --locked --all-targets -- -D warnings` | clean |
-| `cd desktop && cargo test --locked` | 202 passed, headless, including the pseudo-terminal, two-link, recorded-playback, Romanian and bench checklist tests |
+| `cd desktop && cargo test --locked` | 204 passed, headless, including the pseudo-terminal, two-link, recorded-playback, Romanian and bench checklist tests |
 | `cd desktop && cargo build --release --locked` | built, 9.1 MB |
 | `cargo build --release --locked --target aarch64-unknown-linux-gnu` with `aarch64-linux-gnu-gcc` | built, 7.9 MB, still needs only libc, libm, libgcc_s: librtlsdr is opened at run time. Not run on the target. |
 | `cargo check --release --locked --target x86_64-pc-windows-msvc` | type-checks. Vasi ran an M1 build on Windows and it opened correctly. |

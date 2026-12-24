@@ -75,6 +75,7 @@ The controls are found in the accessibility tree of the last frame and the texts
 | Link test | From the launcher (every letter is taken). Another device sends text that ends in a number which rises by one, such as `node 41`; the deck counts how many are lost while you walk away. With the GPS running, a map shows the strength along the way and where packets were lost. The deck sends nothing. The CSV holds the places where you were, so think before sharing it |
 | Wi-Fi | From the launcher. The networks nearby with channel, protection and strength, drawn over the channels they fill, and the least crowded of channels 1, 6 and 11 for a router. Press a network to follow its signal while you walk. It searches only while the screen is open, joins nothing and keeps nothing. It needs NetworkManager on Linux; **Show an example** has invented networks for any computer |
 | Calibrations | From the launcher. A diary that fills itself when you calibrate in Multimeter or Settings: date, reference, what you compared with, and how far off the reading was just before. That is the drift since the last time, drawn over the years. After a year an entry is marked. Write the name of your trusted instrument once. The book is `calibration-book.csv` beside the settings; it is only ever added to and changes no reading |
+| Lock | From the launcher. A PIN of 4 to 8 digits, asked after every start, after the padlock at the top is pressed, and after 5, 15 or 60 minutes without a touch. Outputs can be switched off without it. It keeps others from using the deck, and it is no encryption: [what it does and does not do](../docs/security.md#the-screen-lock) |
 | Sensors | Key 8. Every sensor channel the controller sends, with calibration, quality, age and a 60 s sparkline. |
 | Generator | Key 9. The AD9833 waveform generator, separate from the DC supply: waveform, frequency, step and output switch, with a calculated preview of the shape. |
 | Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source or an RTL-SDR receiver. |
@@ -218,6 +219,8 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 
 ![Calibrations: the drift of V DC over two years, from an invented book](screenshots/calibrations-1024x600.png)
 
+![The lock's page, with what it does and does not do](screenshots/lock-1024x600.png)
+
 ![Remote control: the keys of a remote, with the simulated receiver](screenshots/remote-1024x600.png)
 
 ![Tags: an NFC tag with a link and a text, with the simulated reader](screenshots/tags-1024x600.png)
@@ -346,6 +349,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/surface.rs` | The infrared thermometer; the correction for the surface is in [`../rust/surface.rs`](../rust/surface.rs) |
 | `src/cpu.rs` | The processor's top speed on the deck while the battery is low |
 | `src/saver.rs` | What rests while nobody uses it |
+| `src/lock.rs` | The PIN on disk and what is typed; the hash and the waits are in [`../rust/lock.rs`](../rust/lock.rs) |
 | `src/curve.rs` | The I–V sweep's state; the sweep itself is in [`../rust/curve.rs`](../rust/curve.rs) |
 | `src/linktest.rs` | Follows a radio and the GPS for the link test; the counting is in [`../rust/linktest.rs`](../rust/linktest.rs) |
 | `src/wifi.rs` | Asks `nmcli` for the networks nearby; reading its answer and judging the channels is in [`../rust/wifi.rs`](../rust/wifi.rs) |
