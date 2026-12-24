@@ -457,6 +457,14 @@ impl Live {
         r
     }
 
+    /// Send an infrared signal.
+    pub fn send_infrared(&mut self, s: &mv_deck::infrared::Signal) -> Result<(), SetError> {
+        let now = self.now_us();
+        let r = self.devices.send_infrared(now, s);
+        self.flush();
+        r
+    }
+
     /// Send one packet with a radio that is armed.
     pub fn send_packet(
         &mut self,

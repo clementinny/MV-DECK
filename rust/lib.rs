@@ -18,6 +18,7 @@ pub mod fm;
 pub mod gnss;
 pub mod hal;
 pub mod hostcheck;
+pub mod infrared;
 pub mod link;
 pub mod meter;
 pub mod meter_cal;

@@ -146,7 +146,7 @@ fn on(s: &Shared) -> bool {
     if speaker.tick(Instant::now().as_micros()) {
         s.speaker.set(speaker);
         let mut answers = s.answers.get();
-        answers.push(Answer::Tone(0));
+        answers.push(Answer::tone(false));
         s.answers.set(answers);
     }
     speaker.on()

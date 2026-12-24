@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B28, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B29, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 28] = [
+pub const CHECKS: [Check; 29] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -252,6 +252,13 @@ pub const CHECKS: [Check; 28] = [
         title: "The deck's speaker and microphone",
         steps: "Panel firmware built with speaker, after check B23. aplay -l and arecord -l name the panel controller. Choose it as output and input in the sound settings. Play music for 10 min in FM radio while turning the encoder, pressing keys and sending text over RS232. Measure the amplifier's supply current at the loudest passage. Record your voice from 0.5 m with arecord -f S16_LE -r 48000 -c 1 and listen to it. Then play and record at once, and pull and replug the USB cable while music plays.",
         pass: "Music has no gap, click or change of pitch, and keys and serial ports lose nothing meanwhile. The peak at the speaker stays below a tenth of the amplifier's range. The voice is clear and not overdriven, and silence is below 1 % of full scale. Both directions work together. After replugging, sound works again without a restart. With nothing playing or recording the clocks stand still.",
+        evidence: Evidence::Panel,
+    },
+    Check {
+        id: "B29",
+        title: "Infrared remote control",
+        steps: "First measure the current through the infrared LED while a key repeats, and look at GP29 with a scope: off at rest, also during a reset. Open Remote control, make a remote and learn five keys from a TV remote at 10 cm, then one of an air conditioner. Send each to the device from 1, 3 and 5 m. Compare a learned signal with the remote's own on a scope. Let the lamp of the workshop shine on the receiver while learning. Then pull the USB cable while a key repeats.",
+        pass: "The LED is dark at rest and never on for longer than 30 ms, with at most 0.1 A. All keys are learned at the first or second press, and known kinds are named. The device obeys from 3 m. Lengths differ by less than 10 % from the remote's own. Light alone is never taken for a key. After the cable is pulled the LED is dark within a second.",
         evidence: Evidence::Panel,
     },
 ];
@@ -573,13 +580,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 26);
+        assert_eq!(again.count(Verdict::Untested), 27);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 27);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 28);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -597,7 +604,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 27 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 28 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

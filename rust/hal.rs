@@ -458,6 +458,7 @@ fn is_switch(sub: u8, f: u8) -> bool {
             | (subsystem::RF_GENERATOR, field::rf::OUTPUT)
             | (subsystem::CAN, field::can::LISTEN)
             | (subsystem::SOUND, field::sound::TONE)
+            | (subsystem::INFRARED, field::infrared::LISTEN)
             | (
                 subsystem::FM_TRANSMITTER,
                 field::fm::ON | field::fm::SHIELDED
@@ -546,6 +547,8 @@ pub struct Devices {
     pub can: crate::can::Table,
     /// What each radio heard, in the order of [`Radio::ALL`].
     pub radios: [crate::radio::Log; 3],
+    /// Infrared signals heard.
+    pub infrared: crate::infrared::Ear,
     /// The motion sensor.
     pub motion: crate::motion::Motion,
     /// Correction for the multimeter's readings that arrive uncalibrated.
@@ -616,6 +619,12 @@ impl Devices {
             .find(|r| r.target == Some((sub, f)))
     }
 
+    /// Everything asked for after a boot has been answered, and nothing else is
+    /// pending.
+    pub fn settled(&self) -> bool {
+        self.epoch.is_some() && self.to_read.is_empty() && self.pending.is_empty()
+    }
+
     /// Take the bytes the transport should send.
     pub fn take_outbox(&mut self) -> Vec<u8> {
         std::mem::take(&mut self.outbox)
@@ -657,6 +666,7 @@ impl Devices {
                     (capability::SOUND, subsystem::SOUND),
                     (capability::FM_TRANSMITTER, subsystem::FM_TRANSMITTER),
                     (capability::CLOCK, subsystem::CLOCK),
+                    (capability::INFRARED, subsystem::INFRARED),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.to_read.push_back(sub);
@@ -742,6 +752,11 @@ impl Devices {
                 Message::Levels { payload } => {
                     if let Some(l) = Levels::parse(payload) {
                         self.radios[l.radio as usize].levels(t.aligned_us, &l);
+                    }
+                }
+                Message::Infrared { payload } => {
+                    if let Some(p) = crate::protocol::infrared::Part::parse(payload) {
+                        self.infrared.take(t.aligned_us, &p);
                     }
                 }
                 Message::Motion { motion } => self.motion.ingest(t.aligned_us, now_us, *motion),
@@ -1061,6 +1076,31 @@ impl Devices {
         let mut args = vec![radio.subsystem()];
         args.extend(data);
         Ok(self.request(now_us, command::TRANSMIT, &args, None, "send packet"))
+    }
+
+    /// Queue an infrared signal for the LED.
+    pub fn send_infrared(
+        &mut self,
+        now_us: u64,
+        s: &crate::infrared::Signal,
+    ) -> Result<(), SetError> {
+        if self.passive {
+            return Err(SetError::Recording);
+        }
+        if self
+            .field(subsystem::INFRARED, field::infrared::SENDING)
+            .is_none()
+        {
+            return Err(SetError::Unknown);
+        }
+        if !s.sendable() {
+            return Err(SetError::Length);
+        }
+        let target = Some((subsystem::INFRARED, field::infrared::SENDING));
+        for args in s.requests() {
+            self.request(now_us, command::SEND_INFRARED, &args, target, "infrared");
+        }
+        Ok(())
     }
 
     /// Check and queue a SET. Returns the correlation number.
@@ -1531,7 +1571,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 12, "every GET_STATE answered");
+        assert_eq!(d.requests.accepted, 13, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(

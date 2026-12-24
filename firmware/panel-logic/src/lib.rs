@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 pub mod audio;
+pub mod infrared;
 pub mod serial;
 pub mod sound;
 pub mod usb_audio;

@@ -16,8 +16,8 @@ use egui::{
 };
 use View::{
     Bench, Bluetooth, Can, Clock, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Gps, Home,
-    Jobs, Live, Meter, Modules, OnAir, Radio, Replay, Rf, Sensors, Settings, Sources, Spectrum,
-    Supply, Terminal, Tilt, Timeline,
+    Jobs, Live, Meter, Modules, OnAir, Radio, Remote, Replay, Rf, Sensors, Settings, Sources,
+    Spectrum, Supply, Terminal, Tilt, Timeline,
 };
 
 /// What pressing a control does beyond the screen.
@@ -324,6 +324,22 @@ pub const ENTRIES: &[Entry] = &[
     // Clock.
     e(&[Clock], "From this computer", Board, "Gives this computer's time to the deck's clock, as the next second begins. Look first whether this computer is right."),
     e(&[Clock], "From the satellites", Board, "Gives the satellites' time to the deck's clock. Start GPS first and wait for a position. The computer takes it over at the next start."),
+    // Remote control.
+    e(&[Remote], "Key {}", Real, "Sends this key with the infrared LED. Point the front of the deck at the device. A held key repeats."),
+    e(&[Remote], "Previous remote", Here, "Shows the previous remote."),
+    e(&[Remote], "Next remote", Here, "Shows the next remote."),
+    e(&[Remote], "New remote", Here, "Asks for a name and makes an empty remote. Nothing is made yet."),
+    e(&[Remote], "Name of the remote", Here, "The name of the remote and of its file."),
+    e(&[Remote], "Create", Here, "Makes the remote and begins with its first key."),
+    e(&[Remote], "Learn a key", Here, "Listens for a key of your own remote and keeps it under a name."),
+    e(&[Remote], "Remove a key", Here, "The next key you touch is removed from this remote, for good. It is not sent."),
+    e(&[Remote], "Previous name", Here, "Another of the usual names. You can also type one."),
+    e(&[Remote], "Next name", Here, "Another of the usual names. You can also type one."),
+    e(&[Remote], "Name of the key", Here, "What is written on the key. Collections of remotes use the English names."),
+    e(&[Remote], "Save key", Here, "Keeps the key in the remote's file and goes on with the next one."),
+    e(&[Remote], "Listen again", Here, "Forgets what was heard and listens again."),
+    e(&[Remote], "Done", Here, "Ends learning. The receiver is switched off; saved keys stay."),
+    e(&[Remote], "Cancel", Here, "Goes back without changing anything."),
     // Jobs.
     e(&[Jobs], "New job", Here, "Asks for the name of a new job. Nothing is made yet."),
     e(&[Jobs], "Job: {}", Here, "Shows the notes and settings of this job. It does not open it."),
@@ -451,6 +467,7 @@ pub fn about(v: View) -> &'static str {
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
         Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
+        Remote => "Learns the keys of your infrared remote controls and sends them, for the TV, the amplifier or the lamp.",
         Clock => "The time the deck keeps with its own small battery, without a network. Here you compare it and set it.",
         OnAir => "Sends the microphone or a song on an FM frequency. Only for use inside a closed shielded box: outside it, this needs a licence.",
         Tilt => "A spirit level: how the deck lies, in degrees, and how far you have turned it. The bubble goes to the higher side.",

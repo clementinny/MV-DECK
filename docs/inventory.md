@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 75 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 76 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 17 | Agreed, not built. |
+| PLANNED | 16 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -87,7 +87,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | RF-BT | Bluetooth adapter, search and device list | IMPLEMENTED | M22 |  |  | [bluetooth.rs](../desktop/src/bluetooth.rs), [bluetooth.rs](../desktop/src/ui/bluetooth.rs) | Through BlueZ; no real adapter tried |
 | RF-NFC | NFC tags with the PN532 | PLANNED | M21 |  |  |  | Interrupt and reset not drawn; polling |
 | RF-RFID | 125 kHz tags with the RDM6300 | PLANNED | M21 |  |  | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs) | Receive line only: reads, never writes. The raw data has a USB port; the decoder is missing |
-| RF-IR | Infrared receive and transmit for own equipment | PLANNED | M21 |  |  |  |  |
+| RF-IR | Infrared remotes: learn keys and send them | IMPLEMENTED | M21 |  | B29 | [infrared.rs](../rust/infrared.rs), [remote.rs](../desktop/src/remote.rs), [remote.rs](../desktop/src/ui/remote.rs), [infrared.rs](../firmware/panel-logic/src/infrared.rs), [infrared.rs](../firmware/panel-rp2040/src/infrared.rs) | Files in the .ir form of the Flipper Zero. NEC, Samsung, Sony, RC5 and RC6 are recognised; anything else is kept as it was heard |
 
 ## Wired interfaces
 

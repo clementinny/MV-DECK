@@ -13,7 +13,7 @@
 use mv_deck::can::frame_text;
 use mv_deck::link::{Event, Session};
 use mv_deck::protocol::can::Records;
-use mv_deck::protocol::{radio, Deframer, Message, Unit};
+use mv_deck::protocol::{infrared, radio, Deframer, Message, Unit};
 use mv_deck::radio::mhz_text;
 use std::fs::File;
 use std::io::{self, Read, Write};
@@ -110,6 +110,16 @@ fn describe(m: &Message) -> String {
                 l.values.len()
             ),
             None => "LEVELS malformed".into(),
+        },
+        Message::Infrared { payload } => match infrared::Part::parse(payload) {
+            Some(p) => format!(
+                "INFRARED signal {} from {} of {}: {:?}",
+                p.number,
+                p.first,
+                p.total,
+                p.lengths().collect::<Vec<_>>()
+            ),
+            None => "INFRARED malformed".into(),
         },
         Message::Motion { motion: m } => format!(
             "MOTION {:?} mg {:.1?} °/s {:?} {:?}",
