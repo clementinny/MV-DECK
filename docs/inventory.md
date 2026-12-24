@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 74 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 75 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 18 | Agreed, not built. |
+| PLANNED | 17 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -113,7 +113,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SEN-IMU | Tilt and rotation with the MPU6050 or MPU6500 | IMPLEMENTED | M19 |  | B25 | [mpu.rs](../firmware/drivers/src/mpu.rs), [motion.rs](../rust/motion.rs), [tilt.rs](../desktop/src/ui/tilt.rs) | A spirit level in degrees with a turn counter. Both chips are supported because the marking is not read yet. Accuracy is unmeasured |
 | SEN-RTC | Time from the DS3231 when there is no network | IMPLEMENTED | M19 |  | B27 | [ds3231.rs](../firmware/drivers/src/ds3231.rs), [clock.rs](../rust/clock.rs), [clock.rs](../desktop/src/clock.rs), [mv-deck-clock.service](../desktop/packaging/mv-deck-clock.service) | Given to Linux at every start of the deck. The NanoPi has a clock chip of its own (HYM8563) with a socket for a battery |
 | SEN-GPS | Position and time from the MAX-M10S | IMPLEMENTED | M19 |  | B24 | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs), [gnss.rs](../rust/gnss.rs), [gps.rs](../desktop/src/gps.rs) | An application of its own, with satellites and a GPX file; also in Terminal as NMEA. Only the GPS transmit line is drawn. The port expects 9600 baud; check what the module sends |
-| SEN-AUDIO | Speaker and microphone | PLANNED | M19 |  |  |  | The speaker plays only the continuity tone so far |
+| SEN-AUDIO | Speaker and microphone as a USB sound card | IMPLEMENTED | M19 |  | B28 | [speaker.rs](../firmware/panel-rp2040/src/speaker.rs), [audio.rs](../firmware/panel-logic/src/audio.rs), [usb_audio.rs](../firmware/panel-logic/src/usb_audio.rs) | Build feature speaker. A tenth of full scale until the speaker's rating is known |
 | SEN-HAPTIC | Haptic feedback with the DRV2605L | OPTIONAL | M19 | HW-27 |  |  |  |
 
 ## Battery and power

@@ -12,9 +12,10 @@ test = false
 bench = false
 
 [features]
-# The continuity tone from the MAX98357A amplifier. Off until the bench check
-# B23 has been passed.
-speaker = []
+# The panel's sound: a USB sound card with the MAX98357A amplifier and the
+# INMP441 microphone, and the continuity tone. Off until the bench checks B23
+# and B28 have been passed.
+speaker = ["dep:cortex-m", "dep:fixed"]
 
 [dependencies]
 mv-deck-protocol = { path = "../../protocol" }
@@ -26,6 +27,8 @@ embassy-usb = "0.6"
 embassy-futures = "0.1"
 embedded-io-async = "0.7"
 cortex-m-rt = "0.7"
+cortex-m = { version = "0.7", optional = true }
+fixed = { version = "1", optional = true }
 panic-halt = "1"
 
 [profile.release]

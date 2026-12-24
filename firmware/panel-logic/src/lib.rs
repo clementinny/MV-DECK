@@ -8,8 +8,10 @@
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
+pub mod audio;
 pub mod serial;
 pub mod sound;
+pub mod usb_audio;
 
 /// MCP23017 inputs as bit positions: GPA0..7 are bits 0..7, GPB0..7 are
 /// bits 8..15. Switches pull to ground, so a pressed switch reads 0.

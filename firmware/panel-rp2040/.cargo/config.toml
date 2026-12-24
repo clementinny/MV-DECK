@@ -1,6 +1,6 @@
 [env]
-# Keyboard, mouse and five serial ports.
-EMBASSY_USB_MAX_INTERFACE_COUNT = "12"
+# Keyboard, mouse, five serial ports of two each, and a sound card of three.
+EMBASSY_USB_MAX_INTERFACE_COUNT = "15"
 EMBASSY_USB_MAX_HANDLER_COUNT = "8"
 
 [build]

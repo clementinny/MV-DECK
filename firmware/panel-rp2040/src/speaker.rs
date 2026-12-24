@@ -1,51 +1,143 @@
-//! The continuity tone on the MAX98357A amplifier: I²S from PIO0, BCLK on
-//! GP8, WS on GP9 and data on GP11 (P04, J144). The clocks run only while
-//! the tone sounds; without them the amplifier switches itself off.
+//! The panel's sound: a USB sound card with the MAX98357A amplifier as its
+//! speaker and the INMP441 as its microphone, and the continuity tone.
 //!
-//! Untested on hardware: bench check B23.
-use embassy_futures::join::join;
-use embassy_rp::peripherals::{DMA_CH0, PIN_11, PIN_8, PIN_9, PIO0};
-use embassy_rp::pio::Pio;
-use embassy_rp::pio_programs::i2s::{PioI2sOut, PioI2sOutProgram};
-use embassy_rp::Peri;
-use embassy_time::{Instant, Timer};
+//! I²S from PIO0 for both: BCLK on GP8, WS on GP9, microphone data on GP10
+//! and amplifier data on GP11 (P04, J143 and J144). The second core does
+//! nothing else, so keys and serial ports cannot make the sound stutter. The
+//! clocks run only while there is something to play or to record; without
+//! them the amplifier switches itself off.
+//!
+//! Untested on hardware: bench checks B23 and B28.
+use core::sync::atomic::{AtomicBool, Ordering};
+
+use embassy_futures::join::join3;
+use embassy_rp::multicore::{spawn_core1, Stack};
+use embassy_rp::peripherals::{CORE1, PIN_10, PIN_11, PIN_8, PIN_9, PIO0, USB};
+use embassy_rp::pio::{Config, Direction, Pio, ShiftConfig, ShiftDirection, StateMachine};
+use embassy_rp::usb::Driver;
+use embassy_rp::{gpio::Pull, Peri};
+use embassy_time::{block_for, with_timeout, Duration, Instant, Timer};
+use embassy_usb::driver::{Endpoint, EndpointIn, EndpointOut};
+use fixed::{types::extra::U8, FixedU32};
+use mv_deck_panel_logic::audio::{self, Duplex, Ring, DIVIDER};
 use mv_deck_panel_logic::sound::Answer;
-use mv_deck_protocol::tone::Tone;
+use mv_deck_panel_logic::usb_audio::{SoundCard, MICROPHONE_SAMPLES, SPEAKER_SAMPLES};
 
 use crate::{Irqs, Shared};
 
-const RATE: u32 = 16_000;
-/// A tenth of full scale, about 1 % of the amplifier's power: some 30 mW.
-/// The speaker in hand has no rating on it, so this stays until it is known.
-const PEAK: i16 = i16::MAX / 10;
-/// 8 ms; the tone answers within two of them.
-const FRAMES: usize = 128;
+/// Between the cores: samples, and who needs the clocks.
+static TO_SPEAKER: Ring<1024> = Ring::new();
+static FROM_MICROPHONE: Ring<512> = Ring::new();
+static PLAYING: AtomicBool = AtomicBool::new(false);
+static RECORDING: AtomicBool = AtomicBool::new(false);
+static TONE: AtomicBool = AtomicBool::new(false);
 
-type Output = PioI2sOut<'static, PIO0, 0>;
+/// A stream without a packet for this long has ended.
+const STREAM_ENDS: Duration = Duration::from_millis(100);
+/// Frames between two looks at the clock and at what is wanted: 1 ms.
+const LOOK: u32 = audio::RATE / 1_000;
 
-pub fn output(
+fn wanted() -> bool {
+    [&PLAYING, &RECORDING, &TONE]
+        .iter()
+        .any(|w| w.load(Ordering::Relaxed))
+}
+
+fn divider(d: u16) -> FixedU32<U8> {
+    FixedU32::from_bits(d.into())
+}
+
+/// Give the sound to the second core.
+pub fn start(
+    core: Peri<'static, CORE1>,
     pio: Peri<'static, PIO0>,
-    dma: Peri<'static, DMA_CH0>,
-    data: Peri<'static, PIN_11>,
     bclk: Peri<'static, PIN_8>,
     ws: Peri<'static, PIN_9>,
-) -> Output {
+    microphone: Peri<'static, PIN_10>,
+    amplifier: Peri<'static, PIN_11>,
+) {
     let Pio {
-        mut common, sm0, ..
+        mut common,
+        mut sm0,
+        ..
     } = Pio::new(pio, Irqs);
-    let program = PioI2sOutProgram::new(&mut common);
-    PioI2sOut::new(
-        &mut common,
-        sm0,
-        dma,
-        Irqs,
-        data,
-        bclk,
-        ws,
-        RATE,
-        16,
-        &program,
-    )
+    let program = common.load_program(&audio::program());
+    let bclk = common.make_pio_pin(bclk);
+    let ws = common.make_pio_pin(ws);
+    let mut microphone = common.make_pio_pin(microphone);
+    // It lets go of the line in the right slot.
+    microphone.set_pull(Pull::Down);
+    let amplifier = common.make_pio_pin(amplifier);
+    let mut config = Config::default();
+    config.use_program(&program, &[&bclk, &ws]);
+    config.set_out_pins(&[&amplifier]);
+    config.set_in_pins(&[&microphone]);
+    config.clock_divider = divider(DIVIDER);
+    let shift = ShiftConfig {
+        threshold: 32,
+        direction: ShiftDirection::Left,
+        auto_fill: true,
+    };
+    (config.shift_out, config.shift_in) = (shift, shift);
+    sm0.set_pin_dirs(Direction::Out, &[&bclk, &ws, &amplifier]);
+    sm0.set_pin_dirs(Direction::In, &[&microphone]);
+
+    let Some(stack) = cortex_m::singleton!(: Stack<4096> = Stack::new()) else {
+        return;
+    };
+    spawn_core1(core, stack, move || run(sm0, &config));
+}
+
+/// The second core, for ever.
+fn run(mut sm: StateMachine<'static, PIO0, 0>, config: &Config<'static, PIO0>) -> ! {
+    let mut sound = Duplex::default();
+    loop {
+        while !wanted() {
+            block_for(Duration::from_millis(1));
+        }
+        // From the program's beginning, with two silent frames in hand.
+        sm.set_config(config);
+        sm.clear_fifos();
+        sm.restart();
+        sm.clkdiv_restart();
+        for _ in 0..4 {
+            sm.tx().push(0);
+        }
+        sound.start();
+        sm.set_enable(true);
+        let mut n = 0;
+        loop {
+            let left = pull(&mut sm);
+            let _right = pull(&mut sm);
+            let tone = TONE.load(Ordering::Relaxed);
+            let slot = sound.frame(left, tone, &TO_SPEAKER, &FROM_MICROPHONE);
+            // Two words have just left the queue, so there is room for two.
+            sm.tx().push(slot);
+            sm.tx().push(slot);
+            n += 1;
+            if n == LOOK {
+                n = 0;
+                let d = if PLAYING.load(Ordering::Relaxed) {
+                    audio::divider(TO_SPEAKER.len())
+                } else {
+                    DIVIDER
+                };
+                sm.set_clock_divider(divider(d));
+                if !wanted() && sound.silent() {
+                    break;
+                }
+            }
+        }
+        sm.set_enable(false);
+    }
+}
+
+fn pull(sm: &mut StateMachine<'static, PIO0, 0>) -> u32 {
+    loop {
+        if let Some(v) = sm.rx().try_pull() {
+            return v;
+        }
+    }
 }
 
 /// The rules' answer for now. Reports a tone that stopped by itself.
@@ -60,32 +152,58 @@ fn on(s: &Shared) -> bool {
     speaker.on()
 }
 
-pub async fn run(mut out: Output, s: &Shared) {
-    let mut tone = Tone::new(RATE, PEAK);
-    let mut fill = |block: &mut [u32; FRAMES], on: bool| {
-        for frame in block.iter_mut() {
-            // The same sample left and right.
-            let v = u32::from(tone.next(on) as u16);
-            *frame = v << 16 | v;
+/// The first core's part: packets of the computer, and the tone's rules.
+pub async fn serve<'d>(card: SoundCard<'d, Driver<'d, USB>>, s: &Shared) {
+    let SoundCard {
+        mut speaker,
+        mut microphone,
+    } = card;
+    let tone = async {
+        loop {
+            TONE.store(on(s), Ordering::Relaxed);
+            Timer::after_millis(2).await;
         }
-        tone.silent()
     };
-    let (mut now, mut next) = ([0; FRAMES], [0; FRAMES]);
-    loop {
-        while !on(s) {
-            Timer::after_millis(5).await;
+    let play = async {
+        let mut packet = [0u8; 2 * SPEAKER_SAMPLES];
+        loop {
+            speaker.wait_enabled().await;
+            match with_timeout(STREAM_ENDS, speaker.read(&mut packet)).await {
+                Ok(Ok(n)) => {
+                    PLAYING.store(true, Ordering::Relaxed);
+                    for b in packet[..n].as_chunks::<2>().0 {
+                        TO_SPEAKER.push(i16::from_le_bytes(*b));
+                    }
+                }
+                _ => PLAYING.store(false, Ordering::Relaxed),
+            }
         }
-        fill(&mut now, true);
-        out.start();
-        let mut last = false;
-        while !last {
-            // Once the fade out has ended, one silent block follows it.
-            last = !on(s) && now.iter().all(|v| *v == 0);
-            let playing = out.write(&now);
-            let filling = async { fill(&mut next, on(s)) };
-            join(playing, filling).await;
-            core::mem::swap(&mut now, &mut next);
+    };
+    let record = async {
+        let mut packet = [0u8; 2 * MICROPHONE_SAMPLES];
+        loop {
+            microphone.wait_enabled().await;
+            // Nothing old, and a little in hand.
+            while FROM_MICROPHONE.pop().is_some() {}
+            RECORDING.store(true, Ordering::Relaxed);
+            Timer::after_millis(3).await;
+            loop {
+                let mut n = 0;
+                for b in packet.as_chunks_mut::<2>().0 {
+                    let Some(v) = FROM_MICROPHONE.pop() else {
+                        break;
+                    };
+                    *b = v.to_le_bytes();
+                    n += 2;
+                }
+                // Waits until the computer has taken the packet before.
+                let sent = with_timeout(STREAM_ENDS, microphone.write(&packet[..n])).await;
+                if !matches!(sent, Ok(Ok(()))) {
+                    break;
+                }
+            }
+            RECORDING.store(false, Ordering::Relaxed);
         }
-        out.stop();
-    }
+    };
+    join3(tone, play, record).await;
 }

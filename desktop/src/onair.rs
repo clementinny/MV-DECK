@@ -42,6 +42,8 @@ pub struct Status {
     pub peak: f32,
     pub seconds: f32,
     pub sound: Sound,
+    /// The sound card it leaves through, if it was chosen here.
+    pub card: Option<String>,
     /// It is over: the song has ended, or why it could not go on.
     pub ended: Option<Result<(), String>>,
 }
@@ -214,6 +216,43 @@ fn unreadable(source: &Source) -> String {
     }
 }
 
+/// The panel controller's own sound card, as the sound server spells it.
+const PANEL: &str = "MV-DECK_ZERO_Panel";
+
+/// Among the sound server's outputs, the USB sound card the cable is on: the
+/// first that is not the deck's own speaker.
+fn cable_in(list: &str) -> Option<String> {
+    list.lines()
+        .filter_map(|l| l.split('\t').nth(1))
+        .find(|n| n.contains(".usb-") && !n.contains(PANEL))
+        .map(str::to_owned)
+}
+
+fn cable_sink() -> Option<String> {
+    let out = Command::new("pactl")
+        .args(["list", "short", "sinks"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    cable_in(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// A name for people: `alsa_output.usb-C-Media_USB_Audio-00.analog-stereo`
+/// is the C-Media USB Audio.
+fn card_name(sink: &str) -> String {
+    let name = sink.split_once(".usb-").map_or(sink, |x| x.1);
+    let name = name.rsplit_once('.').map_or(name, |x| x.0);
+    let end = name.rfind('-').unwrap_or(name.len());
+    let number = name[end..].trim_start_matches('-');
+    let name = if number.bytes().all(|b| b.is_ascii_digit()) {
+        &name[..end]
+    } else {
+        name
+    };
+    name.replace('_', " ")
+}
+
 /// Plays one source until it ends or is dropped.
 pub struct Player {
     status: Arc<Mutex<Status>>,
@@ -289,7 +328,9 @@ impl Work {
     }
 
     fn run(&self, source: &Source, players: &'static [Way]) {
-        let speaker = Speaker::start(players);
+        let sink = if cfg!(test) { None } else { cable_sink() };
+        lock(&self.status).card = sink.as_deref().map(card_name);
+        let speaker = Speaker::on(players, sink);
         let wav = match source {
             Source::Song(p) => Wav::open(p),
             Source::Microphone => None,
@@ -510,6 +551,21 @@ pub mod tests {
         drop(player);
         assert!(t.elapsed() < Duration::from_secs(1));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_cable_is_never_on_the_decks_own_speaker() {
+        let panel = "1\talsa_output.usb-MV-DECK_ZERO_Panel_controller-00.mono-fallback\tm\ts\n";
+        let hdmi = "0\talsa_output.platform-hdmi.stereo\tm\ts16le\tIDLE\n";
+        let usb = "2\talsa_output.usb-C-Media_USB_Audio_Device-00.analog-stereo\tm\ts\n";
+        let found = cable_in(&format!("{hdmi}{panel}{usb}")).unwrap();
+        assert_eq!(card_name(&found), "C-Media USB Audio Device");
+        assert_eq!(cable_in(&format!("{hdmi}{panel}")), None);
+        assert_eq!(cable_in(""), None);
+        assert_eq!(
+            card_name("alsa_output.usb-Sound-Blaster.x"),
+            "Sound-Blaster"
+        );
     }
 
     #[test]

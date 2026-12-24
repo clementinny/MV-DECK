@@ -141,8 +141,10 @@ impl Sink {
     }
 }
 
-fn spawn(program: &str, args: &[&str]) -> std::io::Result<Child> {
+fn spawn(program: &str, args: &[&str], sink: Option<&str>) -> std::io::Result<Child> {
     let mut c = Command::new(program);
+    // What PulseAudio's programs, and PipeWire in its place, listen to.
+    c.envs(sink.map(|s| ("PULSE_SINK", s)));
     c.args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
@@ -169,12 +171,17 @@ pub struct Speaker {
 impl Speaker {
     /// For sound that may lag a quarter of a second.
     pub fn start(ways: &'static [Way]) -> Self {
-        Self::with(ways, 25, false)
+        Self::with(ways, 25, false, None)
+    }
+
+    /// The same, on this output of the sound server.
+    pub fn on(ways: &'static [Way], sink: Option<String>) -> Self {
+        Self::with(ways, 25, false, sink)
     }
 
     /// `queue` blocks may wait here. `short` also keeps the pipe to the
     /// program short.
-    fn with(ways: &'static [Way], queue: usize, short: bool) -> Self {
+    fn with(ways: &'static [Way], queue: usize, short: bool, sink: Option<String>) -> Self {
         let (tx, rx) = sync_channel::<Vec<i16>>(queue);
         let state = Arc::new(Mutex::new(Sound::Starting));
         let child = Arc::new(Mutex::new(None));
@@ -182,7 +189,7 @@ impl Speaker {
         let (s, c, end) = (Arc::clone(&state), Arc::clone(&child), Arc::clone(&stop));
         let thread = std::thread::Builder::new()
             .name("speaker".into())
-            .spawn(move || play(ways, short, &rx, &s, &c, &end))
+            .spawn(move || play(ways, short, sink.as_deref(), &rx, &s, &c, &end))
             .ok();
         Self {
             tx: Some(tx),
@@ -221,6 +228,7 @@ impl Drop for Speaker {
 fn play(
     ways: &'static [Way],
     short: bool,
+    sink: Option<&str>,
     rx: &Receiver<Vec<i16>>,
     state: &Mutex<Sound>,
     child: &Mutex<Option<Child>>,
@@ -243,7 +251,7 @@ fn play(
                 if stop.load(Ordering::Relaxed) {
                     return;
                 }
-                let input = spawn(name, args).ok().and_then(|mut c| {
+                let input = spawn(name, args, sink).ok().and_then(|mut c| {
                     let input = c.stdin.take();
                     #[cfg(target_os = "linux")]
                     if let Some(i) = input.as_ref().filter(|_| short) {
@@ -319,7 +327,7 @@ impl Beeper {
         let run = move || {
             // Starting the program takes a while. What does not fit into the
             // short queue meanwhile is dropped, or every tone would be late.
-            let speaker = Speaker::with(ways, AHEAD as usize, true);
+            let speaker = Speaker::with(ways, AHEAD as usize, true, None);
             let mut tone = Tone::new(RATE, i16::MAX / 3);
             let mut due = Instant::now();
             for _ in 0..AHEAD {
