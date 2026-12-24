@@ -837,7 +837,12 @@ mod tests {
             baud: 115_200,
         };
         live.start();
-        wait(&mut live, 300);
+        // Windows lists its ports first, which can take a while.
+        let end = Instant::now() + Duration::from_secs(10);
+        while live.port.error().is_none() && Instant::now() < end {
+            wait(&mut live, 20);
+        }
+        wait(&mut live, 200);
         assert!(live.running());
         assert!(!live.port.open.load(Ordering::Relaxed));
         let e = live.port.error().expect("an error is reported");
