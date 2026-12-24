@@ -29,6 +29,9 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 | I9 | PWR | After U5 opens at 6.2 V, the battery recovers and the deck may start again and again. The gap between off and on is 0.44 V | Open. Linux has to shut down at about 6.6 V, and the latch then stays off. The app and the ESP32 firmware now do this; not tried on a board (check B18) |
 | I15 | PWR | If the pack disappears while USB power charges it, the charger's output may swing up and down, by its data sheet | Open. Bench test. Do not run the deck without a pack |
 | I16 | PWR | With the 2.4 A limit, 12 W from the DC supply does not fit beside normal use, and the NanoPi at full load fits only above 7.5 V | Open until measured. [Numbers](power.md). The firmware limits the DC supply and the application slows the processor below 7.5 V; both wait for check B32 |
+| I17 | PWR | **The 3.3 V regulator of the power latch, U7, had its enable pin on SYS.** The pin takes 7 V at most, and SYS reaches 8.4 V and more with every full battery. U7 could fail, and the deck would not start | Fixed on 2026-12-24. The pin stays open, which its data sheet gives as on |
+| I18 | PWR | U7 had 0.1 µF at its output. Its data sheet asks for 2.2 µF or more, or it may oscillate | Fixed on 2026-12-24. C41 is 4.7 µF beside the output, C42 is 1 µF at the input |
+| I19 | PWR | The USB-C controller U1 had 20 µF at its output. Its data sheet asks for 47 to 100 µF | Fixed on 2026-12-24. C43 and C44 add 22 µF each |
 | I10 | MAIN | Lines of expander U26 keep their state when only the program of the ESP32 restarts, including the RF generator and the amplifier | Fixed in firmware: every build returns the expander to rest at its start. Not run on hardware. The DC supply is also covered by its watchdog |
 | I11 | MAIN | MLX90614 and DRV2605L both answer at 0x5A | Fixed on paper. The MLX90614 goes on channel 7 with the VL53L0X, through a Y cable at J139 |
 | I12 | MAIN | Channel 1 of the I²C multiplexer runs over cables to two boards. With 10 kΩ, about 120 pF is enough to miss the 1 µs rise time | Fixed. R61 and R71 are 4.7 kΩ, good for about 250 pF |
@@ -48,6 +51,7 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 | M7 | PWR, PSU | Coilcraft inductors cost 7 to 22 dollars each | Replaced by parts of the common 7.0 × 6.6 mm size, 0.17 dollars each |
 | M8 | PWR | The DRC warns about one narrow sliver in a copper area on the top, and gives no position | Open. Look for it in the copper drawing |
 | M9 | All | LCSC does not sell four of the parts it lists for assembly, and four had run out | Replaced on 2026-12-23: inductors by cjiang FXL0630 (sheet read, same land pattern), green LED, two capacitors, one resistor and the CAN chip. Stock and pack sizes now come from LCSC's own pages |
+| M10 | PWR | C6 at the 1.5 V output of U1 was 4.7 µF, with 4.5 µF as the least allowed after tolerance | Fixed on 2026-12-24. Now 10 µF |
 
 ## Checked and left as it was
 
@@ -59,6 +63,8 @@ Every schematic was read again against the makers' data sheets, on 22 December 2
 | BQ25798 defaults for two cells | 8.4 V and 1 A without firmware |
 | DC supply and multimeter | Two separate systems. The supply shares the deck's ground, the multimeter floats |
 | Sockets | Three for the multimeter: V, COM and mA. Two for the DC supply |
+| Pins of the chips on the five boards | Compared with the makers' data sheets on 2026-12-24. No wrong pin found. Seven parts were compared without their sheet, which could not be opened: MAX3485, SM712, NUP2105L, AO3400A, 2N7002, BAV199 and the ESP32 module |
+| Pin voltages and regulator capacitors | `tools/kicad/ratings.py` holds the makers' limits. CI checks every board against them |
 | UCC12040 | Same pins as the UCC12050 and 5.0 V with the same strap. Rated for less isolation, 3 kV |
 
 ## Before a board is ordered

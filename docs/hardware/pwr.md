@@ -19,7 +19,7 @@ The battery joins at U2, through F1, Q1 and the shunt of U3. The deck runs from 
 | F1, Q1, D3 | Fuse, protection against a reversed battery, surge clamp | 5 A slow |
 | U3 INA226 | Battery voltage and current. Replaces U32 of P03 | 10 mΩ, address 0x40. Discharging reads positive |
 | U5 TPS16630 | Main switch and limit for all loads together | 2.40 A nominal, 2.23 to 2.57 A, for the first tests. On above 6.64 V, off below 6.20 V |
-| U6, U7 | Power latch and its 3.3 V supply, always on | Starts off |
+| U6, U7 | Power latch and its 3.3 V supply, always on | Starts off. The enable pin of U7 stays open: it takes 7 V at most, less than the battery gives |
 | U8, U9 TPS56637 | One 5 V converter each for the NanoPi and MVZ-MAIN | 5.1 V, up to 6 A each, but U5 limits the sum |
 | U4 BQ29209 | Second check of each cell, **not fitted** | Needs the pack's middle tap |
 

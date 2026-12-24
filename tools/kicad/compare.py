@@ -1,8 +1,9 @@
-"""Check that KiCad reads the same connections that the script meant to draw."""
+"""Check that KiCad reads the same connections that the script meant to draw, and that they keep to the data sheets' limits."""
 import importlib
 import sys
 from collections import defaultdict
 
+from ratings import problems
 from sexp import find, find_all, parse
 
 meant = importlib.import_module(sys.argv[1]).build().netlist
@@ -16,4 +17,6 @@ real = {n: p for n, p in read.items() if not n.startswith("unconnected-")}
 bad = [f"{n}: meant {sorted(meant.get(n, []))}, KiCad reads {sorted(real.get(n, []))}"
        for n in sorted(set(meant) | set(real)) if meant.get(n) != real.get(n)]
 print("\n".join(bad) or f"Netlist OK | {len(meant)} nets | {sum(map(len, meant.values()))} connected pins")
-sys.exit(bool(bad))
+over = problems(sys.argv[1], tree)
+print("\n".join(over) or "Pin voltages and regulator capacitors OK")
+sys.exit(bool(bad or over))

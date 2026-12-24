@@ -138,15 +138,15 @@ Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lc
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | CC0603KRX7R9BB104 | Capacitor 100nF, 50V, X7R, 10 % | 65 | 100 | C14663 |  |
 | 1 | CL10A475KO8NNNC | Capacitor 4.7uF, 16V, X5R, 10 % | 2 | 20 | C19666 |  |
-| 1 | CL10B105KA8NNNC | Capacitor 1uF, 25V, X7R, 10 % | 8 | 20 | C29936 |  |
+| 1 | CL10B105KA8NNNC | Capacitor 1uF, 25V, X7R, 10 % | 9 | 20 | C29936 |  |
 | 1 | CL10B223KB8NNNC | Capacitor 22nF, 50V, X7R, 10 % | 1 | 50 | C21122 |  |
 | 1 | CL10B473KB8NNNC | Capacitor 47nF, 50V, X7R, 10 % | 2 | 100 | C1622 |  |
 | 1 | CL10C102JB8NNNC | Capacitor 1nF, 50V, C0G, 5 % | 2 | 100 | C163508 |  |
 | 1 | CL10C151JB8NNNC | Capacitor 150pF, 50V, C0G, 5 % | 2 | 20 | C37298 |  |
 | 1 | CL10C331JB8NNNC | Capacitor 330pF, 50V, C0G, 5 % | 2 | 50 | C1664 |  |
-| 1 | CL21A106KAYNNNE | Capacitor 10uF, 25V, X5R, 10 % | 27 | 40 | C15850 |  |
+| 1 | CL21A106KAYNNNE | Capacitor 10uF, 25V, X5R, 10 % | 28 | 40 | C15850 |  |
 | 1 | CL21A226MAQNNNE | Capacitor 22uF, 25V, X5R, 20 % | 14 | 20 | C45783 |  |
-| 1 | CL32B226KAJNNNE | Capacitor 22uF, 25V, X7R, 10 % | 17 | 30 | C309062 |  |
+| 1 | CL32B226KAJNNNE | Capacitor 22uF, 25V, X7R, 10 % | 19 | 30 | C309062 |  |
 | 1 | RC0603FR-07100KL | Resistor 100k, 1 %, 0.1 W | 14 | 100 | C14675 |  |
 | 1 | RC0603FR-07100RL | Resistor 100R, 1 %, 0.1 W | 2 | 100 | C105588 |  |
 | 1 | RC0603FR-0710KL | Resistor 10k, 1 %, 0.1 W | 63 | 100 | C98220 |  |
