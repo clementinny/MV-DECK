@@ -105,6 +105,9 @@ pub mod command {
     /// Arguments: [`super::update::LOADER_KEY`]. The RP2040 restarts into
     /// its ROM loader and leaves this link.
     pub const ENTER_LOADER: u8 = 0x18;
+    /// Arguments: effect u8 and strength u8, see [`super::haptic`]. Shakes
+    /// the deck once.
+    pub const VIBRATE: u8 = 0x19;
 }
 
 /// STATE subsystems. A device reports only the subsystems and fields it
@@ -144,6 +147,19 @@ pub mod subsystem {
     /// Replacing the controller's program. Fields are in
     /// [`super::field::update`].
     pub const UPDATE: u8 = 16;
+    /// The vibration motor. Fields are in [`super::field::haptic`].
+    pub const HAPTIC: u8 = 17;
+}
+
+/// What [`command::VIBRATE`] takes. Every effect ends by itself.
+pub mod haptic {
+    /// A press was accepted.
+    pub const CLICK: u8 = 1;
+    /// Something needs attention: two short buzzes.
+    pub const WARNING: u8 = 2;
+    pub const LIGHT: u8 = 1;
+    pub const MEDIUM: u8 = 2;
+    pub const STRONG: u8 = 3;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -351,6 +367,11 @@ pub mod field {
         /// 1 while the LED sends.
         pub const SENDING: u8 = 0x02;
     }
+    /// The vibration motor's driver. Read only.
+    pub mod haptic {
+        /// 1 while it answers.
+        pub const PRESENT: u8 = 0x01;
+    }
     /// Replacing the controller's program. All read only.
     pub mod update {
         /// One of [`crate::update::state`].
@@ -501,6 +522,8 @@ pub mod capability {
     pub const UPDATE: u32 = 1 << 18;
     /// Restarts into its ROM loader on request.
     pub const LOADER: u32 = 1 << 19;
+    /// Can shake the deck (STATE subsystem 17).
+    pub const HAPTIC: u32 = 1 << 20;
 }
 
 /// The I²C modules a controller can check. The same list serves the

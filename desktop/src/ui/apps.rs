@@ -215,6 +215,7 @@ impl Shell {
             subsystem::MODULES => capability::MODULES,
             subsystem::CAN => capability::CAN,
             subsystem::POWER => capability::POWER,
+            subsystem::HAPTIC => capability::HAPTIC,
             subsystem::SOUND => capability::SOUND,
             subsystem::FM_TRANSMITTER => capability::FM_TRANSMITTER,
             subsystem::CLOCK => capability::CLOCK,
@@ -974,8 +975,31 @@ impl Shell {
             C::DarkerAfter(m) => s.screen_darker_after = m,
             C::OffAfter(m) => s.screen_off_after = m,
             C::OffNow => return self.screen.off_now(self.dust.1),
+            C::Vibration(v) => s.vibration = v.min(3),
         }
         self.save_settings();
+    }
+
+    /// Shake the deck for a press or a new alarm.
+    pub(super) fn feel(&mut self, now: f64, press: bool) {
+        let alarm = self.power.asks() || self.links().any(crate::haptics::tripped);
+        // The motor would tilt the bubble, be heard by the microphone, or
+        // come between the parts of a new program.
+        let quiet = self.app.view == crate::model::View::Tilt
+            || self.onair.player.is_some()
+            || self.updates.busy();
+        let Some(effect) = self.haptics.effect(now, press, alarm, quiet) else {
+            return;
+        };
+        let strength = self.prefs.settings.vibration;
+        if strength == 0 {
+            return;
+        }
+        let link = match self.link_index(subsystem::HAPTIC) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        link.vibrate(effect, strength);
     }
 
     /// Let the screen rest and wake. `now` in s. True while the person sees

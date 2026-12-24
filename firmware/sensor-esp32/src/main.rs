@@ -49,6 +49,9 @@
 //! - PN532 on channel 6 (subsystem 15): NFC tags, by reading only, and only
 //!   while the host asks for it.
 //!
+//! - DRV2605L on channel 5 (subsystem 17): a click or a warning from the
+//!   vibration motor, each ending by itself.
+//!
 //! - DS3231 on channel 2 (subsystem 13): the time as every second begins, its
 //!   state, and setting it.
 //!
@@ -74,6 +77,7 @@ use esp_hal::uart::{Config as UartConfig, Uart};
 use esp_hal::Blocking;
 use mv_deck_drivers::bq25798;
 use mv_deck_drivers::dmm::Dmm;
+use mv_deck_drivers::drv2605l::{self, Haptics};
 use mv_deck_drivers::ds3231::{self, Clock};
 use mv_deck_drivers::ina226::{self, Ina226};
 use mv_deck_drivers::mlx90614 as mlx;
@@ -448,6 +452,7 @@ fn main() -> ! {
             | capability::MOTION
             | capability::CLOCK
             | capability::NFC
+            | capability::HAPTIC
             | if start.is_some() {
                 capability::UPDATE
             } else {
@@ -556,6 +561,7 @@ fn main() -> ! {
     let mut th06_ok = false;
     let mut th06_started = false;
     let mut next_climate = CLIMATE_US;
+    let mut haptics = Haptics::default();
     let mut surface_ok = false;
     let mut surface_fails = 0u8;
     let mut next_surface = SURFACE_US;
@@ -657,6 +663,13 @@ fn main() -> ! {
                         level::INFO,
                         core::str::from_utf8(&msg).unwrap_or("TH06 found"),
                     );
+                }
+            }
+            if mux_ok && !haptics.present {
+                let found = tca.with(&mut bus, drv2605l::CHANNEL, |b| haptics.find(b));
+                if found == Ok(true) {
+                    link.log(level::INFO, "DRV2605L on channel 5: vibration motor");
+                    send_fields(&mut link, subsystem::HAPTIC, &[haptics.field()]);
                 }
             }
             if mux_ok && !surface_ok {
@@ -794,7 +807,17 @@ fn main() -> ! {
                             }
                             st
                         }
-                        command::SET if update.busy() => status::BUSY,
+                        command::SET | command::VIBRATE if update.busy() => status::BUSY,
+                        command::VIBRATE if !haptics.present => status::BUSY,
+                        command::VIBRATE if len <= ARGS => {
+                            let done = tca
+                                .with(&mut bus, drv2605l::CHANNEL, |b| haptics.play(b, args, now));
+                            done.unwrap_or_else(|_| {
+                                haptics.lost();
+                                changed = Some(subsystem::HAPTIC);
+                                status::BUSY
+                            })
+                        }
                         #[cfg(feature = "radio-transmit")]
                         command::TRANSMIT if update.busy() => status::BUSY,
                         command::GET_STATE => match args.first() {
@@ -817,6 +840,7 @@ fn main() -> ! {
                             Some(
                                 &sub @ (subsystem::MODULES
                                 | subsystem::UPDATE
+                                | subsystem::HAPTIC
                                 | subsystem::CAN
                                 | subsystem::POWER
                                 | subsystem::CLOCK
@@ -971,6 +995,9 @@ fn main() -> ! {
                         }
                         Some(subsystem::NFC) => {
                             send_fields(&mut link, subsystem::NFC, &nfc.fields())
+                        }
+                        Some(subsystem::HAPTIC) => {
+                            send_fields(&mut link, subsystem::HAPTIC, &[haptics.field()])
                         }
                         Some(subsystem::UPDATE) => {
                             send_fields(&mut link, subsystem::UPDATE, &update.fields())
@@ -1413,6 +1440,9 @@ fn main() -> ! {
                     });
                 }
             }
+        }
+        if haptics.tired(now) {
+            let _ = tca.with(&mut bus, drv2605l::CHANNEL, |b| haptics.sleep(b));
         }
         if surface_ok && mux_ok && now >= next_surface {
             next_surface = now + SURFACE_US;

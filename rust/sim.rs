@@ -150,7 +150,8 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::CLOCK
     | capability::INFRARED
     | capability::NFC
-    | capability::UPDATE;
+    | capability::UPDATE
+    | capability::HAPTIC;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
@@ -247,6 +248,8 @@ pub struct SimDevice {
     /// Lets the next new program crash at its start.
     pub next_program_fails: bool,
     restart: bool,
+    /// What the motor would have done last, newest first: effect, strength.
+    pub shaken: Vec<(u8, u8)>,
     /// The deck's screen has power. Nothing real is switched.
     screen: bool,
 }
@@ -466,6 +469,7 @@ impl SimDevice {
             update: Default::default(),
             next_program_fails: false,
             restart: false,
+            shaken: Vec::new(),
             screen: true,
         };
         d.boot_id = d.random() as u32;
@@ -709,6 +713,7 @@ impl SimDevice {
             subsystem::GENERATOR => self.gen_fields().to_vec(),
             subsystem::RF_GENERATOR => self.rf_fields(),
             subsystem::UPDATE => self.update.fields(),
+            subsystem::HAPTIC => vec![(field::haptic::PRESENT, 1, false)],
             subsystem::NFC => vec![
                 (field::nfc::PRESENT, 1, false),
                 (field::nfc::READ, self.reads_tags.into(), true),
@@ -1403,6 +1408,14 @@ impl SimDevice {
                     st
                 }
                 command::SEND_INFRARED if args.len() >= 8 => status::OK,
+                command::VIBRATE => match args[..] {
+                    [e @ 1..=2, s @ 1..=3] => {
+                        self.shaken.truncate(99);
+                        self.shaken.insert(0, (e, s));
+                        status::OK
+                    }
+                    _ => status::INVALID,
+                },
                 command::UPDATE_BEGIN => {
                     let quiet = self.quiet();
                     let st = self.update.begin(&args, quiet, self.now_us);

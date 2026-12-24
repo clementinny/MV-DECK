@@ -18,23 +18,24 @@ The loads are in [`hardware/loads.csv`](../../hardware/loads.csv). `python3 tool
 | LoRa transmitter | 3V3 | 0.01 A | 0.12 A | estimate: One radio sends at a time |
 | CC1101 and nRF24L01+ listening | 3V3 | 0.03 A | 0.05 A | estimate: Modules not measured |
 | PN532 tag reader | 3V3 | 0 A | 0.15 A | estimate: Module not measured |
+| Vibration motor | 3V3 | 0 A | 0.1 A | estimate: 3 V over about 30 ohm for a moment. Motor not measured |
 | Sensors and GPS | 3V3 | 0.05 A | 0.1 A | estimate: Modules not measured |
 | CAN transceiver and logic | 3V3 | 0.02 A | 0.07 A | estimate: Sending into 60 ohm |
 | DC supply output 12 V at 1 A | BATT | 0 W | 12 W | target: Watts and not amperes. The design target of MVZ-PSU |
 
 | Result | Typical | Everything at its largest |
 | --- | ---: | ---: |
-| 3.3 V rail | 0.2 A | 1.0 A |
-| 5 V rail, all of it | 2.1 A | 8.0 A |
+| 3.3 V rail | 0.2 A | 1.1 A |
+| 5 V rail, all of it | 2.1 A | 8.1 A |
 | Into the DC supply | 0.0 W | 13.6 W |
-| From the battery | 11.6 W | 57.2 W |
-| Heat inside the case | 11.6 W | 45.2 W |
+| From the battery | 11.6 W | 57.6 W |
+| Heat inside the case | 11.6 W | 45.6 W |
 
 | Battery | Typical | Largest | Largest, as a multiple of capacity |
 | --- | ---: | ---: | ---: |
-| full, 8.4 V | 1.4 A | 6.8 A | 1.9 C |
-| nominal, 7.4 V | 1.6 A | 7.7 A | 2.1 C |
-| nearly empty, 6.4 V | 1.8 A | 8.9 A | 2.5 C |
+| full, 8.4 V | 1.4 A | 6.9 A | 1.9 C |
+| nominal, 7.4 V | 1.6 A | 7.8 A | 2.2 C |
+| nearly empty, 6.4 V | 1.8 A | 9.0 A | 2.5 C |
 
 At the typical load, 85 % of 26.64 Wh lasts about 2.0 hours.
 <!-- budget:end -->

@@ -52,6 +52,8 @@ pub struct Settings {
     pub screen_percent: u8,
     pub screen_darker_after: u16,
     pub screen_off_after: u16,
+    /// How strong the deck shakes at a press; 0 for not at all.
+    pub vibration: u8,
     /// Equal battery packs side by side.
     pub packs: u8,
     /// Emissivity for the infrared thermometer.
@@ -84,6 +86,7 @@ impl Default for Settings {
             screen_percent: 100,
             screen_darker_after: 5,
             screen_off_after: 0,
+            vibration: mv_deck::protocol::haptic::MEDIUM,
             packs: 1,
             emissivity: mv_deck::surface::USUAL,
             job: None,
@@ -241,6 +244,12 @@ impl Settings {
                     .filter(|m| crate::screen::OFF_AFTER.contains(m))
                     .map(|m| s.screen_off_after = m)
                     .is_some(),
+                "vibration" => value
+                    .parse()
+                    .ok()
+                    .filter(|v| crate::haptics::STRENGTHS.contains(v))
+                    .map(|v| s.vibration = v)
+                    .is_some(),
                 "save_battery" => on_off(value).map(|v| s.save_battery = v).is_some(),
                 "battery_packs" => value
                     .parse()
@@ -289,6 +298,7 @@ impl Settings {
         let _ = writeln!(t, "screen_brightness = {}", self.screen_percent);
         let _ = writeln!(t, "screen_darker_after = {}", self.screen_darker_after);
         let _ = writeln!(t, "screen_off_after = {}", self.screen_off_after);
+        let _ = writeln!(t, "vibration = {}", self.vibration);
         let _ = writeln!(t, "surface_emissivity = {:.2}", self.emissivity);
         if self.tilt != Level::default() {
             let ([x, y, z], turns) = (self.tilt.up, self.tilt.turns);
@@ -392,6 +402,7 @@ mod tests {
             screen_percent: 45,
             screen_darker_after: 0,
             screen_off_after: 60,
+            vibration: 0,
             packs: 2,
             emissivity: 0.82,
             job: Some("amp hums".into()),

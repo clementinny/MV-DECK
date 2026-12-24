@@ -17,6 +17,7 @@ mod events;
 mod files;
 mod fm;
 mod gps;
+mod haptics;
 pub mod i18n;
 mod i18n_ro;
 mod input;

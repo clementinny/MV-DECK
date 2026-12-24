@@ -221,7 +221,7 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 
 ![Programs: the version that runs, the one to install and how far it is](screenshots/programs-1024x600.png)
 
-**Screen** sets the brightness by touch or with the dial, never below 10 %. Untouched, the screen gets darker after 5 minutes and, if you want, goes off; the first touch only wakes it. If the screen takes its brightness over the HDMI cable, its light changes, otherwise only the picture. Off means without power: the ESP32 switches it, and switches it on again if this program stops. It stays on while an output or a transmitter is on.
+**Screen** sets the brightness by touch or with the dial, never below 10 %. Untouched, the screen gets darker after 5 minutes and, if you want, goes off; the first touch only wakes it. If the screen takes its brightness over the HDMI cable, its light changes, otherwise only the picture. Off means without power: the ESP32 switches it, and switches it on again if this program stops. It stays on while an output or a transmitter is on. The same page chooses how strongly the deck shakes when something is pressed: not at all, light, medium or strong.
 
 ![Screen: brightness at 75 %, and when it gets darker and goes off](screenshots/screen-1024x600.png)
 
@@ -352,6 +352,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/sound.rs` | Sound output of this computer, and the continuity tone; `src/ui/contact.rs` decides when it sounds |
 | `src/fm.rs` | FM radio: IQ from the receiver or the simulated band, and search; the demodulator is [`../rust/fm.rs`](../rust/fm.rs) |
 | `src/gps.rs` | State of the satellite receiver, over the terminal's port reader; satellites and the GPX file are in [`../rust/gnss.rs`](../rust/gnss.rs), the time zone in [`../sdr/src/zone.rs`](../sdr/src/zone.rs) |
+| `src/haptics.rs` | When the deck shakes: a click for a press, two buzzes for an alarm |
 | `src/onair.rs` | Sound for the FM transmitter: WAV, ffmpeg and the microphone |
 | `src/clock.rs` | Comparing and setting the deck's clock; the start-up program is [`../rust/clock.rs`](../rust/clock.rs) |
 | `src/surface.rs` | The infrared thermometer; the correction for the surface is in [`../rust/surface.rs`](../rust/surface.rs) |

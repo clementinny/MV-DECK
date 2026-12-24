@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.26, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.27, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -81,7 +81,7 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 
 **Calibration:** 0 uncalibrated, 1 factory, 2 user, 3 synthetic. The user interface shows this state next to every measurement.
 
-**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem, bit 6 an RF generator, bit 7 a multimeter, bit 8 checks its I²C modules, bit 9 a CAN listener, bit 10 looks for the battery and power board, bit 11 receives with its radios, bits 12 to 17 in the change log, bit 18 takes a new program over the link, bit 19 restarts into its ROM loader. The panel sends 0x3; the radio and sensor controller sends 0xF86 without build features; the simulator sends 0xFFE.
+**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem, bit 6 an RF generator, bit 7 a multimeter, bit 8 checks its I²C modules, bit 9 a CAN listener, bit 10 looks for the battery and power board, bit 11 receives with its radios, bits 12 to 17 in the change log, bit 18 takes a new program over the link, bit 19 restarts into its ROM loader, bit 20 can shake the deck. HELLO carries those that the running program was built with.
 
 **HEARTBEAT flags:** bit 0 DEGRADED, meaning a peripheral the controller needs is not responding. A LOG frame names it when the condition starts.
 
@@ -104,6 +104,7 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 | 0x16 | UPDATE_END | none | ACK, then the program is read back. It restarts with it, or a LOG says why not |
 | 0x17 | UPDATE_CONFIRM | none | ACK: the program on trial is kept |
 | 0x18 | ENTER_LOADER | the four bytes `LOAD` | ACK, then the RP2040 restarts into its ROM loader |
+| 0x19 | VIBRATE | effect u8 (1 click, 2 warning), strength u8 (1 light, 2 medium, 3 strong) | ACK: busy without a motor or while a program is being installed. Every effect ends by itself within a second |
 
 RS485 transmit and any other output stay undefined. A controller answers any command it does not implement with ACK 1 (unsupported); the RP2040 firmware does so for SET and GET_STATE unless it is built with `speaker`.
 
@@ -216,6 +217,10 @@ The person chooses frequency and power over the whole range of the radio. RULE s
 Three things are never sent, confirmed or not: anything at 380–400 MHz, the networks of police, ambulance and fire brigade; anything at 406.0–406.1 MHz, distress beacons; and packets with a LoRaWAN or Meshtastic setting, which other people's networks would receive.
 
 All three are held to 1 % of the time: 3.6 s on the air, refilled over six minutes. The whole signal has to fit inside the band, so a frequency at its edge counts as outside. These figures follow the European rules for short-range devices without a licence; the 868 MHz row was read in [ANCOM's document](https://www.ancom.ro/wp-content/uploads/2025/11/RO_IR_SRD_01_Dispozitive_radio_de_proximitate_nespecifice_v4_ro1.pdf), the others were not checked against the source. Read it before the first real transmission. A chip has fixed steps, so the controller takes the strongest one that is not above the setting, or the weakest it has. For the nRF24L01+ that is counted with an amplifier module, +2 dBm, which is more than 1 %. POWER always tells the step in use.
+
+### Vibration motor, subsystem 17
+
+Read only: PRESENT (0x01, 1 while the DRV2605L answers). The host sends VIBRATE after the request that the press itself caused, and never a second one before the first is answered: a click that comes late is worse than none.
 
 ### New programs, subsystem 16
 
@@ -341,3 +346,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.24, wire 1 | 24 Dec 2026 | CHARGER (0x05) of the power subsystem: why the battery charges slowly or not at all. Additive. |
 | draft 0.25, wire 1 | 24 Dec 2026 | New programs: commands 0x14 to 0x18, subsystem 16, capability bits 18 and 19. Additive. |
 | draft 0.26, wire 1 | 24 Dec 2026 | SCREEN (0x06) of the power subsystem and P-10. Additive. |
+| draft 0.27, wire 1 | 24 Dec 2026 | VIBRATE (0x19), subsystem 17 and capability bit 20 for the vibration motor. Additive. |

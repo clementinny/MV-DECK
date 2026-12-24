@@ -31,7 +31,7 @@ Outside, with 3 mm walls: **268 × 156 × 74 mm**, 0.146 m².
 | Heat in a closed case | Power | Warmer inside |
 | --- | ---: | ---: |
 | Typical load | 11.6 W | 8 to 10 °C |
-| Everything at its largest | 45.2 W | 31 to 39 °C |
+| Everything at its largest | 45.6 W | 31 to 39 °C |
 <!-- layout:end -->
 
 **Add vents anyway.** The rows above are averages for the whole case, by a rule of thumb. The converters and the NanoPi get much warmer than the average. Everything at its largest is not a continuous mode.

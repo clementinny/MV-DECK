@@ -44,7 +44,7 @@ The proposed TCA9548A isolates modules that may respond at the same address. Sel
 | 0 / 1 | TH06 / INA226 | Possible shared address 0x40 |
 | 2 / 3 | DS3231 / MPU6500 | Possible shared address 0x68 |
 | 4 | ADS1115 and MCP4725 | Confirm both addresses and pull-ups |
-| 5 | DRV2605L | Check actuator type |
+| 5 | DRV2605L | Coin motor with a turning weight; measure it first (B39) |
 | 6 | PN532 | Confirm interrupt and reset requirements |
 | 7 | VL53L0X | Compare readings with and without the enclosure mask |
 

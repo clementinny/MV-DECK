@@ -105,6 +105,7 @@ pub struct Shell {
     pub updates: crate::update::Updates,
     pub lock: crate::lock::Lock,
     pub screen: crate::screen::Screen,
+    haptics: crate::haptics::Haptics,
     pub terminal: crate::terminal::TerminalState,
     pub gps: crate::gps::Gps,
     pub tilt: tilt::TiltState,
@@ -189,6 +190,7 @@ impl Shell {
             updates: Default::default(),
             lock: Default::default(),
             screen: Default::default(),
+            haptics: Default::default(),
             terminal: crate::terminal::TerminalState::default(),
             gps: crate::gps::Gps::default(),
             tilt: Default::default(),
@@ -1310,8 +1312,14 @@ impl Shell {
             ),
             View::Wifi => wifi::show(ui, content, &self.wifi),
             View::Screen => {
-                let link = self.link_for(mv_deck::protocol::capability::POWER);
-                screen::show(ui, content, &self.screen, link)
+                use mv_deck::protocol::{capability, field, subsystem};
+                let link = self.link_for(capability::POWER);
+                let motor = self
+                    .link_for(capability::HAPTIC)
+                    .devices
+                    .value(subsystem::HAPTIC, field::haptic::PRESENT);
+                let shakes = (self.prefs.settings.vibration, motor == Some(1));
+                screen::show(ui, content, &self.screen, link, shakes)
             }
             View::Lock => lock::page(ui, content, &self.lock, self.prefs.settings.lock_after),
             View::CalBook => calbook::show(
@@ -1481,9 +1489,12 @@ impl Shell {
             // Nothing behind the panel reacts, the dial included.
             actions = power_overlay(ui, full, &self.power);
         }
+        let press = crate::haptics::pressed(&actions);
         for a in actions {
             self.act(&ctx, a);
         }
+        // Last, so that no command waits for it.
+        self.feel(ctx.input(|i| i.time), press);
         self.had_focus = ctx.memory(|m| m.focused().is_some());
     }
 
@@ -1506,9 +1517,12 @@ impl Shell {
             // The seconds of a wait, and an output that goes off.
             ctx.request_repaint_after(std::time::Duration::from_millis(500));
         }
+        let press = crate::haptics::pressed(&actions);
         for a in actions {
             self.act(&ctx, a);
         }
+        // Last, so that no command waits for it.
+        self.feel(ctx.input(|i| i.time), press);
         self.had_focus = ctx.memory(|m| m.focused().is_some());
     }
 
