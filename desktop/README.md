@@ -127,7 +127,7 @@ While reading, it also builds a page index: the byte offset of every 256th recor
 
 ![Multimeter with simulated readings](screenshots/meter-1024x600.png)
 
-![Modules, with one simulated sensor pulled out](screenshots/modules-1024x600.png)
+![Modules: every module of the simulated controller and whether it answers](screenshots/modules-1024x600.png)
 
 ![Terminal: Modbus frames on the simulated line](screenshots/terminal-1024x600.png)
 
@@ -216,6 +216,10 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 ![Link test: lost packets, their level and the way walked, with a simulated sender](screenshots/link-test-1024x600.png)
 
 ![Wi-Fi: invented networks over their channels, and the list with protection and strength](screenshots/wifi-1024x600.png)
+
+**Programs**, from Modules, shows which program the ESP32 and the RP2040 run and installs another, without a cable. It asks once more before it starts, and goes on behind other screens. The ESP32 writes the new program beside the old one and goes back by itself if it does not work. The RP2040 restarts into its built-in loader, so its keys rest for half a minute. The package brings the programs of its own version; others go into the folder `firmware` in the captures folder. The simulator practises with an invented program.
+
+![Programs: the version that runs, the one to install and how far it is](screenshots/programs-1024x600.png)
 
 ![Calibrations: the drift of V DC over two years, from an invented book](screenshots/calibrations-1024x600.png)
 
@@ -352,6 +356,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/lock.rs` | The PIN on disk and what is typed; the hash and the waits are in [`../rust/lock.rs`](../rust/lock.rs) |
 | `src/curve.rs` | The I–V sweep's state; the sweep itself is in [`../rust/curve.rs`](../rust/curve.rs) |
 | `src/linktest.rs` | Follows a radio and the GPS for the link test; the counting is in [`../rust/linktest.rs`](../rust/linktest.rs) |
+| `src/update.rs` | Finds program files, sends the ESP32's and copies the RP2040's; the checks and the sending are in [`../rust/update.rs`](../rust/update.rs) |
 | `src/wifi.rs` | Asks `nmcli` for the networks nearby; reading its answer and judging the channels is in [`../rust/wifi.rs`](../rust/wifi.rs) |
 | `src/calbook.rs` | Adds to the calibration book on disk; what an entry means is in [`../rust/calbook.rs`](../rust/calbook.rs) |
 | `src/remote.rs` | Remote controls: their files, learning and sending; the signals are in [`../rust/infrared.rs`](../rust/infrared.rs) |

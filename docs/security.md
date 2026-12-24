@@ -41,7 +41,8 @@ What could go wrong when somebody else has a hand in it, what the software does 
 ## In the controllers
 
 - The ESP32 and RP2040 hold no passwords or keys. Whoever opens the case can read and replace their programs.
-- Dangerous outputs are locked in the firmware's build, not by a setting that could be changed over the cable.
+- Dangerous outputs are locked in the firmware's build, not by a setting that could be changed over the link. Since programs can be replaced from the deck, whoever controls its computer can also install a build with the locks open. The controllers check that a program is whole and carries the right name, not who made it. Signed programs would need a key in the chip and are not planned.
+- The programs in the Debian package have every output locked. Installing them over a build with an output unlocked locks it again.
 
 ## Libraries
 

@@ -29,7 +29,7 @@ Every CI run on GitHub publishes ready-made files. Open the repository, then **A
 | --- | --- | --- |
 | `mv-deck-arm64` | `mv-deck_<version>_arm64.deb` | the NanoPi |
 | `mv-deck-panel-uf2` | `mv-deck-panel.uf2` | the RP2040 panel controller |
-| `mv-deck-sensor-esp32` | `mv-deck-sensor-merged.bin`, `mv-deck-sensor.elf` | the ESP32 |
+| `mv-deck-sensor-esp32` | `mv-deck-sensor-merged.bin` for the first programming, `mv-deck-sensor.bin` for later ones, `mv-deck-sensor.elf` | the ESP32 |
 | `mv-deck-amd64` | the same package for an x86-64 Linux PC | optional |
 
 Each artifact downloads as a `.zip`; unzip it first.
@@ -49,7 +49,8 @@ sudo apt install ./mv-deck_0.1.0_arm64.deb
 - `mv-deck-doctor`: read-only checks of the board for MV-DECK ZERO (step 5);
 - `mv-deck-linkmon`: decodes a controller link on the terminal;
 - `mv-deck-simstream`: a synthetic stream for tests without hardware;
-- the menu entry, the icon and the autostart entry that Settings can switch on.
+- the menu entry, the icon and the autostart entry that Settings can switch on;
+- the programs of the two controllers that belong to this version, in `/usr/share/mv-deck/firmware`. **Modules → Programs** installs them once the controllers have been programmed for the first time (steps 7 and 9).
 
 ## Wi-Fi and Bluetooth
 

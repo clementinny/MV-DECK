@@ -1,6 +1,6 @@
 [package]
 name = "mv-deck-panel"
-version = "0.1.0"
+version = "0.6.0"
 edition = "2021"
 publish = false
 description = "MV-DECK ZERO panel controller firmware for the RP2040-Zero: USB HID input and CDC status"

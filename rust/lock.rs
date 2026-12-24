@@ -82,6 +82,15 @@ fn finish(mut h: [u32; 8], before: u64, data: &[u8]) -> [u8; 32] {
     out
 }
 
+/// SHA-256 of `data`.
+pub fn sha256(data: &[u8]) -> [u8; 32] {
+    let (mut h, whole) = (START, data.len() / 64 * 64);
+    for b in data.as_chunks::<64>().0 {
+        compress(&mut h, b);
+    }
+    finish(h, whole as u64, &data[whole..])
+}
+
 /// PBKDF2 with HMAC-SHA-256, one block (RFC 8018).
 fn slow_hash(pin: &[u8], salt: &[u8], rounds: u32) -> [u8; 32] {
     let mut key = [0u8; 64];

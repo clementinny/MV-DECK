@@ -1,16 +1,18 @@
 #!/bin/sh
 # Build a Debian package for MV-DECK ZERO from already compiled binaries.
 #
-# Usage: desktop/packaging/build-deb.sh ARCH BIN_DIR TOOLS_DIR OUT_DIR
+# Usage: desktop/packaging/build-deb.sh ARCH BIN_DIR TOOLS_DIR OUT_DIR [FIRMWARE_DIR]
 #   ARCH       Debian architecture: arm64 or amd64
 #   BIN_DIR    folder with the desktop binary `mv-deck`
 #   TOOLS_DIR  folder with `linkmon`, `simstream`, `doctor` and `clock` from rust/
 #   OUT_DIR    where to write mv-deck_<version>_<arch>.deb
+#   FIRMWARE_DIR  folder with `mv-deck-sensor.bin` and `mv-deck-panel.uf2`,
+#              which the application can install on the controllers
 #
 # Run from the repository root. Needs dpkg-deb.
 set -eu
 
-arch=$1 bin=$2 tools=$3 out=$4
+arch=$1 bin=$2 tools=$3 out=$4 firmware=${5:-}
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' desktop/Cargo.toml | head -n 1)
 root=$(mktemp -d)
 chmod 0755 "$root"
@@ -34,6 +36,10 @@ ln -s ../mv-deck-clock.service "$root/usr/lib/systemd/system/multi-user.target.w
 install -D -m 0755 desktop/packaging/mv-deck-cpufreq "$root/usr/lib/mv-deck/mv-deck-cpufreq"
 install -D -m 0644 desktop/packaging/mv-deck-cpufreq.service "$root/usr/lib/systemd/system/mv-deck-cpufreq.service"
 ln -s ../mv-deck-cpufreq.service "$root/usr/lib/systemd/system/multi-user.target.wants/mv-deck-cpufreq.service"
+if [ -n "$firmware" ]; then
+    install -D -m 0644 "$firmware/mv-deck-sensor.bin" "$root/usr/share/mv-deck/firmware/mv-deck-sensor.bin"
+    install -D -m 0644 "$firmware/mv-deck-panel.uf2" "$root/usr/share/mv-deck/firmware/mv-deck-panel.uf2"
+fi
 install -D -m 0644 docs/install.md "$root/usr/share/doc/mv-deck/install.md"
 
 size=$(du -sk "$root/usr" | cut -f1)
@@ -45,7 +51,7 @@ Architecture: $arch
 Maintainer: MV-DECK ZERO project <noreply@users.noreply.github.com>
 Installed-Size: $size
 Depends: libc6, libgcc-s1, libxkbcommon0, libxkbcommon-x11-0 | libwayland-client0, libgl1 | libegl1
-Recommends: librtlsdr2 | librtlsdr0, bluez, network-manager, pulseaudio-utils | alsa-utils, ffmpeg
+Recommends: librtlsdr2 | librtlsdr0, bluez, network-manager, udisks2, pulseaudio-utils | alsa-utils, ffmpeg
 Section: electronics
 Priority: optional
 Homepage: https://github.com/clementinny/MV-DECK-ZERO

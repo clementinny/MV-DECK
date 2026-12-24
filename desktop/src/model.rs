@@ -331,7 +331,9 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B36.
+    /// The controllers' programs. Opens from Modules.
+    Update,
+    /// Guided bench checklist, B1 to B37.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -380,7 +382,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 37] = [
+    pub const EVERY: [Self; 38] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -395,6 +397,7 @@ impl View {
         Self::Diagnostics,
         Self::Bluetooth,
         Self::Modules,
+        Self::Update,
         Self::Bench,
         Self::Terminal,
         Self::Can,
@@ -436,6 +439,7 @@ impl View {
             Self::Diagnostics => tr("Diagnostics"),
             Self::Bluetooth => "Bluetooth",
             Self::Modules => tr("Modules"),
+            Self::Update => tr("Programs"),
             Self::Bench => tr("Bench tests"),
             Self::Terminal => tr("Terminal"),
             Self::Can => tr("CAN bus"),
@@ -479,6 +483,7 @@ impl View {
             Self::Diagnostics => "diagnostics",
             Self::Bluetooth => "bluetooth",
             Self::Modules => "modules",
+            Self::Update => "programs",
             Self::Bench => "bench",
             Self::Terminal => "terminal",
             Self::Can => "can",
@@ -616,6 +621,7 @@ pub enum Action {
     Link(LinkCommand),
     Wifi(WifiCommand),
     CalBook(CalBookCommand),
+    Update(UpdateCommand),
     Lock(LockCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
@@ -664,6 +670,20 @@ pub enum LockCommand {
     /// Lock after this many minutes without a touch; 0 for never.
     After(u16),
     OutputsOff,
+}
+
+/// Requests from the screen with the controllers' programs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateCommand {
+    /// Look for files again.
+    Look,
+    /// Choose the next file for this controller.
+    Next(mv_deck::update::Kind),
+    /// Ask whether to install it.
+    Ask(mv_deck::update::Kind),
+    Cancel,
+    Install(mv_deck::update::Kind),
+    Stop,
 }
 
 /// Requests from the calibration book.
@@ -889,6 +909,7 @@ pub enum Effect {
     Link(LinkCommand),
     Wifi(WifiCommand),
     CalBook(CalBookCommand),
+    Update(UpdateCommand),
     Lock(LockCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
@@ -1385,6 +1406,7 @@ impl App {
             Action::Link(c) => return Effect::Link(c),
             Action::Wifi(c) => return Effect::Wifi(c),
             Action::CalBook(c) => return Effect::CalBook(c),
+            Action::Update(c) => return Effect::Update(c),
             Action::Lock(c) => return Effect::Lock(c),
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),

@@ -29,6 +29,7 @@ pub mod si4713;
 pub mod tca9548a;
 pub mod th06;
 pub mod tps55289;
+pub mod update;
 
 #[cfg(test)]
 extern crate std;

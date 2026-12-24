@@ -38,6 +38,11 @@ impl Power {
         self.board && self.line
     }
 
+    /// The deck is about to be switched off.
+    pub fn going(&self) -> bool {
+        self.off_at.is_some()
+    }
+
     pub fn lost(&mut self) {
         self.board = false;
         self.external = None;

@@ -12,8 +12,6 @@ use mv_deck::link::LinkState;
 use mv_deck::protocol::module::{self, status, Module, Place};
 use mv_deck::protocol::{capability, subsystem, Device};
 
-const ROW: f32 = 28.5;
-
 /// Label, colour and whether it is an alarm.
 fn verdict(m: &Module, st: u8) -> (&'static str, Color32, bool) {
     match st {
@@ -72,10 +70,12 @@ pub fn show(ui: &mut Ui, area: Rect, diag: &DiagState, links: &[&Live]) -> Vec<A
         );
     }
     let mut y = a.top() + 24.0;
+    // The whole list has to fit, however many modules there are.
+    let row = (a.bottom() + 8.0 - y) / module::ALL.len() as f32;
     for m in &module::ALL {
         let (st, identity) = value(m.id).map_or((status::NOT_CHECKED, None), module::unpack);
         let (label, color, alarm) = verdict(m, st);
-        let mid = y + ROW / 2.0;
+        let mid = y + row / 2.0;
         let p = ui.painter();
         p.hline(a.x_range(), y, egui::Stroke::new(1.0, GRID));
         p.text(
@@ -113,7 +113,7 @@ pub fn show(ui: &mut Ui, area: Rect, diag: &DiagState, links: &[&Live]) -> Vec<A
             color,
             alarm,
         );
-        y += ROW;
+        y += row;
     }
 
     let b = widgets::card(ui, right);
@@ -219,10 +219,11 @@ pub fn show(ui: &mut Ui, area: Rect, diag: &DiagState, links: &[&Live]) -> Vec<A
         y += 40.0;
     }
 
-    let mut key = |up: f32, label: &str, tone: Tone, on: bool| {
+    let half = (b.width() - 8.0) / 2.0;
+    let mut key_at = |up: f32, x: f32, w: f32, label: &str, tone: Tone, on: bool| {
         let r = Rect::from_min_size(
-            pos2(b.left(), b.bottom() - TOUCH - up * (TOUCH + 8.0)),
-            vec2(b.width(), TOUCH),
+            pos2(b.left() + x, b.bottom() - TOUCH - up * (TOUCH + 8.0)),
+            vec2(w, TOUCH),
         );
         let mut u = ui.new_child(UiBuilder::new().max_rect(r));
         u.add_enabled_ui(on, |u| button(u, label, tone, r.size()))
@@ -234,9 +235,14 @@ pub fn show(ui: &mut Ui, area: Rect, diag: &DiagState, links: &[&Live]) -> Vec<A
     } else {
         tr("Check again")
     };
-    if key(1.0, label, Tone::Primary, !checking) {
+    if key_at(1.0, 0.0, half, label, Tone::Primary, !checking) {
         out.push(Action::Device(Dev::CheckModules));
     }
+    if key_at(1.0, half + 8.0, half, tr("Programs…"), Tone::Normal, true) {
+        out.push(Action::Show(View::Update));
+    }
+    let mut key =
+        |up: f32, label: &str, tone: Tone, on: bool| key_at(up, 0.0, b.width(), label, tone, on);
     if key(0.0, tr("Back to Diagnostics"), Tone::Normal, true) {
         out.push(Action::Show(View::Diagnostics));
     }

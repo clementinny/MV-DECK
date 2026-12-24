@@ -37,11 +37,13 @@ pub mod rawlog;
 pub mod record;
 pub mod rf;
 pub mod sim;
+mod simupdate;
 pub mod surface;
 pub mod table;
 pub mod tags;
 pub mod terminal;
 pub mod timeline;
+pub mod update;
 pub mod wifi;
 
 #[cfg(test)]
