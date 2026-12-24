@@ -186,6 +186,13 @@ Unplug and replug the receiver, run `mv-deck-doctor` (the `rtl-sdr` lines should
 
 **Low battery.** With MVZ-PWR fitted, the app shuts Linux down before the battery is empty. That works only while the app is running, so start it at login, and from the deck's own screen: a session over SSH may not be allowed to switch the computer off. The package also installs `/usr/lib/systemd/system-shutdown/mv-deck-poweroff`. After every power-off, not a restart, it asks the ESP32 on `/dev/ttyS6` to cut the deck's power 10 s later. Nothing happens without MVZ-PWR.
 
+**Processor speed.** Below 7.5 V the app lowers the processor's top speed to at most 60 %, because full speed could then overload the deck's main switch. Above 7.7 V for a minute it is raised again. The package's `mv-deck-cpufreq` gives the group `dialout` the right to write this one setting at every start, and only on a NanoPi R76S. If Battery (key S) says that the processor could not be slowed, look at:
+
+```sh
+ls -l /sys/devices/system/cpu/cpufreq/policy*/scaling_max_freq
+systemctl status mv-deck-cpufreq
+```
+
 ## 14. Small-screen comfort
 
 At 1024 × 600 the LXQt panel and other applications are small for touch. In **Preferences → LXQt Settings → Appearance** raise the font size, and in the panel settings raise its height. MV-DECK ZERO itself is already laid out for this resolution.

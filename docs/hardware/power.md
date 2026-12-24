@@ -76,11 +76,11 @@ These are the realistic loads of [`hardware/scenarios.csv`](../../hardware/scena
 
 ## What this means
 
-1. **Now, 12 W from the DC supply does not fit beside normal use at any battery voltage.** The second table shows what does. 5 V at 1 A fits down to about 7.0 V. The software should refuse more, instead of letting U5 cut the whole deck.
+1. **Now, 12 W from the DC supply does not fit beside normal use at any battery voltage.** The second table shows what does. 5 V at 1 A fits down to about 7.0 V. The firmware refuses more, by the same formula and with the deck's measured use when that is above normal ([`power.rs`](../../protocol/src/power.rs)). Not yet run on hardware (check B32).
 2. **After a passed battery test**, R24 = 5.1 kΩ gives 3.5 A. Then 12 W works down to about 7.3 V.
 3. **A USB charger does not raise the limit of U5.** It only saves the battery.
 4. **Everything at once does not fit**, and is not a goal.
-5. **The NanoPi at full load needs up to 2.6 A from a nearly empty pack**, by the estimate of 10 W. Until R24 is changed, Linux has to limit the processor's speed when the battery is below 7.5 V, or the deck may switch off.
+5. **The NanoPi at full load needs up to 2.6 A from a nearly empty pack**, by the estimate of 10 W. Until R24 is changed, the application lowers the processor's top speed to 60 % when the battery is below 7.5 V. Whether 60 % is low enough has to be measured (check B32). It works only while the application runs.
 6. **The NanoPi needs its own 5 V path.** Its schematic is drawn for 5 V at 4 A on USB-C. It does not take 12 V. MVZ-PWR therefore has two 5 V converters: one for the NanoPi and one for MVZ-MAIN.
 7. **MVZ-MAIN takes up to 5.5 A.** Its connector has two contacts for 5 V and two for ground.
 

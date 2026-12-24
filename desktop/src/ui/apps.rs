@@ -304,10 +304,16 @@ impl Shell {
 
     pub(super) fn power_command(&mut self, c: crate::model::PowerCommand) {
         use crate::model::PowerCommand as C;
+        if let C::Packs(n) = c {
+            self.prefs.settings.packs = n;
+            self.power.packs = n;
+            return self.save_settings();
+        }
         let mut links: Vec<&mut Live> = std::iter::once(&mut self.live)
             .chain(&mut self.extra)
             .collect();
         match c {
+            C::Packs(_) => {}
             C::ShutDown => self.power.stop(&mut links),
             C::KeepOn => {
                 self.power.keep_on(&links);

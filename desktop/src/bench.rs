@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B31, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B32, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 31] = [
+pub const CHECKS: [Check; 32] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -273,6 +273,13 @@ pub const CHECKS: [Check; 31] = [
         title: "Infrared thermometer",
         steps: "Fit the MLX90614 and the distance sensor side by side with the Y cable at J139. Let the deck stand for 15 min. In Thermometer look at: a matt wall, water with ice in a dark mug while you stir, and hot water in the same mug with a contact thermometer in it, each from 5 cm and at 0.95. Then look at a resistor of 10 mm that takes 1 W, from 1 cm and from 10 cm, and at a shiny metal pot of hot water with and without matt tape. Watch the distance readings meanwhile.",
         pass: "LOG reports the MLX90614 without a warning. Ice water reads 0 °C and hot water agrees with the contact thermometer, both within 2 °C. The wall agrees with the room within 2 °C. The resistor is found from 1 cm and reads much too low from 10 cm, as the size of the spot says. The pot reads right only on the tape. Neither the distance nor the thermometer misses readings.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B32",
+        title: "Limits for the battery",
+        steps: "On the deck with MVZ-PWR and a charged pack, after B14 and the battery test. Open Battery and compare voltage and current with a meter. Note the current at rest and with all processor cores busy (stress-ng --cpu 8), above 7.7 V and again below 7.5 V. Discharge to 7.4 V and keep the cores busy for 5 min. Then set the DC supply to 5 V and 1 A on a load of 5 ohm, and raise it to 9 V. Last, load the deck until the battery gives more than 2.3 A with the output on.",
+        pass: "Voltage and current agree with the meter within 2 %. Below 7.5 V the processor's top speed falls within 5 s and the current stays below 2.23 A; above 7.7 V it is back within 2 min. 9 V at 1 A is refused with the reason. With more than 2.23 A the DC output goes off by itself within 2 s and the deck stays on. The estimated time covers the time that a discharge really takes.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -594,13 +601,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 29);
+        assert_eq!(again.count(Verdict::Untested), 30);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 30);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 31);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -618,7 +625,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 30 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 31 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

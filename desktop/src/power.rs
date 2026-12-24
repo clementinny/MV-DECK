@@ -4,10 +4,10 @@
 //! switches the outputs off, closes the logs and asks Linux to power off.
 //! Linux is asked only on the deck itself and only for a measured battery.
 //! A simulated battery, or a deck on the cable of another computer, never
-//! switches a computer off.
+//! switches a computer off, nor slows its processor.
 use crate::i18n::t as tr;
 use crate::live::Live;
-use mv_deck::battery::{Guard, Reading, State};
+use mv_deck::battery::{Guard, Pace, Reading, Runtime, State};
 use mv_deck::protocol::{field, subsystem};
 use std::time::{Duration, Instant};
 
@@ -44,6 +44,15 @@ pub struct PowerGuard {
     /// This computer is the deck.
     pub deck: bool,
     pub shutdown: Box<dyn FnMut() -> Result<(), String>>,
+    runtime: Runtime,
+    pace: Pace,
+    /// What the processor was last told, and when that failed.
+    told: Option<bool>,
+    failed: Option<Instant>,
+    pub pace_error: Option<String>,
+    pub cpu: Box<dyn FnMut(bool) -> Result<(), String>>,
+    /// Equal packs side by side, for the time left.
+    pub packs: u8,
 }
 
 impl Default for PowerGuard {
@@ -57,6 +66,13 @@ impl Default for PowerGuard {
             off: None,
             deck: model.contains("R76S"),
             shutdown: Box::new(power_off),
+            runtime: Runtime::default(),
+            pace: Pace::default(),
+            told: None,
+            failed: None,
+            pace_error: None,
+            cpu: Box::new(|slow| crate::cpu::pace(std::path::Path::new(crate::cpu::DIR), slow)),
+            packs: 1,
         }
     }
 }
@@ -102,6 +118,48 @@ impl PowerGuard {
         self.guard.state()
     }
 
+    /// Average use of the last minute, W.
+    pub fn watts(&self) -> Option<f64> {
+        self.runtime.watts()
+    }
+
+    /// Hours left on battery, at least and at most.
+    pub fn hours_left(&self) -> Option<[f64; 2]> {
+        self.runtime.hours(self.shown?.reading, self.packs)
+    }
+
+    /// The battery is too low for the processor's full speed.
+    pub fn slow(&self) -> bool {
+        self.pace.slow()
+    }
+
+    /// Does this program set the speed of this computer's processor?
+    pub fn paces(&self) -> bool {
+        self.deck && self.shown.is_some_and(|b| b.hardware)
+    }
+
+    /// Follow the battery with the processor's speed and the time left.
+    fn follow(&mut self, now_us: u64) {
+        let fresh = self
+            .shown
+            .map(|b| b.reading)
+            .filter(|r| now_us.saturating_sub(r.at_us) < 3_000_000);
+        self.runtime.update(fresh);
+        let slow = self.pace.update(now_us, fresh.map(|r| r.uv));
+        let wait = self
+            .failed
+            .is_some_and(|t| t.elapsed() < Duration::from_secs(30));
+        // Never raised without a battery that has said it is good.
+        let known = fresh.is_some() || slow;
+        if !self.paces() || !known || self.told == Some(slow) || wait {
+            return;
+        }
+        match (self.cpu)(slow) {
+            Ok(()) => (self.told, self.failed, self.pace_error) = (Some(slow), None, None),
+            Err(e) => (self.failed, self.pace_error) = (Some(Instant::now()), Some(e)),
+        }
+    }
+
     /// The panel covers the screen while this holds.
     pub fn asks(&self) -> bool {
         self.off.is_some() || matches!(self.state(), State::Countdown { .. })
@@ -117,6 +175,13 @@ impl PowerGuard {
             reading,
             hardware: l.source.is_hardware(),
         });
+        let now = found
+            .filter(|(l, _)| !l.source.is_recording())
+            .map(|(l, _)| l.now_us());
+        match now {
+            Some(now) => self.follow(now),
+            None => self.runtime = Runtime::default(),
+        }
         match self.off {
             Some(Off::Closing(since)) => {
                 let closed = links.iter().all(|l| l.log_finished());
@@ -322,6 +387,56 @@ mod tests {
         g.update(&mut [&mut l]);
         g.update(&mut [&mut l]);
         assert_eq!((g.off, asked.get()), (Some(Off::Asked), 2));
+    }
+
+    #[test]
+    fn the_processor_is_slowed_only_on_the_deck_with_a_measured_battery() {
+        use std::cell::RefCell;
+        use std::rc::Rc;
+        let said = Rc::new(RefCell::new(Vec::new()));
+        let guard = |deck: bool| {
+            let log = Rc::clone(&said);
+            PowerGuard {
+                deck,
+                cpu: Box::new(move |slow| {
+                    log.borrow_mut().push(slow);
+                    if log.borrow().len() == 1 {
+                        return Err("no right to".into());
+                    }
+                    Ok(())
+                }),
+                ..PowerGuard::default()
+            }
+        };
+        let follow = |g: &mut PowerGuard, hardware: bool, from: u64, uv: i32| {
+            for k in 0..200 {
+                let at_us = (from + k) * 500_000;
+                let reading = Reading {
+                    at_us,
+                    uv,
+                    ua: Some(1_400_000),
+                    external: Some(false),
+                };
+                g.shown = Some(Shown { reading, hardware });
+                g.follow(at_us);
+            }
+        };
+        for (deck, hardware) in [(false, true), (true, false)] {
+            let mut g = guard(deck);
+            follow(&mut g, hardware, 0, 7_200_000);
+            assert!(g.slow() && said.borrow().is_empty());
+        }
+        let mut g = guard(true);
+        follow(&mut g, true, 0, 8_000_000);
+        // The first try fails, and is not repeated at once.
+        assert_eq!(*said.borrow(), [false]);
+        assert!(g.pace_error.is_some());
+        g.failed = None;
+        follow(&mut g, true, 200, 7_200_000);
+        assert_eq!(*said.borrow(), [false, false, true]);
+        assert!(g.pace_error.is_none() && g.hours_left().is_some());
+        follow(&mut g, true, 400, 8_000_000);
+        assert_eq!(said.borrow().last(), Some(&false));
     }
 
     #[cfg(unix)]

@@ -354,6 +354,22 @@ pub fn show(ui: &mut Ui, area: Rect, live: &Live, drafts: &Drafts) -> Vec<Action
     let r3 = Rect::from_min_size(right.min, vec2(right.width(), 292.0));
     let c = widgets::card(ui, r3);
     eyebrow(ui, c.left_top(), tr("SETPOINTS"), MUTED);
+    if let Some(max) = d.value(SUB, dc::POWER_MAX).filter(|w| *w >= 0) {
+        // Judged by what is typed, before anything is sent.
+        let get = |f: u8, draft: Option<i32>| draft.or(d.value(SUB, f)).unwrap_or(0);
+        let v = get(dc::VOLTAGE_SET, drafts.dc_voltage);
+        let i = get(dc::CURRENT_SET, drafts.dc_current);
+        let over = mv_deck::protocol::power::too_much(v, i, max);
+        let text = crate::tf!(
+            "Battery: up to {} W",
+            format!("{:.1}", f64::from(max) / 1e3)
+        );
+        let color = if over { ORANGE } else { FAINT };
+        let r = ui
+            .painter()
+            .text(c.right_top(), Align2::RIGHT_TOP, &text, body(12.5), color);
+        widgets::announce(ui, r, "supply-battery", &text);
+    }
     let mut y = c.top() + 24.0;
     for (f, name, step_f, unit, fmt) in [
         (

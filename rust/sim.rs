@@ -10,7 +10,7 @@ use crate::protocol::transmit::{
     airtime_us, longest, power_cdbm, rule, Air, TRANSMIT_POWER_PERCENT,
 };
 use crate::protocol::{
-    can, capability, channel, clock, command, field, infrared, level, module, nfc, onair,
+    can, capability, channel, clock, command, field, infrared, level, module, nfc, onair, power,
     state_flag, status, subsystem, Calibration, Deframer, Device, Frame, Message, Quality, Unit,
     WireMotion, MAX_PAYLOAD,
 };
@@ -195,6 +195,8 @@ pub struct SimDevice {
     battery: Battery,
     /// Its voltage in µV; it moves towards where the state wants it.
     battery_uv: i32,
+    /// Battery readings in a row above its limit, with the output on.
+    heavy: u8,
     next_battery_us: u64,
     next_motion_us: u64,
     /// The clock's time in µs since 1970 when the device started.
@@ -403,6 +405,7 @@ impl SimDevice {
             sending: None,
             battery: Battery::Normal,
             battery_uv: Battery::Normal.target().0,
+            heavy: 0,
             next_battery_us: BATTERY_US,
             next_motion_us: MOTION_US,
             clock_us: (clock::EPOCH + i64::from(clock::PLAUSIBLE)) * 1_000_000,
@@ -544,7 +547,28 @@ impl SimDevice {
         module::pack(if identified { FOUND } else { ANSWERS }, identity)
     }
 
-    fn dc_fields(&self) -> [(u8, i32, bool); 11] {
+    /// The simulated battery's current: the deck, and the supply's output.
+    fn battery_ua(&self) -> i32 {
+        let (_, deck) = self.battery.target();
+        let taken = self.output_uw() * 100 / power::EFFICIENCY;
+        deck + (taken * 1_000_000 / i64::from(self.battery_uv.max(1))) as i32
+    }
+
+    fn too_much(&self, uv: i32, ua: i32) -> bool {
+        power::too_much(uv, ua, self.power_max_mw())
+    }
+
+    /// What the DC supply gives, µW.
+    fn output_uw(&self) -> i64 {
+        (self.psu.v_out * self.psu.i_out / 1e6) as i64
+    }
+
+    fn power_max_mw(&self) -> i32 {
+        let battery = (self.battery_uv, self.battery_ua());
+        power::for_output_mw(battery, self.output_uw())
+    }
+
+    fn dc_fields(&self) -> [(u8, i32, bool); 12] {
         use field::dc;
         use sim_limits::*;
         let p = &self.psu;
@@ -560,6 +584,7 @@ impl SimDevice {
             (dc::CURRENT_MIN, DC_CURRENT_MIN_UA, false),
             (dc::CURRENT_MAX, DC_CURRENT_MAX_UA, false),
             (dc::CURRENT_STEP, DC_CURRENT_STEP_UA, false),
+            (dc::POWER_MAX, self.power_max_mw(), false),
         ]
     }
 
@@ -850,6 +875,9 @@ impl SimDevice {
             (subsystem::DC_SUPPLY, dc::OUTPUT) => match v {
                 0 => self.psu.output = false,
                 1 if self.psu.protection != 0 => return status::UNSAFE,
+                1 if !self.psu.output && self.too_much(self.psu.v_set, self.psu.i_set) => {
+                    return status::UNSAFE
+                }
                 1 => self.psu.output = true,
                 _ => return status::INVALID,
             },
@@ -857,11 +885,17 @@ impl SimDevice {
                 if !in_range(v, DC_VOLTAGE_MIN_UV, DC_VOLTAGE_MAX_UV, DC_VOLTAGE_STEP_UV) {
                     return status::INVALID;
                 }
+                if self.psu.output && v > self.psu.v_set && self.too_much(v, self.psu.i_set) {
+                    return status::UNSAFE;
+                }
                 self.psu.v_set = v;
             }
             (subsystem::DC_SUPPLY, dc::CURRENT_SET) => {
                 if !in_range(v, DC_CURRENT_MIN_UA, DC_CURRENT_MAX_UA, DC_CURRENT_STEP_UA) {
                     return status::INVALID;
+                }
+                if self.psu.output && v > self.psu.i_set && self.too_much(self.psu.v_set, v) {
+                    return status::UNSAFE;
                 }
                 self.psu.i_set = v;
             }
@@ -1533,8 +1567,27 @@ impl SimDevice {
             }
             if next == self.next_battery_us {
                 self.next_battery_us += BATTERY_US;
-                let (uv, ua) = self.battery.target();
+                let max = self.power_max_mw();
+                let (uv, _) = self.battery.target();
                 self.battery_uv += (uv - self.battery_uv).clamp(-100_000, 100_000);
+                let ua = self.battery_ua();
+                if self.power_max_mw() != max {
+                    self.state(subsystem::DC_SUPPLY, field::dc::POWER_MAX, out);
+                }
+                self.heavy = if self.psu.output && ua > power::LIMIT_UA {
+                    self.heavy + 1
+                } else {
+                    0
+                };
+                if self.heavy == 2 {
+                    self.psu.output = false;
+                    self.psu.protection |= field::protection::INPUT_LOW;
+                    let text = "DC output off: more than the battery can carry".into();
+                    let level = level::ERROR;
+                    self.frame(Message::Log { level, text }, out);
+                    self.state(subsystem::DC_SUPPLY, field::dc::PROTECTION, out);
+                    self.state(subsystem::DC_SUPPLY, field::dc::OUTPUT, out);
+                }
                 for (ch, unit, value) in [
                     (channel::BATTERY_VOLTAGE, Unit::Microvolt, self.battery_uv),
                     (channel::BATTERY_CURRENT, Unit::Microamp, ua),

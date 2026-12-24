@@ -1,0 +1,12 @@
+[Unit]
+Description=Let MV-DECK ZERO slow the processor while the battery is low
+Documentation=file:///usr/share/doc/mv-deck/install.md
+ConditionPathExists=/sys/devices/system/cpu/cpufreq
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/mv-deck/mv-deck-cpufreq
+TimeoutStartSec=10
+
+[Install]
+WantedBy=multi-user.target

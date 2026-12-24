@@ -1,0 +1,16 @@
+#!/bin/sh
+# Let the application lower the processor's top speed while the battery is
+# low, so that the deck's main switch does not cut off.
+#
+# systemd runs this once at every start. It gives the group dialout, which the
+# application's user is in already, the right to write one setting. It does
+# nothing on any computer other than the deck's NanoPi R76S.
+model=${MV_DECK_MODEL:-/proc/device-tree/model}
+dir=${MV_DECK_CPUFREQ:-/sys/devices/system/cpu/cpufreq}
+group=${MV_DECK_GROUP:-dialout}
+grep -q R76S "$model" 2>/dev/null || exit 0
+for f in "$dir"/policy*/scaling_max_freq; do
+    [ -f "$f" ] || continue
+    chgrp "$group" "$f" && chmod 0664 "$f"
+done
+exit 0

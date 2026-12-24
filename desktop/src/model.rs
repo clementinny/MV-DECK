@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B31.
+    /// Guided bench checklist, B1 to B32.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -355,6 +355,8 @@ pub enum View {
     Clock,
     /// The infrared thermometer.
     Surface,
+    /// The battery, and what is held back for it.
+    Battery,
     /// Everything heard, on one time axis.
     Timeline,
     /// Captures and memory sticks.
@@ -368,7 +370,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 31] = [
+    pub const EVERY: [Self; 32] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -395,6 +397,7 @@ impl View {
         Self::Tilt,
         Self::Clock,
         Self::Surface,
+        Self::Battery,
         Self::Timeline,
         Self::Files,
         Self::Jobs,
@@ -430,6 +433,7 @@ impl View {
             Self::Tilt => tr("Tilt"),
             Self::Clock => tr("Clock"),
             Self::Surface => tr("Thermometer"),
+            Self::Battery => tr("Battery"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
             Self::Jobs => tr("Jobs"),
@@ -467,6 +471,7 @@ impl View {
             Self::Tilt => "tilt",
             Self::Clock => "clock",
             Self::Surface => "thermometer",
+            Self::Battery => "battery",
             Self::Timeline => "timeline",
             Self::Files => "files",
             Self::Jobs => "jobs",
@@ -489,7 +494,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 25] = [
+pub const TILES: [View; 26] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -502,6 +507,7 @@ pub const TILES: [View; 25] = [
     View::Surface,
     View::Tilt,
     View::Clock,
+    View::Battery,
     View::Terminal,
     View::Can,
     View::Radio,
@@ -595,12 +601,15 @@ pub enum Action {
     Power(PowerCommand),
 }
 
-/// Answers to the panel shown when the battery is almost empty.
+/// Answers to the panel shown when the battery is almost empty, and the
+/// battery view's choice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PowerCommand {
     ShutDown,
     KeepOn,
     Dismiss,
+    /// Equal packs side by side, 1 or 2.
+    Packs(u8),
 }
 
 /// Requests from the radios' view.

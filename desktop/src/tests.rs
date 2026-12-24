@@ -1454,7 +1454,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 29 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 30 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -3061,6 +3061,7 @@ fn every_control_in_every_state_has_an_explanation() {
     check(&mut h, View::Gps, &[]);
     check(&mut h, View::Gps, &[Action::Gps(GpsCommand::Toggle)]);
     check(&mut h, View::Clock, &[]);
+    check(&mut h, View::Battery, &[]);
     use crate::model::SurfaceCommand as Sc;
     check(&mut h, View::Surface, &[]);
     check(&mut h, View::Surface, &[Action::Surface(Sc::Hold)]);
@@ -3695,6 +3696,56 @@ fn the_thermometer_corrects_holds_and_remembers_the_warmest() {
     h.run_steps(2);
     assert_eq!(now(h.state()), None);
     assert!(h.query_by_label("MEASURES").is_none());
+}
+
+#[test]
+fn the_battery_limits_the_supply_and_says_so() {
+    use mv_deck::protocol::{field::dc, subsystem::DC_SUPPLY};
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    let get = |s: &Shell, f| s.live.devices.value(DC_SUPPLY, f);
+    let max = get(h.state(), dc::POWER_MAX).unwrap();
+    assert!((5_000..6_500).contains(&max), "{max}");
+    assert!(h.query_by_label_contains("Battery: up to 5.").is_some());
+    let set = |h: &mut Harness<'_, Shell>, f, v| h.state_mut().live.set(DC_SUPPLY, f, v, "test");
+    set(&mut h, dc::VOLTAGE_SET, 9_000_000).unwrap();
+    set(&mut h, dc::CURRENT_SET, 1_000_000).unwrap();
+    wait_for(&mut h, 3_000, |s| {
+        get(s, dc::VOLTAGE_SET) == Some(9_000_000) && get(s, dc::CURRENT_SET) == Some(1_000_000)
+    });
+    h.run_steps(2);
+    let why = "more power than the battery can carry now";
+    assert!(h.query_by_label_contains("Switch output on").is_none());
+    assert!(set(&mut h, dc::OUTPUT, 1)
+        .unwrap_err()
+        .to_string()
+        .contains(why));
+    // 5 V fits. On, it cannot be raised beyond the limit.
+    set(&mut h, dc::VOLTAGE_SET, 5_000_000).unwrap();
+    wait_for(&mut h, 3_000, |s| {
+        get(s, dc::VOLTAGE_SET) == Some(5_000_000)
+    });
+    set(&mut h, dc::OUTPUT, 1).unwrap();
+    wait_for(&mut h, 3_000, |s| get(s, dc::OUTPUT) == Some(1));
+    assert!(set(&mut h, dc::VOLTAGE_SET, 9_000_000).is_err());
+    set(&mut h, dc::VOLTAGE_SET, 4_000_000).unwrap();
+    // The battery's own screen tells the same.
+    wait_for(&mut h, 5_000, |s| s.power.shown.is_some());
+    h.key_press(Key::S);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Battery);
+    on_screen(&h, "ON BATTERY");
+    on_screen(&h, "Processor: full speed");
+    assert!(h
+        .query_by_label_contains("DC supply gives up to: ")
+        .is_some());
+    h.get_by_label("Two packs").click();
+    h.run_steps(2);
+    assert_eq!(h.state().prefs.settings.packs, 2);
+    assert_eq!(h.state().power.packs, 2);
+    h.state_mut().live.stop();
 }
 
 /// One port cannot serve two applications, and the second says why.

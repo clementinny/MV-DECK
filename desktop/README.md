@@ -79,6 +79,7 @@ The controls are found in the accessibility tree of the last frame and the texts
 | Tilt | Key V. A spirit level: how the deck lies, in degrees, which side is lower, and the fall in millimetres per metre. The bubble goes to the higher side. **Set level** keeps the present position as level; do it once on a surface that is surely flat, because without it the angle can be up to 5° wrong. **Measure from here** shows the angle from any position, for example between two surfaces. A press waits until the deck lies still, for touching it moves it. **Turned** counts turns around the vertical and slowly drifts, so start it at 0 just before use. **Turn the picture 90°** is for a module that sits turned in the deck. |
 | Clock | Key W. The time the deck keeps with a small battery of its own (DS3231), compared with this computer, with the satellites and with the computer's own clock chip. **From this computer** and **From the satellites** set it, as the next second begins. On a deck with a network it is set by itself, once it is more than 1.5 s wrong. Without a network the deck takes its time from it at every start: the package runs `mv-deck-clock` before the desktop. A clock whose battery was empty shows **TIME LOST** and is not believed until it is set |
 | Thermometer | Key Y. How warm a surface is, without touching it, for finding parts that run hot. **Warmest** and **Coldest** go on behind other applications, **Hold** (Space) keeps a reading. The sensor sees a spot, not a point: about 13 mm wide from 2 cm away and 63 mm from 10 cm, worked out from the distance sensor beside it. 0.95 fits most surfaces; bare shiny metal mirrors the room and needs a piece of matt tape. No clinical thermometer |
+| Battery | Key S. Voltage, current, average use and the time left, as a wide range because the packs are old and untested. Choose one or two packs. It also shows what is held back so that the main switch does not cut the deck off: how much the DC supply may give now, and whether the processor is slowed (below 7.5 V, on the deck only) |
 | Remote control | Key Q. Learns the keys of your infrared remotes and sends them. **New remote**, then **Learn a key**: choose or type its name, press the key on your own remote, **Save key**, and the next one follows. Touch a key to send it; a held key repeats. Each remote is a `.ir` file in the folder `remotes` of the captures folder, in the form the Flipper Zero uses, so files from collections work: drop one on the window. A file with keys of a kind the deck does not know is never changed |
 | Tags | Key U. Reads NFC tags (PN532) and 125 kHz cards and fobs (RDM6300). **Start reading** switches both readers on until you stop them or leave the screen. NFC tags without protection show what is written on them: links, text, the name of a Wi-Fi network. Other cards show their kind and number, 125 kHz cards also the number as it is printed on them. The deck only reads: it tries no keys, writes nothing, copies nothing and opens no links. **Save the list** writes a CSV file; the numbers of cards can identify people |
 | FM transmitter | Key X. **Only for use inside a closed shielded box.** Sends the microphone or a song on a frequency you choose, 76 to 107.9 MHz, with 1 to 100 % of the power of an Si4713 module. The screen always says how far above the licence-free limit the level can be. **Transmit…** asks whether the transmitter is in its box, at every start. It goes off when the song ends, when you stop it, and by itself when the link or the program is gone. The sound leaves through this computer's sound output, and a cable takes it to the module: on the deck, a USB sound card, which the application finds by itself; the microphone is the one chosen in the sound settings, for example the deck's own. WAV files with 16 bit always play; MP3 and other formats need `ffmpeg`, the microphone `parec` or `arecord`. The usual firmware cannot transmit; see `fm-transmit` in [firmware.md](../docs/firmware.md) |
@@ -201,6 +202,8 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 
 ![Thermometer: a surface, its warmest and coldest, and the size of the spot, with a simulated sensor](screenshots/thermometer-1024x600.png)
 
+![Battery: voltage, current, use and time left, and the limits of the DC supply and the processor, with a simulated battery](screenshots/battery-view-1024x600.png)
+
 ![Remote control: the keys of a remote, with the simulated receiver](screenshots/remote-1024x600.png)
 
 ![Tags: an NFC tag with a link and a text, with the simulated reader](screenshots/tags-1024x600.png)
@@ -256,6 +259,7 @@ The hardware abstraction layer behind these applications, and how a real backend
 | X | FM transmitter |
 | W | Clock |
 | Y | Thermometer |
+| S | Battery |
 | Q | Remote control |
 | U | Tags |
 | B D M R T | Bench tests, Diagnostics, Multimeter, RF bench, Terminal |
@@ -325,6 +329,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/onair.rs` | Sound for the FM transmitter: WAV, ffmpeg and the microphone |
 | `src/clock.rs` | Comparing and setting the deck's clock; the start-up program is [`../rust/clock.rs`](../rust/clock.rs) |
 | `src/surface.rs` | The infrared thermometer; the correction for the surface is in [`../rust/surface.rs`](../rust/surface.rs) |
+| `src/cpu.rs` | The processor's top speed on the deck while the battery is low |
 | `src/remote.rs` | Remote controls: their files, learning and sending; the signals are in [`../rust/infrared.rs`](../rust/infrared.rs) |
 | `src/tags.rs` | Both tag readers, started and stopped together; what a tag says is worked out in [`../rust/tags.rs`](../rust/tags.rs) |
 | `src/ui/tilt.rs` | The spirit level; the direction upwards is worked out in [`../rust/motion.rs`](../rust/motion.rs) |
