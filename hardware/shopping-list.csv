@@ -58,7 +58,7 @@ later,factory,chips and small parts,HMC849ALP4CE,Analog Devices,RF switch,LFCSP-
 2,LCSC,precision,OPA2333AIDGKR,Texas Instruments,Precision amplifier,VSSOP-8_3x3mm_P0.65mm,2,2,Buy,hand,DMM:2,C19608,2.5784,OPA2333AIDGKR 零漂移运放,
 1,LCSC,chips and small parts,SN65HVD230QDR,Texas Instruments,"CAN transceiver, bare chip",SOIC-8_3.9x4.9mm_P1.27mm,1,1,Buy,hand,MAIN:1,C16468,4.0383,SN65HVD230QDR CAN 收发器芯片,The ordered module stays as a spare
 1,factory,chips and small parts,SN74LVC2G74DCUR,Texas Instruments,Flip-flop for the latches,VSSOP-8_2.3x2mm_P0.5mm,2,0,Buy,factory,PSU:1 PWR:1,C7851,1.1444,SN74LVC2G74DCUR D 触发器,
-2,Superbuy,chips and small parts,TCA9535PWR,Texas Instruments,I/O expander of the multimeter,TSSOP-24_4.4x7.8mm_P0.65mm,1,2,In the cart,hand,DMM:1,C130204,1.2867,TCA9535PWR IO 扩展芯片 TSSOP-24,One is needed. The second is the spare
+2,LCSC,chips and small parts,TCA9535PWR,Texas Instruments,I/O expander of the multimeter,TSSOP-24_4.4x7.8mm_P0.65mm,1,0,Ordered,hand,DMM:1,C130204,1.2867,TCA9535PWR IO 扩展芯片 TSSOP-24,One is needed. The second is the spare
 1,LCSC,chips and small parts,TCA9548APWR,Texas Instruments,"I2C multiplexer, bare chip",TSSOP-24_4.4x7.8mm_P0.65mm,1,2,Buy,hand,MAIN:1,C130026,0.8559,TCA9548APWR I2C 多路复用芯片,The ordered module stays for the bench
 2,LCSC,chips and small parts,TMUX1108PWR,Texas Instruments,8-way analogue switch,TSSOP-16_4.4x5mm_P0.65mm,1,1,Buy,hand,DMM:1,C1021800,3.5369,TMUX1108PWR 模拟开关芯片,
 1,factory,chips and small parts,TPS16630PWPR,Texas Instruments,Electronic fuse and main switch,HTSSOP-20-1EP_4.4x6.5mm_P0.65mm_EP3.4x6.5mm_Mask2.96x2.96mm_ThermalVias,1,0,Buy,factory,PWR:1,C1849461,2.813,TPS16630PWPR 电子保险丝芯片,"PWPR, not RGER"

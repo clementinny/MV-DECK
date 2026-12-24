@@ -2,7 +2,7 @@
 
 For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left out for now, see [Decisions](#decisions). The [table with every part](../../hardware/shopping-list.csv) also shows what you have, what is ordered and what the factory fits. [Your stock](../../hardware/owned.csv) lists the use of each thing you own.
 
-> **Two carts.** Superbuy: order whenever you like, nothing there depends on the boards. LCSC: order after the independent review, because a correction can change a part.
+> **Two carts.** Superbuy: the first cart is ordered; what is still missing stands below, and nothing there depends on the boards. LCSC: order after the independent review, because a correction can change a part.
 
 - LCSC codes, stock and prices were read on 22 December 2026 and change daily. Search by code there, and compare the maker's number.
 - On 1688, compare the full code with the photo. For chips prefer LCSC: copies are common elsewhere.
@@ -12,7 +12,7 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 <!-- list:start -->
 ## Superbuy
 
-### Already in the cart
+### Ordered on 23 December 2026
 
 | Item | Quantity | Why or where |
 | --- | --- | --- |
