@@ -169,7 +169,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so are the sending of single packets, the FM radio and the FM transmitter for a shielded box (B26). So are the counted link test and the signal map (B34) | the CC1101 module's band |
 | **M21** | **Tags and infrared**: infrared (B29) and reading NFC and 125 kHz tags (B30) are written | none |
 | **M22** | **Wireless diagnostics**: Bluetooth and the list of Wi-Fi networks (B35) are done on the software side | the module on the board |
-| **M23** | **Battery and power**: battery voltage and current, the safe shutdown, the time left, the limits for the battery (B32) and the state of charging (B36) are written, and so is letting unused parts rest; the screen's brightness follows | HW-18, HW-23 |
+| **M23** | **Battery and power**: battery voltage and current, the safe shutdown, the time left, the limits for the battery (B32) and the state of charging (B36) are written, and so are letting unused parts rest and the screen's brightness and rest (B38) | HW-18, HW-23 |
 | **M24** | **RF bench**: generator, sweep and component tester are done on the simulator; the firmware is written, check B22 remains | HW-30, HW-31 |
 
 M16 needs no decision and can start now.
@@ -187,7 +187,7 @@ HW-01 to HW-10 are in [software-status.md](software-status.md#for-codex). Where 
 | HW-16 | Connectors for measurement leads, with maximum voltage and current, fuse and input protection | M17 | External leads go only to the isolated multimeter |
 | HW-17 | What the MCP4725 drives | generator level | It stays unused |
 | HW-22 | External connectors, protection and termination for RS232, RS485 and CAN | M15 bench | Switchable 120 Ω on RS485 and CAN |
-| HW-23 | Screen brightness control and power button | M23 | No brightness control |
+| HW-23 | The screen's model: does it take its brightness over HDMI (DDC/CI), and does its USB cable keep it lit without LCD_EN? | brightness of the light itself | The picture is made darker, and the ESP32 switches the screen's power |
 | HW-25 | EN and IO0 of the ESP32 within the NanoPi's reach, for reprogramming | nothing | Not needed: new programs arrive over the link. The header J120 stays for the first programming and for a program that crashes at its start |
 | HW-27 | Haptic actuator type for the DRV2605L | M19 | Haptics stay off |
 | HW-28 | Enclosure revision with every connector above | enclosure | |

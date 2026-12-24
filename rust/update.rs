@@ -282,7 +282,7 @@ impl Sending {
         if image.bytes.len() > space as usize {
             return Err(Fault::TooLarge);
         }
-        if d.keeps_alive() {
+        if d.something_on() {
             return Err(Fault::SomethingOn);
         }
         Ok(Self {
@@ -696,6 +696,25 @@ mod tests {
             Sending::new(image, &b.d, b.now).unwrap_err(),
             Fault::SomethingOn
         );
+    }
+
+    #[test]
+    fn a_screen_left_dark_lights_up_again() {
+        use crate::protocol::field::power::SCREEN;
+        let mut b = Bench::new();
+        let lit = |b: &Bench| b.d.value(subsystem::POWER, SCREEN);
+        b.d.set(b.now, subsystem::POWER, SCREEN, 0, "screen off")
+            .unwrap();
+        // This host keeps saying so, and nothing dangerous is on.
+        b.run(10_000_000, &mut None);
+        assert_eq!(lit(&b), Some(0));
+        assert!(b.d.keeps_alive() && !b.d.something_on());
+        // Then it falls silent.
+        b.d.passive = true;
+        b.run(2_500_000, &mut None);
+        assert_eq!(lit(&b), Some(0));
+        b.run(1_500_000, &mut None);
+        assert_eq!(lit(&b), Some(1));
     }
 
     #[test]

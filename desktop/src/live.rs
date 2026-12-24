@@ -555,7 +555,7 @@ impl Live {
     /// Someone waits for an answer, or an output needs its keepalive on
     /// time, so [`Self::poll`] should run often.
     pub fn urgent(&self) -> bool {
-        self.running() && (!self.devices.pending.is_empty() || self.devices.keeps_alive())
+        self.running() && (!self.devices.pending.is_empty() || self.devices.something_on())
     }
 
     /// Drain queued bytes through the deframer, session and recorder, and

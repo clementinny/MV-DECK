@@ -17,8 +17,8 @@ use egui::{
 use View::{
     Battery, Bench, Bluetooth, CalBook, Can, Clock, Compare, Curve, Dashboard, Diagnostics, Files,
     Fm, Generator, Gps, Home, Jobs, LinkTest, Live, Lock, Meter, Modules, OnAir, Radio, Remote,
-    Replay, Rf, Sensors, Settings, Sources, Spectrum, Supply, Surface, Tags, Terminal, Tilt,
-    Timeline, Update, Wifi,
+    Replay, Rf, Screen, Sensors, Settings, Sources, Spectrum, Supply, Surface, Tags, Terminal,
+    Tilt, Timeline, Update, Wifi,
 };
 
 /// What pressing a control does beyond the screen.
@@ -327,6 +327,12 @@ pub const ENTRIES: &[Entry] = &[
     e(&[Clock], "From the satellites", Board, "Gives the satellites' time to the deck's clock. Start GPS first and wait for a position. The computer takes it over at the next start."),
     // Lock.
     e(&[], "Lock now", Here, "Covers the screen until the PIN is typed. Recording and running outputs go on."),
+    e(&[Screen], "Brightness", Here, "Drag along the bar, or turn the dial, to make the screen brighter or darker. It never goes below 10 %, so that it can always be read."),
+    e(&[Screen], "{} %", Here, "Sets this brightness."),
+    e(&[Screen], "Never", Here, "It does not do this by itself."),
+    e(&[Screen], "{} min", Here, "It rests after this time without a touch or key. The first touch only wakes it."),
+    e(&[Screen], "1 h", Here, "It rests after an hour without a touch or key. The first touch only wakes it."),
+    e(&[Screen], "Switch the screen off now", Here, "Makes the screen dark until the next touch or key. Everything goes on meanwhile."),
     e(&[Lock], "Set a PIN…", Here, "Opens number keys to choose a PIN of 4 to 8 digits. From then on the deck is locked after every start."),
     e(&[Lock], "Change PIN…", Here, "Asks for the present PIN, then for a new one."),
     e(&[Lock], "Remove PIN…", Here, "Asks for the present PIN, then removes it. Anyone can use the deck afterwards."),
@@ -546,6 +552,7 @@ pub fn about(v: View) -> &'static str {
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
         Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
+        Screen => "How bright the screen is, and when it gets darker or goes off while nobody touches the deck.",
         Lock => "A PIN that keeps others from using the deck. It is no encryption: read on the right what it does not do.",
         CalBook => "A diary of every calibration. It shows how far each meter had drifted when it was compared again. Nothing here changes a reading, and nothing is deleted.",
         Wifi => "Lists the Wi-Fi networks nearby with channel, protection and strength. It only listens for their names: it joins nothing and keeps nothing.",

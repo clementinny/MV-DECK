@@ -333,7 +333,7 @@ pub enum View {
     Modules,
     /// The controllers' programs. Opens from Modules.
     Update,
-    /// Guided bench checklist, B1 to B37.
+    /// Guided bench checklist, B1 to B38.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -367,6 +367,8 @@ pub enum View {
     Wifi,
     /// The history of every calibration.
     CalBook,
+    /// Brightness, and when the screen rests.
+    Screen,
     /// The PIN and when it locks.
     Lock,
     /// Everything heard, on one time axis.
@@ -382,7 +384,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 38] = [
+    pub const EVERY: [Self; 39] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -415,6 +417,7 @@ impl View {
         Self::LinkTest,
         Self::Wifi,
         Self::CalBook,
+        Self::Screen,
         Self::Lock,
         Self::Timeline,
         Self::Files,
@@ -457,6 +460,7 @@ impl View {
             Self::LinkTest => tr("Link test"),
             Self::Wifi => "Wi-Fi",
             Self::CalBook => tr("Calibrations"),
+            Self::Screen => tr("Screen"),
             Self::Lock => tr("Lock"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
@@ -501,6 +505,7 @@ impl View {
             Self::LinkTest => "link-test",
             Self::Wifi => "wifi",
             Self::CalBook => "calibrations",
+            Self::Screen => "screen",
             Self::Lock => "lock",
             Self::Timeline => "timeline",
             Self::Files => "files",
@@ -524,7 +529,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 31] = [
+pub const TILES: [View; 32] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -554,6 +559,7 @@ pub const TILES: [View; 31] = [
     View::Files,
     View::Jobs,
     View::Diagnostics,
+    View::Screen,
     View::Lock,
     View::Sources,
 ];
@@ -623,6 +629,7 @@ pub enum Action {
     CalBook(CalBookCommand),
     Update(UpdateCommand),
     Lock(LockCommand),
+    Screen(ScreenCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -684,6 +691,18 @@ pub enum UpdateCommand {
     Cancel,
     Install(mv_deck::update::Kind),
     Stop,
+}
+
+/// Requests from the screen's own page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScreenCommand {
+    /// Brightness in %.
+    Set(u8),
+    /// Steps of 5 %.
+    Step(i32),
+    DarkerAfter(u16),
+    OffAfter(u16),
+    OffNow,
 }
 
 /// Requests from the calibration book.
@@ -911,6 +930,7 @@ pub enum Effect {
     CalBook(CalBookCommand),
     Update(UpdateCommand),
     Lock(LockCommand),
+    Screen(ScreenCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -1408,6 +1428,7 @@ impl App {
             Action::CalBook(c) => return Effect::CalBook(c),
             Action::Update(c) => return Effect::Update(c),
             Action::Lock(c) => return Effect::Lock(c),
+            Action::Screen(c) => return Effect::Screen(c),
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),
             Action::Can(c) => return Effect::Can(c),
@@ -1470,6 +1491,9 @@ impl App {
                 return Effect::Tilt(TiltCommand::From)
             }
             Action::TogglePlay if self.view == View::Gps => return Effect::Gps(GpsCommand::Toggle),
+            Action::Scrub(n) if self.view == View::Screen => {
+                return Effect::Screen(ScreenCommand::Step(n));
+            }
             // On the RF bench the dial moves only the draft frequency.
             Action::Scrub(n) if self.view == View::Rf => {
                 return Effect::Rf(RfCommand::Nudge(n));

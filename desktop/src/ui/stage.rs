@@ -304,6 +304,22 @@ impl Shell {
                         .unwrap_or_else(|| Art::Rows(Vec::new())),
                 }
             }
+            View::Screen => {
+                let s = &self.prefs.settings;
+                let after = |m: u16| match m {
+                    0 => tr("Never").to_owned(),
+                    m => format!("{m} min"),
+                };
+                Stage {
+                    seam: tr("BRIGHTNESS").into(),
+                    value: Some((s.screen_percent.to_string(), "%".into())),
+                    color: TEXT,
+                    art: Art::Rows(vec![
+                        (tr("Darker after").to_owned(), after(s.screen_darker_after)),
+                        (tr("Off after").to_owned(), after(s.screen_off_after)),
+                    ]),
+                }
+            }
             View::Lock => {
                 let set = self.lock.is_set();
                 let word = if set { tr("PIN SET") } else { tr("NO PIN") };
