@@ -122,6 +122,13 @@ pub struct PowerGuard {
     pub news: Option<&'static str>,
 }
 
+impl PowerGuard {
+    /// This computer is the deck's own.
+    pub fn on_deck(&self) -> bool {
+        self.deck
+    }
+}
+
 impl Default for PowerGuard {
     fn default() -> Self {
         let model = std::fs::read_to_string("/proc/device-tree/model").unwrap_or_default();

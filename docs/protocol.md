@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.25, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.26, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -157,6 +157,7 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x02 EXTERNAL | 1 while a good charger is connected, −1 not known | |
 | | 0x03 CHARGE | CHG_STAT of the BQ25798: 0 not charging, 1 trickle, 2 pre-charge, 3 fast, 4 taper, 6 top-off, 7 done, −1 not known | |
 | | 0x05 CHARGER | What the charger says about itself, −1 not known. Bits: 0 the USB source is at its limit, 1 too cold or no sensor (charging waits), 2 cool, 3 warm, 4 too hot (charging waits), 5 a safety timer ran out, 6 the charger itself is hot, 7 no battery, 8 voltage or current fault, 9 a source that is not accepted (read-only) | |
+| | 0x06 SCREEN | 1 while the deck's screen has power, 0 while it is switched off, −1 when it cannot be switched. Writable while the expander at 0x21 answers; needs no power board. On after every start, and on again after 3 s without a host frame (P-10) | |
 | | 0x04 OFF_IN | seconds until the controller switches the whole deck off, 0 for never. Writable only while the board and the expander that carries PWR_OFF both answer | s |
 | | 0x10, 0x11 | OFF_MIN, OFF_MAX of OFF_IN | s |
 | 8 LoRa, 9 CC1101, 10 nRF24 | 0x01 MODE | 0 off, 1 listen at one frequency, 2 scan the band around it. Off at boot | |
@@ -308,6 +309,7 @@ These were reviewed in the software session from the P03 pin map, the design not
 | P-07 | **RF output link watchdog.** The same rule as P-06 for the RF generator's output: a host frame at least every 250 ms, off after 1 000 ms without one. Nothing latches; the output stays off until it is asked for again. | An unattended transmitter must stop by itself. The host sends the keepalive for either output. | Same limit as P-06: firmware cannot act if the controller hangs, so the synthesiser's enable line should default to off in hardware (HW-30). |
 | P-08 | **Tone watchdog.** The panel's tone stops after 1 000 ms without a valid host frame, and the host sends one at least every 250 ms while it sounds. | A program that crashes must not leave the deck beeping, and a stuck tone would report a contact that is no longer there. | Check B23. |
 | P-09 | **FM transmitter.** The same rule as P-07: a host frame at least every 250 ms, off after 1 000 ms without one. Every start needs the person's confirmation that the transmitter is inside a closed shielded box. | Every level of the module can be above the 50 nW allowed without a licence (ERC/REC 70-03 Annex 13, EN 301 357), and the deck cannot know what its antenna radiates. |
+| P-10 | **Dark screen.** The screen stays switched off only while the host sends a frame at least every 250 ms; after 3 000 ms without one it comes on again. | A dark screen looks like a dead deck, and a program that crashed must not leave one behind. | Bench check B38 |
 
 ## Change log
 
@@ -338,3 +340,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.23, wire 1 | 24 Dec 2026 | POWER_MAX (0x16) of the DC supply, and the refusal of settings that the battery cannot carry. Additive. |
 | draft 0.24, wire 1 | 24 Dec 2026 | CHARGER (0x05) of the power subsystem: why the battery charges slowly or not at all. Additive. |
 | draft 0.25, wire 1 | 24 Dec 2026 | New programs: commands 0x14 to 0x18, subsystem 16, capability bits 18 and 19. Additive. |
+| draft 0.26, wire 1 | 24 Dec 2026 | SCREEN (0x06) of the power subsystem and P-10. Additive. |

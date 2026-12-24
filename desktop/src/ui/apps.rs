@@ -214,6 +214,7 @@ impl Shell {
             subsystem::MULTIMETER => capability::MULTIMETER,
             subsystem::MODULES => capability::MODULES,
             subsystem::CAN => capability::CAN,
+            subsystem::POWER => capability::POWER,
             subsystem::SOUND => capability::SOUND,
             subsystem::FM_TRANSMITTER => capability::FM_TRANSMITTER,
             subsystem::CLOCK => capability::CLOCK,
@@ -960,6 +961,69 @@ impl Shell {
         self.calbook.book.add(e);
     }
 
+    pub fn screen_command(&mut self, c: crate::model::ScreenCommand) {
+        use crate::model::ScreenCommand as C;
+        let s = &mut self.prefs.settings;
+        let within = |p: i32| p.clamp(i32::from(crate::screen::LEAST), 100) as u8;
+        match c {
+            C::Set(p) => s.screen_percent = within(p.into()),
+            C::Step(n) => {
+                let p = i32::from(s.screen_percent);
+                s.screen_percent = within(p.saturating_add(n.saturating_mul(5)));
+            }
+            C::DarkerAfter(m) => s.screen_darker_after = m,
+            C::OffAfter(m) => s.screen_off_after = m,
+            C::OffNow => return self.screen.off_now(self.dust.1),
+        }
+        self.save_settings();
+    }
+
+    /// Let the screen rest and wake. `now` in s. True while the person sees
+    /// nothing, so that nothing may be pressed.
+    pub(super) fn screen_frame(&mut self, ctx: &egui::Context, now: f64) -> bool {
+        use crate::screen::Stage;
+        use mv_deck::protocol::field::power::SCREEN;
+        let was_dark = self.screen.stage == Stage::Off;
+        let awake = self.power.asks() || self.boot.is_some();
+        let (busy, touched) = (self.something_is_on(), self.dust.1);
+        let s = &self.prefs.settings;
+        self.screen.percent = s.screen_percent;
+        self.screen.darker_after = s.screen_darker_after;
+        self.screen.off_after = s.screen_off_after;
+        self.screen.step(now, touched, awake, busy);
+        let index = self.link_index(subsystem::POWER);
+        let link = match index {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        let field = link.devices.field(subsystem::POWER, SCREEN);
+        let reports = field
+            .filter(|f| f.writable && link.state() == Some(mv_deck::link::LinkState::Live))
+            .map(|f| f.value == 1);
+        if let Some(on) = self.screen.power(reports, Instant::now()) {
+            let _ = link.set(subsystem::POWER, SCREEN, on.into(), "screen");
+        }
+        let dark = self.screen.stage == Stage::Off;
+        let wait = if dark && reports.is_some() {
+            // The controller lights the screen again when this falls silent.
+            Some(0.2)
+        } else {
+            self.screen.next_change_s(now - touched)
+        };
+        if let Some(s) = wait {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(s + 0.02));
+        }
+        let shade = self.screen.shade();
+        if shade > 0.0 {
+            let id = egui::Id::unique("screen-shade");
+            let layer = egui::LayerId::new(egui::Order::Debug, id);
+            let black = egui::Color32::from_black_alpha((shade * 255.0).round() as u8);
+            ctx.layer_painter(layer)
+                .rect_filled(ctx.content_rect(), 0, black);
+        }
+        was_dark || dark
+    }
+
     pub fn lock_command(&mut self, c: crate::model::LockCommand) {
         use crate::lock::Next;
         use crate::model::LockCommand as C;
@@ -996,8 +1060,9 @@ impl Shell {
     }
 
     /// Something that the ESP32 keeps on only while this program runs.
-    pub(super) fn something_is_on(&self) -> bool {
-        self.links().any(|l| l.running() && l.devices.keeps_alive())
+    pub(crate) fn something_is_on(&self) -> bool {
+        self.links()
+            .any(|l| l.running() && l.devices.something_on())
     }
 
     pub(super) fn calbook_path(&self) -> Option<std::path::PathBuf> {

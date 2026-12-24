@@ -66,6 +66,22 @@ sudo usermod -aG dialout $USER
 
 Without this, MV-DECK ZERO shows **HARDWARE · NO PORT** with a hint about `dialout`.
 
+## The screen's brightness
+
+**Screen** in the application sets it. If the screen takes its brightness over the HDMI cable, its own light changes; `ddcutil`, which `apt` installs with the package, talks to it. Many 7-inch screens do not, and then only the picture gets darker. To find out:
+
+```bash
+ddcutil detect
+```
+
+**Good:** it names the screen and says `VCP version`. If it says that it has no permission, send the output of the next command: the rule in the package gives the group `dialout` only the wires in the HDMI cable, and their name on this board is a guess.
+
+```bash
+cat /sys/class/i2c-dev/i2c-*/name
+```
+
+Do not add your user to the group `i2c`: it could then also reach the board's power chip.
+
 ## 5. Run the doctor
 
 Open a terminal **on the board's own desktop**, not over SSH, and run:

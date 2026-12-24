@@ -531,7 +531,10 @@ fn noted(sub: u8, f: u8) -> bool {
         subsystem::MULTIMETER => f == meter::FUNCTION,
         subsystem::MODULES => f != module::CHECK,
         subsystem::CAN => matches!(f, can::LISTEN | can::BIT_RATE),
-        subsystem::POWER => matches!(f, power::BOARD | power::EXTERNAL | power::OFF_IN),
+        subsystem::POWER => matches!(
+            f,
+            power::BOARD | power::EXTERNAL | power::OFF_IN | power::SCREEN
+        ),
         _ if Radio::from_subsystem(sub).is_some() => {
             matches!(
                 f,
@@ -927,10 +930,16 @@ impl Devices {
         Radio::ALL.into_iter().find(on)
     }
 
-    /// True while a DC or RF output, a transmitter, the NFC reader or the
-    /// panel's tone is on
-    /// and this host keeps it alive.
+    /// True while this host has to keep something going: an output, a
+    /// transmitter, or the dark of a screen that is switched off.
     pub fn keeps_alive(&self) -> bool {
+        let dark = self.value(subsystem::POWER, field::power::SCREEN) == Some(0);
+        self.something_on() || !self.passive && dark
+    }
+
+    /// True while a DC or RF output, a transmitter, the NFC reader or the
+    /// panel's tone is on.
+    pub fn something_on(&self) -> bool {
         !self.passive
             && (self.value(subsystem::DC_SUPPLY, field::dc::OUTPUT) == Some(1)
                 || self.value(subsystem::RF_GENERATOR, field::rf::OUTPUT) == Some(1)

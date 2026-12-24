@@ -1463,7 +1463,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 35 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 36 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -2057,6 +2057,60 @@ fn bluetooth_opens_from_diagnostics_and_says_what_is_missing() {
     h.get_by_label("Back to Diagnostics").click();
     h.run_steps(2);
     assert_eq!(h.state().app.view, View::Diagnostics);
+}
+
+#[test]
+fn the_screen_rests_and_the_touch_that_wakes_it_presses_nothing() {
+    use crate::screen::Stage;
+    use mv_deck::protocol::{field::power::SCREEN, subsystem::POWER};
+    let mut h = home_harness();
+    let powered = |s: &Shell| s.live.devices.value(POWER, SCREEN);
+    h.state_mut().app.apply(Action::Show(View::Modules));
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    h.state_mut().app.apply(Action::Show(View::Screen));
+    h.run_steps(2);
+    // Brightness by touch and by the dial, never below what can be read.
+    h.get_by_label("25 %").click();
+    h.run_steps(2);
+    assert_eq!(h.state().prefs.settings.screen_percent, 25);
+    for (steps, want) in [(2, 35), (-9, 10), (99, 100)] {
+        h.state_mut().app.apply(Action::Show(View::Screen));
+        let ctx = h.ctx.clone();
+        h.state_mut().act(&ctx, Action::Scrub(steps));
+        h.run_steps(1);
+        assert_eq!(h.state().prefs.settings.screen_percent, want);
+        assert!((h.state().screen.shade() - (100 - want) as f32 * 0.0084).abs() < 0.001);
+    }
+    // Off by hand: the controller takes the power away.
+    assert_eq!(powered(h.state()), Some(1));
+    let place = on_screen(&h, "25 %").center();
+    h.get_by_label("Switch the screen off now").click();
+    h.run_steps(2);
+    assert_eq!(h.state().screen.stage, Stage::Off);
+    wait_for(&mut h, 3_000, |s| powered(s) == Some(0));
+    assert_eq!(powered(h.state()), Some(0));
+    // It stays dark while this program lives, longer than 3 s.
+    let end = std::time::Instant::now() + std::time::Duration::from_millis(3_600);
+    while std::time::Instant::now() < end {
+        h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        assert_eq!(powered(h.state()), Some(0));
+    }
+    assert!(!h.state().something_is_on(), "a dark screen is no output");
+    h.run_steps(60);
+    assert!(h.query_by_label("25 %").is_none(), "nothing to press");
+    click_at(&mut h, place);
+    h.run_steps(2);
+    assert_eq!(h.state().screen.stage, Stage::Bright);
+    assert_eq!(h.state().prefs.settings.screen_percent, 100);
+    wait_for(&mut h, 3_000, |s| powered(s) == Some(1));
+    assert_eq!(powered(h.state()), Some(1));
+    // The next touch counts again.
+    click_at(&mut h, place);
+    h.run_steps(2);
+    assert_eq!(h.state().prefs.settings.screen_percent, 25);
+    h.state_mut().live.stop();
 }
 
 #[test]
@@ -3107,6 +3161,7 @@ fn every_control_in_every_state_has_an_explanation() {
         check(&mut h, View::Update, &[update(Uc::Ask(Sensor))]);
         check(&mut h, View::Update, &[update(Uc::Install(Sensor))]);
         check(&mut h, View::Update, &[update(Uc::Stop)]);
+        check(&mut h, View::Screen, &[]);
         use crate::model::WifiCommand as Wc;
         let wifi = Action::Wifi;
         check(&mut h, View::Wifi, &[wifi(Wc::Example(true))]);

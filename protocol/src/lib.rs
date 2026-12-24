@@ -438,6 +438,10 @@ pub mod field {
         /// What the charger says about itself: bits of
         /// [`crate::power::charger`], −1 not known.
         pub const CHARGER: u8 = 0x05;
+        /// 1 while the deck's screen has power, 0 while it is switched off,
+        /// −1 when it cannot be switched. On after every start, and on again
+        /// after 3 s without a host frame. Needs no power board.
+        pub const SCREEN: u8 = 0x06;
         pub const OFF_MIN: u8 = 0x10;
         pub const OFF_MAX: u8 = 0x11;
     }

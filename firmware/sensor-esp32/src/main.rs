@@ -81,6 +81,7 @@ use mv_deck_drivers::mpu::{self, Mpu};
 use mv_deck_drivers::pn532::{self, News, Nfc};
 use mv_deck_drivers::power::{Act, Power};
 use mv_deck_drivers::rf;
+use mv_deck_drivers::screen::Screen;
 use mv_deck_drivers::si4713::{self, Fm};
 use mv_deck_drivers::update::{Todo, Update};
 use mv_deck_drivers::{cutoff, cutoff::Cutoff, modules::Survey, outputs, tca9548a::Mux, th06};
@@ -568,6 +569,7 @@ fn main() -> ! {
     let mut mux_ok = false;
     let mut ina_ok = false;
     let mut power = Power::default();
+    let mut screen = Screen::default();
     let mut dmm = Dmm::default();
     let mut next_battery = BATTERY_US;
     // The default wait of 500 ms would hold up the loop for as long as the
@@ -620,6 +622,7 @@ fn main() -> ! {
             // and the ADF4351.
             if !cfg!(feature = "dc-supply") && !cutoff_ok {
                 cutoff_ok = cutoff.release(&mut bus).is_ok();
+                screen.at_rest();
             }
             if ina_ok && !power.board {
                 power.board =
@@ -754,6 +757,7 @@ fn main() -> ! {
                     rf_gen.host_seen(now);
                     fm.host_seen(now);
                     nfc.host_seen(now);
+                    screen.host_seen(now);
                     #[cfg(feature = "radio-transmit")]
                     radios.host_seen(now);
                 }
@@ -934,6 +938,17 @@ fn main() -> ! {
                                 Radio::from_subsystem(sub)
                                     .map_or(status::UNSUPPORTED, |r| radios.set(r, f, v, now))
                             }
+                            Some((subsystem::POWER, mv_deck_protocol::field::power::SCREEN, v)) => {
+                                changed = Some(subsystem::POWER);
+                                match screen.set(v) {
+                                    Ok(on) if cutoff.screen(&mut bus, on).is_ok() => status::OK,
+                                    Ok(_) => {
+                                        cutoff_ok = false;
+                                        status::BUSY
+                                    }
+                                    Err(st) => st,
+                                }
+                            }
                             Some((subsystem::POWER, f, v)) => {
                                 let st = power.set(f, v, now);
                                 changed = Some(subsystem::POWER);
@@ -973,6 +988,7 @@ fn main() -> ! {
                             send_fields(&mut link, subsystem::MULTIMETER, &dmm.fields())
                         }
                         Some(subsystem::POWER) => {
+                            send_fields(&mut link, subsystem::POWER, &[screen.field()]);
                             send_fields(&mut link, subsystem::POWER, &power.fields(now))
                         }
                         Some(subsystem::MODULES) => {
@@ -1163,6 +1179,15 @@ fn main() -> ! {
         // the meter at 0x40 measures something else.
         let before = power.clone();
         power.line = cutoff_ok;
+        let screen_before = screen.field();
+        screen.line = cutoff_ok;
+        if screen.left_dark(now) && cutoff.screen(&mut bus, true).is_ok() {
+            screen.at_rest();
+            link.log(level::INFO, "Screen on again: no host frame for 3 s");
+        }
+        if screen.field() != screen_before {
+            send_fields(&mut link, subsystem::POWER, &[screen.field()]);
+        }
         if !ina_ok {
             power.lost();
         }
@@ -1246,6 +1271,7 @@ fn main() -> ! {
             next_pulse = now + cutoff::PULSE_US;
             if !cutoff_ok {
                 cutoff_ok = cutoff.release(&mut bus).is_ok();
+                screen.at_rest();
             }
             // The pulse stands for a converter that answers and does what was
             // asked. Without it the hardware disconnects the output.

@@ -247,6 +247,8 @@ pub struct SimDevice {
     /// Lets the next new program crash at its start.
     pub next_program_fails: bool,
     restart: bool,
+    /// The deck's screen has power. Nothing real is switched.
+    screen: bool,
 }
 
 const MOTION_US: u64 = 50_000;
@@ -464,6 +466,7 @@ impl SimDevice {
             update: Default::default(),
             next_program_fails: false,
             restart: false,
+            screen: true,
         };
         d.boot_id = d.random() as u32;
         d
@@ -519,6 +522,7 @@ impl SimDevice {
         self.next_radio_us = RADIO_US;
         self.sending = None;
         self.restart = false;
+        self.screen = true;
         let fails = std::mem::take(&mut self.next_program_fails);
         self.firmware = self.update.started(self.firmware, fails);
     }
@@ -792,6 +796,7 @@ impl SimDevice {
                     (p::CHARGER, notes, false),
                     // There is nothing here that could be switched off.
                     (p::OFF_IN, 0, false),
+                    (p::SCREEN, self.screen.into(), true),
                     (p::BOARD, 1, false),
                 ]
             }
@@ -1006,6 +1011,10 @@ impl SimDevice {
                 }
                 self.gen.waveform = v;
             }
+            (subsystem::POWER, field::power::SCREEN) => match v {
+                0 | 1 => self.screen = v == 1,
+                _ => return status::INVALID,
+            },
             (subsystem::NFC, field::nfc::READ) => match v {
                 0 | 1 => {
                     self.reads_tags = v == 1;
@@ -1570,6 +1579,10 @@ impl SimDevice {
     pub fn advance(&mut self, until_us: u64, out: &mut Vec<u8>) {
         if self.next_hello_us > 0 {
             self.answer_requests(out);
+        }
+        if !self.screen && until_us.saturating_sub(self.last_host_us) > power::SCREEN_SILENT_US {
+            self.screen = true;
+            self.state(subsystem::POWER, field::power::SCREEN, out);
         }
         if self.update.step(until_us) {
             self.state(subsystem::UPDATE, field::update::STATUS, out);

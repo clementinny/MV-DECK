@@ -25,6 +25,7 @@ pub mod pn532;
 pub mod power;
 pub mod radio;
 pub mod rf;
+pub mod screen;
 pub mod si4713;
 pub mod tca9548a;
 pub mod th06;

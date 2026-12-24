@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B37, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B38, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 37] = [
+pub const CHECKS: [Check; 38] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -315,6 +315,13 @@ pub const CHECKS: [Check; 37] = [
         title: "New programs without a cable",
         steps: "Everything switched off and the battery above half. Note both versions in Modules, Programs. Install a newer program on the ESP32 and time it, then the older one again. Start once more and pull the power at about half. Then install the test program that stops at its start, and one that nobody confirms, with the application closed after the restart. Last, install the panel's program, and once more with BOOT held while plugging in.",
         pass: "Each good program runs and is kept, and its version is shown. Sending takes less than a minute. After the power cut, the stopped program and the unconfirmed one, the old version runs again within 2 min, without a cable. The screen and the computer stay on all the time. The panel comes back within 30 s and every key works. No output switches on at any restart.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B38",
+        title: "Screen brightness and rest",
+        steps: "On the deck with its screen. Write down the screen's maker and model. Open Screen and read whether it says SCREEN'S LIGHT or PICTURE ONLY; run ddcutil detect and keep what it prints. Measure the screen's supply current at 100, 50 and 10 %, then with the screen switched off by Switch the screen off now, once with its USB cable connected and once without. Wake it with the pad, then with a touch, ten times each. Switch it off once more and stop the program. Last, let it go off while the DC output is on.",
+        pass: "The brightness follows within a second. Off takes the screen's current below 20 mA, also through its USB cable. It wakes within 5 s at the same size and place, and the touch or key that wakes it presses nothing. Without the program it comes on again within 5 s. While an output is on it does not go off by itself. The measured currents are written into hardware/loads.csv.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -636,13 +643,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 35);
+        assert_eq!(again.count(Verdict::Untested), 36);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 36);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 37);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -660,7 +667,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 36 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 37 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

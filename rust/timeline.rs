@@ -325,6 +325,9 @@ fn change_text(sub: u8, f: u8, v: i32) -> (&'static str, String) {
         ),
         (subsystem::POWER, power::OFF_IN) if v == 0 => ("Switching off", "cancelled".into()),
         (subsystem::POWER, power::OFF_IN) => ("Switching off", format!("in {v} s")),
+        (subsystem::POWER, power::SCREEN) => {
+            ("Screen", word(&["off", "on"], v).replace("-1", "not known"))
+        }
         (_, radio::MODE) => (name("Radio"), word(&["off", "listening", "scanning"], v)),
         (_, radio::FREQUENCY) => (name("Radio"), crate::radio::mhz_text(v)),
         (_, radio::PRESENT) => (

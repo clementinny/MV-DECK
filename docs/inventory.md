@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 90 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 91 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 4 | Agreed, not built. |
+| PLANNED | 3 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -20,7 +20,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | PLT-DOCTOR | Computer checks: system, GPU, ports, groups, touch, temperature | IMPLEMENTED | M9 |  |  | [hostcheck.rs](../rust/hostcheck.rs) |  |
 | PLT-UART6 | UART6 link between the NanoPi and the ESP32 | IMPLEMENTED | M4 |  | B6, B7 | [live.rs](../desktop/src/live.rs) | Tested through a pseudo-terminal |
 | PLT-DISPLAY | 1024 × 600 interface by touch, pad, dial and keyboard | IMPLEMENTED | M10 | HW-02 |  | [mod.rs](../desktop/src/ui/mod.rs) | Panel brightness and daylight legibility unknown |
-| PLT-BACKLIGHT | Screen brightness and sleep | PLANNED | M23 | HW-23 |  |  | HDMI alone gives no brightness control |
+| PLT-BACKLIGHT | Screen brightness and sleep | IMPLEMENTED | M23 | HW-23 | B38 | [screen.rs](../desktop/src/screen.rs), [screen.rs](../desktop/src/ui/screen.rs), [screen.rs](../firmware/drivers/src/screen.rs) | Whether the ordered screen takes its brightness over HDMI is not known |
 | PLT-CAMERA | Camera preview from the ESP32-S3-CAM over USB video | PLANNED | later |  |  |  | On the second small hub without any pins; firmware after the first boards work |
 
 ## DC supply

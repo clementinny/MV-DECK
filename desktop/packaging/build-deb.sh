@@ -28,6 +28,7 @@ install -D -m 0644 desktop/packaging/mv-deck-autostart.desktop "$root/usr/share/
 install -D -m 0644 desktop/packaging/mv-deck.svg "$root/usr/share/icons/hicolor/scalable/apps/mv-deck.svg"
 install -D -m 0644 desktop/assets/fonts/LICENSE-OFL.md "$root/usr/share/doc/mv-deck/fonts-OFL.md"
 install -D -m 0644 desktop/packaging/61-mv-deck.rules "$root/usr/lib/udev/rules.d/61-mv-deck.rules"
+install -D -m 0644 desktop/packaging/mv-deck-modules.conf "$root/usr/lib/modules-load.d/mv-deck.conf"
 install -D -m 0755 desktop/packaging/mv-deck-poweroff "$root/usr/lib/systemd/system-shutdown/mv-deck-poweroff"
 install -D -m 0644 desktop/packaging/mv-deck-clock.service "$root/usr/lib/systemd/system/mv-deck-clock.service"
 # Runs at every start; it does nothing on any computer but the deck.
@@ -51,7 +52,7 @@ Architecture: $arch
 Maintainer: MV-DECK ZERO project <noreply@users.noreply.github.com>
 Installed-Size: $size
 Depends: libc6, libgcc-s1, libxkbcommon0, libxkbcommon-x11-0 | libwayland-client0, libgl1 | libegl1
-Recommends: librtlsdr2 | librtlsdr0, bluez, network-manager, udisks2, pulseaudio-utils | alsa-utils, ffmpeg
+Recommends: librtlsdr2 | librtlsdr0, bluez, network-manager, udisks2, ddcutil, pulseaudio-utils | alsa-utils, ffmpeg
 Section: electronics
 Priority: optional
 Homepage: https://github.com/clementinny/MV-DECK-ZERO

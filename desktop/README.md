@@ -221,6 +221,10 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 
 ![Programs: the version that runs, the one to install and how far it is](screenshots/programs-1024x600.png)
 
+**Screen** sets the brightness by touch or with the dial, never below 10 %. Untouched, the screen gets darker after 5 minutes and, if you want, goes off; the first touch only wakes it. If the screen takes its brightness over the HDMI cable, its light changes, otherwise only the picture. Off means without power: the ESP32 switches it, and switches it on again if this program stops. It stays on while an output or a transmitter is on.
+
+![Screen: brightness at 75 %, and when it gets darker and goes off](screenshots/screen-1024x600.png)
+
 ![Calibrations: the drift of V DC over two years, from an invented book](screenshots/calibrations-1024x600.png)
 
 ![The lock's page, with what it does and does not do](screenshots/lock-1024x600.png)
@@ -356,6 +360,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/lock.rs` | The PIN on disk and what is typed; the hash and the waits are in [`../rust/lock.rs`](../rust/lock.rs) |
 | `src/curve.rs` | The I–V sweep's state; the sweep itself is in [`../rust/curve.rs`](../rust/curve.rs) |
 | `src/linktest.rs` | Follows a radio and the GPS for the link test; the counting is in [`../rust/linktest.rs`](../rust/linktest.rs) |
+| `src/screen.rs` | The screen's brightness, over HDMI with `ddcutil` or as a darker picture, and when it rests |
 | `src/update.rs` | Finds program files, sends the ESP32's and copies the RP2040's; the checks and the sending are in [`../rust/update.rs`](../rust/update.rs) |
 | `src/wifi.rs` | Asks `nmcli` for the networks nearby; reading its answer and judging the channels is in [`../rust/wifi.rs`](../rust/wifi.rs) |
 | `src/calbook.rs` | Adds to the calibration book on disk; what an entry means is in [`../rust/calbook.rs`](../rust/calbook.rs) |

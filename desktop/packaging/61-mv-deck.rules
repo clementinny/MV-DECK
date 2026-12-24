@@ -1,6 +1,8 @@
 # MV-DECK ZERO panel controller. Interface numbers as in protocol/src/lib.rs, module panel_usb.
 # After 60-serial.rules, which finds the interface number.
 ACTION=="remove", GOTO="mv_deck_end"
+# The screen's own wires in the HDMI cable, for its brightness. Only these: other I2C buses reach the power chip.
+SUBSYSTEM=="i2c-dev", ATTR{name}=="ddc|DesignWare HDMI*|dw-hdmi*", GROUP="dialout", MODE="0660"
 SUBSYSTEM!="tty", GOTO="mv_deck_end"
 ATTRS{idVendor}!="1209", GOTO="mv_deck_end"
 ATTRS{idProduct}!="0001", GOTO="mv_deck_end"

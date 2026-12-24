@@ -32,8 +32,9 @@ pub mod radio;
 pub mod remote;
 pub mod replay;
 pub mod rf;
+pub mod screen;
 pub mod sensors;
-pub mod settings;
+mod settings;
 pub mod sources;
 pub mod spectrum;
 mod stage;
@@ -103,6 +104,7 @@ pub struct Shell {
     pub calbook: crate::calbook::CalBook,
     pub updates: crate::update::Updates,
     pub lock: crate::lock::Lock,
+    pub screen: crate::screen::Screen,
     pub terminal: crate::terminal::TerminalState,
     pub gps: crate::gps::Gps,
     pub tilt: tilt::TiltState,
@@ -186,6 +188,7 @@ impl Shell {
             calbook: Default::default(),
             updates: Default::default(),
             lock: Default::default(),
+            screen: Default::default(),
             terminal: crate::terminal::TerminalState::default(),
             gps: crate::gps::Gps::default(),
             tilt: Default::default(),
@@ -293,6 +296,7 @@ impl Shell {
             Effect::CalBook(c) => self.calbook_command(c),
             Effect::Update(c) => self.update_command(c),
             Effect::Lock(c) => self.lock_command(c),
+            Effect::Screen(c) => self.screen_command(c),
             Effect::Wifi(c) => match c {
                 crate::model::WifiCommand::Band(b) => self.wifi.band = b,
                 crate::model::WifiCommand::Choose(k) => self.wifi.choose(k),
@@ -380,6 +384,9 @@ impl Shell {
                     .notes
                     .push(format!("meter-calibration.csv: {skipped} lines skipped"));
             }
+        }
+        if self.power.on_deck() {
+            self.screen.look("ddcutil");
         }
         self.open_calbook();
         let file = self
@@ -929,8 +936,17 @@ impl Shell {
         }
         self.sync_browser();
 
+        let now = ctx.input(|i| i.time);
+        if ctx.input(|i| !i.events.is_empty()) {
+            self.dust.1 = now;
+        }
+        // The touch or key that wakes the screen does nothing else.
+        let unseen = self.screen_frame(&ctx, now);
+
         let mut enter_controls = false;
-        let mut actions = if self.power.asks() {
+        let mut actions = if unseen {
+            Vec::new()
+        } else if self.power.asks() {
             // The battery panel takes every key and the pad.
             self.app.explaining = false;
             Vec::new()
@@ -1179,15 +1195,16 @@ impl Shell {
         if self.picked.0 != self.app.tile {
             self.picked = (self.app.tile, now);
         }
-        if ui.input(|i| !i.events.is_empty()) {
-            self.dust.1 = now;
-        }
         if now - self.dust.1 < DUST_REST {
             self.dust.0 += dt;
         }
         let after = f64::from(self.prefs.settings.lock_after) * 60.0;
         if after > 0.0 && now - self.dust.1 >= after && !self.something_is_on() {
             self.lock.now();
+        }
+        if unseen {
+            ui.painter().rect_filled(full, 0, BG);
+            return;
         }
         if self.lock.asks() {
             return self.locked_frame(ui, full, actions);
@@ -1292,6 +1309,10 @@ impl Shell {
                 (self.prefs.settings.meter_sound, &self.contact.out),
             ),
             View::Wifi => wifi::show(ui, content, &self.wifi),
+            View::Screen => {
+                let link = self.link_for(mv_deck::protocol::capability::POWER);
+                screen::show(ui, content, &self.screen, link)
+            }
             View::Lock => lock::page(ui, content, &self.lock, self.prefs.settings.lock_after),
             View::CalBook => calbook::show(
                 ui,
@@ -1890,6 +1911,10 @@ impl Shell {
                         },
                         value,
                     )
+                }
+                View::Screen => {
+                    let p = self.prefs.settings.screen_percent;
+                    st("", FAINT, Some(format!("{p} %")))
                 }
                 View::Lock => {
                     if self.lock.is_set() {
@@ -2725,6 +2750,7 @@ impl eframe::App for Shell {
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.save_events(true);
         self.events.collect(true);
+        self.screen.leave();
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {

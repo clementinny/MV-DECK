@@ -5,6 +5,9 @@
 /// Seconds that OFF_IN accepts.
 pub const OFF_MIN_S: i32 = 3;
 pub const OFF_MAX_S: i32 = 60;
+/// A screen that was switched off comes on again when the host has been
+/// silent for this long.
+pub const SCREEN_SILENT_US: u64 = 3_000_000;
 
 /// Charge states, CHG_STAT of the BQ25798.
 pub mod charge {

@@ -47,6 +47,11 @@ pub struct Settings {
     pub lock_after: u16,
     /// Parts that nobody uses rest.
     pub save_battery: bool,
+    /// The screen: brightness in %, and minutes without a touch until it
+    /// gets darker or goes off; 0 for never.
+    pub screen_percent: u8,
+    pub screen_darker_after: u16,
+    pub screen_off_after: u16,
     /// Equal battery packs side by side.
     pub packs: u8,
     /// Emissivity for the infrared thermometer.
@@ -76,6 +81,9 @@ impl Default for Settings {
             instrument: String::new(),
             lock_after: 15,
             save_battery: true,
+            screen_percent: 100,
+            screen_darker_after: 5,
+            screen_off_after: 0,
             packs: 1,
             emissivity: mv_deck::surface::USUAL,
             job: None,
@@ -215,6 +223,24 @@ impl Settings {
                     .filter(|m| crate::lock::AFTER_MIN.contains(m))
                     .map(|m| s.lock_after = m)
                     .is_some(),
+                "screen_brightness" => value
+                    .parse()
+                    .ok()
+                    .filter(|p| (crate::screen::LEAST..=100).contains(p))
+                    .map(|p| s.screen_percent = p)
+                    .is_some(),
+                "screen_darker_after" => value
+                    .parse()
+                    .ok()
+                    .filter(|m| crate::screen::DARKER_AFTER.contains(m))
+                    .map(|m| s.screen_darker_after = m)
+                    .is_some(),
+                "screen_off_after" => value
+                    .parse()
+                    .ok()
+                    .filter(|m| crate::screen::OFF_AFTER.contains(m))
+                    .map(|m| s.screen_off_after = m)
+                    .is_some(),
                 "save_battery" => on_off(value).map(|v| s.save_battery = v).is_some(),
                 "battery_packs" => value
                     .parse()
@@ -260,6 +286,9 @@ impl Settings {
             if self.save_battery { "on" } else { "off" }
         );
         let _ = writeln!(t, "battery_packs = {}", self.packs);
+        let _ = writeln!(t, "screen_brightness = {}", self.screen_percent);
+        let _ = writeln!(t, "screen_darker_after = {}", self.screen_darker_after);
+        let _ = writeln!(t, "screen_off_after = {}", self.screen_off_after);
         let _ = writeln!(t, "surface_emissivity = {:.2}", self.emissivity);
         if self.tilt != Level::default() {
             let ([x, y, z], turns) = (self.tilt.up, self.tilt.turns);
@@ -360,6 +389,9 @@ mod tests {
             instrument: "Meter = 5, old".into(),
             lock_after: 60,
             save_battery: false,
+            screen_percent: 45,
+            screen_darker_after: 0,
+            screen_off_after: 60,
             packs: 2,
             emissivity: 0.82,
             job: Some("amp hums".into()),
