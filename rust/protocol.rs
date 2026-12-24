@@ -6,9 +6,9 @@
 use mv_deck_protocol as wire;
 
 pub use wire::{
-    can, capability, channel, clock, command, crc16, field, infrared, level, meter, module, onair,
-    panel_usb, power, radio, state_flag, status, subsystem, tone, transmit, Calibration, Device,
-    EncodeError, FrameError, Motion as WireMotion, Quality, Unit, HEADER_LEN, MAX_BODY,
+    can, capability, channel, clock, command, crc16, field, infrared, level, meter, module, nfc,
+    onair, panel_usb, power, radio, state_flag, status, subsystem, tone, transmit, Calibration,
+    Device, EncodeError, FrameError, Motion as WireMotion, Quality, Unit, HEADER_LEN, MAX_BODY,
     MAX_ENCODED, MAX_PAYLOAD, MAX_WIRE, VERSION,
 };
 
@@ -81,6 +81,14 @@ pub enum Message {
     },
     Motion {
         motion: WireMotion,
+    },
+    /// The payload of an [`nfc::Tag`].
+    Tag {
+        payload: Vec<u8>,
+    },
+    /// The payload of an [`nfc::Memory`].
+    TagMemory {
+        payload: Vec<u8>,
     },
     /// The payload of an [`infrared::Part`].
     Infrared {
@@ -188,6 +196,20 @@ impl Message {
                 |levels| wire::Message::Levels { levels },
             ),
             Self::Motion { motion } => wire::Message::Motion { motion: *motion },
+            Self::Tag { payload } => nfc::Tag::parse(payload).map_or(
+                wire::Message::Unknown {
+                    kind: 0x18,
+                    payload,
+                },
+                |tag| wire::Message::Tag { tag },
+            ),
+            Self::TagMemory { payload } => nfc::Memory::parse(payload).map_or(
+                wire::Message::Unknown {
+                    kind: 0x19,
+                    payload,
+                },
+                |part| wire::Message::TagMemory { part },
+            ),
             Self::Infrared { payload } => infrared::Part::parse(payload).map_or(
                 wire::Message::Unknown {
                     kind: 0x17,
@@ -285,6 +307,12 @@ impl From<wire::Message<'_>> for Message {
                 records: records.to_vec(),
             },
             wire::Message::Motion { motion } => Self::Motion { motion },
+            wire::Message::Tag { tag } => Self::Tag {
+                payload: tag.write(&mut [0; MAX_PAYLOAD]).to_vec(),
+            },
+            wire::Message::TagMemory { part } => Self::TagMemory {
+                payload: part.write(&mut [0; MAX_PAYLOAD]).to_vec(),
+            },
             wire::Message::Infrared { part } => Self::Infrared {
                 payload: part.write(&mut [0; MAX_PAYLOAD]).to_vec(),
             },

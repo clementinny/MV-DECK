@@ -43,6 +43,9 @@
 //!   for use in a closed shielded box only. Off at boot, after every stop the
 //!   box has to be confirmed again, and off without a host frame for 1 s.
 //!
+//! - PN532 on channel 6 (subsystem 15): NFC tags, by reading only, and only
+//!   while the host asks for it.
+//!
 //! - DS3231 on channel 2 (subsystem 13): the time as every second begins, its
 //!   state, and setting it.
 //!
@@ -67,6 +70,7 @@ use mv_deck_drivers::dmm::Dmm;
 use mv_deck_drivers::ds3231::{self, Clock};
 use mv_deck_drivers::ina226::{self, Ina226};
 use mv_deck_drivers::mpu::{self, Mpu};
+use mv_deck_drivers::pn532::{self, News, Nfc};
 use mv_deck_drivers::power::{Act, Power};
 use mv_deck_drivers::rf;
 use mv_deck_drivers::si4713::{self, Fm};
@@ -395,6 +399,7 @@ fn main() -> ! {
             | capability::RADIO
             | capability::MOTION
             | capability::CLOCK
+            | capability::NFC
             | if cfg!(feature = "fm-transmit") {
                 capability::FM_TRANSMITTER
             } else {
@@ -497,6 +502,7 @@ fn main() -> ! {
     let mut motion = Mpu::default();
     let mut fm = Fm::default();
     let mut clock = Clock::default();
+    let mut nfc = Nfc::new();
     let mut motion_reported: Option<Option<u8>> = None;
     let mut next_motion = MOTION_US;
 
@@ -669,6 +675,7 @@ fn main() -> ! {
                     supply.host_seen(now);
                     rf_gen.host_seen(now);
                     fm.host_seen(now);
+                    nfc.host_seen(now);
                     #[cfg(feature = "radio-transmit")]
                     radios.host_seen(now);
                 }
@@ -699,6 +706,7 @@ fn main() -> ! {
                                 | subsystem::CAN
                                 | subsystem::POWER
                                 | subsystem::CLOCK
+                                | subsystem::NFC
                                 | subsystem::MULTIMETER
                                 | subsystem::LORA
                                 | subsystem::CC1101
@@ -775,6 +783,10 @@ fn main() -> ! {
                                 );
                                 st
                             }
+                            Some((subsystem::NFC, f, v)) => {
+                                changed = Some(subsystem::NFC);
+                                nfc.set(f, v, now)
+                            }
                             Some((subsystem::CLOCK, f, v)) => {
                                 changed = Some(subsystem::CLOCK);
                                 tca.with(&mut bus, ds3231::CHANNEL, |b| {
@@ -831,6 +843,9 @@ fn main() -> ! {
                         }
                         Some(subsystem::RF_GENERATOR) => {
                             send_fields(&mut link, subsystem::RF_GENERATOR, &rf_gen.fields())
+                        }
+                        Some(subsystem::NFC) => {
+                            send_fields(&mut link, subsystem::NFC, &nfc.fields())
                         }
                         Some(subsystem::CLOCK) => {
                             send_fields(&mut link, subsystem::CLOCK, &clock.fields())
@@ -899,6 +914,36 @@ fn main() -> ! {
             if after != before {
                 send_fields(&mut link, subsystem::RF_GENERATOR, &after[..4]);
             }
+        }
+
+        if mux_ok && nfc.due(now) {
+            let news = tca.with(&mut bus, pn532::CHANNEL, |b| {
+                Ok::<_, esp_hal::i2c::master::Error>(nfc.step(b, now))
+            });
+            match news {
+                Ok(News::Tag) => {
+                    if let Some(tag) = nfc.tag() {
+                        link.send(Message::Tag { tag });
+                    }
+                }
+                Ok(News::Module) => link.log(
+                    level::INFO,
+                    if nfc.present {
+                        "PN532 found: NFC reader, off"
+                    } else {
+                        "PN532 not responding: NFC reader off"
+                    },
+                ),
+                Ok(News::Off) => link.log(level::INFO, "NFC reader off: no host frame for 1 s"),
+                _ => {}
+            }
+            if !matches!(news, Ok(News::Nothing | News::Memory) | Err(_)) {
+                send_fields(&mut link, subsystem::NFC, &nfc.fields());
+            }
+        }
+        // One part in each loop, so that a large tag holds nothing up.
+        if let Some(part) = nfc.part() {
+            link.send(Message::TagMemory { part });
         }
 
         if mux_ok && clock.due(now) {

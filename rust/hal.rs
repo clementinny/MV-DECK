@@ -459,6 +459,7 @@ fn is_switch(sub: u8, f: u8) -> bool {
             | (subsystem::CAN, field::can::LISTEN)
             | (subsystem::SOUND, field::sound::TONE)
             | (subsystem::INFRARED, field::infrared::LISTEN)
+            | (subsystem::NFC, field::nfc::READ)
             | (
                 subsystem::FM_TRANSMITTER,
                 field::fm::ON | field::fm::SHIELDED
@@ -547,6 +548,8 @@ pub struct Devices {
     pub can: crate::can::Table,
     /// What each radio heard, in the order of [`Radio::ALL`].
     pub radios: [crate::radio::Log; 3],
+    /// NFC tags read.
+    pub nfc: crate::tags::Nfc,
     /// Infrared signals heard.
     pub infrared: crate::infrared::Ear,
     /// The motion sensor.
@@ -667,6 +670,7 @@ impl Devices {
                     (capability::FM_TRANSMITTER, subsystem::FM_TRANSMITTER),
                     (capability::CLOCK, subsystem::CLOCK),
                     (capability::INFRARED, subsystem::INFRARED),
+                    (capability::NFC, subsystem::NFC),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.to_read.push_back(sub);
@@ -752,6 +756,16 @@ impl Devices {
                 Message::Levels { payload } => {
                     if let Some(l) = Levels::parse(payload) {
                         self.radios[l.radio as usize].levels(t.aligned_us, &l);
+                    }
+                }
+                Message::Tag { payload } => {
+                    if let Some(tag) = crate::protocol::nfc::Tag::parse(payload) {
+                        self.nfc.tag(t.aligned_us, &tag);
+                    }
+                }
+                Message::TagMemory { payload } => {
+                    if let Some(m) = crate::protocol::nfc::Memory::parse(payload) {
+                        self.nfc.memory(&m);
                     }
                 }
                 Message::Infrared { payload } => {
@@ -899,7 +913,8 @@ impl Devices {
         Radio::ALL.into_iter().find(on)
     }
 
-    /// True while a DC or RF output, a transmitter or the panel's tone is on
+    /// True while a DC or RF output, a transmitter, the NFC reader or the
+    /// panel's tone is on
     /// and this host keeps it alive.
     pub fn keeps_alive(&self) -> bool {
         !self.passive
@@ -907,6 +922,7 @@ impl Devices {
                 || self.value(subsystem::RF_GENERATOR, field::rf::OUTPUT) == Some(1)
                 || self.value(subsystem::SOUND, field::sound::TONE) == Some(1)
                 || self.value(subsystem::FM_TRANSMITTER, field::fm::ON) == Some(1)
+                || self.value(subsystem::NFC, field::nfc::READ) == Some(1)
                 || self.armed().is_some())
     }
 
@@ -1571,7 +1587,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 13, "every GET_STATE answered");
+        assert_eq!(d.requests.accepted, 14, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(

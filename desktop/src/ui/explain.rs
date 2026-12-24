@@ -17,7 +17,7 @@ use egui::{
 use View::{
     Bench, Bluetooth, Can, Clock, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Gps, Home,
     Jobs, Live, Meter, Modules, OnAir, Radio, Remote, Replay, Rf, Sensors, Settings, Sources,
-    Spectrum, Supply, Terminal, Tilt, Timeline,
+    Spectrum, Supply, Tags, Terminal, Tilt, Timeline,
 };
 
 /// What pressing a control does beyond the screen.
@@ -324,6 +324,12 @@ pub const ENTRIES: &[Entry] = &[
     // Clock.
     e(&[Clock], "From this computer", Board, "Gives this computer's time to the deck's clock, as the next second begins. Look first whether this computer is right."),
     e(&[Clock], "From the satellites", Board, "Gives the satellites' time to the deck's clock. Start GPS first and wait for a position. The computer takes it over at the next start."),
+    // Tags.
+    e(&[Tags], "Start reading", Board, "Switches both readers on until you stop them or leave this screen. They only read: nothing is written, and no keys are tried."),
+    e(&[Tags], "Stop reading", Off, "Switches both readers off. The list stays."),
+    e(&[Tags], "Tag {}", Here, "Shows this tag on the right: its kind and what is written on it."),
+    e(&[Tags], "Save the list", Here, "Writes the list as a CSV file. The numbers of cards can identify people, so mind who gets the file."),
+    e(&[Tags], "Clear the list", Here, "Forgets all tags seen. Saved files stay."),
     // Remote control.
     e(&[Remote], "Key {}", Real, "Sends this key with the infrared LED. Point the front of the deck at the device. A held key repeats."),
     e(&[Remote], "Previous remote", Here, "Shows the previous remote."),
@@ -467,6 +473,7 @@ pub fn about(v: View) -> &'static str {
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
         Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
+        Tags => "Reads NFC tags and 125 kHz cards: the number, and on open NFC tags what is written there. It cannot copy or change them.",
         Remote => "Learns the keys of your infrared remote controls and sends them, for the TV, the amplifier or the lamp.",
         Clock => "The time the deck keeps with its own small battery, without a network. Here you compare it and set it.",
         OnAir => "Sends the microphone or a song on an FM frequency. Only for use inside a closed shielded box: outside it, this needs a licence.",

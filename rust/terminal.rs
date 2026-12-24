@@ -72,6 +72,8 @@ pub struct Terminal {
     /// Where the receiver said it was, and when; at most one a second while
     /// nothing changes.
     pub track: VecDeque<(u64, Fix)>,
+    /// Numbers of 125 kHz tags, in any format.
+    pub tags: crate::tags::Rdm,
     partial: Vec<u8>,
     partial_at: u64,
     last_us: u64,
@@ -169,6 +171,7 @@ impl Terminal {
         }
         self.received += bytes.len() as u64;
         self.last_us = t_us;
+        self.tags.push(t_us, bytes);
         match self.format {
             Format::Modbus => {
                 let mut out = Vec::new();

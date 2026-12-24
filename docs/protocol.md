@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.20, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.21, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -61,6 +61,8 @@ All values are integers. Physical values are in micro-units, so no floating poin
 | 0x15 | LEVELS | radio u8, measure u8 (0 dBm, 1 percent of the time above −64 dBm), first frequency u32 in kHz, step u16 in kHz, values i8 (1 to 110). One value with step 0 is the level at the frequency in use | 9 to 118 |
 | 0x16 | MOTION | quality u8, calibration u8, acceleration i16 × 3 (X, Y, Z in mg, 1000 upwards at rest), rotation i16 × 3 (about X, Y, Z in 1/50 °/s, right-handed) | 14 |
 | 0x17 | INFRARED | part of a signal that was heard: number u8 (counts signals), lengths in the whole signal u16 (at most 600), place of the first one here u16, then 1 to 56 lengths u16 in 10 µs, marks and spaces in turn, beginning with a mark | 7 to 117 |
+| 0x18 | TAG | an NFC tag was laid on the reader: number u8 (counts tags from 1), ATQA u16, SAK u8, then its UID of 4, 7 or 10 bytes | 8 to 14 |
+| 0x19 | TAG_MEMORY | part of that tag's memory, from page 0 up to the end of its message: number u8, whole length u16 (at most 888), place of the first byte here u16, then 1 to 100 bytes | 6 to 105 |
 | 0x20 | REQUEST | correlation u16, command u8, arguments | 3 + n |
 | 0x21 | ACK | correlation u16, status u8 | 3 |
 | 0x30 | LOG | level u8, UTF-8 text | 1 + n |
@@ -176,6 +178,9 @@ So no electrical limit and no control feature is assumed on the host. The number
 | | 0x03 TEMPERATURE | inside the chip | m°C |
 | 14 infrared | 0x01 LISTEN | 1 while signals are heard and passed on. Off at boot | |
 | | 0x02 SENDING | 1 while the LED sends | |
+| 15 NFC | 0x01 READ | 1 while tags are looked for. Off at boot and after 1 s without a host frame | |
+| | 0x02 PRESENT | 1 while the PN532 answers | |
+| | 0x03 TAG | number of the tag on the reader, 0 for none | |
 | | 0x10–0x12 | FREQUENCY_MIN, FREQUENCY_MAX, FREQUENCY_STEP | kHz |
 | | 0x13 PRESETS | bit n set when preset n is offered | |
 | | 0x14 MODES | bit n set when mode n is offered; only off while the radio is not ready | |
@@ -309,3 +314,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.18, wire 1 | 23 Dec 2026 | FM transmitter (subsystem 12, capability bit 14, watchdog P-09, module 19). Additive. |
 | draft 0.19, wire 1 | 24 Dec 2026 | Clock (subsystem 13, capability bit 15). Additive. |
 | draft 0.20, wire 1 | 24 Dec 2026 | INFRARED message (0x17), SEND_INFRARED command (0x13), infrared (subsystem 14, capability bit 16). Additive. |
+| draft 0.21, wire 1 | 24 Dec 2026 | TAG and TAG_MEMORY messages (0x18, 0x19), NFC reader (subsystem 15, capability bit 17). Additive. |

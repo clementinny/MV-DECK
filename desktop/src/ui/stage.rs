@@ -469,6 +469,21 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Tags => {
+                let link = self.link_for(capability::NFC);
+                let seen = self.tags.seen(link);
+                match seen.first() {
+                    None => empty(tr(
+                        "Shows what is on NFC tags and the numbers of 125 kHz cards.",
+                    )),
+                    Some((_, s)) => Stage {
+                        seam: String::new(),
+                        value: None,
+                        color: TEXT,
+                        art: Art::Rows(vec![(tr("Last tag").to_owned(), s.what.number())]),
+                    },
+                }
+            }
             View::Remote => empty(tr(
                 "Learns the keys of your remote controls and sends them.",
             )),

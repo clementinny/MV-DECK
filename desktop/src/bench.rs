@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B29, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B30, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 29] = [
+pub const CHECKS: [Check; 30] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -260,6 +260,13 @@ pub const CHECKS: [Check; 29] = [
         steps: "First measure the current through the infrared LED while a key repeats, and look at GP29 with a scope: off at rest, also during a reset. Open Remote control, make a remote and learn five keys from a TV remote at 10 cm, then one of an air conditioner. Send each to the device from 1, 3 and 5 m. Compare a learned signal with the remote's own on a scope. Let the lamp of the workshop shine on the receiver while learning. Then pull the USB cable while a key repeats.",
         pass: "The LED is dark at rest and never on for longer than 30 ms, with at most 0.1 A. All keys are learned at the first or second press, and known kinds are named. The device obeys from 3 m. Lengths differ by less than 10 % from the remote's own. Light alone is never taken for a key. After the cable is pulled the LED is dark within a second.",
         evidence: Evidence::Panel,
+    },
+    Check {
+        id: "B30",
+        title: "Tag readers",
+        steps: "Set the two switches of the PN532 to I2C first. Measure its current with reading off and on. In Tags press Start reading. Lay on: an NTAG with a link written by a phone, an empty one, an access card, a phone with NFC on, and a 125 kHz fob whose number is printed on it. Take each away and lay it on again ten times, also moving. Watch the readings of the other sensors meanwhile. Then take the PN532's cable off and put it back, and last pull the USB cable while it reads.",
+        pass: "LOG reports the PN532. Every tag is named within a second, and its number is always the same; only the phone's may change. The link is exactly what the phone wrote. The number of the fob agrees with the printed one. The current is noted for both states and is lower with reading off. The other sensors miss no reading. The module is found again within 10 s, and without the link the field is off within 2 s.",
+        evidence: Evidence::Sensor,
     },
 ];
 
@@ -580,13 +587,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 27);
+        assert_eq!(again.count(Verdict::Untested), 28);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 28);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 29);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -604,7 +611,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 28 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 29 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

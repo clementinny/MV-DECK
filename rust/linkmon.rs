@@ -13,7 +13,7 @@
 use mv_deck::can::frame_text;
 use mv_deck::link::{Event, Session};
 use mv_deck::protocol::can::Records;
-use mv_deck::protocol::{infrared, radio, Deframer, Message, Unit};
+use mv_deck::protocol::{infrared, nfc, radio, Deframer, Message, Unit};
 use mv_deck::radio::mhz_text;
 use std::fs::File;
 use std::io::{self, Read, Write};
@@ -111,6 +111,20 @@ fn describe(m: &Message) -> String {
             ),
             None => "LEVELS malformed".into(),
         },
+        Message::Tag { payload } => nfc::Tag::parse(payload).map_or_else(
+            || "TAG malformed".into(),
+            |t| {
+                let uid = mv_deck::tags::hex(t.uid, ":");
+                format!("TAG {} {uid} ATQA {:04X} SAK {:02X}", t.number, t.atqa, t.sak)
+            },
+        ),
+        Message::TagMemory { payload } => nfc::Memory::parse(payload).map_or_else(
+            || "TAG_MEMORY malformed".into(),
+            |m| {
+                let n = m.bytes.len();
+                format!("TAG_MEMORY {}: {n} from {} of {}", m.number, m.first, m.total)
+            },
+        ),
         Message::Infrared { payload } => match infrared::Part::parse(payload) {
             Some(p) => format!(
                 "INFRARED signal {} from {} of {}: {:?}",

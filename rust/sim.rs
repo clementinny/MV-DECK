@@ -10,9 +10,9 @@ use crate::protocol::transmit::{
     airtime_us, longest, power_cdbm, rule, Air, TRANSMIT_POWER_PERCENT,
 };
 use crate::protocol::{
-    can, capability, channel, clock, command, field, infrared, level, module, onair, state_flag,
-    status, subsystem, Calibration, Deframer, Device, Frame, Message, Quality, Unit, WireMotion,
-    MAX_PAYLOAD,
+    can, capability, channel, clock, command, field, infrared, level, module, nfc, onair,
+    state_flag, status, subsystem, Calibration, Deframer, Device, Frame, Message, Quality, Unit,
+    WireMotion, MAX_PAYLOAD,
 };
 
 pub const SAMPLE_PERIOD_US: u64 = 100_000;
@@ -122,7 +122,8 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::MOTION
     | capability::FM_TRANSMITTER
     | capability::CLOCK
-    | capability::INFRARED;
+    | capability::INFRARED
+    | capability::NFC;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
@@ -203,10 +204,18 @@ pub struct SimDevice {
     /// When somebody presses a made-up remote control next.
     next_infrared_us: u64,
     pressed: u8,
+    reads_tags: bool,
+    /// When a made-up tag comes or goes next, how many came, and whether one
+    /// lies there.
+    next_tag_us: u64,
+    tags: u8,
+    tag_here: bool,
 }
 
 const MOTION_US: u64 = 50_000;
 const INFRARED_US: u64 = 3_000_000;
+/// A made-up tag lies there as long as none does.
+const TAG_US: u64 = 2_000_000;
 /// The simulated deck rests for a while and is then tilted and turned.
 const MOTION_REST_S: f64 = 8.0;
 const MOTION_CYCLE_S: f64 = 24.0;
@@ -401,6 +410,10 @@ impl SimDevice {
             listens: false,
             next_infrared_us: u64::MAX,
             pressed: 0,
+            reads_tags: false,
+            next_tag_us: u64::MAX,
+            tags: 0,
+            tag_here: false,
         };
         d.boot_id = d.random() as u32;
         d
@@ -598,6 +611,15 @@ impl SimDevice {
             subsystem::DC_SUPPLY => self.dc_fields().to_vec(),
             subsystem::GENERATOR => self.gen_fields().to_vec(),
             subsystem::RF_GENERATOR => self.rf_fields(),
+            subsystem::NFC => vec![
+                (field::nfc::PRESENT, 1, false),
+                (field::nfc::READ, self.reads_tags.into(), true),
+                (
+                    field::nfc::TAG,
+                    if self.tag_here { self.tags.into() } else { 0 },
+                    false,
+                ),
+            ],
             subsystem::INFRARED => vec![
                 (field::infrared::LISTEN, self.listens.into(), true),
                 (field::infrared::SENDING, 0, false),
@@ -754,6 +776,41 @@ impl SimDevice {
     }
 
     /// Apply a SET. Returns the ACK status.
+    /// Somebody lays a made-up tag on the reader, or takes it away.
+    fn lay_tag(&mut self, out: &mut Vec<u8>) {
+        self.tag_here = !self.tag_here;
+        if self.tag_here {
+            self.tags = self.tags.checked_add(1).unwrap_or(1);
+            let number = self.tags;
+            // Numbers that no maker gives out.
+            let (sak, uid): (u8, &[u8]) = match number % 3 {
+                1 => (0x00, &[0x04, 0, 0, 0, 0, 0, 0x01]),
+                2 => (0x08, &[0xF0, 0, 0, 0x02]),
+                _ => (0x20, &[0x08, 0, 0, 0x03]),
+            };
+            let tag = nfc::Tag {
+                number,
+                atqa: if sak == 0 { 0x0044 } else { 0x0004 },
+                sak,
+                uid,
+            };
+            let payload = tag.write(&mut [0; 16]).to_vec();
+            self.frame(Message::Tag { payload }, out);
+            if sak == 0 {
+                let mut memory = vec![
+                    4, 0, 0, 0x8C, 0, 0, 0, 1, 1, 0x48, 0, 0, 0xE1, 0x10, 0x12, 0,
+                ];
+                memory.extend(
+                    b"\x03\x2A\x91\x01\x0CU\x04example.org\x51\x01\x16T\x02enMade-up tag, box 12",
+                );
+                let part = nfc::Memory::cut(number, &memory, 0);
+                let payload = part.write(&mut [0; 118]).to_vec();
+                self.frame(Message::TagMemory { payload }, out);
+            }
+        }
+        self.state(subsystem::NFC, field::nfc::TAG, out);
+    }
+
     /// Somebody presses the next key of a made-up remote control.
     fn press(&mut self, out: &mut Vec<u8>) {
         use crate::infrared::{Code, Kind};
@@ -839,6 +896,17 @@ impl SimDevice {
                 }
                 self.gen.waveform = v;
             }
+            (subsystem::NFC, field::nfc::READ) => match v {
+                0 | 1 => {
+                    self.reads_tags = v == 1;
+                    self.tag_here = false;
+                    self.next_tag_us = match v {
+                        1 => self.now_us + TAG_US / 2,
+                        _ => u64::MAX,
+                    };
+                }
+                _ => return status::INVALID,
+            },
             (subsystem::INFRARED, field::infrared::LISTEN) => match v {
                 0 | 1 => {
                     self.listens = v == 1;
@@ -1354,7 +1422,8 @@ impl SimDevice {
                 .min(self.next_battery_us)
                 .min(self.next_motion_us)
                 .min(self.next_clock_us)
-                .min(self.next_infrared_us);
+                .min(self.next_infrared_us)
+                .min(self.next_tag_us);
             if next > until_us {
                 self.now_us = until_us;
                 return;
@@ -1440,6 +1509,10 @@ impl SimDevice {
                         out,
                     );
                 }
+            }
+            if next == self.next_tag_us {
+                self.next_tag_us += TAG_US;
+                self.lay_tag(out);
             }
             if next == self.next_infrared_us {
                 self.next_infrared_us += INFRARED_US;

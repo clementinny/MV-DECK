@@ -33,6 +33,7 @@ pub mod sources;
 pub mod spectrum;
 mod stage;
 pub mod supply;
+pub mod tags;
 pub mod terminal;
 pub mod tilt;
 pub mod timeline;
@@ -95,6 +96,7 @@ pub struct Shell {
     pub tilt: tilt::TiltState,
     pub onair: onair::OnAirState,
     pub remote: crate::remote::RemoteState,
+    pub tags: crate::tags::Tags,
     pub clock: crate::clock::ClockState,
     pub can: can::CanState,
     pub radio: radio::RadioState,
@@ -169,6 +171,7 @@ impl Shell {
             tilt: Default::default(),
             onair: Default::default(),
             remote: Default::default(),
+            tags: Default::default(),
             clock: Default::default(),
             can: can::CanState::default(),
             radio: radio::RadioState::default(),
@@ -268,6 +271,7 @@ impl Shell {
             Effect::Gps(c) => self.gps_command(c),
             Effect::Tilt(c) => self.tilt_step(Some(c)),
             Effect::OnAir(c) => self.onair_step(Some(c)),
+            Effect::Tags(c) => self.tags_command(c),
             Effect::Remote(c) => {
                 let link = match self.link_index(mv_deck::protocol::subsystem::INFRARED) {
                     Some(i) => &mut self.extra[i],
@@ -860,7 +864,12 @@ impl Shell {
             let ms = match self.app.view {
                 _ if self.links().any(Live::urgent) => 50,
                 View::Live | View::Supply | View::Sensors | View::Meter | View::Tilt => 50,
-                View::Can | View::Radio | View::Timeline | View::Clock | View::Remote => 100,
+                View::Can
+                | View::Radio
+                | View::Timeline
+                | View::Clock
+                | View::Remote
+                | View::Tags => 100,
                 _ => 250,
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
@@ -888,6 +897,14 @@ impl Shell {
             None => &mut self.live,
         };
         self.remote.update(here, &root, link);
+        if self.tags.arrived(self.app.view == View::Tags) {
+            self.tags.choose(&crate::live::list_ports());
+        }
+        let link = match self.link_index(mv_deck::protocol::subsystem::NFC) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        };
+        self.tags.update(link);
         let satellites = self.gps.time_ms();
         let link = match self.link_index(mv_deck::protocol::subsystem::CLOCK) {
             Some(i) => &mut self.extra[i],
@@ -1119,6 +1136,12 @@ impl Shell {
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
             View::Fm => fm::show(ui, content, &self.fm),
             View::Gps => gps::show(ui, content, &self.gps),
+            View::Tags => tags::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::NFC),
+                &self.tags,
+            ),
             View::Remote => {
                 let i = self.link_index(mv_deck::protocol::subsystem::INFRARED);
                 let link = i.map_or(&self.live, |i| &self.extra[i]);
@@ -1695,6 +1718,12 @@ impl Shell {
                     let t = fresh(channel::TEMPERATURE, Unit::MilliCelsius)
                         .map(|x| format!("{:.1} °C", f64::from(x) / 1000.0));
                     st(origin, if sim { AMBER } else { MINT }, t)
+                }
+                View::Tags => {
+                    let link = self.link_for(capability::NFC);
+                    let (word, color) = tags::word(&self.tags, link);
+                    let n = self.tags.seen(link).len();
+                    st(word, color, (n > 0).then(|| n.to_string()))
                 }
                 View::Remote => {
                     if !self.links().any(Live::running) {
