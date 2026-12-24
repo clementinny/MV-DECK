@@ -1,6 +1,7 @@
 //! The application shell: launcher, top bar, views, overlays and the frame
 //! loop.
 pub mod apps;
+pub mod battery;
 pub mod bench;
 pub mod bluetooth;
 pub mod can;
@@ -337,6 +338,7 @@ impl Shell {
         self.apply_settings();
         let s = &self.prefs.settings;
         (self.fm.khz, self.fm.volume) = (s.fm_khz, s.fm_volume);
+        self.power.packs = s.packs;
         self.fm.receiver = s.fm_receiver;
         self.fm.favourites.clone_from(&s.fm_favourites);
         if let Some(Ok(text)) = self.meter_cal_path().map(std::fs::read_to_string) {
@@ -895,7 +897,8 @@ impl Shell {
                 | View::Clock
                 | View::Remote
                 | View::Tags
-                | View::Surface => 100,
+                | View::Surface
+                | View::Battery => 100,
                 _ => 250,
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
@@ -1165,6 +1168,15 @@ impl Shell {
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
             View::Fm => fm::show(ui, content, &self.fm),
             View::Gps => gps::show(ui, content, &self.gps),
+            View::Battery => battery::show(
+                ui,
+                content,
+                self.links()
+                    .find(|l| l.running() && l.devices.battery().is_some())
+                    .unwrap_or(&self.live),
+                self.link_for(mv_deck::protocol::capability::DC_SUPPLY),
+                &self.power,
+            ),
             View::Surface => surface::show(
                 ui,
                 content,
@@ -1754,6 +1766,14 @@ impl Shell {
                     let t = fresh(channel::TEMPERATURE, Unit::MilliCelsius)
                         .map(|x| format!("{:.1} °C", f64::from(x) / 1000.0));
                     st(origin, if sim { AMBER } else { MINT }, t)
+                }
+                View::Battery => {
+                    let (word, color) = battery::word(&self.power);
+                    let Some(b) = self.power.shown else {
+                        return st(word, color, None);
+                    };
+                    let volts = Some(format!("{:.2} V", f64::from(b.reading.uv) / 1e6));
+                    st(word, if b.hardware { color } else { AMBER }, volts)
                 }
                 View::Surface => {
                     if !self.links().any(Live::running) {

@@ -1050,6 +1050,7 @@ fn main() -> ! {
         if !ina_ok {
             power.lost();
         }
+        let supply_before = supply.clone();
         if power.board && now >= next_battery {
             next_battery = now + BATTERY_US;
             let charger = select(&mut bus, CH_INA226)
@@ -1060,6 +1061,13 @@ fn main() -> ! {
                     power.external = Some(c.external);
                     power.charge = Some(c.charge);
                     let ua = r.current_ua(ina226::DECK_SHUNT_MILLIOHM);
+                    if supply.battery(ua.map(|ua| (r.bus_uv, ua))) {
+                        link.log(
+                            level::ERROR,
+                            "DC output off: more than the battery can carry",
+                        );
+                        apply_supply(&mut bus, &converter, &mut supply, &mut link);
+                    }
                     for (ch, unit, value) in [
                         (channel::BATTERY_VOLTAGE, Unit::Microvolt, Some(r.bus_uv)),
                         (channel::BATTERY_CURRENT, Unit::Microamp, ua),
@@ -1082,6 +1090,12 @@ fn main() -> ! {
                     link.log(level::WARNING, "MVZ-PWR stopped answering");
                 }
             }
+        }
+        if !power.board {
+            supply.battery(None);
+        }
+        if cfg!(feature = "dc-supply") && supply.fields() != supply_before.fields() {
+            send_fields(&mut link, subsystem::DC_SUPPLY, &supply.fields());
         }
         match power.step(now) {
             Act::Nothing => {}
@@ -1157,6 +1171,7 @@ fn main() -> ! {
                 send_fields(&mut link, subsystem::DC_SUPPLY, &supply.fields());
             }
             let amps = r.and_then(|r| r.current_ua(ina226::SUPPLY_OUTPUT_SHUNT_MILLIOHM));
+            supply.output_power(r.map_or(0, |r| r.bus_uv), amps.unwrap_or(0));
             for (ch, unit, value) in [
                 (channel::DC_VOLTAGE, Unit::Microvolt, r.map(|r| r.bus_uv)),
                 (channel::DC_CURRENT, Unit::Microamp, amps),

@@ -31,6 +31,9 @@ install -D -m 0644 desktop/packaging/mv-deck-clock.service "$root/usr/lib/system
 # Runs at every start; it does nothing on any computer but the deck.
 install -d -m 0755 "$root/usr/lib/systemd/system/multi-user.target.wants"
 ln -s ../mv-deck-clock.service "$root/usr/lib/systemd/system/multi-user.target.wants/mv-deck-clock.service"
+install -D -m 0755 desktop/packaging/mv-deck-cpufreq "$root/usr/lib/mv-deck/mv-deck-cpufreq"
+install -D -m 0644 desktop/packaging/mv-deck-cpufreq.service "$root/usr/lib/systemd/system/mv-deck-cpufreq.service"
+ln -s ../mv-deck-cpufreq.service "$root/usr/lib/systemd/system/multi-user.target.wants/mv-deck-cpufreq.service"
 install -D -m 0644 docs/install.md "$root/usr/share/doc/mv-deck/install.md"
 
 size=$(du -sk "$root/usr" | cut -f1)

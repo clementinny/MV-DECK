@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 79 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 81 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 13 | Agreed, not built. |
+| PLANNED | 12 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -122,7 +122,8 @@ The one list of what the project does and will do. [Architecture, milestones and
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | PWR-BATTERY | Battery voltage and current in the header | IMPLEMENTED | M23 | HW-18 | B18 | [bq25798.rs](../firmware/drivers/src/bq25798.rs), [battery.rs](../rust/battery.rs), [power.rs](../desktop/src/power.rs) | No percentage: the pack is not tested. Battery temperature is not read yet |
 | PWR-CHARGE | USB-C charging and BMS state | PLANNED | M23 | HW-18 |  |  |  |
-| PWR-RUNTIME | Remaining time from measured consumption | PLANNED | M23 | HW-18 |  | [power.py](../tools/power.py) | Only a calculator with assumed values exists |
+| PWR-RUNTIME | Remaining time from measured consumption | IMPLEMENTED | M23 | HW-18 | B32 | [battery.rs](../rust/battery.rs), [power.rs](../desktop/src/power.rs), [battery.rs](../desktop/src/ui/battery.rs) | A wide range, from an ordinary cell's voltage curve and 55 to 80 % of the printed energy. The packs have not been tested |
+| PWR-LIMIT | DC supply and processor held within what the battery can carry | IMPLEMENTED | M23 | HW-18 | B32 | [power.rs](../protocol/src/power.rs), [outputs.rs](../firmware/drivers/src/outputs.rs), [cpu.rs](../desktop/src/cpu.rs) | The limits belong to R24 = 7.5 kOhm; they change with it |
 | PWR-SAVE | Unused modules and radios switched off | PLANNED | M23 | HW-18 |  |  |  |
 | PWR-SAFE | Clean shutdown and outputs off on low battery | IMPLEMENTED | M23 | HW-18, HW-12 | B18 | [battery.rs](../rust/battery.rs), [power.rs](../desktop/src/power.rs), [power.rs](../firmware/drivers/src/power.rs), [mv-deck-poweroff](../desktop/packaging/mv-deck-poweroff) | Only while the app runs; voltages provisional until the pack is tested |
 

@@ -469,6 +469,22 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Battery => {
+                let (word, _) = super::battery::word(&self.power);
+                let Some(b) = self.power.shown else {
+                    return empty(word);
+                };
+                let left = super::battery::time_left(&self.power);
+                Stage {
+                    seam: word.into(),
+                    value: Some((format!("{:.2}", f64::from(b.reading.uv) / 1e6), "V".into())),
+                    color: TEXT,
+                    art: Art::Rows(vec![(
+                        tr("Time left, estimated").to_owned(),
+                        left.unwrap_or_else(|| "—".into()),
+                    )]),
+                }
+            }
             View::Surface => {
                 if !any {
                     return empty(none);

@@ -151,9 +151,215 @@ impl Guard {
     }
 }
 
+/// Below this the processor at full speed could overload the main switch,
+/// see docs/hardware/power.md. Above the second value it is fast again.
+pub const SLOW_UV: i32 = 7_500_000;
+pub const FAST_UV: i32 = 7_700_000;
+/// A dip shorter than this changes nothing.
+const SLOW_FOR_US: u64 = 1_000_000;
+const FAST_FOR_US: u64 = 60_000_000;
+
+/// Whether the computer has to spare the battery. A charger makes no
+/// difference: it does not raise the limit of the main switch.
+#[derive(Clone, Debug, Default)]
+pub struct Pace {
+    begun: bool,
+    slow: bool,
+    since: Option<u64>,
+}
+
+impl Pace {
+    pub fn slow(&self) -> bool {
+        self.slow
+    }
+
+    /// `None` without a fresh reading, which changes nothing.
+    pub fn update(&mut self, now: u64, uv: Option<i32>) -> bool {
+        let Some(uv) = uv else {
+            self.since = None;
+            return self.slow;
+        };
+        if !self.begun {
+            (self.begun, self.slow) = (true, uv < SLOW_UV);
+        }
+        let (turns, after) = if self.slow {
+            (uv >= FAST_UV, FAST_FOR_US)
+        } else {
+            (uv < SLOW_UV, SLOW_FOR_US)
+        };
+        if since(&mut self.since, turns, now) >= after {
+            self.slow = !self.slow;
+            self.since = None;
+        }
+        self.slow
+    }
+}
+
+/// Printed on each pack, Wh.
+const PACK_WH: f64 = 26.64;
+/// Old packs give this part of it, from docs/hardware/power.md.
+const GIVES: [f64; 2] = [0.55, 0.80];
+/// Resistance of one pack that the voltage under load may hide, ohm.
+const HIDDEN: f64 = 0.2;
+/// Average over which the use is judged.
+const USE_US: f64 = 60_000_000.0;
+/// Shorter observations say nothing about the use.
+const USE_FROM_US: u64 = 20_000_000;
+
+/// Charge of an ordinary lithium-ion cell at rest, V and %. Every maker's
+/// cells differ a little; the range of the estimate has to cover that.
+const CHARGE: [(f64, f64); 12] = [
+    (3.00, 0.0),
+    (3.45, 5.0),
+    (3.68, 10.0),
+    (3.74, 20.0),
+    (3.77, 30.0),
+    (3.79, 40.0),
+    (3.82, 50.0),
+    (3.87, 60.0),
+    (3.92, 70.0),
+    (3.98, 80.0),
+    (4.06, 90.0),
+    (4.20, 100.0),
+];
+
+/// Charge at this voltage of a cell at rest, 0 to 1.
+fn charge(cell: f64) -> f64 {
+    let first = CHARGE[0];
+    if cell <= first.0 {
+        return 0.0;
+    }
+    for w in CHARGE.windows(2) {
+        let ((v0, c0), (v1, c1)) = (w[0], w[1]);
+        if cell <= v1 {
+            return (c0 + (c1 - c0) * (cell - v0) / (v1 - v0)) / 100.0;
+        }
+    }
+    1.0
+}
+
+/// Time left on battery, estimated from the voltage and the measured use.
+/// It is a range, because the packs are old and have not been tested.
+#[derive(Clone, Debug, Default)]
+pub struct Runtime {
+    /// When observing began, the last reading, and the average use in W.
+    seen: Option<(u64, u64, f64)>,
+}
+
+impl Runtime {
+    pub fn update(&mut self, r: Option<Reading>) {
+        // On a charger the time left is not limited by the battery.
+        let Some((r, ua)) = r.and_then(|r| Some((r, r.ua?))).filter(|x| x.1 > 0) else {
+            self.seen = None;
+            return;
+        };
+        let w = f64::from(r.uv) * f64::from(ua) / 1e12;
+        self.seen = Some(match self.seen {
+            Some((from, at, mean)) if r.at_us.saturating_sub(at) < STALE_US => {
+                let dt = r.at_us.saturating_sub(at) as f64;
+                let part = 1.0 - (-dt / USE_US).exp();
+                (from, r.at_us, mean + (w - mean) * part)
+            }
+            _ => (r.at_us, r.at_us, w),
+        });
+    }
+
+    /// Average use, W.
+    pub fn watts(&self) -> Option<f64> {
+        self.seen.map(|s| s.2)
+    }
+
+    /// Hours left, at least and at most, with this many equal packs.
+    pub fn hours(&self, r: Reading, packs: u8) -> Option<[f64; 2]> {
+        let (from, at, watts) = self.seen?;
+        if at.saturating_sub(from) < USE_FROM_US || watts < 0.5 {
+            return None;
+        }
+        let packs = f64::from(packs.max(1));
+        let v = f64::from(r.uv) / 1e6;
+        let a = f64::from(r.ua?) / 1e6;
+        // Below this the deck shuts down, whatever is left.
+        let kept = charge(f64::from(LOW_UV) / 2e6);
+        let left = |v: f64| (charge(v / 2.0) - kept).max(0.0);
+        let rest = v + a * HIDDEN / packs;
+        Some([
+            left(v) * GIVES[0] * PACK_WH * packs / watts,
+            left(rest) * GIVES[1] * PACK_WH * packs / watts,
+        ])
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_processor_is_slowed_soon_and_released_late() {
+        let mut p = Pace::default();
+        let mut now = 0;
+        let mut run = |p: &mut Pace, s: u64, uv: Option<i32>| {
+            let mut last = false;
+            for _ in 0..s * 2 {
+                now += S / 2;
+                last = p.update(now, uv);
+            }
+            last
+        };
+        assert!(!run(&mut p, 100, Some(7_600_000)));
+        assert!(!run(&mut p, 1, Some(7_400_000)), "a dip");
+        assert!(!run(&mut p, 5, Some(7_550_000)));
+        assert!(run(&mut p, 3, Some(7_400_000)));
+        // Slower, the voltage rises a little: that must not let it go.
+        assert!(run(&mut p, 600, Some(7_650_000)));
+        assert!(run(&mut p, 600, None), "no reading changes nothing");
+        assert!(run(&mut p, 30, Some(7_900_000)));
+        assert!(!run(&mut p, 62, Some(7_900_000)));
+        assert!(!run(&mut p, 60, None));
+        // Started with a low battery it is slow at once.
+        assert!(Pace::default().update(0, Some(7_400_000)));
+    }
+
+    #[test]
+    fn the_time_left_is_a_range_that_shrinks_with_the_battery() {
+        let at = |t: u64, uv: i32, ua: i32| Reading {
+            at_us: t * S / 2,
+            uv,
+            ua: Some(ua),
+            external: Some(false),
+        };
+        let hours = |uv: i32, ua: i32, packs: u8| {
+            let mut r = Runtime::default();
+            for t in 0..400 {
+                r.update(Some(at(t, uv, ua)));
+            }
+            r.hours(at(400, uv, ua), packs)
+        };
+        // Full, at 10.2 W: the budget gives 1.4 to 2.1 h for one pack.
+        let [lo, hi] = hours(8_250_000, 1_236_000, 1).unwrap();
+        assert!(
+            (1.1..1.5).contains(&lo) && (1.8..2.2).contains(&hi),
+            "{lo} {hi}"
+        );
+        let [lo2, hi2] = hours(8_250_000, 1_236_000, 2).unwrap();
+        assert!(lo2 > 1.9 * lo && hi2 > 1.9 * hi);
+        let mut last = [f64::MAX; 2];
+        for uv in [
+            8_300_000, 7_900_000, 7_600_000, 7_300_000, 6_900_000, 6_600_000,
+        ] {
+            let h = hours(uv, 1_300_000, 1).unwrap();
+            assert!(
+                h[0] <= h[1] && h[0] <= last[0] && h[1] <= last[1],
+                "{uv}: {h:?}"
+            );
+            last = h;
+        }
+        assert_eq!(last[0], 0.0, "at 6.6 V the deck shuts down");
+        // Nothing is said on a charger, or before the use is known.
+        assert_eq!(hours(8_000_000, -900_000, 1), None);
+        let mut r = Runtime::default();
+        r.update(Some(at(0, 8_000_000, 1_300_000)));
+        assert_eq!(r.hours(at(1, 8_000_000, 1_300_000), 1), None);
+    }
 
     const S: u64 = 1_000_000;
 

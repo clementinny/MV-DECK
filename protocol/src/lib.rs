@@ -18,6 +18,7 @@ pub mod clock;
 pub mod infrared;
 pub mod nfc;
 pub mod onair;
+pub mod power;
 pub mod radio;
 pub mod tone;
 pub mod transmit;
@@ -146,6 +147,10 @@ pub mod field {
         pub const CURRENT_MIN: u8 = 0x13;
         pub const CURRENT_MAX: u8 = 0x14;
         pub const CURRENT_STEP: u8 = 0x15;
+        /// What the battery can carry for the output now, mW, −1 not known.
+        /// A setting that could take more is refused as unsafe while the
+        /// output is on, and so is switching it on.
+        pub const POWER_MAX: u8 = 0x16;
     }
     /// DC supply protection bits.
     pub mod protection {
@@ -564,12 +569,6 @@ pub mod meter {
     /// The input divider ends at half the reference, so open leads settle
     /// there in the DC voltage function.
     pub const OPEN_VOLTAGE_UV: i32 = 1_500_000;
-}
-
-/// Limits of the switch-off delay, field [`field::power::OFF_IN`].
-pub mod power {
-    pub const OFF_MIN_S: i32 = 3;
-    pub const OFF_MAX_S: i32 = 60;
 }
 
 /// SAMPLE channel numbers used by MV-DECK ZERO controllers. Receivers

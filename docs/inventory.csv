@@ -65,7 +65,8 @@ SEN-AUDIO,Sensors,Speaker and microphone as a USB sound card,IMPLEMENTED,M19,,B2
 SEN-HAPTIC,Sensors,Haptic feedback with the DRV2605L,OPTIONAL,M19,HW-27,,,
 PWR-BATTERY,Battery and power,Battery voltage and current in the header,IMPLEMENTED,M23,HW-18,B18,firmware/drivers/src/bq25798.rs rust/battery.rs desktop/src/power.rs,"No percentage: the pack is not tested. Battery temperature is not read yet"
 PWR-CHARGE,Battery and power,USB-C charging and BMS state,PLANNED,M23,HW-18,,,
-PWR-RUNTIME,Battery and power,Remaining time from measured consumption,PLANNED,M23,HW-18,,tools/power.py,Only a calculator with assumed values exists
+PWR-RUNTIME,Battery and power,Remaining time from measured consumption,IMPLEMENTED,M23,HW-18,B32,rust/battery.rs desktop/src/power.rs desktop/src/ui/battery.rs,"A wide range, from an ordinary cell's voltage curve and 55 to 80 % of the printed energy. The packs have not been tested"
+PWR-LIMIT,Battery and power,DC supply and processor held within what the battery can carry,IMPLEMENTED,M23,HW-18,B32,protocol/src/power.rs firmware/drivers/src/outputs.rs desktop/src/cpu.rs,"The limits belong to R24 = 7.5 kOhm; they change with it"
 PWR-SAVE,Battery and power,Unused modules and radios switched off,PLANNED,M23,HW-18,,,
 PWR-SAFE,Battery and power,Clean shutdown and outputs off on low battery,IMPLEMENTED,M23,HW-18 HW-12,B18,rust/battery.rs desktop/src/power.rs firmware/drivers/src/power.rs desktop/packaging/mv-deck-poweroff,Only while the app runs; voltages provisional until the pack is tested
 HMI-KEYS,Controls,"Five-way pad, FN, ESC and click keys",IMPLEMENTED,M3,,B1 B2 B3,firmware/panel-rp2040/src/main.rs,

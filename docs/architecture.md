@@ -144,6 +144,7 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | Tilt application: spirit level, angles and turns from the motion sensor (M19) | written; check B25 waits for the board |
 | Clock: the DS3231 gives the time at every start without a network, and is set by itself with one (M19) | written; check B27 waits for the board |
 | Thermometer: surfaces without contact, with the size of the spot (M19) | written; check B31 waits for the board |
+| Battery: time left, and the DC supply and processor held within what it can carry (M23) | written; check B32 waits for MVZ-PWR and the battery test |
 | The deck's speaker and microphone as a USB sound card (M19) | written, off in the published firmware; checks B23 and B28 wait for the board |
 | Infrared remote controls: learning, sending, files (M21) | written; check B29 waits for the board |
 | Tags: NFC and 125 kHz, by reading only (M21) | written; check B30 waits for the board |
@@ -153,7 +154,7 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 
 ## Milestones
 
-M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B31) goes ahead of everything below.
+M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B32) goes ahead of everything below.
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
@@ -165,7 +166,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so are the sending of single packets, the FM radio and the FM transmitter for a shielded box (B26). Counted link tests and the signal map remain | the CC1101 module's band |
 | **M21** | **Tags and infrared**: infrared (B29) and reading NFC and 125 kHz tags (B30) are written | none |
 | **M22** | **Wireless diagnostics**: Bluetooth is done on the software side; Wi-Fi networks and channels follow | the module on the board |
-| **M23** | **Battery and power**: battery voltage and current, and the safe shutdown, are written; remaining time and power saving follow | HW-18, HW-23 |
+| **M23** | **Battery and power**: battery voltage and current, the safe shutdown, the time left and the limits for the battery (B32) are written; switching off unused modules follows | HW-18, HW-23 |
 | **M24** | **RF bench**: generator, sweep and component tester are done on the simulator; the firmware is written, check B22 remains | HW-30, HW-31 |
 
 M16 needs no decision and can start now.

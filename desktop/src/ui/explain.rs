@@ -15,9 +15,9 @@ use egui::{
     StrokeKind, Ui, UiBuilder,
 };
 use View::{
-    Bench, Bluetooth, Can, Clock, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Gps, Home,
-    Jobs, Live, Meter, Modules, OnAir, Radio, Remote, Replay, Rf, Sensors, Settings, Sources,
-    Spectrum, Supply, Surface, Tags, Terminal, Tilt, Timeline,
+    Battery, Bench, Bluetooth, Can, Clock, Compare, Dashboard, Diagnostics, Files, Fm, Generator,
+    Gps, Home, Jobs, Live, Meter, Modules, OnAir, Radio, Remote, Replay, Rf, Sensors, Settings,
+    Sources, Spectrum, Supply, Surface, Tags, Terminal, Tilt, Timeline,
 };
 
 /// What pressing a control does beyond the screen.
@@ -324,6 +324,9 @@ pub const ENTRIES: &[Entry] = &[
     // Clock.
     e(&[Clock], "From this computer", Board, "Gives this computer's time to the deck's clock, as the next second begins. Look first whether this computer is right."),
     e(&[Clock], "From the satellites", Board, "Gives the satellites' time to the deck's clock. Start GPS first and wait for a position. The computer takes it over at the next start."),
+    // Battery.
+    e(&[Battery], "One pack", Here, "For working out the time left: one pack of 7.4 V and 3600 mAh is connected."),
+    e(&[Battery], "Two packs", Here, "For working out the time left: two such packs are connected side by side, each with its own fuse."),
     // Thermometer.
     e(&[Surface], "Hold", Here, "Keeps this reading on screen. The sensor goes on measuring."),
     e(&[Surface], "Release", Here, "Shows the present reading again."),
@@ -480,6 +483,7 @@ pub fn about(v: View) -> &'static str {
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
         Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
+        Battery => "Shows the battery's voltage and current, how long it may last, and what the deck holds back so that it does not go dark.",
         Surface => "Measures how warm a surface is from a distance, for finding parts that run hot. It sees a spot, not a point, and no bare metal.",
         Tags => "Reads NFC tags and 125 kHz cards: the number, and on open NFC tags what is written there. It cannot copy or change them.",
         Remote => "Learns the keys of your infrared remote controls and sends them, for the TV, the amplifier or the lamp.",

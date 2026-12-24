@@ -16,10 +16,14 @@
 //! - the output is refused unless its guard works: the output's meter, whose
 //!   alert follows the setting, and the cut-off's control lines. Losing
 //!   either while on switches off and latches `FAULT`;
+//! - no more power than the battery can carry beside the rest of the deck:
+//!   more is refused, and when the battery gives more than its limit twice
+//!   in a row the output goes off and `INPUT_LOW` is latched, before the
+//!   deck's main switch cuts everything;
 //! - if switching off cannot be confirmed by reading the converter back,
 //!   `FAULT` is latched and reported.
 use mv_deck_protocol::field::{dc, generator as g, protection, waveform};
-use mv_deck_protocol::status;
+use mv_deck_protocol::{power, status};
 
 /// The host sends a frame at least every 250 ms while a DC output is on.
 pub const HOST_KEEPALIVE_US: u64 = 250_000;
@@ -114,6 +118,12 @@ pub struct DcSupply {
     settled_at_us: u64,
     /// Readings in a row above the ceiling.
     high: u8,
+    /// Measured at the output, µW.
+    output_uw: i64,
+    /// What the battery can carry, mW, −1 not known.
+    power_max_mw: i32,
+    /// Battery readings in a row above its limit.
+    heavy: u8,
 }
 
 impl DcSupply {
@@ -130,7 +140,53 @@ impl DcSupply {
             last_host_us: 0,
             settled_at_us: 0,
             high: 0,
+            output_uw: 0,
+            power_max_mw: -1,
+            heavy: 0,
         }
+    }
+
+    /// More than the battery can carry with these settings?
+    fn too_much(&self, voltage_uv: i32, current_ua: i32) -> bool {
+        power::too_much(voltage_uv, current_ua, self.power_max_mw)
+    }
+
+    /// May this setting replace the present one while the output is on? One
+    /// that takes less always may.
+    fn carried(&self, voltage_uv: i32, current_ua: i32) -> bool {
+        let product = |v: i32, a: i32| i64::from(v) * i64::from(a);
+        !self.output
+            || !self.too_much(voltage_uv, current_ua)
+            || product(voltage_uv, current_ua) <= product(self.voltage_uv, self.current_ua)
+    }
+
+    /// What the output's meter shows, for working out the deck's own use.
+    pub fn output_power(&mut self, uv: i32, ua: i32) {
+        self.output_uw = i64::from(uv) * i64::from(ua) / 1_000_000;
+    }
+
+    /// The battery's voltage and the current out of it, or `None` without a
+    /// power board, when nothing is known. True when the output just went off
+    /// because the battery gave more than its limit.
+    pub fn battery(&mut self, reading: Option<(i32, i32)>) -> bool {
+        let Some((uv, ua)) = reading else {
+            (self.power_max_mw, self.heavy) = (-1, 0);
+            return false;
+        };
+        let output_uw = if self.output { self.output_uw } else { 0 };
+        self.power_max_mw = power::for_output_mw((uv, ua), output_uw);
+        if !self.output || ua <= power::LIMIT_UA {
+            self.heavy = 0;
+            return false;
+        }
+        self.heavy += 1;
+        if self.heavy < 2 {
+            return false;
+        }
+        self.heavy = 0;
+        self.output = false;
+        self.protection |= protection::INPUT_LOW;
+        true
     }
 
     pub fn mode(&self) -> i32 {
@@ -156,6 +212,9 @@ impl DcSupply {
                 1 if !self.unlocked || !self.guarded || self.protection != 0 => {
                     return status::UNSAFE
                 }
+                1 if !self.output && self.too_much(self.voltage_uv, self.current_ua) => {
+                    return status::UNSAFE
+                }
                 1 => {
                     self.output = true;
                     self.last_host_us = now_us;
@@ -165,11 +224,17 @@ impl DcSupply {
                 _ => return status::INVALID,
             },
             dc::VOLTAGE_SET if in_range(value, VOLTAGE_MIN_UV, VOLTAGE_MAX_UV, VOLTAGE_STEP_UV) => {
+                if !self.carried(value, self.current_ua) {
+                    return status::UNSAFE;
+                }
                 self.voltage_uv = value;
                 self.settled_at_us = now_us + SETTLE_US;
                 self.high = 0;
             }
             dc::CURRENT_SET if in_range(value, CURRENT_MIN_UA, CURRENT_MAX_UA, CURRENT_STEP_UA) => {
+                if !self.carried(self.voltage_uv, value) {
+                    return status::UNSAFE;
+                }
                 self.current_ua = value;
             }
             dc::PROTECTION if value == 0 && self.unsafe_now => return status::UNSAFE,
@@ -254,7 +319,7 @@ impl DcSupply {
     }
 
     /// Every field as (field, value, writable), for STATE.
-    pub fn fields(&self) -> [(u8, i32, bool); 11] {
+    pub fn fields(&self) -> [(u8, i32, bool); 12] {
         use dc_limits::*;
         [
             (dc::OUTPUT, i32::from(self.output), true),
@@ -268,6 +333,7 @@ impl DcSupply {
             (dc::CURRENT_MIN, CURRENT_MIN_UA, false),
             (dc::CURRENT_MAX, CURRENT_MAX_UA, false),
             (dc::CURRENT_STEP, CURRENT_STEP_UA, false),
+            (dc::POWER_MAX, self.power_max_mw, false),
         ]
     }
 }
@@ -356,6 +422,49 @@ mod tests {
         let mut s = DcSupply::new(true);
         s.guard(true);
         s
+    }
+
+    #[test]
+    fn the_battery_limits_the_output() {
+        let mut s = DcSupply::new(true);
+        s.guard(true);
+        assert_eq!(s.fields()[11], (dc::POWER_MAX, -1, false));
+        // Without a power board nothing is known, and nothing is refused.
+        s.set(dc::VOLTAGE_SET, 12_000_000, 0);
+        s.set(dc::CURRENT_SET, 1_000_000, 0);
+        assert_eq!(s.set(dc::OUTPUT, 1, 0), status::OK);
+        s.set(dc::OUTPUT, 0, 0);
+        // At 7.4 V about 5.6 W fit beside normal use.
+        assert!(!s.battery(Some((7_400_000, 1_300_000))));
+        let max = s.fields()[11].1;
+        assert!((5_000..6_000).contains(&max), "{max}");
+        assert_eq!(s.set(dc::OUTPUT, 1, 0), status::UNSAFE);
+        assert!(!s.output);
+        s.set(dc::VOLTAGE_SET, 5_000_000, 0);
+        assert_eq!(s.set(dc::OUTPUT, 1, 0), status::OK);
+        // Neither setting can go beyond it now, but both can go down.
+        assert_eq!(s.set(dc::VOLTAGE_SET, 9_000_000, 0), status::UNSAFE);
+        assert_eq!(s.voltage_uv, 5_000_000);
+        assert_eq!(s.set(dc::CURRENT_SET, 900_000, 0), status::OK);
+        assert_eq!(s.set(dc::VOLTAGE_SET, 5_500_000, 0), status::OK);
+        // The deck itself needs more: less is still accepted.
+        s.output_power(5_500_000, 900_000);
+        assert!(!s.battery(Some((7_000_000, 2_200_000))));
+        assert_eq!(s.set(dc::CURRENT_SET, 890_000, 0), status::OK);
+        // One heavy reading is a peak, two are too much.
+        assert!(!s.battery(Some((6_900_000, 2_400_000))));
+        assert!(!s.battery(Some((7_000_000, 2_100_000))));
+        assert!(!s.battery(Some((6_900_000, 2_400_000))));
+        assert!(s.battery(Some((6_900_000, 2_400_000))));
+        assert!(!s.output);
+        assert_eq!(s.protection, protection::INPUT_LOW);
+        assert_eq!(s.set(dc::OUTPUT, 1, 0), status::UNSAFE);
+        // With the output off a heavy load is not the supply's doing.
+        s.set(dc::PROTECTION, 0, 0);
+        for _ in 0..5 {
+            assert!(!s.battery(Some((6_900_000, 2_600_000))));
+        }
+        assert_eq!(s.protection, 0);
     }
 
     #[test]

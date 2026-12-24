@@ -378,6 +378,8 @@ pub enum SetError {
     Length,
     /// Too little is left of the permitted time on the air.
     Airtime,
+    /// The battery cannot carry this output beside the rest of the deck.
+    TooMuchPower,
 }
 
 impl std::fmt::Display for SetError {
@@ -395,6 +397,7 @@ impl std::fmt::Display for SetError {
             Self::NotAllowed => write!(f, "the deck never sends with this frequency or setting"),
             Self::Length => write!(f, "the message is empty or too long"),
             Self::Airtime => write!(f, "the permitted time on the air is used up, wait a little"),
+            Self::TooMuchPower => write!(f, "more power than the battery can carry now"),
         }
     }
 }
@@ -1050,12 +1053,37 @@ impl Devices {
         if percent && !(1..=100).contains(&value) {
             return Err(SetError::OutOfRange { min: 1, max: 100 });
         }
+        if sub == subsystem::DC_SUPPLY && self.too_much_power(f, value) {
+            return Err(SetError::TooMuchPower);
+        }
         // A transmitter also has 2: outside the licence-free limits.
         let most = 1 + i32::from(f == field::radio::ARMED && Radio::from_subsystem(sub).is_some());
         if is_switch(sub, f) && !(0..=most).contains(&value) {
             return Err(SetError::NotOffered);
         }
         Ok(())
+    }
+
+    /// Would this setting let the DC supply take more than the battery can
+    /// carry? A lower one never does.
+    fn too_much_power(&self, f: u8, value: i32) -> bool {
+        use field::dc;
+        let get = |x| self.value(subsystem::DC_SUPPLY, x);
+        let on = get(dc::OUTPUT) == Some(1);
+        let (Some(max), Some(v), Some(i)) = (
+            get(dc::POWER_MAX),
+            get(dc::VOLTAGE_SET),
+            get(dc::CURRENT_SET),
+        ) else {
+            return false;
+        };
+        let (new_v, new_i) = match f {
+            dc::OUTPUT if value == 1 && !on => (v, i),
+            dc::VOLTAGE_SET if on && value > v => (value, i),
+            dc::CURRENT_SET if on && value > i => (v, value),
+            _ => return false,
+        };
+        crate::protocol::power::too_much(new_v, new_i, max)
     }
 
     /// Could this packet be sent now?
