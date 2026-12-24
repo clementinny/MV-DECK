@@ -14,6 +14,9 @@ What could go wrong when somebody else has a hand in it, what the software does 
 | A session folder on a USB stick | A forged index that fills the memory | **Was possible, now refused:** no byte belongs to two chunks |
 | A remote's `.ir` file | A huge file that freezes the app | Files over 2 MB are left out |
 | Links on a USB stick that point elsewhere | Reading or deleting other files | Neither shown nor followed |
+| A picture on a USB stick | A small PNG that claims to be huge and fills the memory | Its size is read first; over 2048 pixels a side or 16 MB it is not opened |
+| A USB camera | Its name or its pictures as an attack | Its name is only shown. `ffmpeg` decodes the pictures in a process of its own, with the rights of the user |
+| The deck's camera | Being filmed without noticing | It is on only while its page is open, and off behind the lock |
 | A controller with foreign firmware | Wild values and frames | In the same test. Outputs still need their own confirmation, and their limits are in the ESP32 |
 
 ## The screen lock

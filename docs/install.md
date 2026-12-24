@@ -66,6 +66,12 @@ sudo usermod -aG dialout $USER
 
 Without this, MV-DECK ZERO shows **HARDWARE · NO PORT** with a hint about `dialout`.
 
+A camera needs the group `video`. Most systems give it to the person at the screen by themselves; if the Camera page says that Linux does not let it read the camera:
+
+```bash
+sudo usermod -aG video $USER
+```
+
 ## The screen's brightness
 
 **Screen** in the application sets it. If the screen takes its brightness over the HDMI cable, its own light changes; `ddcutil`, which `apt` installs with the package, talks to it. Many 7-inch screens do not, and then only the picture gets darker. To find out:

@@ -15,10 +15,10 @@ use egui::{
     StrokeKind, Ui, UiBuilder,
 };
 use View::{
-    Battery, Bench, Bluetooth, CalBook, Can, Clock, Compare, Curve, Dashboard, Diagnostics, Files,
-    Fm, Generator, Gps, Home, Jobs, LinkTest, Live, Lock, Meter, Modules, OnAir, Radio, Remote,
-    Replay, Rf, Screen, Sensors, Settings, Sources, Spectrum, Supply, Surface, Tags, Terminal,
-    Tilt, Timeline, Update, Wifi,
+    Battery, Bench, Bluetooth, CalBook, Camera, Can, Clock, Compare, Curve, Dashboard, Diagnostics,
+    Files, Fm, Generator, Gps, Home, Jobs, LinkTest, Live, Lock, Meter, Modules, OnAir, Radio,
+    Remote, Replay, Rf, Screen, Sensors, Settings, Sources, Spectrum, Supply, Surface, Tags,
+    Terminal, Tilt, Timeline, Update, Wifi,
 };
 
 /// What pressing a control does beyond the screen.
@@ -327,6 +327,15 @@ pub const ENTRIES: &[Entry] = &[
     e(&[Clock], "From the satellites", Board, "Gives the satellites' time to the deck's clock. Start GPS first and wait for a position. The computer takes it over at the next start."),
     // Lock.
     e(&[], "Lock now", Here, "Covers the screen until the PIN is typed. Recording and running outputs go on."),
+    e(&[Camera], "Picture", Here, "What the camera sees. Drag it to see another part when it is enlarged."),
+    e(&[Camera], "Take a photo", Here, "Saves the whole picture as a file in the captures folder, or in the open job. You find it in Files."),
+    e(&[Camera], "Hold still", Here, "Keeps this picture on the screen, for example to look at a solder joint calmly."),
+    e(&[Camera], "Go on", Here, "Shows the live picture again."),
+    e(&[Camera], "Turn", Here, "Turns the picture by a quarter. The deck remembers it."),
+    e(&[Camera], "{}×", Here, "Enlarges the middle of the picture this many times. The photo still has all of it."),
+    e(&[Camera], "Next camera", Here, "Shows the next one of the connected USB cameras."),
+    e(&[Camera], "Show an example", Here, "Shows an invented picture, to try this page without a camera."),
+    e(&[Camera], "Back to the camera", Here, "Ends the example and looks for a real camera."),
     e(&[Screen], "Brightness", Here, "Drag along the bar, or turn the dial, to make the screen brighter or darker. It never goes below 10 %, so that it can always be read."),
     e(&[Screen], "{} %", Here, "Sets this brightness."),
     e(&[Screen], "Never", Here, "It does not do this by itself."),
@@ -556,6 +565,7 @@ pub fn about(v: View) -> &'static str {
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
         Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
+        Camera => "What a USB camera sees, normally the one in the deck. Enlarged it helps to look at solder joints. It is on only while this page is open.",
         Screen => "How bright the screen is, and when it gets darker or goes off while nobody touches the deck.",
         Lock => "A PIN that keeps others from using the deck. It is no encryption: read on the right what it does not do.",
         CalBook => "A diary of every calibration. It shows how far each meter had drifted when it was compared again. Nothing here changes a reading, and nothing is deleted.",

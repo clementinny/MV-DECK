@@ -62,6 +62,7 @@ pub enum Kind {
     /// A CSV that Replay reads.
     Capture,
     Table,
+    Picture,
     Other,
 }
 
@@ -70,6 +71,7 @@ pub struct Detail {
     pub kind: Kind,
     /// The first lines, if it is text.
     pub preview: Vec<String>,
+    pub picture: Option<Arc<egui::ColorImage>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -597,10 +599,12 @@ fn detail(path: &Path) -> Detail {
             Some(log) => Detail {
                 preview: first_lines(&path.join("session.txt")),
                 kind: Kind::Session(log),
+                picture: None,
             },
             None => Detail {
                 kind: Kind::Folder,
                 preview: Vec::new(),
+                picture: None,
             },
         };
     }
@@ -609,16 +613,49 @@ fn detail(path: &Path) -> Detail {
     let csv = path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("csv"));
+    let picture = photo(path).map(Arc::new);
     let kind = if part {
         Kind::SessionPart
     } else if csv && preview.first().is_some_and(|l| l == mv_deck::HEADER) {
         Kind::Capture
     } else if csv {
         Kind::Table
+    } else if picture.is_some() {
+        Kind::Picture
     } else {
         Kind::Other
     };
-    Detail { kind, preview }
+    Detail {
+        kind,
+        preview,
+        picture,
+    }
+}
+
+/// A PNG as the camera saves it. Its size is read before the rest, because a
+/// small file can claim to be a picture that fills the memory.
+fn photo(path: &Path) -> Option<egui::ColorImage> {
+    const BYTES: u64 = 16 << 20;
+    const SIDE: u32 = 2_048;
+    let name = path.extension()?;
+    if !name.eq_ignore_ascii_case("png") {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    let file = fs::File::open(path).ok()?;
+    file.take(BYTES + 1).read_to_end(&mut bytes).ok()?;
+    let side = |k: usize| Some(u32::from_be_bytes(bytes.get(k..k + 4)?.try_into().ok()?));
+    let fits = |v: u32| (1..=SIDE).contains(&v);
+    if bytes.len() as u64 > BYTES
+        || !bytes.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR")
+        || !fits(side(16)?)
+        || !fits(side(20)?)
+    {
+        return None;
+    }
+    let i = eframe::icon_data::from_png_bytes(&bytes).ok()?;
+    let size = [i.width as usize, i.height as usize];
+    Some(egui::ColorImage::from_rgba_unmultiplied(size, &i.rgba))
 }
 
 fn first_lines(path: &Path) -> Vec<String> {
@@ -693,7 +730,7 @@ pub fn folder_name(text: &str) -> Result<String, &'static str> {
     new_name("", true, text)
 }
 
-fn free_name(dir: &Path, name: &str, is_dir: bool) -> PathBuf {
+pub fn free_name(dir: &Path, name: &str, is_dir: bool) -> PathBuf {
     let mut path = dir.join(name);
     let dot = name.rfind('.').filter(|k| !is_dir && *k > 0);
     let (stem, suffix) = name.split_at(dot.unwrap_or(name.len()));

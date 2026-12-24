@@ -1465,7 +1465,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 37 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 38 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -3224,6 +3224,18 @@ fn every_control_in_every_state_has_an_explanation() {
         check(&mut h, View::Update, &[update(Uc::Install(Sensor))]);
         check(&mut h, View::Update, &[update(Uc::Stop)]);
         check(&mut h, View::Screen, &[]);
+        use crate::model::CameraCommand as Mc;
+        let camera = Action::Camera;
+        check(&mut h, View::Camera, &[]);
+        check(&mut h, View::Camera, &[camera(Mc::Example(true))]);
+        check(&mut h, View::Camera, &[camera(Mc::Hold)]);
+        let one = crate::camera::Found {
+            name: "Cam".into(),
+            device: "/dev/video0".into(),
+        };
+        check(&mut h, View::Camera, &[camera(Mc::Example(false))]);
+        h.state_mut().camera.found = vec![one.clone(), one];
+        check(&mut h, View::Camera, &[]);
         use crate::model::WifiCommand as Wc;
         let wifi = Action::Wifi;
         check(&mut h, View::Wifi, &[wifi(Wc::Example(true))]);
@@ -4156,6 +4168,85 @@ fn numbered_packets_are_counted_behind_other_screens() {
         (View::Radio, Radio::Nrf24)
     );
     h.state_mut().live.stop();
+}
+
+#[test]
+fn the_camera_is_enlarged_held_and_photographed_only_on_its_page() {
+    let mut h = home_harness();
+    let dir = temp_settings("camera-photos");
+    h.state_mut().prefs.settings.captures_dir = Some(dir.clone());
+    h.state_mut().camera = crate::camera::Camera::with("/nonexistent", "/nonexistent");
+    h.state_mut().app.apply(Action::Show(View::Camera));
+    h.run_steps(2);
+    on_screen(
+        &h,
+        if cfg!(windows) {
+            "The camera works only on the deck, under Linux."
+        } else {
+            "No USB camera is connected. It appears here by itself."
+        },
+    );
+    h.get_by_label("Show an example").click();
+    h.run_steps(3);
+    on_screen(&h, "INVENTED PICTURE");
+    h.key_press(Key::CloseBracket);
+    h.run_steps(2);
+    assert_eq!(h.state().camera.zoom, 1, "the dial enlarges");
+    h.get_by_label("4×").click();
+    h.run_steps(2);
+    let middle = h.state().camera.middle;
+    let r = h.get_by_label("Picture").rect();
+    h.drag_at(r.center());
+    h.run_steps(1);
+    h.hover_at(r.center() + egui::vec2(-120.0, 0.0));
+    h.run_steps(1);
+    h.drop_at(r.center() + egui::vec2(-120.0, 0.0));
+    h.run_steps(2);
+    assert!(h.state().camera.middle[0] > middle[0], "it follows");
+    h.get_by_label("Turn").click();
+    h.run_steps(2);
+    assert_eq!(h.state().prefs.settings.camera_turn, 1);
+    h.get_by_label("Hold still").click();
+    h.run_steps(2);
+    let count = h.state().camera.count;
+    for _ in 0..2 {
+        h.get_by_label("Take a photo").click();
+        h.run_steps(2);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    h.run_steps(3);
+    assert_eq!(h.state().camera.count, count, "held");
+    let mut photos: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "png"))
+        .collect();
+    photos.sort();
+    assert_eq!(photos.len(), 2, "{photos:?}");
+    assert!(photos[0].to_string_lossy().contains("photo-simulated-"));
+    let place = |h: &Harness<'_, Shell>, p: &std::path::Path| {
+        let all = &h.state().files.items;
+        all.iter().position(|i| i.path == p).unwrap()
+    };
+    // Elsewhere the camera is off and its picture gone.
+    h.state_mut().app.apply(Action::Show(View::Files));
+    h.run_steps(3);
+    assert!(h.state().camera.picture.is_none());
+    wait_for(&mut h, 3_000, |s| !s.files.items.is_empty());
+    let k = place(&h, &photos[0]);
+    h.state_mut().files.touch(k);
+    h.run_steps(2);
+    on_screen(&h, "Picture");
+    // A file that only claims to be a huge picture stays closed.
+    let mut bytes = std::fs::read(&photos[0]).unwrap();
+    bytes[16..20].copy_from_slice(&60_000u32.to_be_bytes());
+    std::fs::write(&photos[1], bytes).unwrap();
+    let k = place(&h, &photos[1]);
+    h.state_mut().files.touch(k);
+    h.run_steps(2);
+    let d = h.state().files.detail.as_ref().unwrap();
+    assert_eq!(d.kind, crate::files::Kind::Other);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B39, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B40, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 39] = [
+pub const CHECKS: [Check; 40] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -330,6 +330,13 @@ pub const CHECKS: [Check; 39] = [
         steps: "Before connecting the motor, measure its resistance: a 1020 coin with a turning weight has about 20 to 60 ohm. On the DRV2605L module check that EN is tied to its supply. Glue the motor to the case. In Screen choose Light, Medium and Strong and press buttons on the screen and on the panel. Measure the module's supply current at rest and while it buzzes. Trip a protection of the DC supply. Then open Tilt, and last type quickly for a minute.",
         pass: "LOG names the DRV2605L. The three strengths can be told apart, and a click is felt within 0.1 s. At rest the current is below 0.1 mA, and while it buzzes below 150 mA. A tripped protection gives two buzzes once. In Tilt it is still. After fast typing it does not go on shaking. If the clicks feel blurred, try LIBRARY 3 to 5 in drv2605l.rs and note the best.",
         evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B40",
+        title: "Camera",
+        steps: "First with any USB webcam in a free port of the deck. Open Camera and wait for the picture. Time how long it takes, hold still, enlarge a solder joint, turn the picture and take a photo; open it in Files. Leave the page and watch the webcam's own light. Pull the plug while the picture is on and put it back. Read the processor's load in Diagnostics with the page open. Once the ESP32-S3-CAM has a program, do the same with it, with the RTL-SDR receiving at the same time.",
+        pass: "The picture comes within 6 s and is less than half a second late. The photo looks as the picture did. The webcam's light goes off when the page is left. After the plug is back the picture returns by itself within 10 s. The load rises by less than 30 % of one core, and the receiver loses nothing.",
+        evidence: Evidence::None,
     },
 ];
 
@@ -650,13 +657,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 37);
+        assert_eq!(again.count(Verdict::Untested), 38);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 38);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 39);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -674,7 +681,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 38 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 39 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

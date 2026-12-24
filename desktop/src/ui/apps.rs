@@ -297,11 +297,17 @@ impl Shell {
     }
 
     fn save_text(&mut self, name: &str, ending: &str, hardware: bool, text: &str) {
+        self.save_bytes(name, ending, hardware, text.as_bytes());
+    }
+
+    fn save_bytes(&mut self, name: &str, ending: &str, hardware: bool, bytes: &[u8]) {
         let dir = self.save_root();
         let kind = if hardware { "hardware" } else { "simulated" };
         let secs = crate::bench::unix_now();
-        let path = dir.join(format!("{name}-{kind}-{secs}.{ending}"));
-        let done = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, text));
+        let file = format!("{name}-{kind}-{secs}.{ending}");
+        // Two photos in one second are two files.
+        let path = crate::files::free_name(&dir, &file, false);
+        let done = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, bytes));
         self.app.notify(match done {
             Ok(()) => crate::tf!("Saved {}", path.display()),
             Err(e) => crate::tf!("Could not save {}: {}", path.display(), e),
@@ -978,6 +984,33 @@ impl Shell {
             C::Vibration(v) => s.vibration = v.min(3),
         }
         self.save_settings();
+    }
+
+    pub(super) fn camera_command(&mut self, c: crate::model::CameraCommand) {
+        use crate::model::CameraCommand as C;
+        let cam = &mut self.camera;
+        match c {
+            C::Hold => cam.hold(),
+            C::Zoom(z) => cam.zoom_to(z.into()),
+            C::ZoomBy(n) => cam.zoom_by(n),
+            C::Move(x, y) => cam.move_by([x, y].map(|v| f32::from(v) / 1000.0)),
+            C::Next => cam.next(),
+            C::Example(on) => cam.show_example(on),
+            C::Turn => {
+                cam.middle = [0.5; 2];
+                cam.turn = (cam.turn + 1) % 4;
+                self.prefs.settings.camera_turn = cam.turn;
+                self.save_settings();
+            }
+            C::Photo => {
+                let hardware = !cam.example;
+                match cam.png() {
+                    Some(Ok(png)) => self.save_bytes("photo", "png", hardware, &png),
+                    Some(Err(e)) => self.app.notify(e),
+                    None => {}
+                }
+            }
+        }
     }
 
     /// Shake the deck for a press or a new alarm.

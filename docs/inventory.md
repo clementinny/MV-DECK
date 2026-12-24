@@ -7,7 +7,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 92 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 93 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
 | PLANNED | 3 | Agreed, not built. |
 | OPTIONAL | 5 | Only if the final hardware includes it. Not built. |
@@ -21,7 +21,8 @@ The one list of what the project does and will do. [Architecture, milestones and
 | PLT-UART6 | UART6 link between the NanoPi and the ESP32 | IMPLEMENTED | M4 |  | B6, B7 | [live.rs](../desktop/src/live.rs) | Tested through a pseudo-terminal |
 | PLT-DISPLAY | 1024 × 600 interface by touch, pad, dial and keyboard | IMPLEMENTED | M10 | HW-02 |  | [mod.rs](../desktop/src/ui/mod.rs) | Panel brightness and daylight legibility unknown |
 | PLT-BACKLIGHT | Screen brightness and sleep | IMPLEMENTED | M23 | HW-23 | B38 | [screen.rs](../desktop/src/screen.rs), [screen.rs](../desktop/src/ui/screen.rs), [screen.rs](../firmware/drivers/src/screen.rs) | Whether the ordered screen takes its brightness over HDMI is not known |
-| PLT-CAMERA | Camera preview from the ESP32-S3-CAM over USB video | PLANNED | later |  |  |  | On the second small hub without any pins; firmware after the first boards work |
+| PLT-CAMERA | Camera: live picture, enlarged, held or saved as a photo | IMPLEMENTED | M23 |  | B40 | [camera.rs](../desktop/src/camera.rs), [camera.rs](../desktop/src/ui/camera.rs) | Works with any USB camera on Linux |
+| PLT-CAMFW | Program for the ESP32-S3-CAM that makes it a USB camera | PLANNED | later | HW-24 |  |  | On the second small hub without any pins |
 
 ## DC supply
 

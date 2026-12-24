@@ -333,7 +333,7 @@ pub enum View {
     Modules,
     /// The controllers' programs. Opens from Modules.
     Update,
-    /// Guided bench checklist, B1 to B39.
+    /// Guided bench checklist, B1 to B40.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -369,6 +369,8 @@ pub enum View {
     CalBook,
     /// Brightness, and when the screen rests.
     Screen,
+    /// The deck's camera.
+    Camera,
     /// The PIN and when it locks.
     Lock,
     /// Everything heard, on one time axis.
@@ -384,7 +386,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 39] = [
+    pub const EVERY: [Self; 40] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -418,6 +420,7 @@ impl View {
         Self::Wifi,
         Self::CalBook,
         Self::Screen,
+        Self::Camera,
         Self::Lock,
         Self::Timeline,
         Self::Files,
@@ -461,6 +464,7 @@ impl View {
             Self::Wifi => "Wi-Fi",
             Self::CalBook => tr("Calibrations"),
             Self::Screen => tr("Screen"),
+            Self::Camera => tr("Camera"),
             Self::Lock => tr("Lock"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
@@ -506,6 +510,7 @@ impl View {
             Self::Wifi => "wifi",
             Self::CalBook => "calibrations",
             Self::Screen => "screen",
+            Self::Camera => "camera",
             Self::Lock => "lock",
             Self::Timeline => "timeline",
             Self::Files => "files",
@@ -529,7 +534,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 32] = [
+pub const TILES: [View; 33] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -556,6 +561,7 @@ pub const TILES: [View; 32] = [
     View::Tags,
     View::Gps,
     View::Timeline,
+    View::Camera,
     View::Files,
     View::Jobs,
     View::Diagnostics,
@@ -630,6 +636,7 @@ pub enum Action {
     Update(UpdateCommand),
     Lock(LockCommand),
     Screen(ScreenCommand),
+    Camera(CameraCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -705,6 +712,22 @@ pub enum ScreenCommand {
     OffNow,
     /// How strong the deck shakes at a press, 0 to 3.
     Vibration(u8),
+}
+
+/// Requests from the camera's page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CameraCommand {
+    Photo,
+    Hold,
+    /// A quarter turn.
+    Turn,
+    /// Index into the list of enlargements.
+    Zoom(u8),
+    ZoomBy(i32),
+    /// Another part of the picture, in thousandths of it.
+    Move(i16, i16),
+    Next,
+    Example(bool),
 }
 
 /// Requests from the calibration book.
@@ -933,6 +956,7 @@ pub enum Effect {
     Update(UpdateCommand),
     Lock(LockCommand),
     Screen(ScreenCommand),
+    Camera(CameraCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -1431,6 +1455,7 @@ impl App {
             Action::Update(c) => return Effect::Update(c),
             Action::Lock(c) => return Effect::Lock(c),
             Action::Screen(c) => return Effect::Screen(c),
+            Action::Camera(c) => return Effect::Camera(c),
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),
             Action::Can(c) => return Effect::Can(c),
@@ -1493,6 +1518,12 @@ impl App {
                 return Effect::Tilt(TiltCommand::From)
             }
             Action::TogglePlay if self.view == View::Gps => return Effect::Gps(GpsCommand::Toggle),
+            Action::Scrub(n) if self.view == View::Camera => {
+                return Effect::Camera(CameraCommand::ZoomBy(n));
+            }
+            Action::TogglePlay if self.view == View::Camera => {
+                return Effect::Camera(CameraCommand::Hold);
+            }
             Action::Scrub(n) if self.view == View::Screen => {
                 return Effect::Screen(ScreenCommand::Step(n));
             }
