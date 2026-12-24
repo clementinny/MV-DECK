@@ -1,6 +1,6 @@
 //! Every SAMPLE channel the controller sends, except the ones that have
-//! their own place: supply and load (Power), the DC supply output, and the
-//! battery in the header. Unknown channels are listed with their raw unit, never hidden.
+//! their own place: supply and load (Power), the DC supply output, the
+//! infrared thermometer, and the battery in the header. Unknown channels are listed with their raw unit, never hidden.
 use super::trend;
 use super::widgets::{self, chip, eyebrow, paragraph};
 use crate::i18n::t as tr;
@@ -12,7 +12,9 @@ use mv_deck::hal::Sensor;
 use mv_deck::protocol::{channel, Quality, Unit};
 
 /// Channels shown elsewhere.
-const ELSEWHERE: [u8; 8] = [
+const ELSEWHERE: [u8; 10] = [
+    channel::SURFACE,
+    channel::SURFACE_SENSOR,
     channel::METER,
     channel::SUPPLY,
     channel::CURRENT,

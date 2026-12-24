@@ -469,6 +469,31 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Surface => {
+                if !any {
+                    return empty(none);
+                }
+                let link = self.surface_link();
+                let e = self.prefs.settings.emissivity;
+                let t = |r: Option<crate::surface::Raw>| r.and_then(|r| r.surface(e));
+                let Some(now) = t(self.surface.shown(link).map(|r| r.raw)) else {
+                    return empty(super::surface::word(&self.surface, link).0);
+                };
+                let say = |v: Option<f64>| {
+                    v.map_or("—".into(), |v| {
+                        format!("{} °C", super::surface::degrees(v))
+                    })
+                };
+                Stage {
+                    seam: super::surface::word(&self.surface, link).0.into(),
+                    value: Some((super::surface::degrees(now), "°C".into())),
+                    color: TEXT,
+                    art: Art::Rows(vec![
+                        (tr("Warmest").to_owned(), say(t(self.surface.warmest))),
+                        (tr("Coldest").to_owned(), say(t(self.surface.coldest))),
+                    ]),
+                }
+            }
             View::Tags => {
                 let link = self.link_for(capability::NFC);
                 let seen = self.tags.seen(link);

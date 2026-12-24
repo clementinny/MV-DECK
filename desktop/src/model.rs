@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B30.
+    /// Guided bench checklist, B1 to B31.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -353,6 +353,8 @@ pub enum View {
     Tilt,
     /// The deck's own clock.
     Clock,
+    /// The infrared thermometer.
+    Surface,
     /// Everything heard, on one time axis.
     Timeline,
     /// Captures and memory sticks.
@@ -366,7 +368,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 30] = [
+    pub const EVERY: [Self; 31] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -392,6 +394,7 @@ impl View {
         Self::Gps,
         Self::Tilt,
         Self::Clock,
+        Self::Surface,
         Self::Timeline,
         Self::Files,
         Self::Jobs,
@@ -426,6 +429,7 @@ impl View {
             Self::Gps => "GPS",
             Self::Tilt => tr("Tilt"),
             Self::Clock => tr("Clock"),
+            Self::Surface => tr("Thermometer"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
             Self::Jobs => tr("Jobs"),
@@ -462,6 +466,7 @@ impl View {
             Self::Gps => "gps",
             Self::Tilt => "tilt",
             Self::Clock => "clock",
+            Self::Surface => "thermometer",
             Self::Timeline => "timeline",
             Self::Files => "files",
             Self::Jobs => "jobs",
@@ -484,7 +489,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 24] = [
+pub const TILES: [View; 25] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -494,6 +499,7 @@ pub const TILES: [View; 24] = [
     View::Rf,
     View::Spectrum,
     View::Sensors,
+    View::Surface,
     View::Tilt,
     View::Clock,
     View::Terminal,
@@ -580,6 +586,7 @@ pub enum Action {
     OnAir(OnAirCommand),
     Remote(RemoteCommand),
     Tags(TagsCommand),
+    Surface(SurfaceCommand),
     /// Give the deck's clock this time.
     SetClock(crate::clock::Source),
     Timeline(TimelineCommand),
@@ -774,6 +781,7 @@ pub enum Effect {
     OnAir(OnAirCommand),
     Remote(RemoteCommand),
     Tags(TagsCommand),
+    Surface(SurfaceCommand),
     /// Give the deck's clock this time.
     SetClock(crate::clock::Source),
     Timeline(TimelineCommand),
@@ -908,6 +916,19 @@ pub enum GpsCommand {
     Save,
     /// Forget the way so far.
     Clear,
+}
+
+/// Requests from the thermometer's view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SurfaceCommand {
+    /// Keep the reading on show, or let it go.
+    Hold,
+    /// Forget the warmest and the coldest.
+    Reset,
+    /// Hundredths up or down.
+    Emissivity(i32),
+    /// The emissivity of most surfaces.
+    Usual,
 }
 
 /// Requests from the tags' view.
@@ -1251,6 +1272,7 @@ impl App {
             Action::OnAir(c) => return Effect::OnAir(c),
             Action::Remote(c) => return Effect::Remote(c),
             Action::Tags(c) => return Effect::Tags(c),
+            Action::Surface(c) => return Effect::Surface(c),
             Action::SetClock(s) => return Effect::SetClock(s),
             Action::Timeline(c) => return Effect::Timeline(c),
             Action::Files(c) => return Effect::Files(c),
@@ -1286,6 +1308,9 @@ impl App {
             Action::Faster if self.view == View::Fm => return Effect::Fm(FmCommand::Volume(1)),
             Action::Slower if self.view == View::Fm => return Effect::Fm(FmCommand::Volume(-1)),
             Action::TogglePlay if self.view == View::Fm => return Effect::Fm(FmCommand::Toggle),
+            Action::TogglePlay if self.view == View::Surface => {
+                return Effect::Surface(SurfaceCommand::Hold)
+            }
             Action::TogglePlay if self.view == View::Tags => {
                 return Effect::Tags(TagsCommand::Toggle)
             }

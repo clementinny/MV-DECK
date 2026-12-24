@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.21, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.22, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -315,3 +315,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.19, wire 1 | 24 Dec 2026 | Clock (subsystem 13, capability bit 15). Additive. |
 | draft 0.20, wire 1 | 24 Dec 2026 | INFRARED message (0x17), SEND_INFRARED command (0x13), infrared (subsystem 14, capability bit 16). Additive. |
 | draft 0.21, wire 1 | 24 Dec 2026 | TAG and TAG_MEMORY messages (0x18, 0x19), NFC reader (subsystem 15, capability bit 17). Additive. |
+| draft 0.22, wire 1 | 24 Dec 2026 | Sample channels 11 and 12: what the infrared thermometer sees, for a perfectly black surface, and its own temperature, both in m°C. Additive. |
