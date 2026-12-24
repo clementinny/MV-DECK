@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 82 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 84 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 11 | Agreed, not built. |
+| PLANNED | 9 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -81,7 +81,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | RF-LORA | LoRa: activity, RSSI and SNR | IMPLEMENTED | M20 |  | B20 | [mod.rs](../firmware/drivers/src/radio/mod.rs), [radio.rs](../desktop/src/ui/radio.rs) | Listening only; 13 settings: SF7 to SF12 for private networks and LoRaWAN, and Meshtastic LongFast |
 | RF-CC1101 | CC1101: sub-GHz reception and RSSI | IMPLEMENTED | M20 |  | B20 | [mod.rs](../firmware/drivers/src/radio/mod.rs), [radio.rs](../desktop/src/ui/radio.rs) | Listening only; 2-GFSK packets with one sync word. The band of the module is not known yet |
 | RF-NRF24 | nRF24L01+: own nodes and busy channels | IMPLEMENTED | M20 |  | B20 | [mod.rs](../firmware/drivers/src/radio/mod.rs), [radio.rs](../desktop/src/ui/radio.rs) | Listening only; interrupt line not drawn, so it is polled |
-| RF-LINK | Link tests between two devices with LoRa, CC1101 or nRF24L01+ | PLANNED | M20 |  |  |  | Sending single packets is written; counting them at the other end is not |
+| RF-LINK | Link tests between two devices with LoRa, CC1101 or nRF24L01+ | IMPLEMENTED | M20 |  | B34 | [linktest.rs](../rust/linktest.rs), [linktest.rs](../desktop/src/linktest.rs), [linktest.rs](../desktop/src/ui/linktest.rs) | The deck counts; the other device has to send text that ends in a rising number |
 | RF-TXGUARD | Transmitters off by default, with a warning and confirmation outside the permitted band and power | IMPLEMENTED | M20 |  | B21 | [transmit.rs](../protocol/src/transmit.rs), [send.rs](../firmware/drivers/src/radio/send.rs), [radio.rs](../desktop/src/ui/radio.rs) | Build feature radio-transmit; 1 % power at the start. A transmit light on the case is not drawn |
 | RF-WIFI | Wi-Fi networks, channels and signal strength | PLANNED | M22 |  |  |  | Linux side |
 | RF-BT | Bluetooth adapter, search and device list | IMPLEMENTED | M22 |  |  | [bluetooth.rs](../desktop/src/bluetooth.rs), [bluetooth.rs](../desktop/src/ui/bluetooth.rs) | Through BlueZ; no real adapter tried |
@@ -163,7 +163,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SW-TRIGGER | Triggers: save the seconds around an event | IMPLEMENTED | M16 |  |  | [events.rs](../rust/events.rs), [events.rs](../desktop/src/events.rs) | Tried with simulated sources only |
 | SW-FILES | File Manager: open, rename, copy and delete captures, with free space shown | IMPLEMENTED | M16 |  |  | [files.rs](../desktop/src/files.rs), [places.rs](../desktop/src/places.rs), [files.rs](../desktop/src/ui/files.rs) | A memory stick goes into the second small hub; none tried on the board yet |
 | SW-JOBS | Jobs: captures, notes and settings of one repair kept together | IMPLEMENTED | M16 |  |  | [jobs.rs](../desktop/src/jobs.rs), [jobs.rs](../desktop/src/ui/jobs.rs) | Tried with simulated instruments only |
-| SW-MAP | Signal strength along a walked route | PLANNED | M20 |  |  |  | Idea: works offline |
+| SW-MAP | Signal strength along a walked route | IMPLEMENTED | M20 |  | B34 | [linktest.rs](../rust/linktest.rs), [linktest.rs](../desktop/src/ui/linktest.rs) | Works offline, without a map underneath |
 | SW-CALBOOK | Calibration history with date and reference instrument | PLANNED | M17 |  |  |  | Idea; the multimeter keeps dated points, the supply only its factor |
 | SW-REFLASH | Controllers updated from the deck itself | PLANNED | later | HW-25 |  |  | Idea |
 

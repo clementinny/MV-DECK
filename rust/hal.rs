@@ -67,6 +67,9 @@ pub enum SimControl {
     ToggleModule,
     /// What hangs on the simulated DC supply.
     Load(crate::sim::Load),
+    /// A made-up node that sends numbered packets while it is carried away
+    /// and back.
+    Walk(bool),
 }
 
 /// A byte link to one controller.
@@ -160,6 +163,7 @@ impl Transport for SimTransport {
             SimControl::ToggleModule => self.dev.toggle_module(),
             SimControl::Battery => self.dev.next_battery(),
             SimControl::Load(l) => self.dev.load = l,
+            SimControl::Walk(on) => self.dev.walk = on,
         }
         true
     }

@@ -19,6 +19,7 @@ pub mod generator;
 pub mod gps;
 pub mod home;
 pub mod jobs;
+pub mod linktest;
 pub mod live_view;
 pub mod meter;
 pub mod meter_cal;
@@ -102,6 +103,7 @@ pub struct Shell {
     pub tags: crate::tags::Tags,
     pub surface: crate::surface::Surface,
     pub curve: crate::curve::CurveState,
+    pub link_test: crate::linktest::LinkState,
     pub clock: crate::clock::ClockState,
     pub can: can::CanState,
     pub radio: radio::RadioState,
@@ -179,6 +181,7 @@ impl Shell {
             tags: Default::default(),
             surface: Default::default(),
             curve: crate::curve::CurveState::default(),
+            link_test: Default::default(),
             clock: Default::default(),
             can: can::CanState::default(),
             radio: radio::RadioState::default(),
@@ -272,6 +275,7 @@ impl Shell {
             Effect::Meter(c) => self.meter_command(c),
             Effect::Rf(c) => self.rf_command(c),
             Effect::Curve(c) => self.curve_command(c),
+            Effect::Link(c) => self.link_command(c),
             Effect::Terminal(c) => self.terminal_command(c),
             Effect::Can(c) => self.can_command(c),
             Effect::Radio(c) => self.radio_command(c),
@@ -902,7 +906,8 @@ impl Shell {
                 | View::Remote
                 | View::Tags
                 | View::Surface
-                | View::Battery => 100,
+                | View::Battery
+                | View::LinkTest => 100,
                 _ => 250,
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
@@ -917,6 +922,7 @@ impl Shell {
         self.contact_frame(&ctx);
         self.rf_frame(&ctx);
         self.curve_frame(&ctx);
+        self.link_frame();
         let link = match self.link_index(can::SUB) {
             Some(i) => &mut self.extra[i],
             None => &mut self.live,
@@ -1153,6 +1159,13 @@ impl Shell {
                 self.link_for(mv_deck::protocol::capability::MULTIMETER),
                 &self.meter,
                 (self.prefs.settings.meter_sound, &self.contact.out),
+            ),
+            View::LinkTest => linktest::show(
+                ui,
+                content,
+                self.link_for(mv_deck::protocol::capability::RADIO),
+                &self.gps,
+                &self.link_test,
             ),
             View::Curve => curve::show(
                 ui,
@@ -1698,6 +1711,18 @@ impl Shell {
                         },
                         value,
                     )
+                }
+                View::LinkTest => {
+                    let (word, color) = if self.link_test.running {
+                        (
+                            "COUNTING",
+                            if self.link_test.hardware { MINT } else { AMBER },
+                        )
+                    } else {
+                        ("OFF", FAINT)
+                    };
+                    let lost = self.link_test.test.as_ref().and_then(linktest::loss);
+                    st(word, color, lost.map(|v| crate::tf!("{} % lost", v)))
                 }
                 View::Curve => {
                     let link = self.link_for(capability::DC_SUPPLY);
