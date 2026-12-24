@@ -19,7 +19,7 @@ Start an independent review with [review.md](review.md). The problems found so f
 
 Open `hardware/p04/mvz-main.kicad_pro` in KiCad 9. It is an ordinary project and can be edited by hand.
 
-The first version was written by the scripts in `tools/kicad`. They require a net or an explicit "unconnected" for every pin, and refuse wires of different nets that touch. `check.sh` then compares the connections that KiCad reads with the intended ones and runs ERC:
+The first version was written by the scripts in `tools/kicad`. They require a net or an explicit "unconnected" for every pin, and refuse wires of different nets that touch. `ratings.py` adds what ERC cannot know: the highest voltage each chip pin takes and the capacitors each regulator needs, from the makers' data sheets. `check.sh` then compares the connections that KiCad reads with the intended ones and runs ERC:
 
 ```sh
 tools/kicad/check.sh p04 hardware/p04 mvz-main

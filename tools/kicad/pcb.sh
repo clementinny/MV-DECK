@@ -2,7 +2,7 @@
 # Place, route, fill and check a board.
 #   tools/kicad/pcb.sh psu hardware/psu mvz-psu            check the committed board
 #   tools/kicad/pcb.sh psu hardware/psu mvz-psu write      build it again first; needs Freerouting 1.9 (FREEROUTING=...jar)
-#   PASSES=5 GAIN=40 were used for pwr. GAIN=5 ends the optimisation sooner (percent gained per pass). Version 2.1 does not stop on this board. Without a screen, set HEADLESS="xvfb-run -a".
+#   PASSES=10 GAIN=40 were used for pwr. GAIN=5 ends the optimisation sooner (percent gained per pass). Version 2.1 does not stop on this board. Without a screen, set HEADLESS="xvfb-run -a".
 set -e
 cd "$(dirname "$0")/../.."
 script=${1:?board script} base=${2:?folder}/${3:?project name}

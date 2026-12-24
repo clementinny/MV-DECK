@@ -15,7 +15,7 @@ VH2 = "Connector_JST:JST_VH_B2P-VH_1x02_P3.96mm_Vertical"
 
 
 def build():
-    p = Project("mvz-pwr", "MVZ-PWR", "A2", "2026-12-22", {"+3V3", "SYS", "VSW", "+5V_NP", "+5V_MAIN", "VAON", "VBAT", "REGN"}, [LIB], NOTES)
+    p = Project("mvz-pwr", "MVZ-PWR", "A2", "2026-12-24", {"+3V3", "SYS", "VSW", "+5V_NP", "+5V_MAIN", "VAON", "VBAT", "REGN"}, [LIB], NOTES)
     charger(p), battery(p), rails(p)
     return p
 
@@ -41,8 +41,10 @@ def charger(p):
         note="Straps: 5 V minimum, 15 V maximum, 0.5 A needed, 3 A at most")
     cap(s, "C3", "330p 50V C0G", "CL10C331JB8NNNC", 290, 50, "CC1"), cap(s, "C4", "330p 50V C0G", "CL10C331JB8NNNC", 315, 50, "CC2")
     k.r("R8", "10k", 290, 115, "PD_3V3", "PD_SCL"), k.r("R9", "10k", 340, 115, "PD_3V3", "PD_SDA")
-    k.c("C5", "10u", 290, 90, "PD_3V3"), cap(s, "C6", "4.7u 16V X5R", "CL10A475KO8NNNC", 315, 90, "PD_1V5")
+    k.c("C5", "10u", 290, 90, "PD_3V3"), k.c("C6", "10u", 315, 90, "PD_1V5")
     k.c("C7", "10u", 345, 90, "VIN"), k.c("C8", "10u", 370, 90, "VIN"), k.c("C9", "100n", 345, 50, "VIN")
+    for i in range(2):  # the PD controller wants 47 to 100 uF at its output
+        cap(s, f"C{43 + i}", "22u 25V X7R", "CL32B226KAJNNNE", 364 + i * 20, 50, "VIN", fp=C1210)
 
     s.box(15, 143, 385, 132, "CHARGER, BQ25798 AT 0x6B",
           "Starts by itself: two cells, 8.4 V, 1 A = 0.28 C. No charging without the battery's temperature sensor")
@@ -124,8 +126,9 @@ def battery(p):
     s.part("Transistor_FET:2N7002", "Q2", "2N7002", (350, 215), {"G": "PWR_OFF", "D": "OFF_N", "S": "GND"}, mpn="2N7002-7-F", maker="Diodes Incorporated")
     k.r("R27", "100k", 350, 240, "PWR_OFF", "GND")
     k.xh("J5", "POWER BUTTONS", (380, 215), ["ON_N", "GND", "OFF_N"], note="On to GND, and a recessed force-off to GND")
-    s.part("mvdeck:TPS70933", "U7", "TPS70933DBVR", (365, 262), {"IN": "SYS", "EN": "SYS", "GND": "GND", "OUT": "VAON", "NC": NC},
-           mpn="TPS70933DBVR", maker=TI)
+    s.part("mvdeck:TPS70933", "U7", "TPS70933DBVR", (356, 262), {"IN": "SYS", "EN": NC, "GND": "GND", "OUT": "VAON", "NC": NC},
+           mpn="TPS70933DBVR", maker=TI, note="EN stays open, which means on: it takes 7 V at most, and SYS reaches 9 V")
+    k.c("C42", "1u", 327, 261, "SYS"), cap(s, "C41", "4.7u 16V X5R", "CL10A475KO8NNNC", 385, 261, "VAON")
 
 
 def rails(p):
