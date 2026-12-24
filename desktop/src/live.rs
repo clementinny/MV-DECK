@@ -26,6 +26,10 @@ const QUEUE: usize = 4096;
 /// takes everything the queue above can hold at once.
 const LOG_QUEUE: usize = QUEUE + 256;
 const SERIAL_TIMEOUT: Duration = Duration::from_millis(50);
+/// While a new program is sent, each part waits for the answer to the last.
+const QUICK_TIMEOUT: Duration = Duration::from_millis(2);
+/// Time in one frame for sending a program.
+const UPDATE_SLICE: Duration = Duration::from_millis(14);
 const REOPEN_AFTER: Duration = Duration::from_millis(1_000);
 pub const BAUDS: [u32; 2] = [115_200, 921_600];
 
@@ -157,6 +161,8 @@ pub struct PortState {
     pub open: AtomicBool,
     pub reconnects: AtomicU64,
     pub error: Mutex<Option<String>>,
+    /// Look for things to send more often.
+    quick: AtomicBool,
 }
 
 impl PortState {
@@ -471,6 +477,40 @@ impl Live {
         r
     }
 
+    /// Let a new program go on. Several parts fit into one call: one for
+    /// each frame of the screen would take minutes.
+    pub fn drive_update(&mut self, s: &mut mv_deck::update::Sending) {
+        use mv_deck::update::Step;
+        let end = Instant::now() + UPDATE_SLICE;
+        loop {
+            let now = self.now_us();
+            s.drive(&mut self.devices, now);
+            self.flush();
+            let sends = matches!(s.step, Step::Begin | Step::Data(_));
+            self.port.quick.store(sends, Ordering::Relaxed);
+            if !sends || Instant::now() >= end {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+            self.poll();
+        }
+    }
+
+    pub fn stop_update(&mut self, s: &mut mv_deck::update::Sending) {
+        let now = self.now_us();
+        self.port.quick.store(false, Ordering::Relaxed);
+        s.stop(&mut self.devices, now);
+        self.flush();
+    }
+
+    /// Ask the RP2040 to restart into its loader.
+    pub fn ask_for_loader(&mut self) -> u16 {
+        let now = self.now_us();
+        let r = mv_deck::update::ask_for_loader(&mut self.devices, now);
+        self.flush();
+        r
+    }
+
     /// Send an infrared signal.
     pub fn send_infrared(&mut self, s: &mv_deck::infrared::Signal) -> Result<(), SetError> {
         let now = self.now_us();
@@ -631,6 +671,8 @@ pub struct SerialTransport {
     dev: Option<Box<dyn serialport::SerialPort>>,
     opened_once: bool,
     retry_at: Option<Instant>,
+    /// The port waits only [`QUICK_TIMEOUT`] now.
+    quick: bool,
 }
 
 impl SerialTransport {
@@ -643,6 +685,7 @@ impl SerialTransport {
             dev: None,
             opened_once: false,
             retry_at: None,
+            quick: false,
         }
     }
 
@@ -683,6 +726,7 @@ impl Transport for SerialTransport {
                     self.port.set_error(None);
                     self.port.open.store(true, Ordering::Relaxed);
                     self.dev = Some(d);
+                    self.quick = false;
                 }
                 Err(e) => {
                     let msg = describe_open_error(&self.path, &e);
@@ -694,6 +738,13 @@ impl Transport for SerialTransport {
         let Some(dev) = self.dev.as_mut() else {
             return Ok(0);
         };
+        let quick = self.port.quick.load(Ordering::Relaxed);
+        if quick != self.quick {
+            let wait = if quick { QUICK_TIMEOUT } else { SERIAL_TIMEOUT };
+            if dev.set_timeout(wait).is_ok() {
+                self.quick = quick;
+            }
+        }
         match dev.read(buf) {
             Ok(n) => Ok(n),
             Err(e)

@@ -43,6 +43,29 @@ pub fn probe(captures: &Path) -> Vec<Place> {
     all
 }
 
+/// The roots of every memory stick, quickly.
+pub fn roots() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        return ('D'..='Z')
+            .map(|c| PathBuf::from(format!("{c}:\\")))
+            .collect();
+    }
+    let mounts = std::fs::read_to_string("/proc/mounts").unwrap_or_default();
+    sticks(&mounts).into_iter().map(|p| p.root).collect()
+}
+
+/// Without a desktop that opens new drives by itself, ask for the drive of
+/// the RP2040's loader.
+pub fn mount_loader() {
+    let device = Path::new("/dev/disk/by-label/RPI-RP2");
+    if device.exists() {
+        let _ = Command::new("udisksctl")
+            .args(["mount", "--no-user-interaction", "-b"])
+            .arg(device)
+            .output();
+    }
+}
+
 /// Where the desktop puts memory sticks and cards.
 fn sticks(mounts: &str) -> Vec<Place> {
     let place = |l: &str| {

@@ -125,6 +125,9 @@ impl Transport for SimTransport {
             let now = self.boot.elapsed().as_micros() as u64 - self.offset_us;
             let mut bytes = Vec::new();
             self.dev.advance(now, &mut bytes);
+            if self.dev.take_restart() {
+                self.simulate(SimControl::Reboot);
+            }
             // An unplugged cable loses whatever the device sends.
             if self.cable {
                 self.out = bytes;
@@ -681,6 +684,7 @@ impl Devices {
                     (capability::CLOCK, subsystem::CLOCK),
                     (capability::INFRARED, subsystem::INFRARED),
                     (capability::NFC, subsystem::NFC),
+                    (capability::UPDATE, subsystem::UPDATE),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.to_read.push_back(sub);
@@ -1622,7 +1626,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 14, "every GET_STATE answered");
+        assert_eq!(d.requests.accepted, 15, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(

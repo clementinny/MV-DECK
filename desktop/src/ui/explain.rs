@@ -18,7 +18,7 @@ use View::{
     Battery, Bench, Bluetooth, CalBook, Can, Clock, Compare, Curve, Dashboard, Diagnostics, Files,
     Fm, Generator, Gps, Home, Jobs, LinkTest, Live, Lock, Meter, Modules, OnAir, Radio, Remote,
     Replay, Rf, Sensors, Settings, Sources, Spectrum, Supply, Surface, Tags, Terminal, Tilt,
-    Timeline, Wifi,
+    Timeline, Update, Wifi,
 };
 
 /// What pressing a control does beyond the screen.
@@ -464,6 +464,15 @@ pub const ENTRIES: &[Entry] = &[
     e(&[Diagnostics], "Run again", Here, "Checks this computer again: ports, permissions, storage, temperature. It only looks."),
     e(&[Diagnostics], "Bluetooth…", Here, "Opens the Bluetooth page: the adapter and the devices around."),
     e(&[Diagnostics], "Modules…", Here, "Opens the list of modules on the board and whether each one answers."),
+    e(&[Modules], "Programs…", Here, "Opens the page with the programs of the ESP32 and the RP2040, where a new version is installed."),
+    e(&[Update], "Install {}", Here, "Asks once more before anything happens. Then the new program goes into the controller."),
+    e(&[Update], "Install", Here, "Asks once more before anything happens. Then the new program goes into the controller."),
+    e(&[Update], "Yes, install {}", Real, "Puts this program into the controller, which then restarts. The ESP32 goes back to its old program by itself if the new one does not work. The panel's keys do not work for about half a minute."),
+    e(&[Update], "Cancel", Here, "Installs nothing."),
+    e(&[Update], "Stop", Off, "Stops sending. The controller keeps the program it has."),
+    e(&[Update], "Another file", Here, "Shows the next file that was found for this controller, such as an older version."),
+    e(&[Update], "Look again", Here, "Looks for program files again, in the folder below, beside this program and in its package."),
+    e(&[Update], "Back to Modules", Here, "Goes back to the list of modules."),
     e(&[Modules], "Check again", Board, "Asks the board to look for every module again and shows which one answers."),
     e(&[Modules], "Simulate: {}", Here, "Simulator only: pretends that a sensor was unplugged or put back, to see how it is reported."),
     e(&[Modules, Bluetooth], "Back to Diagnostics", Here, "Goes back to Diagnostics."),
@@ -530,6 +539,7 @@ pub fn about(v: View) -> &'static str {
         Diagnostics => "Checks this computer and the links, and says in words what is wrong.",
         Bluetooth => "This computer's Bluetooth: switch it on and see the devices around.",
         Modules => "Every module that belongs on the board, and whether it answers.",
+        Update => "Which program the ESP32 and the RP2040 run, and a newer one to install, without a computer or a cable.",
         Bench => "The checks to do at the workbench when the boards arrive, one by one, with room for the result.",
         Terminal => "Talks to devices over RS232, RS485, the GPS or any serial port. It shows what arrives and sends what you write.",
         Can => "Listens to a CAN bus, as in cars and machines, and lists each message. It never writes on the bus.",

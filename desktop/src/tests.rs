@@ -1463,7 +1463,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 34 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 35 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -2057,6 +2057,66 @@ fn bluetooth_opens_from_diagnostics_and_says_what_is_missing() {
     h.get_by_label("Back to Diagnostics").click();
     h.run_steps(2);
     assert_eq!(h.state().app.view, View::Diagnostics);
+}
+
+#[test]
+fn a_new_program_is_installed_after_asking() {
+    use mv_deck::update::{practice, Fault, Step};
+    let mut h = home_harness();
+    let dir = temp_settings("programs");
+    let folder = dir.join(crate::update::FOLDER);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("old.bin"), practice([0, 0, 9], 20_000)).unwrap();
+    std::fs::write(folder.join("broken.uf2"), "UF2?").unwrap();
+    h.state_mut().prefs.settings.captures_dir = Some(dir.clone());
+    h.state_mut().app.apply(Action::Show(View::Modules));
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    h.get_by_label("Programs…").click();
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Update);
+    wait_for(&mut h, 3_000, |s| s.updates.shelf.good.len() == 2);
+    h.run_steps(2);
+    let text = "broken.uf2 is not used: not a program for a controller.";
+    assert!(h.query_all_by_label_contains(text).count() <= 1);
+    assert_eq!(h.state().updates.shelf.bad.len(), 1);
+    on_screen(&h, "0.1.1 · to install");
+    // The invented file is newer; the other one is on the shelf too.
+    h.get_by_label("Another file").click();
+    h.run_steps(2);
+    on_screen(&h, "0.0.9 · older than the one that runs");
+    h.get_by_label("Another file").click();
+    h.run_steps(2);
+    let version = |s: &Shell| s.live.devices.epoch.unwrap().firmware;
+    // One press asks, and Cancel leaves everything as it is.
+    h.get_by_label("Install 0.1.1").click();
+    h.run_steps(2);
+    assert!(h.state().updates.sending.is_none());
+    h.get_by_label("Cancel").click();
+    h.run_steps(2);
+    h.get_by_label("Install 0.1.1").click();
+    h.run_steps(2);
+    h.get_by_label("Yes, install 0.1.1").click();
+    h.run_steps(2);
+    // It goes on behind another screen.
+    h.state_mut().app.apply(Action::Show(View::Files));
+    wait_for(&mut h, 40_000, |s| !s.updates.busy());
+    assert_eq!(h.state().updates.sending.as_ref().unwrap().step, Step::Done);
+    assert_eq!(version(h.state()), [0, 1, 1]);
+    // Stopped half way, the old one stays.
+    h.state_mut().app.apply(Action::Show(View::Update));
+    h.run_steps(3);
+    h.get_by_label("Install 0.1.2").click();
+    h.run_steps(2);
+    h.get_by_label("Yes, install 0.1.2").click();
+    h.run_steps(4);
+    h.get_by_label("Stop").click();
+    h.run_steps(2);
+    let sending = h.state().updates.sending.as_ref().unwrap();
+    assert_eq!(sending.step, Step::Failed(Fault::Stopped));
+    assert_eq!(version(h.state()), [0, 1, 1]);
+    h.state_mut().live.stop();
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
@@ -3036,6 +3096,17 @@ fn every_control_in_every_state_has_an_explanation() {
         let _ = std::fs::remove_dir_all(&dir);
         let book = Action::CalBook(crate::model::CalBookCommand::Example(true));
         check(&mut h, View::CalBook, &[book]);
+        use crate::model::UpdateCommand as Uc;
+        use mv_deck::update::Kind::Sensor;
+        let update = Action::Update;
+        let image = mv_deck::update::practice([0, 0, 1], 900);
+        let image = mv_deck::update::Image::read(image).unwrap();
+        let old = crate::update::Found { path: None, image };
+        h.state_mut().updates.shelf.good.push(old);
+        check(&mut h, View::Update, &[]);
+        check(&mut h, View::Update, &[update(Uc::Ask(Sensor))]);
+        check(&mut h, View::Update, &[update(Uc::Install(Sensor))]);
+        check(&mut h, View::Update, &[update(Uc::Stop)]);
         use crate::model::WifiCommand as Wc;
         let wifi = Action::Wifi;
         check(&mut h, View::Wifi, &[wifi(Wc::Example(true))]);

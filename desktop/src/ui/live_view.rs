@@ -543,7 +543,12 @@ fn side_panel(ui: &mut Ui, rect: Rect, live: &Live, end: u64) {
     eyebrow(ui, a.left_top(), tr("LINK"), MUTED);
     let s = &live.session.stats;
     let who = match live.session.epoch() {
-        Some(e) => format!("{} · boot {:08x}", e.device.name(), e.boot_id),
+        // The chip's name alone fits on one line.
+        Some(e) => {
+            let name = e.device.name();
+            let chip = name.split_once('(').map(|(_, c)| c.trim_end_matches(')'));
+            format!("{} · boot {:08x}", chip.unwrap_or(name), e.boot_id)
+        }
         None => tr("No controller identified").to_owned(),
     };
     paragraph(

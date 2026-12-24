@@ -55,12 +55,16 @@
 //! - MPU6050 or MPU6500 on channel 3: all six axes as one MOTION message
 //!   every 50 ms, uncalibrated.
 //!
+//! - a new program (subsystem 16), written beside the running one, checked,
+//!   and started on trial. Only while every output is off.
+//!
 //! Untested on hardware; see docs/firmware.md.
 #![no_std]
 #![no_main]
 
 mod canbus;
 mod radios;
+mod slots;
 
 use esp_hal::delay::Delay;
 use esp_hal::i2c::master::{Config as I2cConfig, I2c};
@@ -78,6 +82,7 @@ use mv_deck_drivers::pn532::{self, News, Nfc};
 use mv_deck_drivers::power::{Act, Power};
 use mv_deck_drivers::rf;
 use mv_deck_drivers::si4713::{self, Fm};
+use mv_deck_drivers::update::{Todo, Update};
 use mv_deck_drivers::{cutoff, cutoff::Cutoff, modules::Survey, outputs, tca9548a::Mux, th06};
 use mv_deck_protocol::radio::Radio;
 use mv_deck_protocol::{
@@ -94,7 +99,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     esp_hal::system::software_reset()
 }
 
-const FIRMWARE: [u8; 3] = [0, 7, 0];
+/// The version in `Cargo.toml`, which the program file carries too.
+const FIRMWARE: [u8; 3] = mv_deck_protocol::update::version(env!("CARGO_PKG_VERSION"));
 const HW_REV: u8 = 3;
 const BAUD: u32 = 115_200;
 
@@ -136,8 +142,8 @@ type Bus = I2c<'static, Blocking>;
 /// A request copied out of the receive buffer: correlation, command,
 /// its argument bytes and their real number.
 type HostRequest = (u16, u8, [u8; ARGS], usize);
-/// The longest request: a packet to send, after its radio.
-const ARGS: usize = mv_deck_protocol::transmit::SEND_MAX + 1;
+/// The longest request: part of a new program, after its offset.
+const ARGS: usize = mv_deck_protocol::update::BLOCK + 4;
 
 /// The UART link with sequence numbers and a drop counter.
 struct Link {
@@ -196,6 +202,16 @@ fn parse_set(args: &[u8]) -> Option<(u8, u8, i32)> {
     match args {
         [sub, f, a, b, c, d] => Some((*sub, *f, i32::from_le_bytes([*a, *b, *c, *d]))),
         _ => None,
+    }
+}
+
+/// Room for a new program, 0 without a second place.
+fn slots_space(slots: &mut slots::Slots, laid_out: bool) -> u32 {
+    use mv_deck_drivers::update::Store;
+    if laid_out {
+        slots.space()
+    } else {
+        0
     }
 }
 
@@ -374,6 +390,30 @@ fn main() -> ! {
     let mut delay = Delay::new();
     let boot_id = Rng::new().random();
 
+    // Before anything else: is this a new program that did not work?
+    let mut slots = slots::Slots::new(esp_hal::flash::Flash::new(p.FLASH, Default::default()).ok());
+    let start = slots.start();
+    if let Some((place, slots::Start::Failed)) = start {
+        slots.go_back(place);
+        esp_hal::system::software_reset();
+    }
+    let trial = start.is_some_and(|(_, s)| s == slots::Start::Trial);
+    let mut update = Update::new(
+        slots_space(&mut slots, start.is_some()),
+        start.map_or(0, |(place, _)| place),
+        trial,
+        now_us(),
+    );
+    // A new program that hangs is stopped as well.
+    let mut guard = esp_hal::timer::timg::TimerGroup::new(p.TIMG0).wdt;
+    if trial {
+        guard.set_timeout(
+            esp_hal::timer::timg::MwdtStage::Stage0,
+            esp_hal::time::Duration::from_secs(8),
+        );
+        guard.enable();
+    }
+
     let uart = Uart::new(p.UART2, UartConfig::default().with_baudrate(BAUD))
         .expect("UART2 config")
         .with_rx(p.GPIO16)
@@ -407,6 +447,11 @@ fn main() -> ! {
             | capability::MOTION
             | capability::CLOCK
             | capability::NFC
+            | if start.is_some() {
+                capability::UPDATE
+            } else {
+                0
+            }
             | if cfg!(feature = "fm-transmit") {
                 capability::FM_TRANSMITTER
             } else {
@@ -429,6 +474,10 @@ fn main() -> ! {
             },
     };
     link.send(hello);
+    if trial {
+        link.log(level::INFO, "New program on trial: waiting to be confirmed");
+        send_fields(&mut link, subsystem::UPDATE, &update.fields());
+    }
 
     let input = |pin: esp_hal::gpio::AnyPin<'static>| {
         esp_hal::gpio::Input::new(pin, esp_hal::gpio::InputConfig::default())
@@ -540,8 +589,9 @@ fn main() -> ! {
     loop {
         let now = now_us();
 
-        // Identify peripherals at boot and again while any is missing.
-        if now >= next_probe {
+        // Identify peripherals at boot and again while any is missing. While
+        // a new program arrives, only the link is served.
+        if now >= next_probe && !update.busy() {
             next_probe = now + REPROBE_US;
             let mux = bus.write(TCA9548A, &[0]).is_ok();
             if mux != mux_ok {
@@ -667,7 +717,7 @@ fn main() -> ! {
 
         // One module at a time, and not while the TH06 converts: it does not
         // answer then.
-        if survey.running() && now >= next_module && !th06_started {
+        if survey.running() && now >= next_module && !th06_started && !update.busy() {
             next_module = now + MODULE_US;
             if let Some((id, value)) = survey.step(&mut bus, &tca) {
                 send_fields(&mut link, subsystem::MODULES, &[(id, value, false)]);
@@ -712,6 +762,37 @@ fn main() -> ! {
                     let mut changed: Option<u8> = None;
                     let st = match c {
                         command::PING | command::GET_HELLO => status::OK,
+                        command::UPDATE_BEGIN if len <= ARGS => {
+                            changed = Some(subsystem::UPDATE);
+                            let armed = Radio::ALL.iter().any(|&r| {
+                                radios.fields(r, now).iter().any(|f| {
+                                    f.0 == mv_deck_protocol::field::radio::ARMED && f.1 > 0
+                                })
+                            });
+                            let quiet = !supply.output
+                                && !rf_gen.output
+                                && !gen.output
+                                && !fm.on()
+                                && !armed
+                                && !power.going();
+                            update.begin(args, quiet, &mut slots, now)
+                        }
+                        command::UPDATE_DATA if len <= ARGS => update.data(args, &mut slots, now),
+                        command::UPDATE_END => {
+                            changed = Some(subsystem::UPDATE);
+                            update.end()
+                        }
+                        command::UPDATE_CONFIRM => {
+                            changed = Some(subsystem::UPDATE);
+                            let st = update.confirm(&mut slots);
+                            if !update.trial() {
+                                guard.disable();
+                            }
+                            st
+                        }
+                        command::SET if update.busy() => status::BUSY,
+                        #[cfg(feature = "radio-transmit")]
+                        command::TRANSMIT if update.busy() => status::BUSY,
                         command::GET_STATE => match args.first() {
                             Some(&subsystem::DC_SUPPLY) if cfg!(feature = "dc-supply") => {
                                 changed = Some(subsystem::DC_SUPPLY);
@@ -731,6 +812,7 @@ fn main() -> ! {
                             }
                             Some(
                                 &sub @ (subsystem::MODULES
+                                | subsystem::UPDATE
                                 | subsystem::CAN
                                 | subsystem::POWER
                                 | subsystem::CLOCK
@@ -875,6 +957,9 @@ fn main() -> ! {
                         Some(subsystem::NFC) => {
                             send_fields(&mut link, subsystem::NFC, &nfc.fields())
                         }
+                        Some(subsystem::UPDATE) => {
+                            send_fields(&mut link, subsystem::UPDATE, &update.fields())
+                        }
                         Some(subsystem::CLOCK) => {
                             send_fields(&mut link, subsystem::CLOCK, &clock.fields())
                         }
@@ -917,6 +1002,37 @@ fn main() -> ! {
                     }
                 }
             }
+        }
+
+        if update.trial() {
+            guard.feed();
+        }
+        let todo = update.step(&mut slots, now);
+        if let Some((lvl, text)) = match todo {
+            Todo::GaveUp => Some((level::WARNING, "Update given up: the host fell silent")),
+            Todo::Refused => Some((level::ERROR, "Update refused: damaged or for another board")),
+            Todo::Accepted => Some((level::INFO, "New program checked: restarting with it")),
+            _ => None,
+        } {
+            link.log(lvl, text);
+            send_fields(&mut link, subsystem::UPDATE, &update.fields());
+        }
+        if matches!(todo, Todo::Restart | Todo::GoBack) {
+            if todo == Todo::GoBack {
+                link.log(level::WARNING, "New program not confirmed: going back");
+                slots.go_back(update.place);
+            }
+            let _ = link.uart.flush();
+            esp_hal::system::software_reset();
+        }
+        if update.busy() {
+            if now >= next_heartbeat {
+                next_heartbeat = now + HEARTBEAT_US;
+                let dropped = link.dropped;
+                let flags = if mux_ok { 0 } else { heartbeat::DEGRADED };
+                link.send(Message::Heartbeat { flags, dropped });
+            }
+            continue;
         }
 
         // One message a turn, so a busy bus never holds up the rest.

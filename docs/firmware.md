@@ -6,8 +6,8 @@ Both controllers are written in Rust and link the same [wire-format crate](../pr
 
 | Controller | Folder | Toolchain | Image |
 | --- | --- | --- | --- |
-| U14 RP2040-Zero, panel | [`firmware/panel-rp2040`](../firmware/panel-rp2040/) | stable Rust, `thumbv6m-none-eabi`, [Embassy](https://embassy.dev) | about 36 KB, UF2 |
-| U20 ESP32-WROOM-32U, radio and sensors | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | esp-rs Xtensa Rust 1.100.0.0, Espressif GCC 16.2.0 linker, [esp-hal](https://github.com/esp-rs/esp-hal) 1.3 | about 42 KB of code; `espflash save-image` produces a 102 KB application image |
+| U14 RP2040-Zero, panel | [`firmware/panel-rp2040`](../firmware/panel-rp2040/) | stable Rust, `thumbv6m-none-eabi`, [Embassy](https://embassy.dev) | about 44 KB, UF2 |
+| U20 ESP32-WROOM-32U, radio and sensors | [`firmware/sensor-esp32`](../firmware/sensor-esp32/) | esp-rs Xtensa Rust 1.100.0.0, Espressif GCC 16.2.0 linker, [esp-hal](https://github.com/esp-rs/esp-hal) 1.3 | `espflash save-image` produces a 189 KB application image |
 
 The panel's input logic (debounce, quadrature, joystick curve, HID reports) is a separate dependency-free crate, [`firmware/panel-logic`](../firmware/panel-logic/), so it is unit-tested on a workstation.
 
@@ -47,7 +47,7 @@ python3 ../../tools/uf2.py target/thumbv6m-none-eabi/release/mv-deck-panel mv-de
 
 The feature `speaker` is off by default, and so it is in the published image: build with `--features speaker` for checks B23 and B28. Without it the panel is no sound card and does not report a speaker, and the computer's sound output plays the tone.
 
-Hold **BOOT** on the RP2040-Zero while plugging it in. It appears as a drive named `RPI-RP2`. Copy `mv-deck-panel.uf2` onto it; the board restarts by itself.
+The first time, hold **BOOT** on the RP2040-Zero while plugging it in. It appears as a drive named `RPI-RP2`. Copy `mv-deck-panel.uf2` onto it; the board restarts by itself.
 
 ## Radio and sensor controller (ESP32)
 
@@ -92,7 +92,7 @@ Flash through the development board's own USB serial port:
 
 ```sh
 cargo install espflash --locked
-espflash flash --monitor --chip esp32 target/xtensa-esp32-none-elf/release/mv-deck-sensor
+espflash flash --monitor --chip esp32 --flash-size 4mb --partition-table partitions.csv target/xtensa-esp32-none-elf/release/mv-deck-sensor
 ```
 
 ### Build features (ESP32)
@@ -109,6 +109,14 @@ espflash flash --monitor --chip esp32 target/xtensa-esp32-none-elf/release/mv-de
 | `rf-output-unlocked` | Lets OUTPUT = 1 through, on cables only. The part is tuned with its RF stage off and the stage follows last, also at every change. The output goes off without a host frame for 1 s, without lock for 0.5 s, or when the enable line is found low. It is reported as on until that line was read low, and switching off is tried again every 100 ms until then. Only after the resting levels of B22 have been measured. | no |
 
 Example: `cargo build --release --features generator,dc-supply`. The driver code and the output rules are in [`firmware/drivers`](../firmware/drivers/), tested on the host with `cargo test`.
+
+### Two places for the program
+
+[`partitions.csv`](../firmware/sensor-esp32/partitions.csv) divides the 4 MB of flash into two places of 1.9 MB. The first programming has to use it, as below. After that, new programs arrive over the link: **Modules → Programs** in the application, [protocol](protocol.md#new-programs-subsystem-16). CI does this with the real program in Espressif's emulator: [`esp32_update_test.py`](../tools/esp32_update_test.py) installs a program, confirms it, sends a damaged one, and checks that an unconfirmed one is given back. A program that stops, one that crashes and a power cut half way were tried there by hand. **None of it has run on a real board** (B37).
+
+The published bootloader does not go back by itself, so the program does: its first work at every start is to see whether it was started before without being confirmed.
+
+**Chip revision:** the program accepts revision 1 and later. `esp-hal` supports revision 3 and later only, so revision 1 is without its maker's support. The emulator can only imitate revision 3.
 
 ## Watching a link on the bench
 
@@ -174,3 +182,4 @@ Record the board revision, firmware commit and date with each result. None of th
 | B34 | Link test | On the deck with one radio and its antenna, after B21. Let a second device send “node 1”, “node 2” and so on once a second, with the same frequency and modulation. In Link test count 100 packets from 5 m away. Switch the sender off for 10 s without restarting its count, then restart it. Start the GPS outside, walk away until packets are lost, and come back. Save the CSV. Repeat for the other radios you have. At 5 m fewer than 2 % are lost. The count on the sender minus the lost ones equals Arrived. The pause appears as lost packets, and the restart does not. On the map the signal gets weaker with the distance, and the way agrees with the real one. |
 | B35 | Wi-Fi networks | On the deck with the M.2 module and its antennas, with FriendlyELEC's image. Open Wi-Fi and wait for the list. Compare it with a phone's list in the same place, and the channel of your own router with its settings page. Follow your own network and walk to another room and back. Switch Wi-Fi off in Linux, then on. Watch a ping to the router for 2 min with this screen open and 2 min with it closed. Your own network is listed with the right channel and marked IN USE. The signal falls with the distance and rises again. Switched off, the screen says so, and it recovers by itself. Note how many pings are lost or slow while it searches. |
 | B36 | Charging | Only after the battery test, with its sensor on J2 and somebody beside the deck. Discharge to about 7.4 V. Open Battery and plug in, one after the other: a USB PD charger with 15 V, one with 9 V and a plain 5 V one. Compare the current with a meter in the battery's red wire. With the 15 V charger, put the sensor into a bag of ice water for 5 min, then back; unplug the sensor, then plug it in again. Last, charge until it is full. Each charger is recognised within 5 s, and the current agrees within 3 %. With 5 V the screen says that the charger is too weak or at its limit. In ice water and without the sensor charging stops and the screen says why; it goes on by itself afterwards. At the end it says FULL at 8.35 to 8.45 V, and the estimated time covered the real one. The pack stays below 45 °C. |
+| B37 | New programs without a cable | Everything switched off and the battery above half. Note both versions in Modules, Programs. Install a newer program on the ESP32 and time it, then the older one again. Start once more and pull the power at about half. Then install the test program that stops at its start, and one that nobody confirms, with the application closed after the restart. Last, install the panel's program, and once more with BOOT held while plugging in. | Each good program runs and is kept, and its version is shown. Sending takes less than a minute. After the power cut, the stopped program and the unconfirmed one, the old version runs again within 2 min, without a cable. The screen and the computer stay on all the time. The panel comes back within 30 s and every key works. No output switches on at any restart. |

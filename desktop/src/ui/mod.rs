@@ -44,8 +44,9 @@ pub mod terminal;
 pub mod tilt;
 pub mod timeline;
 pub mod trend;
+pub mod update;
 pub mod widgets;
-pub mod wifi;
+mod wifi;
 
 use crate::browser::{human_bytes, Browser};
 use crate::i18n::t as tr;
@@ -100,6 +101,7 @@ pub struct Shell {
     pub bluetooth: crate::bluetooth::Bluetooth,
     pub wifi: crate::wifi::Wifi,
     pub calbook: crate::calbook::CalBook,
+    pub updates: crate::update::Updates,
     pub lock: crate::lock::Lock,
     pub terminal: crate::terminal::TerminalState,
     pub gps: crate::gps::Gps,
@@ -182,6 +184,7 @@ impl Shell {
             bluetooth: crate::bluetooth::Bluetooth::default(),
             wifi: crate::wifi::Wifi::default(),
             calbook: Default::default(),
+            updates: Default::default(),
             lock: Default::default(),
             terminal: crate::terminal::TerminalState::default(),
             gps: crate::gps::Gps::default(),
@@ -288,6 +291,7 @@ impl Shell {
             Effect::Curve(c) => self.curve_command(c),
             Effect::Link(c) => self.link_command(c),
             Effect::CalBook(c) => self.calbook_command(c),
+            Effect::Update(c) => self.update_command(c),
             Effect::Lock(c) => self.lock_command(c),
             Effect::Wifi(c) => match c {
                 crate::model::WifiCommand::Band(b) => self.wifi.band = b,
@@ -653,6 +657,48 @@ impl Shell {
         self.extra.iter().position(has)
     }
 
+    /// The link of a controller, for its program.
+    fn update_link(&mut self, kind: mv_deck::update::Kind) -> &mut Live {
+        if update::belongs(kind, &self.live) {
+            return &mut self.live;
+        }
+        match self.extra.iter().position(|l| update::belongs(kind, l)) {
+            Some(i) => &mut self.extra[i],
+            None => &mut self.live,
+        }
+    }
+
+    fn update_command(&mut self, c: crate::model::UpdateCommand) {
+        use crate::model::UpdateCommand as C;
+        let mut u = std::mem::take(&mut self.updates);
+        match c {
+            C::Look => u.look(&self.captures_root()),
+            C::Next(k) => u.next_file(k),
+            C::Ask(k) => u.ask = Some(k),
+            C::Cancel => u.ask = None,
+            C::Install(k) => u.install(k, self.update_link(k)),
+            C::Stop => u.stop(self.update_link(mv_deck::update::Kind::Sensor)),
+        }
+        self.updates = u;
+    }
+
+    /// A program goes on being installed on every screen.
+    fn update_frame(&mut self) {
+        use mv_deck::update::Kind;
+        let here = self.app.view == View::Update;
+        if !here && !self.updates.busy() {
+            return;
+        }
+        let mut u = std::mem::take(&mut self.updates);
+        u.poll_files(here, &self.captures_root());
+        let sensor = u.poll_sensor(self.update_link(Kind::Sensor));
+        let panel = u.poll_panel(self.update_link(Kind::Panel));
+        self.updates = u;
+        for note in [sensor, panel].into_iter().flatten() {
+            self.app.notify(note);
+        }
+    }
+
     pub fn surface_link(&self) -> &Live {
         let i = self.surface_index();
         i.map_or(&self.live, |i| &self.extra[i])
@@ -992,6 +1038,10 @@ impl Shell {
         if self.can.update(link) {
             ctx.request_repaint_after(std::time::Duration::from_millis(50));
         }
+        self.update_frame();
+        if self.updates.busy() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(5));
+        }
         let here = self.app.view == View::Remote;
         let root = self.captures_root();
         let link = match self.link_index(mv_deck::protocol::subsystem::INFRARED) {
@@ -1227,6 +1277,12 @@ impl Shell {
             View::Modules => {
                 let links: Vec<&Live> = self.links().collect();
                 modules::show(ui, content, &self.diag, &links)
+            }
+            View::Update => {
+                let links =
+                    crate::update::KINDS.map(|k| self.links().find(|l| update::belongs(k, l)));
+                let root = self.captures_root();
+                update::show(ui, content, &self.updates, links, &root)
             }
             View::Meter => meter::show(
                 ui,

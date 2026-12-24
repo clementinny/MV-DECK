@@ -10,6 +10,8 @@
 //! and a microphone, and the status link carries the continuity tone of the
 //! multimeter (subsystem 11).
 //!
+//! On request it restarts into the loader in the ROM, for a new program.
+//!
 //! It also hears infrared remote controls and sends their signals (subsystem
 //! 14).
 //!
@@ -67,7 +69,11 @@ bind_interrupts!(struct Irqs {
     PIO0_IRQ_0 => pio::InterruptHandler<embassy_rp::peripherals::PIO0>;
 });
 
-const FIRMWARE: [u8; 3] = [0, 5, 0];
+/// The version in `Cargo.toml`.
+const FIRMWARE: [u8; 3] = mv_deck_protocol::update::version(env!("CARGO_PKG_VERSION"));
+/// Tells the computer what a program file is, see `PANEL_MARK` in
+/// `protocol/src/update.rs`.
+static MARK: &str = concat!("mv-deck-panel firmware ", env!("CARGO_PKG_VERSION"), "\0");
 const HW_REV: u8 = 3;
 
 /// MCP23017 with A0..A2 tied low (assumed; confirm on the board).
@@ -89,6 +95,7 @@ const REPORT_TIMEOUT: Duration = Duration::from_millis(20);
 const CAPABILITIES: u32 = capability::HID_INPUT
     | capability::STATUS
     | capability::INFRARED
+    | capability::LOADER
     | if cfg!(feature = "speaker") {
         capability::SOUND
     } else {
@@ -104,12 +111,16 @@ struct Shared {
     speaker: Cell<Speaker>,
     infrared: infrared::Shared,
     hello_requested: Cell<bool>,
+    /// The computer wants to replace this program.
+    leave: Cell<bool>,
     seq: Cell<u16>,
     dropped: Cell<u32>,
 }
 
 #[embassy_executor::main]
 async fn main(_spawner: Spawner) {
+    // Used here, so that the linker keeps it.
+    core::hint::black_box(MARK);
     let p = embassy_rp::init(Default::default());
     let mut watchdog = Watchdog::new(p.WATCHDOG);
     watchdog.start(Duration::from_millis(1_000));
@@ -231,6 +242,7 @@ async fn main(_spawner: Spawner) {
         speaker: Cell::new(Speaker::default()),
         infrared: infrared::Shared::default(),
         hello_requested: Cell::new(true),
+        leave: Cell::new(false),
         seq: Cell::new(0),
         dropped: Cell::new(0),
     };
@@ -408,6 +420,13 @@ async fn main(_spawner: Spawner) {
                         s.dropped.set(s.dropped.get().wrapping_add(1));
                     }
                 }
+                if s.leave.get() {
+                    // The answer has left. The ROM's loader appears as a
+                    // drive; no program can damage it. USB goes away, so
+                    // the computer releases every key.
+                    Timer::after_millis(50).await;
+                    embassy_rp::rom_data::reset_to_usb_boot(0, 0);
+                }
                 // What the infrared receiver heard, three parts at a time.
                 for _ in 0..3 {
                     let mut part = [0; 118];
@@ -466,6 +485,14 @@ async fn main(_spawner: Spawner) {
                                 s.infrared.request(c, args, &mut answers)
                             }
                             command::PING => status::OK,
+                            command::ENTER_LOADER => {
+                                if args == mv_deck_protocol::update::LOADER_KEY {
+                                    s.leave.set(true);
+                                    status::OK
+                                } else {
+                                    status::INVALID
+                                }
+                            }
                             command::GET_HELLO => {
                                 s.hello_requested.set(true);
                                 status::OK

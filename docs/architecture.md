@@ -188,7 +188,7 @@ HW-01 to HW-10 are in [software-status.md](software-status.md#for-codex). Where 
 | HW-17 | What the MCP4725 drives | generator level | It stays unused |
 | HW-22 | External connectors, protection and termination for RS232, RS485 and CAN | M15 bench | Switchable 120 Ω on RS485 and CAN |
 | HW-23 | Screen brightness control and power button | M23 | No brightness control |
-| HW-25 | EN and IO0 of the ESP32 within the NanoPi's reach, for reprogramming | reflashing the ESP32 | Reflash over a cable. The RP2040 needs no line: its firmware can restart into the USB loader |
+| HW-25 | EN and IO0 of the ESP32 within the NanoPi's reach, for reprogramming | nothing | Not needed: new programs arrive over the link. The header J120 stays for the first programming and for a program that crashes at its start |
 | HW-27 | Haptic actuator type for the DRV2605L | M19 | Haptics stay off |
 | HW-28 | Enclosure revision with every connector above | enclosure | |
 | HW-29 | Publish the missing files: MVZ-PSU, MVZ-DMM, power tree and parts list | review of every driver | |

@@ -22,6 +22,7 @@ pub mod power;
 pub mod radio;
 pub mod tone;
 pub mod transmit;
+pub mod update;
 
 /// Wire version carried in every frame. Incompatible changes increment it.
 pub const VERSION: u8 = 1;
@@ -85,6 +86,25 @@ pub mod command {
     /// 10 µs, marks and spaces in turn. Parts come in order. The infrared
     /// LED sends the signal once it is complete, see [`super::infrared`].
     pub const SEND_INFRARED: u8 = 0x13;
+    /// Arguments: length u32 and CRC-32 u32 of a new program for this
+    /// controller, see [`super::update`]. Length 0 gives an update up.
+    /// Refused with UNSAFE while an output is on or a radio is armed, and
+    /// with INVALID when it does not fit.
+    pub const UPDATE_BEGIN: u8 = 0x14;
+    /// Arguments: offset u32, then up to [`super::update::BLOCK`] bytes, in
+    /// order, each part but the last a multiple of 4. The ACK comes once
+    /// they are written; the host waits for it before the next part, and
+    /// may send a part again.
+    pub const UPDATE_DATA: u8 = 0x15;
+    /// No arguments. The controller reads the program back, compares its
+    /// CRC-32 and restarts with it. When it is wrong, a LOG says so, STATUS
+    /// goes back to IDLE and the running program stays in use.
+    pub const UPDATE_END: u8 = 0x16;
+    /// No arguments. Keeps a program that is on trial.
+    pub const UPDATE_CONFIRM: u8 = 0x17;
+    /// Arguments: [`super::update::LOADER_KEY`]. The RP2040 restarts into
+    /// its ROM loader and leaves this link.
+    pub const ENTER_LOADER: u8 = 0x18;
 }
 
 /// STATE subsystems. A device reports only the subsystems and fields it
@@ -121,6 +141,9 @@ pub mod subsystem {
     pub const INFRARED: u8 = 14;
     /// The reader for NFC tags. Fields are in [`super::field::nfc`].
     pub const NFC: u8 = 15;
+    /// Replacing the controller's program. Fields are in
+    /// [`super::field::update`].
+    pub const UPDATE: u8 = 16;
 }
 
 /// STATE field numbers per subsystem. Fields 0x01 to 0x0F are settings and
@@ -328,6 +351,18 @@ pub mod field {
         /// 1 while the LED sends.
         pub const SENDING: u8 = 0x02;
     }
+    /// Replacing the controller's program. All read only.
+    pub mod update {
+        /// One of [`crate::update::state`].
+        pub const STATUS: u8 = 0x01;
+        /// Bytes received so far.
+        pub const RECEIVED: u8 = 0x02;
+        /// Which of its places the running program is in, 0 or 1.
+        pub const PLACE: u8 = 0x03;
+        /// The largest program that fits, bytes. 0 when the controller's
+        /// flash was not laid out for updates.
+        pub const SPACE: u8 = 0x10;
+    }
     /// The clock that runs on its own battery.
     pub mod clock {
         /// Seconds since the start of 2000, UTC. Sent when each second
@@ -458,6 +493,10 @@ pub mod capability {
     pub const INFRARED: u32 = 1 << 16;
     /// Reads NFC tags (STATE subsystem 15).
     pub const NFC: u32 = 1 << 17;
+    /// Takes a new program over this link (STATE subsystem 16).
+    pub const UPDATE: u32 = 1 << 18;
+    /// Restarts into its ROM loader on request.
+    pub const LOADER: u32 = 1 << 19;
 }
 
 /// The I²C modules a controller can check. The same list serves the

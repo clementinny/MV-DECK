@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.24, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.25, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -81,7 +81,7 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 
 **Calibration:** 0 uncalibrated, 1 factory, 2 user, 3 synthetic. The user interface shows this state next to every measurement.
 
-**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem, bit 6 an RF generator, bit 7 a multimeter, bit 8 checks its I²C modules, bit 9 a CAN listener, bit 10 looks for the battery and power board, bit 11 receives with its radios. The panel sends 0x3; the radio and sensor controller sends 0xF86 without build features; the simulator sends 0xFFE.
+**Capabilities:** bit 0 HID input, bit 1 status (HELLO, HEARTBEAT, LOG), bit 2 SAMPLE frames, bit 3 REPORT frames, bit 4 a DC supply subsystem, bit 5 a waveform generator subsystem, bit 6 an RF generator, bit 7 a multimeter, bit 8 checks its I²C modules, bit 9 a CAN listener, bit 10 looks for the battery and power board, bit 11 receives with its radios, bits 12 to 17 in the change log, bit 18 takes a new program over the link, bit 19 restarts into its ROM loader. The panel sends 0x3; the radio and sensor controller sends 0xF86 without build features; the simulator sends 0xFFE.
 
 **HEARTBEAT flags:** bit 0 DEGRADED, meaning a peripheral the controller needs is not responding. A LOG frame names it when the condition starts.
 
@@ -99,6 +99,11 @@ A controller that cannot know its shunt resistance sends channel 3 instead of ch
 | 0x11 | GET_STATE | subsystem u8 | one STATE frame per supported field, then ACK |
 | 0x12 | TRANSMIT | subsystem u8 (8 to 10), then 1 to 60 bytes to send | ACK: accepted when the packet goes on the air, unsafe if the radio is not armed or ARMED is below 2 outside the licence-free limits, invalid where the deck never sends, busy while a packet is on the air or the permitted time is used up |
 | 0x13 | SEND_INFRARED | lengths in the whole signal u16, place of the first one here u16, carrier u16 in 0.1 kHz (30 to 60 kHz), then 1 to 54 lengths u16 in 10 µs | ACK for each part. Parts come in order; the LED sends the signal once it is complete. Invalid for a mark longer than 30 ms, busy while a signal is being sent |
+| 0x14 | UPDATE_BEGIN | length u32 of a new program, its CRC-32 u32 | ACK: unsafe while an output is on or a radio is armed, busy while a program is on trial, invalid when it does not fit. Length 0 gives an update up |
+| 0x15 | UPDATE_DATA | offset u32, then up to 108 bytes, in order; every part but the last is a multiple of 4 | ACK once they are written. The same part may come again |
+| 0x16 | UPDATE_END | none | ACK, then the program is read back. It restarts with it, or a LOG says why not |
+| 0x17 | UPDATE_CONFIRM | none | ACK: the program on trial is kept |
+| 0x18 | ENTER_LOADER | the four bytes `LOAD` | ACK, then the RP2040 restarts into its ROM loader |
 
 RS485 transmit and any other output stay undefined. A controller answers any command it does not implement with ACK 1 (unsupported); the RP2040 firmware does so for SET and GET_STATE unless it is built with `speaker`.
 
@@ -211,6 +216,18 @@ Three things are never sent, confirmed or not: anything at 380–400 MHz, the ne
 
 All three are held to 1 % of the time: 3.6 s on the air, refilled over six minutes. The whole signal has to fit inside the band, so a frequency at its edge counts as outside. These figures follow the European rules for short-range devices without a licence; the 868 MHz row was read in [ANCOM's document](https://www.ancom.ro/wp-content/uploads/2025/11/RO_IR_SRD_01_Dispozitive_radio_de_proximitate_nespecifice_v4_ro1.pdf), the others were not checked against the source. Read it before the first real transmission. A chip has fixed steps, so the controller takes the strongest one that is not above the setting, or the weakest it has. For the nRF24L01+ that is counted with an amplifier module, +2 dBm, which is more than 1 %. POWER always tells the step in use.
 
+### New programs, subsystem 16
+
+Read only: STATUS (0x01: 0 idle, 1 receiving, 2 restarting, 3 on trial, 4 checking), RECEIVED (0x02, bytes), PLACE (0x03, which of the two places runs) and SPACE (0x10, the largest program that fits).
+
+The ESP32 has two places for its program. The new one is written into the place that does not run, one part at a time: the UART holds 128 bytes and the controller cannot listen while it erases, so the host waits for each ACK and sends a part again after 1 s without one. This is the one case in which the host repeats a request by itself. After 5 s without a part the controller gives up. While a program arrives, nothing else is measured and every SET is refused as busy.
+
+The program must begin like this project's program for the ESP32 and its CRC-32 must be right after reading it back. It then starts **on trial**. The host confirms it after 5 s of running. Without that, after 60 s, after a second start or after 8 s of standing still, the previous program runs again. A program that crashes before it can count its starts is not caught: that needs the header J120.
+
+The CRC protects against damage, not against forgery. Whoever controls the deck's computer can install any program that carries the right name.
+
+The RP2040 has no such subsystem. It answers ENTER_LOADER and appears as the drive `RPI-RP2`, which takes a UF2 file. The loader is in its ROM and cannot be overwritten.
+
 ## Error handling
 
 | Where | What happens |
@@ -320,3 +337,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.22, wire 1 | 24 Dec 2026 | Sample channels 11 and 12: what the infrared thermometer sees, for a perfectly black surface, and its own temperature, both in m°C. Additive. |
 | draft 0.23, wire 1 | 24 Dec 2026 | POWER_MAX (0x16) of the DC supply, and the refusal of settings that the battery cannot carry. Additive. |
 | draft 0.24, wire 1 | 24 Dec 2026 | CHARGER (0x05) of the power subsystem: why the battery charges slowly or not at all. Additive. |
+| draft 0.25, wire 1 | 24 Dec 2026 | New programs: commands 0x14 to 0x18, subsystem 16, capability bits 18 and 19. Additive. |

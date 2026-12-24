@@ -149,7 +149,8 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::FM_TRANSMITTER
     | capability::CLOCK
     | capability::INFRARED
-    | capability::NFC;
+    | capability::NFC
+    | capability::UPDATE;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
@@ -240,6 +241,12 @@ pub struct SimDevice {
     next_tag_us: u64,
     tags: u8,
     tag_here: bool,
+    /// The version of its program.
+    firmware: [u8; 3],
+    update: crate::simupdate::Taker,
+    /// Lets the next new program crash at its start.
+    pub next_program_fails: bool,
+    restart: bool,
 }
 
 const MOTION_US: u64 = 50_000;
@@ -453,6 +460,10 @@ impl SimDevice {
             next_tag_us: u64::MAX,
             tags: 0,
             tag_here: false,
+            firmware: [0, 1, 0],
+            update: Default::default(),
+            next_program_fails: false,
+            restart: false,
         };
         d.boot_id = d.random() as u32;
         d
@@ -507,6 +518,25 @@ impl SimDevice {
         self.radios = RADIOS_OFF;
         self.next_radio_us = RADIO_US;
         self.sending = None;
+        self.restart = false;
+        let fails = std::mem::take(&mut self.next_program_fails);
+        self.firmware = self.update.started(self.firmware, fails);
+    }
+
+    /// The controller wants to restart by itself. Whoever keeps its time
+    /// then calls [`Self::reboot`] and counts from zero.
+    pub fn take_restart(&mut self) -> bool {
+        std::mem::take(&mut self.restart)
+    }
+
+    /// No output is on and no radio is armed.
+    fn quiet(&self) -> bool {
+        let armed = |r: &Radio| {
+            let f = self.fields_of(r.subsystem());
+            f.iter().any(|x| x.0 == field::radio::ARMED && x.1 > 0)
+        };
+        !(self.psu.output || self.gen.output || self.rf.output || self.fm.on)
+            && !Radio::ALL.iter().any(armed)
     }
 
     /// Bytes from the host. REQUEST frames are answered on the next
@@ -674,6 +704,7 @@ impl SimDevice {
             subsystem::DC_SUPPLY => self.dc_fields().to_vec(),
             subsystem::GENERATOR => self.gen_fields().to_vec(),
             subsystem::RF_GENERATOR => self.rf_fields(),
+            subsystem::UPDATE => self.update.fields(),
             subsystem::NFC => vec![
                 (field::nfc::PRESENT, 1, false),
                 (field::nfc::READ, self.reads_tags.into(), true),
@@ -1363,6 +1394,23 @@ impl SimDevice {
                     st
                 }
                 command::SEND_INFRARED if args.len() >= 8 => status::OK,
+                command::UPDATE_BEGIN => {
+                    let quiet = self.quiet();
+                    let st = self.update.begin(&args, quiet, self.now_us);
+                    self.state(subsystem::UPDATE, field::update::STATUS, out);
+                    st
+                }
+                command::UPDATE_DATA => self.update.data(&args, self.now_us),
+                command::UPDATE_END => {
+                    let st = self.update.end(self.now_us);
+                    self.state(subsystem::UPDATE, field::update::STATUS, out);
+                    st
+                }
+                command::UPDATE_CONFIRM => {
+                    let st = self.update.confirm();
+                    self.state(subsystem::UPDATE, field::update::STATUS, out);
+                    st
+                }
                 command::GET_STATE => match args.first() {
                     Some(&sub) if !self.fields_of(sub).is_empty() => {
                         let fields: Vec<u8> = self.fields_of(sub).iter().map(|x| x.0).collect();
@@ -1429,7 +1477,7 @@ impl SimDevice {
             Message::Hello {
                 device: Device::Simulator,
                 hw_rev: 3,
-                firmware: [0, 1, 0],
+                firmware: self.firmware,
                 boot_id,
                 tick_hz: 1_000_000,
                 capabilities: CAPABILITIES,
@@ -1522,6 +1570,10 @@ impl SimDevice {
     pub fn advance(&mut self, until_us: u64, out: &mut Vec<u8>) {
         if self.next_hello_us > 0 {
             self.answer_requests(out);
+        }
+        if self.update.step(until_us) {
+            self.state(subsystem::UPDATE, field::update::STATUS, out);
+            self.restart |= self.update.next.is_some();
         }
         loop {
             let next = self

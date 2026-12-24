@@ -1,6 +1,6 @@
 [package]
 name = "mv-deck-sensor"
-version = "0.1.0"
+version = "0.8.0"
 edition = "2021"
 publish = false
 description = "MV-DECK ZERO radio and sensor controller firmware for the ESP32-WROOM-32U: status and samples over UART"
@@ -17,7 +17,7 @@ mv-deck-vl53l0x = { path = "../vl53l0x" }
 mv-deck-drivers = { path = "../drivers" }
 embedded-hal = "1.0"
 esp-hal = { version = "1.3", features = ["esp32", "unstable"] }
-esp-bootloader-esp-idf = { version = "0.7", features = ["esp32"] }
+esp-bootloader-esp-idf = { version = "0.7", features = ["esp32", "unstable-hal"] }
 
 [features]
 default = []

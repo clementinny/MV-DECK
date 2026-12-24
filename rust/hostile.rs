@@ -232,6 +232,7 @@ fn hostile_tags_and_files_do_no_harm() {
         b"ms,mv,received\n0,3300,1\n10,3290,0\n4294967295,65535,1\n",
         b"MV-DECK 41",
     ];
+    let program = update::practice([1, 2, 3], 600);
     for k in 0..40_000 {
         let m = if k % 4 == 0 {
             dice.bytes(80)
@@ -265,6 +266,8 @@ fn hostile_tags_and_files_do_no_harm() {
         let (cal, _) = meter_cal::MeterCal::parse(&text);
         let _ = cal.apply(1, 0, i32::MAX);
         let _ = linktest::numbered(&text);
+        let file = dice.damage(&program);
+        assert!(file == program || update::Image::read(file).is_err());
         let r = Reader::new(&bytes[..]);
         for x in r {
             if x.is_err() {

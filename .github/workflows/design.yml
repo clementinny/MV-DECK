@@ -214,16 +214,27 @@ jobs:
           unzip -q -o "$RUNNER_TEMP/espflash.zip" -d "$RUNNER_TEMP"
           elf=firmware/sensor-esp32/target/xtensa-esp32-none-elf/release/mv-deck-sensor
           mkdir -p esp32
-          "$RUNNER_TEMP/espflash" save-image --chip esp32 --merge --skip-padding "$elf" esp32/mv-deck-sensor-merged.bin
+          image() { "$RUNNER_TEMP/espflash" save-image --chip esp32 --flash-size 4mb --partition-table firmware/sensor-esp32/partitions.csv "$@"; }
+          image --merge --skip-padding "$elf" esp32/mv-deck-sensor-merged.bin
+          image "$elf" esp32/mv-deck-sensor.bin
           cp "$elf" esp32/mv-deck-sensor.elf
           # Bootloader at 0x1000, partition table at 0x8000, application at 0x10000.
           python3 -c "d=open('esp32/mv-deck-sensor-merged.bin','rb').read(); assert d[0x1000]==0xE9 and d[0x8000:0x8002]==bytes([0xAA,0x50]) and d[0x10000]==0xE9"
+      - name: Replace the program in the emulator
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq libslirp0 libpixman-1-0 libsdl2-2.0-0
+          curl -sSfL -o "$RUNNER_TEMP/qemu.tar.xz" https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20250817/qemu-xtensa-softmmu-esp_develop_9.2.2_20250817-x86_64-linux-gnu.tar.xz
+          echo "588bfaccd0f929650655d10a580f020c6ba9c131712d8fa519280081b8d126eb  $RUNNER_TEMP/qemu.tar.xz" | sha256sum -c
+          tar -xJf "$RUNNER_TEMP/qemu.tar.xz" -C "$RUNNER_TEMP"
+          python3 tools/esp32_update_test.py "$RUNNER_TEMP/qemu/bin/qemu-system-xtensa" esp32/mv-deck-sensor-merged.bin esp32/mv-deck-sensor.bin
       - uses: actions/upload-artifact@v4
         with:
           name: mv-deck-sensor-esp32
           path: esp32/
 
   package:
+    needs: [firmware-rp2040, firmware-esp32]
     runs-on: ubuntu-latest
     env:
       CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
@@ -242,16 +253,23 @@ jobs:
             (cd rust && cargo build --release --locked --target "$target")
             (cd desktop && cargo build --release --locked --target "$target")
           done
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mv-deck-{panel-uf2,sensor-esp32}
+          path: firmware-files
+          merge-multiple: true
       - name: Debian packages
         run: |
-          desktop/packaging/build-deb.sh amd64 desktop/target/x86_64-unknown-linux-gnu/release rust/target/x86_64-unknown-linux-gnu/release dist
-          desktop/packaging/build-deb.sh arm64 desktop/target/aarch64-unknown-linux-gnu/release rust/target/aarch64-unknown-linux-gnu/release dist
+          desktop/packaging/build-deb.sh amd64 desktop/target/x86_64-unknown-linux-gnu/release rust/target/x86_64-unknown-linux-gnu/release dist firmware-files
+          desktop/packaging/build-deb.sh arm64 desktop/target/aarch64-unknown-linux-gnu/release rust/target/aarch64-unknown-linux-gnu/release dist firmware-files
           dpkg-deb --info dist/mv-deck_*_arm64.deb
       - name: Install and smoke-test the amd64 package
         run: |
           set -o pipefail
           sudo apt-get install -y ./dist/mv-deck_*_amd64.deb
           mv-deck --version
+          test -s /usr/share/mv-deck/firmware/mv-deck-sensor.bin
+          test -s /usr/share/mv-deck/firmware/mv-deck-panel.uf2
           mv-deck-doctor --version
           # No display on the runner, so the doctor reports a failure; the
           # report itself must still be complete.

@@ -7,3 +7,11 @@ rustflags = ["-C", "link-arg=-nostartfiles"]
 
 [unstable]
 build-std = ["core"]
+
+[env]
+# The ESP32-WROOM-32U usually carries a chip of revision 1, and esp-hal asks
+# for revision 3 by default: the bootloader would then refuse this program.
+# This program uses one core and no PSRAM, where the older revisions have
+# their worst errata. Still, esp-hal does not support them: problem I20 in
+# docs/hardware/problems.md.
+ESP_HAL_CONFIG_MIN_CHIP_REVISION = "100"
