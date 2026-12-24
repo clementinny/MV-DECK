@@ -94,7 +94,7 @@ Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lc
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 2N7002-7-F | N-channel MOSFET, small | 2 | 10 | C85049 |  |
 | 1 | AO3400A | N-channel MOSFET, 30 V | 1 | 5 | C20917 |  |
-| 1 | ESP32-WROOM-32U-N4 | Controller module | 1 | 1 | C328062 | The bare metal module. Yours is a development board and stays on the bench |
+| 1 | ESP32-WROOM-32UE-N4 | Controller module | 1 | 1 | C701344 | Not the 32U without E: its older chip is not supported by the firmware's library. The bare metal module. Yours is a development board and stays on the bench |
 | 1 | LTST-C191KGKT | LED yellow-green | 4 | 50 | C125098 | Any yellow-green 0603 LED for about 2 V will do |
 | 1 | MAX3232ECPWR | RS232 transceiver, bare chip | 1 | 2 | C11317 | The ordered module stays as a spare |
 | 1 | MAX3485ESA+ | RS485 transceiver, bare chip | 1 | 2 | C18148 | The ordered module stays as a spare |
@@ -158,7 +158,7 @@ Everything below goes into one order there. [`lcsc-order.csv`](../../hardware/lc
 | 1 | RC0603FR-0730K1L | Resistor 30k1, 1 %, 0.1 W | 1 | 100 | C137745 |  |
 | 1 | RC0603FR-0733K2L | Resistor 33k2, 1 %, 0.1 W | 1 | 100 | C185338 |  |
 | 1 | RC0603FR-0733RL | Resistor 33R, 1 %, 0.1 W | 2 | 100 | C108661 |  |
-| 1 | RC0603FR-0745K3L | Resistor 45k3, 1 %, 0.1 W | 1 | 100 | C245971 |  |
+| 1 | RC0603FR-0745K3L | Resistor 45k3, 1 %, 0.1 W | 1 | 100 | C227910 | Sold out on 2026-12-24. AC0603FR-0745K3L is the same value and size from the same maker |
 | 1 | RC0603FR-0747KL | Resistor 47k, 1 %, 0.1 W | 1 | 100 | C105579 |  |
 | 1 | RC0603FR-074K7L | Resistor 4k7, 1 %, 0.1 W | 4 | 100 | C99782 |  |
 | 1 | RC0603FR-075K23L | Resistor 5k23, 1 %, 0.1 W | 1 | 100 | C23068 | Yageo's is nearly sold out. 0603WAF5231T5E from UNI-ROYAL is the same value |

@@ -10,7 +10,7 @@ flowchart TD
     hub["Four-port USB hub"]
     host -->|HDMI| display["7-inch display"]
     host -->|USB| hub
-    host <-->|UART6| esp["ESP32-WROOM-32U"]
+    host <-->|UART6| esp["ESP32-WROOM-32UE"]
     hub --> touch["Touch controller"]
     hub --> rp["RP2040-Zero"]
     hub --> sdr["RTL-SDR"]

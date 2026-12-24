@@ -187,7 +187,7 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     program = Path(argv[3]).read_bytes()
-    # The bootloader refuses a program that asks for a newer chip: the ESP32-WROOM-32U usually carries revision 1.
+    # The bootloader refuses a program that asks for a newer chip: the development board on the bench usually carries revision 1.
     least = struct.unpack_from("<H", program, 15)[0]
     assert least == 100, f"the program asks for chip revision {least / 100}"
     with ThreadPoolExecutor() as pool:

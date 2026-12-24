@@ -82,7 +82,7 @@ TPS2069CDBVR,Power switch 1.5 A,buy,hand,C181752,3000,0.2507,5,TPS2069CDBVR USB 
 TPS3700DDCR,Window comparator,buy,hand,C33002,9403,1.5224,1,TPS3700DDCR 窗口比较器,
 TPS563201DDCR,3.3 V converter,buy,hand,C116592,11430,0.0643,10,TPS563201DDCR 3A 降压芯片 SOT-23-6,
 TPS70933DBVR,"3.3 V regulator, 30 V input",buy,hand,C89347,99775,0.3294,5,TPS70933DBVR 30V 输入 3.3V LDO,
-ESP32-WROOM-32U-N4,Controller module,buy,hand,C328062,1779,4.1384,1,ESP32-WROOM-32U-N4 ESP32-WROOM-32U 模块,The bare metal module. Yours is a development board and stays on the bench
+ESP32-WROOM-32UE-N4,Controller module,buy,hand,C701344,4202,4.0363,1,ESP32-WROOM-32UE-N4 ESP32-WROOM-32UE 模块,Not the 32U without E: its older chip is not supported by the firmware's library. The bare metal module. Yours is a development board and stays on the bench
 G6K-2F-Y DC5,Signal relay 5 V,buy,hand,C326376,1723,2.0979,1,G6K-2F-Y DC5 信号继电器 5V 贴片,
 RC0603FR-07100KL,"Resistor 100k, 1 %, 0.1 W",buy,hand,C14675,8967900,0.0018,100,贴片电阻 0603 100k 1%,
 RC0603FR-07100RL,"Resistor 100R, 1 %, 0.1 W",buy,hand,C105588,5205000,0.0021,100,贴片电阻 0603 100R 1%,
@@ -101,7 +101,7 @@ RC0603FR-0733K2L,"Resistor 33k2, 1 %, 0.1 W",buy,hand,C185338,5800,0.0018,100,�
 RC0603FR-0733RL,"Resistor 33R, 1 %, 0.1 W",buy,hand,C108661,2149800,0.0018,100,贴片电阻 0603 33R 1%,
 RC0603FR-0735R7L,"Resistor 35R7, 1 %, 0.1 W",buy,hand,C245956,0,0.0023,50,贴片电阻 0603 35R7 1%,
 RC0603FR-073K3L,"Resistor 3k3, 1 %, 0.1 W",buy,hand,C108078,7514800,0.0016,100,贴片电阻 0603 3k3 1%,
-RC0603FR-0745K3L,"Resistor 45k3, 1 %, 0.1 W",buy,hand,C245971,1000,0.0016,100,贴片电阻 0603 45k3 1%,
+RC0603FR-0745K3L,"Resistor 45k3, 1 %, 0.1 W",buy,hand,C227910,24700,0.0033,100,贴片电阻 0603 45k3 1%,Sold out on 2026-12-24. AC0603FR-0745K3L is the same value and size from the same maker
 RC0603FR-0747KL,"Resistor 47k, 1 %, 0.1 W",buy,hand,C105579,10032100,0.0022,100,贴片电阻 0603 47k 1%,
 RC0603FR-07499RL,"Resistor 499R, 1 %, 0.1 W",buy,hand,C137714,438200,0.0024,100,贴片电阻 0603 499R 1%,
 RC0603FR-0749K9L,"Resistor 49k9, 1 %, 0.1 W",buy,hand,C114624,1011000,0.0028,100,贴片电阻 0603 49k9 1%,

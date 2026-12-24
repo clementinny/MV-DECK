@@ -13,7 +13,7 @@ NOTES = ("Not ready for manufacture: independent review and bench checks are pen
 
 
 def build():
-    p = Project("mvz-main", "MVZ-MAIN", "P04", "2026-12-22", {"+5V", "+3V3", "+3V3_RF", "V3V3"}, [LIB], NOTES)
+    p = Project("mvz-main", "MVZ-MAIN", "P04", "2026-12-24", {"+5V", "+3V3", "+3V3_RF", "V3V3"}, [LIB], NOTES)
     supply(p), esp32(p), i2c(p), radios(p), panel(p), field(p), usb(p)
     return p
 
@@ -53,7 +53,7 @@ def supply(p):
 def esp32(p):
     s = p.sheet("esp32", "ESP32 and its links")
     k = Kit(s)
-    s.part("RF_Module:ESP32-WROOM-32U", "U20", "ESP32-WROOM-32U-N4", (110, 105), {
+    s.part("RF_Module:ESP32-WROOM-32UE", "U20", "ESP32-WROOM-32UE-N4", (110, 105), {
         "EN": "ESP_EN", "SENSOR_VP": "BUSY", "SENSOR_VN": "CAN_RX", "VDD": "+3V3", "GND": "GND",
         "17": NC, "18": NC, "19": NC, "20": NC, "21": NC, "22": NC,
         "IO0": "ESP_IO0", "TXD0/IO1": "ESP_TX0", "IO2": "ESP_IO2", "RXD0/IO3": "ESP_RX0", "IO4": "RF_TXEN",
@@ -61,8 +61,8 @@ def esp32(p):
         "IO16": "PI_TX", "IO17": "ESP_TX", "IO18": "ESP_SCK", "IO19": "MISO", "IO21": "SDA", "IO22": "SCL",
         "IO23": "ESP_MOSI", "IO25": "CAN_TX", "IO26": "RF_RXEN", "IO27": "LORA_CS", "IO32": "CE",
         "IO33": "LORA_RST", "IO34": "GDO0", "IO35": "DIO1"},
-        fp="RF_Module:ESP32-WROOM-32U", mpn="ESP32-WROOM-32U-N4", maker="Espressif",
-        note="Pins 17 to 22 belong to the module's own flash")
+        fp="RF_Module:ESP32-WROOM-32UE", mpn="ESP32-WROOM-32UE-N4", maker="Espressif",
+        note="Chip of revision 3, which esp-hal asks for. Pins 17 to 22 are not connected")
     k.c("C23", "22u", 30, 60, "+3V3"), k.c("C24", "100n", 60, 60, "+3V3")
     s.box(200, 15, 200, 80, "RESET, BOOT AND PROGRAMMING", "Six-wire header for a 3.3 V USB serial adapter (HW-25)")
     k.r("R20", "10k", 230, 45, "+3V3", "ESP_EN"), k.c("C25", "1u", 270, 47, "ESP_EN")
@@ -286,7 +286,7 @@ def write_tables(p):
             continue
         for ref, num in pins:
             rows.append((ref, num, net))
-    names = {(ref, n): name for ref, lib in (("U20", "RF_Module:ESP32-WROOM-32U"), ("U14", "mvdeck:RP2040-Zero"),
+    names = {(ref, n): name for ref, lib in (("U20", "RF_Module:ESP32-WROOM-32UE"), ("U14", "mvdeck:RP2040-Zero"),
              ("U25", "Interface_Expansion:MCP23017_SO"), ("U26", "Interface_Expansion:MCP23017_SO"))
              for n, name, *_ in p.lib.pins(lib, 1)}
     with (OUT / "pinmap.csv").open("w", newline="", encoding="utf-8") as f:

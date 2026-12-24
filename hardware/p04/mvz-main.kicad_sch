@@ -6,14 +6,14 @@
 	(paper "A4")
 	(title_block
 		(title "MVZ-MAIN · Index")
-		(date "2026-12-22")
+		(date "2026-12-24")
 		(rev "P04")
 		(company "MV-DECK ZERO")
 		(comment 1 "Not ready for manufacture: independent review and bench checks are pending")
 		(comment 2 "Module connectors use our own wire order. Match each cable to the marking on the module")
 	)
 	(lib_symbols)
-	(text "MVZ-MAIN\nRevision P04, 2026-12-22\nNot ready for manufacture: independent review and bench checks are pending\nModule connectors use our own wire order. Match each cable to the marking on the module"
+	(text "MVZ-MAIN\nRevision P04, 2026-12-24\nNot ready for manufacture: independent review and bench checks are pending\nModule connectors use our own wire order. Match each cable to the marking on the module"
 		(exclude_from_sim no)
 		(at 20 20 0)
 		(effects
