@@ -677,9 +677,9 @@ fn table(rows: &[Row<'_>], zero: i64) -> String {
     let mut s = String::from("t_s,lane,origin,what,value\n");
     for (t, lane, origin, what, value) in rows {
         let origin = origin.word();
-        let value = value.replace('"', "\"\"");
+        let value = crate::table::cell(value);
         let t = (t - zero) as f64 / 1e6;
-        let _ = writeln!(s, "{t:.6},{lane},{origin},{what},\"{value}\"");
+        let _ = writeln!(s, "{t:.6},{lane},{origin},{what},{value}");
     }
     s
 }

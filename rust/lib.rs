@@ -37,10 +37,14 @@ pub mod record;
 pub mod rf;
 pub mod sim;
 pub mod surface;
+pub mod table;
 pub mod tags;
 pub mod terminal;
 pub mod timeline;
 pub mod wifi;
+
+#[cfg(test)]
+mod hostile;
 
 pub use capture::{
     ParseError, Reader, Sample, Summary, Window, CAPACITY, DEMO_CSV, HEADER, LINE_LIMIT,

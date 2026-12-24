@@ -180,6 +180,9 @@ fn spawn(program: &str, args: &[&std::ffi::OsStr]) -> std::io::Result<Child> {
     c.spawn()
 }
 
+/// ffmpeg's names for the kinds of file that hold one song.
+const SONGS: &str = "mp3,wav,flac,ogg,mov,aac,aiff,asf,matroska,w64,caf";
+
 /// The programs that can read this source, best first.
 fn programs(source: &Source) -> Vec<(&'static str, Vec<std::ffi::OsString>)> {
     match source {
@@ -193,7 +196,11 @@ fn programs(source: &Source) -> Vec<(&'static str, Vec<std::ffi::OsString>)> {
             let mut file = std::ffi::OsString::from("file:");
             file.push(path);
             let mut args: Vec<std::ffi::OsString> =
-                ["-v", "error", "-nostdin", "-i"].map(Into::into).into();
+                ["-v", "error", "-nostdin"].map(Into::into).into();
+            // A playlist that calls itself a song could make ffmpeg open other
+            // files of the deck, and the song would then be sent by radio.
+            args.extend(["-protocol_whitelist", "file", "-format_whitelist"].map(Into::into));
+            args.extend([SONGS, "-i"].map(Into::into));
             args.push(file);
             args.extend(["-vn", "-f", "s16le", "-ac", "1", "-ar", "48000", "-"].map(Into::into));
             vec![("ffmpeg", args)]
@@ -563,6 +570,39 @@ pub mod tests {
             card_name("alsa_output.usb-Sound-Blaster.x"),
             "Sound-Blaster"
         );
+    }
+
+    #[test]
+    fn a_playlist_in_disguise_opens_nothing() {
+        let list = programs(&Source::Song("/x/a.mp3".into()));
+        let args: Vec<_> = list[0].1.iter().map(|a| a.to_string_lossy()).collect();
+        let at = |a: &str| args.iter().position(|x| x == a).unwrap();
+        assert!(at("-protocol_whitelist") < at("-i") && at("-format_whitelist") < at("-i"));
+        // With ffmpeg here, the real thing: a "song" that names another file.
+        let dir = std::env::temp_dir().join(format!("mv-deck-list-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut wav = b"RIFF\xFF\xFF\xFF\xFFWAVEfmt \x10\0\0\0\x01\0\x01\0".to_vec();
+        wav.extend(48_000u32.to_le_bytes());
+        wav.extend(96_000u32.to_le_bytes());
+        wav.extend(b"\x02\0\x10\0data\xFF\xFF\xFF\xFF");
+        wav.extend(vec![1u8; 20_000]);
+        std::fs::write(dir.join("private.wav"), wav).unwrap();
+        std::fs::write(
+            dir.join("song.mp3"),
+            "ffconcat version 1.0\nfile private.wav\n",
+        )
+        .unwrap();
+        let read = |name: &str| {
+            let (program, args) = programs(&Source::Song(dir.join(name))).remove(0);
+            let args: Vec<_> = args.iter().map(AsRef::as_ref).collect();
+            let out = spawn(program, &args).ok()?.wait_with_output().ok()?;
+            Some(out.stdout.len())
+        };
+        if let Some(n) = read("private.wav") {
+            assert!(n > 10_000, "an ordinary file plays: {n}");
+            assert_eq!(read("song.mp3"), Some(0));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

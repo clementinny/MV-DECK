@@ -7,6 +7,13 @@ ConditionPathExists=/sys/devices/system/cpu/cpufreq
 Type=oneshot
 ExecStart=/usr/lib/mv-deck/mv-deck-cpufreq
 TimeoutStartSec=10
+# It needs root for one thing; everything else is taken away.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE
 
 [Install]
 WantedBy=multi-user.target

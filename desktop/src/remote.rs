@@ -86,7 +86,10 @@ fn read(path: PathBuf) -> Option<Remote> {
     let is = path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case(SUFFIX));
-    let text = is.then(|| std::fs::read(&path).ok())??;
+    // Even a large remote needs a few hundred kilobytes.
+    let small =
+        |p: &PathBuf| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() < 2_000_000);
+    let text = (is && small(&path)).then(|| std::fs::read(&path).ok())??;
     let (keys, unknown) = infrared::parse(&String::from_utf8_lossy(&text))?;
     let name = path.file_stem()?.to_string_lossy().into_owned();
     Some(Remote {
