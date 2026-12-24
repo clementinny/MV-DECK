@@ -15,9 +15,9 @@ use egui::{
     StrokeKind, Ui, UiBuilder,
 };
 use View::{
-    Bench, Bluetooth, Can, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Gps, Home, Jobs,
-    Live, Meter, Modules, OnAir, Radio, Replay, Rf, Sensors, Settings, Sources, Spectrum, Supply,
-    Terminal, Tilt, Timeline,
+    Bench, Bluetooth, Can, Clock, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Gps, Home,
+    Jobs, Live, Meter, Modules, OnAir, Radio, Replay, Rf, Sensors, Settings, Sources, Spectrum,
+    Supply, Terminal, Tilt, Timeline,
 };
 
 /// What pressing a control does beyond the screen.
@@ -321,6 +321,9 @@ pub const ENTRIES: &[Entry] = &[
     e(&[OnAir], "Transmit…", Here, "Asks first whether the transmitter is inside a closed shielded box. Nothing is sent yet."),
     e(&[OnAir], "Yes, transmit", Real, "Switches the transmitter on, starts the sound and stops the FM radio. Every start asks again."),
     e(&[OnAir], "Stop transmitting", Off, "Switches the transmitter off and stops the sound."),
+    // Clock.
+    e(&[Clock], "From this computer", Board, "Gives this computer's time to the deck's clock, as the next second begins. Look first whether this computer is right."),
+    e(&[Clock], "From the satellites", Board, "Gives the satellites' time to the deck's clock. Start GPS first and wait for a position. The computer takes it over at the next start."),
     // Jobs.
     e(&[Jobs], "New job", Here, "Asks for the name of a new job. Nothing is made yet."),
     e(&[Jobs], "Job: {}", Here, "Shows the notes and settings of this job. It does not open it."),
@@ -448,6 +451,7 @@ pub fn about(v: View) -> &'static str {
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
         Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
+        Clock => "The time the deck keeps with its own small battery, without a network. Here you compare it and set it.",
         OnAir => "Sends the microphone or a song on an FM frequency. Only for use inside a closed shielded box: outside it, this needs a licence.",
         Tilt => "A spirit level: how the deck lies, in degrees, and how far you have turned it. The bubble goes to the higher side.",
         Jobs => "One folder for each repair: everything captured, your notes and the settings used. Open a job, and what you save goes into it.",

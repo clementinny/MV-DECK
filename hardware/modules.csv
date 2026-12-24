@@ -14,7 +14,7 @@ RF amplifier,"5 to 6000 MHz, 20 dB, 5 V",1,RF J8,label read; chip under the shie
 RF attenuators,"20 dB and 30 dB, SMA, 2 W",2,cable,in the cart
 RF terminator,"50 ohm, SMA, 2 W",1,cable,in the cart
 Climate sensor,TH06 module,1,MAIN J131,exact model unknown
-Clock,DS3231 module,1,MAIN J133,exact model unknown
+Clock,"DS3231 module, blue board with AT24C32 and CR2032",1,MAIN J133,seen in the shop only
 Motion sensor,MPU6500 module,1,MAIN J134,exact model unknown
 Converter,ADS1115 module,1,MAIN J135,exact model unknown
 Analogue output,MCP4725 module,1,MAIN J136,exact model unknown

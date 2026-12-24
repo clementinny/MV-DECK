@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B26, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B27, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 26] = [
+pub const CHECKS: [Check; 27] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -238,6 +238,13 @@ pub const CHECKS: [Check; 26] = [
         title: "FM transmitter in its box",
         steps: "Firmware built with fm-transmit. Module and antenna inside the closed shielded box, an FM radio inside with it and a second one outside. Before the first start look at 76 to 108 MHz with the SDR: nothing new may be there. In FM transmitter choose 91.0 MHz and 1 %, play a song and confirm. Go up to 100 % step by step and listen outside each time. Speak into the microphone. Change the frequency while it transmits. Then pull the USB cable of the deck's link, and last let a song end by itself.",
         pass: "LOG reports the Si4713. Nothing is sent before the confirmation. The radio inside plays song and voice cleanly and at the right frequency. Outside the box nothing is heard at any power; if something is, use only the power below. Without the link and at the end of the song the transmitter is off within 2 s. The deck's GPS, sensors and touch keep working while it transmits.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B27",
+        title: "Clock without a network",
+        steps: "Fit the clock's battery first; with a CR2032 the module's charging resistor must be off. Deck on the network: open Clock and wait 2 min. Then take the network away, switch the deck off, disconnect its battery and charger, wait 10 min and start it again. Compare with a radio clock. Leave it for two weeks and compare again. Last, take the clock's battery out for 1 min with the deck off, and start.",
+        pass: "With the network the clock is set by itself and agrees. After the start without a network the deck shows the right time within 2 s, and journalctl -u mv-deck-clock says it was set. After two weeks it is within 5 s. Without its battery the clock is shown as TIME LOST and the deck does not take its time.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -559,13 +566,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 24);
+        assert_eq!(again.count(Verdict::Untested), 25);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 25);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 26);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -583,7 +590,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 25 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 26 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

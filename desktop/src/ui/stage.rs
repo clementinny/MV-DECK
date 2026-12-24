@@ -469,6 +469,23 @@ impl Shell {
                     art: Art::Rows(rows),
                 }
             }
+            View::Clock => {
+                if !any {
+                    return empty(none);
+                }
+                let link = self.link_for(capability::CLOCK);
+                let word = super::clock::word(link).0;
+                let Some(t) = super::clock::time(link) else {
+                    return empty(word);
+                };
+                let (day, time, _) = super::gps::clock(t);
+                Stage {
+                    seam: word.into(),
+                    value: Some((time, String::new())),
+                    color: TEXT,
+                    art: Art::Rows(vec![(tr("Date").to_owned(), day)]),
+                }
+            }
             View::OnAir => {
                 use mv_deck::protocol::field::fm as f;
                 if !any {

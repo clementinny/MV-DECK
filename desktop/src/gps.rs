@@ -171,13 +171,18 @@ impl Gps {
     /// Made-up time says nothing about it, nor does a receiver without a
     /// position, whose clock may have run by itself for months.
     pub fn clock_ahead_s(&self, computer_ms: i64) -> Option<i64> {
+        Some((computer_ms - self.time_ms()?) / 1_000)
+    }
+
+    /// The satellites' time now, in ms since 1970, as `clock_ahead_s` uses
+    /// it.
+    pub fn time_ms(&self) -> Option<i64> {
         if self.state() != State::Known || !self.line.is_hardware() {
             return None;
         }
         let t = &self.line.term;
         let since = self.line.now_us().saturating_sub(t.fix_at?) / 1_000;
-        let theirs = t.fix.unix()? * 1_000 + since as i64;
-        Some((computer_ms - theirs) / 1_000)
+        Some(t.fix.unix()? * 1_000 + since as i64)
     }
 }
 

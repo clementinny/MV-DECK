@@ -59,7 +59,7 @@ SEN-CLIMATE,Sensors,Temperature and humidity with the TH06,IMPLEMENTED,M13,HW-09
 SEN-MUX,Sensors,TCA9548A with one channel per transaction,IMPLEMENTED,M13,,B8,firmware/drivers/src/tca9548a.rs,
 SEN-IRTEMP,Sensors,Surface temperature without contact with the MLX90614,PLANNED,M19,,,,Shares channel 7 with the distance sensor
 SEN-IMU,Sensors,Tilt and rotation with the MPU6050 or MPU6500,IMPLEMENTED,M19,,B25,firmware/drivers/src/mpu.rs rust/motion.rs desktop/src/ui/tilt.rs,"A spirit level in degrees with a turn counter. Both chips are supported because the marking is not read yet. Accuracy is unmeasured"
-SEN-RTC,Sensors,Time from the DS3231 when there is no network,PLANNED,M19,,,,
+SEN-RTC,Sensors,Time from the DS3231 when there is no network,IMPLEMENTED,M19,,B27,firmware/drivers/src/ds3231.rs rust/clock.rs desktop/src/clock.rs desktop/packaging/mv-deck-clock.service,"Given to Linux at every start of the deck. The NanoPi has a clock chip of its own (HYM8563) with a socket for a battery"
 SEN-GPS,Sensors,Position and time from the MAX-M10S,IMPLEMENTED,M19,,B24,firmware/panel-rp2040/src/ports.rs firmware/panel-logic/src/serial.rs rust/gnss.rs desktop/src/gps.rs,"An application of its own, with satellites and a GPX file; also in Terminal as NMEA. Only the GPS transmit line is drawn. The port expects 9600 baud; check what the module sends"
 SEN-AUDIO,Sensors,Speaker and microphone,PLANNED,M19,,,,The speaker plays only the continuity tone so far
 SEN-HAPTIC,Sensors,Haptic feedback with the DRV2605L,OPTIONAL,M19,HW-27,,,

@@ -1,0 +1,14 @@
+[Unit]
+Description=Take the time from the deck's own clock when there is no network
+Documentation=file:///usr/share/doc/mv-deck/install.md
+ConditionPathExists=/dev/ttyS6
+# The application opens the same port once the desktop is up.
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/mv-deck-clock --deck --set /dev/ttyS6
+TimeoutStartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -10,8 +10,9 @@ use crate::protocol::transmit::{
     airtime_us, longest, power_cdbm, rule, Air, TRANSMIT_POWER_PERCENT,
 };
 use crate::protocol::{
-    can, capability, channel, command, field, level, module, onair, state_flag, status, subsystem,
-    Calibration, Deframer, Device, Frame, Message, Quality, Unit, WireMotion, MAX_PAYLOAD,
+    can, capability, channel, clock, command, field, level, module, onair, state_flag, status,
+    subsystem, Calibration, Deframer, Device, Frame, Message, Quality, Unit, WireMotion,
+    MAX_PAYLOAD,
 };
 
 pub const SAMPLE_PERIOD_US: u64 = 100_000;
@@ -119,7 +120,8 @@ pub const CAPABILITIES: u32 = capability::STATUS
     | capability::POWER
     | capability::RADIO
     | capability::MOTION
-    | capability::FM_TRANSMITTER;
+    | capability::FM_TRANSMITTER
+    | capability::CLOCK;
 
 /// Internal marker for a protection trip queued with the requests.
 const TRIP: u8 = 0xFF;
@@ -193,6 +195,9 @@ pub struct SimDevice {
     battery_uv: i32,
     next_battery_us: u64,
     next_motion_us: u64,
+    /// The clock's time in µs since 1970 when the device started.
+    clock_us: i64,
+    next_clock_us: u64,
 }
 
 const MOTION_US: u64 = 50_000;
@@ -385,6 +390,8 @@ impl SimDevice {
             battery_uv: Battery::Normal.target().0,
             next_battery_us: BATTERY_US,
             next_motion_us: MOTION_US,
+            clock_us: (clock::EPOCH + i64::from(clock::PLAUSIBLE)) * 1_000_000,
+            next_clock_us: 1_000_000,
         };
         d.boot_id = d.random() as u32;
         d
@@ -415,7 +422,10 @@ impl SimDevice {
     pub fn reboot(&mut self) {
         self.boot_id = self.random() as u32;
         self.seq = 0;
+        // The clock has its own battery and goes on.
+        let time = self.clock_us + self.now_us as i64;
         self.now_us = 0;
+        self.set_clock(time);
         self.next_sample_us = SAMPLE_PERIOD_US;
         self.next_heartbeat_us = HEARTBEAT_PERIOD_US;
         self.next_hello_us = 0;
@@ -579,6 +589,15 @@ impl SimDevice {
             subsystem::DC_SUPPLY => self.dc_fields().to_vec(),
             subsystem::GENERATOR => self.gen_fields().to_vec(),
             subsystem::RF_GENERATOR => self.rf_fields(),
+            subsystem::CLOCK => {
+                use field::clock as c;
+                let s = (self.clock_us + self.now_us as i64).div_euclid(1_000_000) - clock::EPOCH;
+                vec![
+                    (c::STATUS, field::clock_status::RUNS, false),
+                    (c::TIME, i32::try_from(s).unwrap_or(0), true),
+                    (c::TEMPERATURE, 25_250, false),
+                ]
+            }
             subsystem::FM_TRANSMITTER => {
                 use field::fm as f;
                 let s = self.fm;
@@ -722,6 +741,13 @@ impl SimDevice {
     }
 
     /// Apply a SET. Returns the ACK status.
+    /// Give the clock its time in µs since 1970 at the start of the device.
+    pub fn set_clock(&mut self, unix_us: i64) {
+        self.clock_us = unix_us;
+        let part = (unix_us + self.now_us as i64).rem_euclid(1_000_000);
+        self.next_clock_us = self.now_us + 1_000_000 - part as u64;
+    }
+
     fn apply_set(&mut self, args: &[u8]) -> u8 {
         use field::{dc, generator as g, meter, rf};
         use sim_limits::*;
@@ -780,6 +806,13 @@ impl SimDevice {
                     return status::INVALID;
                 }
                 self.gen.waveform = v;
+            }
+            (subsystem::CLOCK, field::clock::TIME) => {
+                if v < 0 {
+                    return status::INVALID;
+                }
+                let unix_us = (clock::EPOCH + i64::from(v)) * 1_000_000;
+                self.set_clock(unix_us - self.now_us as i64);
             }
             (subsystem::FM_TRANSMITTER, field::fm::ON) => match v {
                 0 => (self.fm.on, self.fm.shielded) = (false, false),
@@ -1276,7 +1309,8 @@ impl SimDevice {
                 .min(self.next_can_us)
                 .min(self.next_radio_us)
                 .min(self.next_battery_us)
-                .min(self.next_motion_us);
+                .min(self.next_motion_us)
+                .min(self.next_clock_us);
             if next > until_us {
                 self.now_us = until_us;
                 return;
@@ -1362,6 +1396,10 @@ impl SimDevice {
                         out,
                     );
                 }
+            }
+            if next == self.next_clock_us {
+                self.next_clock_us += 1_000_000;
+                self.state(subsystem::CLOCK, field::clock::TIME, out);
             }
             if next == self.next_motion_us {
                 self.next_motion_us += MOTION_US;
