@@ -304,6 +304,26 @@ impl Shell {
                         .unwrap_or_else(|| Art::Rows(Vec::new())),
                 }
             }
+            View::Wifi => {
+                let all = self.wifi.networks();
+                let Some(n) = all.first() else {
+                    return empty(match &self.wifi.report {
+                        Some(Err(e)) => e,
+                        _ => tr("The list appears when you open it."),
+                    });
+                };
+                Stage {
+                    seam: super::wifi::word(&self.wifi).0,
+                    value: Some((n.signal.to_string(), "%".into())),
+                    color: TEXT,
+                    art: Art::Rows(
+                        all.iter()
+                            .take(4)
+                            .map(|n| (super::wifi::shown_name(n), format!("{} %", n.signal)))
+                            .collect(),
+                    ),
+                }
+            }
             View::LinkTest => {
                 let Some(t) = &self.link_test.test else {
                     return empty(tr("Nothing counted yet."));

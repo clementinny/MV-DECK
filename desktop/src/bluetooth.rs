@@ -141,7 +141,7 @@ impl Bluetooth {
         } else if self.at.is_none_or(|t| t.elapsed() >= REFRESH) {
             self.at = Some(Instant::now());
             let (tx, rx) = channel();
-            std::thread::spawn(move || tx.send(query()));
+            crate::i18n::spawn(move || tx.send(query()));
             self.asked = Some(rx);
         }
         if let Some(rx) = &self.set {
@@ -197,7 +197,7 @@ impl Bluetooth {
             self.stop();
         }
         let (tx, rx) = channel();
-        std::thread::spawn(move || {
+        crate::i18n::spawn(move || {
             let v = if on { "true" } else { "false" };
             tx.send(busctl(&[
                 "set-property",

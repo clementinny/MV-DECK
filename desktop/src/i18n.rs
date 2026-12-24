@@ -49,6 +49,18 @@ pub fn get() -> Lang {
     LANG.with(Cell::get)
 }
 
+/// Start background work that words its messages in the language on screen.
+/// The language belongs to a thread, and a new one begins in English.
+pub fn spawn<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> std::thread::JoinHandle<T> {
+    let lang = get();
+    std::thread::spawn(move || {
+        set(lang);
+        work()
+    })
+}
+
 fn romanian() -> &'static HashMap<&'static str, &'static str> {
     static T: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
     T.get_or_init(|| crate::i18n_ro::PAIRS.iter().copied().collect())

@@ -43,6 +43,7 @@ pub mod tilt;
 pub mod timeline;
 pub mod trend;
 pub mod widgets;
+pub mod wifi;
 
 use crate::browser::{human_bytes, Browser};
 use crate::i18n::t as tr;
@@ -95,6 +96,7 @@ pub struct Shell {
     pub contact: contact::ContactSound,
     pub rf: crate::rfbench::RfState,
     pub bluetooth: crate::bluetooth::Bluetooth,
+    pub wifi: crate::wifi::Wifi,
     pub terminal: crate::terminal::TerminalState,
     pub gps: crate::gps::Gps,
     pub tilt: tilt::TiltState,
@@ -173,6 +175,7 @@ impl Shell {
             contact: contact::ContactSound::default(),
             rf: crate::rfbench::RfState::default(),
             bluetooth: crate::bluetooth::Bluetooth::default(),
+            wifi: crate::wifi::Wifi::default(),
             terminal: crate::terminal::TerminalState::default(),
             gps: crate::gps::Gps::default(),
             tilt: Default::default(),
@@ -276,6 +279,11 @@ impl Shell {
             Effect::Rf(c) => self.rf_command(c),
             Effect::Curve(c) => self.curve_command(c),
             Effect::Link(c) => self.link_command(c),
+            Effect::Wifi(c) => match c {
+                crate::model::WifiCommand::Band(b) => self.wifi.band = b,
+                crate::model::WifiCommand::Choose(k) => self.wifi.choose(k),
+                crate::model::WifiCommand::Example(on) => self.wifi.show_example(on),
+            },
             Effect::Terminal(c) => self.terminal_command(c),
             Effect::Can(c) => self.can_command(c),
             Effect::Radio(c) => self.radio_command(c),
@@ -1024,6 +1032,12 @@ impl Shell {
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
         }
+        // Searching costs power and disturbs the connection, so it happens
+        // only while somebody looks.
+        if self.app.view == View::Wifi {
+            self.wifi.poll();
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        }
         if self.app.view == View::Bluetooth {
             self.bluetooth.poll();
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
@@ -1160,6 +1174,7 @@ impl Shell {
                 &self.meter,
                 (self.prefs.settings.meter_sound, &self.contact.out),
             ),
+            View::Wifi => wifi::show(ui, content, &self.wifi),
             View::LinkTest => linktest::show(
                 ui,
                 content,
@@ -1711,6 +1726,10 @@ impl Shell {
                         },
                         value,
                     )
+                }
+                View::Wifi => {
+                    let (word, color) = wifi::word(&self.wifi);
+                    st("", color, Some(word))
                 }
                 View::LinkTest => {
                     let (word, color) = if self.link_test.running {

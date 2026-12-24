@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 84 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 85 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 9 | Agreed, not built. |
+| PLANNED | 8 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -83,7 +83,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | RF-NRF24 | nRF24L01+: own nodes and busy channels | IMPLEMENTED | M20 |  | B20 | [mod.rs](../firmware/drivers/src/radio/mod.rs), [radio.rs](../desktop/src/ui/radio.rs) | Listening only; interrupt line not drawn, so it is polled |
 | RF-LINK | Link tests between two devices with LoRa, CC1101 or nRF24L01+ | IMPLEMENTED | M20 |  | B34 | [linktest.rs](../rust/linktest.rs), [linktest.rs](../desktop/src/linktest.rs), [linktest.rs](../desktop/src/ui/linktest.rs) | The deck counts; the other device has to send text that ends in a rising number |
 | RF-TXGUARD | Transmitters off by default, with a warning and confirmation outside the permitted band and power | IMPLEMENTED | M20 |  | B21 | [transmit.rs](../protocol/src/transmit.rs), [send.rs](../firmware/drivers/src/radio/send.rs), [radio.rs](../desktop/src/ui/radio.rs) | Build feature radio-transmit; 1 % power at the start. A transmit light on the case is not drawn |
-| RF-WIFI | Wi-Fi networks, channels and signal strength | PLANNED | M22 |  |  |  | Linux side |
+| RF-WIFI | Wi-Fi networks, channels and signal strength | IMPLEMENTED | M22 | HW-19 | B35 | [wifi.rs](../rust/wifi.rs), [wifi.rs](../desktop/src/wifi.rs), [wifi.rs](../desktop/src/ui/wifi.rs) | Through nmcli, read against its real output for invented networks; the module has not been tried |
 | RF-BT | Bluetooth adapter, search and device list | IMPLEMENTED | M22 |  |  | [bluetooth.rs](../desktop/src/bluetooth.rs), [bluetooth.rs](../desktop/src/ui/bluetooth.rs) | Through BlueZ; no real adapter tried |
 | RF-NFC | NFC tags with the PN532: number and message | IMPLEMENTED | M21 |  | B30 | [pn532.rs](../firmware/drivers/src/pn532.rs), [nfc.rs](../protocol/src/nfc.rs), [tags.rs](../rust/tags.rs), [tags.rs](../desktop/src/tags.rs), [tags.rs](../desktop/src/ui/tags.rs) | Reads only; protected cards show their number. Interrupt and reset not drawn; polling |
 | RF-RFID | 125 kHz tags with the RDM6300 | IMPLEMENTED | M21 |  | B30 | [ports.rs](../firmware/panel-rp2040/src/ports.rs), [serial.rs](../firmware/panel-logic/src/serial.rs), [tags.rs](../rust/tags.rs), [tags.rs](../desktop/src/tags.rs) | Receive line only: reads, never writes |

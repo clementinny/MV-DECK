@@ -1454,7 +1454,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 32 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 33 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -2964,6 +2964,11 @@ fn every_control_in_every_state_has_an_explanation() {
     let dev = Action::Device;
     let answer = || std::thread::sleep(std::time::Duration::from_millis(400));
     {
+        use crate::model::WifiCommand as Wc;
+        let wifi = Action::Wifi;
+        check(&mut h, View::Wifi, &[wifi(Wc::Example(true))]);
+        let high = Wc::Band(mv_deck::wifi::Band::High);
+        check(&mut h, View::Wifi, &[wifi(Wc::Choose(0)), wifi(high)]);
         use crate::model::LinkCommand as Lc;
         let gps = Action::Gps(crate::model::GpsCommand::Toggle);
         check(&mut h, View::LinkTest, &[Action::Link(Lc::Toggle), gps]);
@@ -3891,6 +3896,31 @@ fn numbered_packets_are_counted_behind_other_screens() {
         (View::Radio, Radio::Nrf24)
     );
     h.state_mut().live.stop();
+}
+
+#[test]
+fn wifi_networks_are_listed_and_one_is_followed() {
+    use mv_deck::wifi::Band;
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Wifi));
+    h.run_steps(2);
+    h.get_by_label("Show an example").click();
+    h.run_steps(3);
+    assert_eq!(h.state().wifi.networks().len(), 8);
+    on_screen(&h, "Follow Example neighbour, 2.4 GHz");
+    assert!(h
+        .query_by_label_contains("For a router here, channel 11 ")
+        .is_some());
+    h.get_by_label("Follow Example home, 2.4 GHz").click();
+    h.run_steps(2);
+    let first = h.state().wifi.networks()[0].address.clone();
+    assert_eq!(h.state().wifi.chosen, Some(first));
+    h.get_by_label("5 GHz").click();
+    h.run_steps(2);
+    assert_eq!(h.state().wifi.band, Band::Middle);
+    h.get_by_label("Back to real networks").click();
+    h.run_steps(2);
+    assert!(!h.state().wifi.example && h.state().wifi.chosen.is_none());
 }
 
 /// One port cannot serve two applications, and the second says why.

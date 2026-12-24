@@ -83,7 +83,7 @@ impl Events {
                 positions: save.positions,
             }
         };
-        self.writing.push(std::thread::spawn(work));
+        self.writing.push(crate::i18n::spawn(work));
     }
 
     /// Take the finished files, or with `wait` all of them. Returns a line to

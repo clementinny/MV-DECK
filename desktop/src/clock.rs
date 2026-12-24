@@ -102,7 +102,7 @@ impl ClockState {
         if due && self.answer.is_none() && !cfg!(test) {
             self.looked = Some(Instant::now());
             let (tx, rx) = channel();
-            std::thread::spawn(move || {
+            crate::i18n::spawn(move || {
                 let _ = tx.send(network());
             });
             self.answer = Some(rx);

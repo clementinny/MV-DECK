@@ -39,6 +39,7 @@ pub mod surface;
 pub mod tags;
 pub mod terminal;
 pub mod timeline;
+pub mod wifi;
 
 pub use capture::{
     ParseError, Reader, Sample, Summary, Window, CAPACITY, DEMO_CSV, HEADER, LINE_LIMIT,

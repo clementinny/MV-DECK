@@ -280,10 +280,7 @@ impl Player {
             child: Arc::clone(&child),
             stop: Arc::clone(&stop),
         };
-        let thread = std::thread::Builder::new()
-            .name("on-air".into())
-            .spawn(move || work.run(&source, players))
-            .ok();
+        let thread = Some(crate::i18n::spawn(move || work.run(&source, players)));
         Self {
             status,
             volume,

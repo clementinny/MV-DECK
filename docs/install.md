@@ -53,7 +53,7 @@ sudo apt install ./mv-deck_0.1.0_arm64.deb
 
 ## Wi-Fi and Bluetooth
 
-The M.2 module is sold as "AC200". FriendlyELEC lists the RTL8822CS as its SDIO module, with Wi-Fi on SDIO and Bluetooth on a serial line. **Neither has been tried on this deck yet.** Use FriendlyELEC's image first, because it carries the drivers. `mv-deck-doctor` then says whether the module is seen, whether a driver uses it, and whether Bluetooth is blocked. The app's Bluetooth page, under Diagnostics, uses BlueZ, which `apt` installs with the package.
+The M.2 module is sold as "AC200". FriendlyELEC lists the RTL8822CS as its SDIO module, with Wi-Fi on SDIO and Bluetooth on a serial line. **Neither has been tried on this deck yet.** Use FriendlyELEC's image first, because it carries the drivers. `mv-deck-doctor` then says whether the module is seen, whether a driver uses it, and whether Bluetooth is blocked. The app's Bluetooth page, under Diagnostics, uses BlueZ, which `apt` installs with the package. The Wi-Fi page asks NetworkManager. If another program manages the network, it says that NetworkManager is not running; joining networks stays the business of the Linux desktop.
 
 ## 4. Serial port access
 
