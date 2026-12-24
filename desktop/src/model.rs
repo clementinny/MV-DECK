@@ -365,6 +365,8 @@ pub enum View {
     Wifi,
     /// The history of every calibration.
     CalBook,
+    /// The PIN and when it locks.
+    Lock,
     /// Everything heard, on one time axis.
     Timeline,
     /// Captures and memory sticks.
@@ -378,7 +380,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 36] = [
+    pub const EVERY: [Self; 37] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -410,6 +412,7 @@ impl View {
         Self::LinkTest,
         Self::Wifi,
         Self::CalBook,
+        Self::Lock,
         Self::Timeline,
         Self::Files,
         Self::Jobs,
@@ -450,6 +453,7 @@ impl View {
             Self::LinkTest => tr("Link test"),
             Self::Wifi => "Wi-Fi",
             Self::CalBook => tr("Calibrations"),
+            Self::Lock => tr("Lock"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
             Self::Jobs => tr("Jobs"),
@@ -492,6 +496,7 @@ impl View {
             Self::LinkTest => "link-test",
             Self::Wifi => "wifi",
             Self::CalBook => "calibrations",
+            Self::Lock => "lock",
             Self::Timeline => "timeline",
             Self::Files => "files",
             Self::Jobs => "jobs",
@@ -514,7 +519,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 30] = [
+pub const TILES: [View; 31] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -544,6 +549,7 @@ pub const TILES: [View; 30] = [
     View::Files,
     View::Jobs,
     View::Diagnostics,
+    View::Lock,
     View::Sources,
 ];
 /// The launcher is one list, so every direction moves by one entry.
@@ -610,6 +616,7 @@ pub enum Action {
     Link(LinkCommand),
     Wifi(WifiCommand),
     CalBook(CalBookCommand),
+    Lock(LockCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -640,6 +647,23 @@ pub enum PowerCommand {
     Packs(u8),
     /// Let unused parts rest.
     Save(bool),
+}
+
+/// Requests from the lock and its number keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LockCommand {
+    /// A digit, or `<` to erase one.
+    Key(char),
+    Enter,
+    Cancel,
+    /// Lock the screen.
+    Now,
+    /// Set the PIN, or change it.
+    Set,
+    Remove,
+    /// Lock after this many minutes without a touch; 0 for never.
+    After(u16),
+    OutputsOff,
 }
 
 /// Requests from the calibration book.
@@ -865,6 +889,7 @@ pub enum Effect {
     Link(LinkCommand),
     Wifi(WifiCommand),
     CalBook(CalBookCommand),
+    Lock(LockCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -1360,6 +1385,7 @@ impl App {
             Action::Link(c) => return Effect::Link(c),
             Action::Wifi(c) => return Effect::Wifi(c),
             Action::CalBook(c) => return Effect::CalBook(c),
+            Action::Lock(c) => return Effect::Lock(c),
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),
             Action::Can(c) => return Effect::Can(c),

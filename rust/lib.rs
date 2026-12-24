@@ -23,6 +23,7 @@ pub mod hostcheck;
 pub mod infrared;
 pub mod link;
 pub mod linktest;
+pub mod lock;
 pub mod meter;
 pub mod meter_cal;
 pub mod modbus;

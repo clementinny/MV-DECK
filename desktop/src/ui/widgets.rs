@@ -123,6 +123,8 @@ pub enum Icon {
     Grid,
     /// The letter i.
     Info,
+    /// A padlock.
+    Lock,
 }
 
 fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
@@ -175,6 +177,21 @@ fn paint_icon(ui: &Ui, icon: Icon, c: egui::Pos2, color: Color32) {
             p.rect_filled(dot, 0, color);
             let stem = Rect::from_center_size(c + vec2(0.0, 2.2), vec2(2.8, 7.2));
             p.rect_filled(stem, 0, color);
+        }
+        Icon::Lock => {
+            let body = Rect::from_center_size(c + vec2(0.0, 4.0), vec2(16.0, 11.0));
+            p.rect_filled(body, 1, color);
+            let bow: Vec<_> = (0..=12)
+                .map(|k| {
+                    let a = std::f32::consts::PI * (1.0 + k as f32 / 12.0);
+                    c + vec2(5.0 * a.cos(), -4.0 + 5.0 * a.sin())
+                })
+                .collect();
+            let stroke = Stroke::new(2.2, color);
+            for end in [bow[0], bow[12]] {
+                p.line_segment([end, pos2(end.x, body.top())], stroke);
+            }
+            p.add(Shape::line(bow, stroke));
         }
         Icon::Grid => {
             for i in 0..3 {

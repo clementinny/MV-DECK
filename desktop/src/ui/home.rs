@@ -90,6 +90,7 @@ pub fn subtitle(v: View) -> &'static str {
         View::LinkTest => tr("How far a radio link reaches, and where it fails"),
         View::Wifi => tr("Networks nearby, their channels and strength"),
         View::CalBook => tr("When each meter was compared, and its drift"),
+        View::Lock => tr("A PIN against curious hands"),
         View::Fm => tr("Broadcast stations through the SDR receiver"),
         View::Sources => tr("Data sources and capabilities"),
         View::Settings => tr("Calibration and preferences"),

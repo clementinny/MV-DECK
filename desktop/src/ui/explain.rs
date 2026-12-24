@@ -16,9 +16,9 @@ use egui::{
 };
 use View::{
     Battery, Bench, Bluetooth, CalBook, Can, Clock, Compare, Curve, Dashboard, Diagnostics, Files,
-    Fm, Generator, Gps, Home, Jobs, LinkTest, Live, Meter, Modules, OnAir, Radio, Remote, Replay,
-    Rf, Sensors, Settings, Sources, Spectrum, Supply, Surface, Tags, Terminal, Tilt, Timeline,
-    Wifi,
+    Fm, Generator, Gps, Home, Jobs, LinkTest, Live, Lock, Meter, Modules, OnAir, Radio, Remote,
+    Replay, Rf, Sensors, Settings, Sources, Spectrum, Supply, Surface, Tags, Terminal, Tilt,
+    Timeline, Wifi,
 };
 
 /// What pressing a control does beyond the screen.
@@ -325,6 +325,15 @@ pub const ENTRIES: &[Entry] = &[
     // Clock.
     e(&[Clock], "From this computer", Board, "Gives this computer's time to the deck's clock, as the next second begins. Look first whether this computer is right."),
     e(&[Clock], "From the satellites", Board, "Gives the satellites' time to the deck's clock. Start GPS first and wait for a position. The computer takes it over at the next start."),
+    // Lock.
+    e(&[], "Lock now", Here, "Covers the screen until the PIN is typed. Recording and running outputs go on."),
+    e(&[Lock], "Set a PIN…", Here, "Opens number keys to choose a PIN of 4 to 8 digits. From then on the deck is locked after every start."),
+    e(&[Lock], "Change PIN…", Here, "Asks for the present PIN, then for a new one."),
+    e(&[Lock], "Remove PIN…", Here, "Asks for the present PIN, then removes it. Anyone can use the deck afterwards."),
+    e(&[Lock], "5 min", Here, "Locks after 5 minutes without a touch or key."),
+    e(&[Lock], "15 min", Here, "Locks after 15 minutes without a touch or key."),
+    e(&[Lock], "1 h", Here, "Locks after an hour without a touch or key."),
+    e(&[Lock], "Never", Here, "Locks only with the padlock at the top and after a start."),
     // Calibrations.
     e(&[CalBook], "History of {}", Here, "Shows every calibration of this function: the date, the reference, how far off it was before, and what it was compared with."),
     e(&[CalBook], "Trusted instrument", Here, "Write here what you compare with, such as maker and model. It goes into the calibrations from now on, not into the old ones."),
@@ -527,6 +536,7 @@ pub fn about(v: View) -> &'static str {
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
         Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
+        Lock => "A PIN that keeps others from using the deck. It is no encryption: read on the right what it does not do.",
         CalBook => "A diary of every calibration. It shows how far each meter had drifted when it was compared again. Nothing here changes a reading, and nothing is deleted.",
         Wifi => "Lists the Wi-Fi networks nearby with channel, protection and strength. It only listens for their names: it joins nothing and keeps nothing.",
         LinkTest => "Counts numbered packets from another device while you walk away with the deck. It shows how many are lost, how strong the rest are and, with the GPS, where.",
