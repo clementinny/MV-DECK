@@ -3796,7 +3796,8 @@ fn a_curve_is_measured_and_the_output_goes_off_again() {
     act(&mut h, C::Start);
     assert!(h.state().curve.running.is_none());
     act(&mut h, C::Points(11));
-    act(&mut h, C::Limit(2));
+    // 200 mA: 47 ohm must not come near the limit at 5 V.
+    act(&mut h, C::Limit(3));
     act(&mut h, C::Load(Load::Resistor));
     h.get_by_label("Measure…").click();
     h.run_steps(2);
