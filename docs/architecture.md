@@ -146,6 +146,7 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 | Thermometer: surfaces without contact, with the size of the spot (M19) | written; check B31 waits for the board |
 | Battery: time left, and the DC supply and processor held within what it can carry (M23) | written; check B32 waits for MVZ-PWR and the battery test |
 | I–V curve: the current of a part at every voltage of the DC supply (M18) | written; check B33 waits for MVZ-PSU |
+| Link test: numbered packets counted on the way, with a map of the signal (M20) | written; check B34 waits for the radios and a second device |
 | The deck's speaker and microphone as a USB sound card (M19) | written, off in the published firmware; checks B23 and B28 wait for the board |
 | Infrared remote controls: learning, sending, files (M21) | written; check B29 waits for the board |
 | Tags: NFC and 125 kHz, by reading only (M21) | written; check B30 waits for the board |
@@ -155,7 +156,7 @@ Revision P03 shows none of the new parts. [P04](hardware/p04.md) draws the main 
 
 ## Milestones
 
-M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B33) goes ahead of everything below.
+M1 to M14 are done; [software-status.md](software-status.md) has the evidence. When the boards arrive, bring-up (checks B1 to B34) goes ahead of everything below.
 
 | Milestone | Result | Hardware decisions first |
 | --- | --- | --- |
@@ -164,7 +165,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M17** | **Multimeter**: message format, simulator, application, driver and calibration are written; the board remains | MVZ-DMM, check B19 |
 | **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off; the I–V sweep is written (B33) | HW-12 schematic, HW-13 |
 | **M19** | **Field sensors**: motion, clock, GPS, audio, haptics. The GPS (B24), Tilt (B25), Clock (B27) and Thermometer (B31) applications are written, and so is the sound card (B28). So is the continuity tone, on the computer's sound output and in the panel's firmware (B23) | HW-27 for haptics |
-| **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so are the sending of single packets, the FM radio and the FM transmitter for a shielded box (B26). Counted link tests and the signal map remain | the CC1101 module's band |
+| **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so are the sending of single packets, the FM radio and the FM transmitter for a shielded box (B26). So are the counted link test and the signal map (B34) | the CC1101 module's band |
 | **M21** | **Tags and infrared**: infrared (B29) and reading NFC and 125 kHz tags (B30) are written | none |
 | **M22** | **Wireless diagnostics**: Bluetooth is done on the software side; Wi-Fi networks and channels follow | the module on the board |
 | **M23** | **Battery and power**: battery voltage and current, the safe shutdown, the time left and the limits for the battery (B32) are written; switching off unused modules follows | HW-18, HW-23 |

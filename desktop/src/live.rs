@@ -456,6 +456,13 @@ impl Live {
         }
     }
 
+    /// Let the simulator's numbered sender walk away and back.
+    pub fn simulate_walk(&self, on: bool) {
+        if let (Some(w), false) = (&self.worker, self.source.is_hardware()) {
+            let _ = w.ctl.send(Control::Sim(SimControl::Walk(on)));
+        }
+    }
+
     /// Check a SET against what the controller reported and queue it.
     pub fn set(&mut self, sub: u8, field: u8, value: i32, what: &str) -> Result<u16, SetError> {
         let now = self.now_us();

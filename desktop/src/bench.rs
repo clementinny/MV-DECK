@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B33, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B34, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 33] = [
+pub const CHECKS: [Check; 34] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -287,6 +287,13 @@ pub const CHECKS: [Check; 33] = [
         title: "Current against voltage",
         steps: "On the deck with MVZ-PSU, after B6 and B20 and with the output unlocked. In I–V curve measure a resistor of 100 ohm and 1 W from 1 to 8 V at 100 mA, and compare with an ohmmeter. Then a red LED with 100 ohm in series from 1 to 5 V at 20 mA, right and wrong way round. Then a 12 V lamp at 300 mA. Then nothing, and last a wire across the output at 50 mA. During one sweep leave the screen, and during another pull the USB cable of the ESP32. Watch the output with an oscilloscope. For each current limit also note what the oscilloscope shows across a 1 ohm resistor when the wire is connected.",
         pass: "The resistor agrees within 2 %. The LED begins near 1.8 V, and takes nothing the wrong way round. The sweep ends at the limit and never passes it by more than a short peak, which you note. The wire is named as a short circuit. The output is off within 1 s after every end, and the settings from before are back.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B34",
+        title: "Link test",
+        steps: "On the deck with one radio and its antenna, after B21. Let a second device send “node 1”, “node 2” and so on once a second, with the same frequency and modulation. In Link test count 100 packets from 5 m away. Switch the sender off for 10 s without restarting its count, then restart it. Start the GPS outside, walk away until packets are lost, and come back. Save the CSV. Repeat for the other radios you have.",
+        pass: "At 5 m fewer than 2 % are lost. The count on the sender minus the lost ones equals Arrived. The pause appears as lost packets, and the restart does not. On the map the signal gets weaker with the distance, and the way agrees with the real one.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -608,13 +615,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 31);
+        assert_eq!(again.count(Verdict::Untested), 32);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 32);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 33);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -632,7 +639,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 32 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 33 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

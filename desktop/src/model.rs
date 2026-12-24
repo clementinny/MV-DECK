@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B33.
+    /// Guided bench checklist, B1 to B34.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -359,6 +359,8 @@ pub enum View {
     Battery,
     /// Current against voltage, with the DC supply.
     Curve,
+    /// Numbered packets counted along the way.
+    LinkTest,
     /// Everything heard, on one time axis.
     Timeline,
     /// Captures and memory sticks.
@@ -372,7 +374,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 33] = [
+    pub const EVERY: [Self; 34] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -401,6 +403,7 @@ impl View {
         Self::Surface,
         Self::Battery,
         Self::Curve,
+        Self::LinkTest,
         Self::Timeline,
         Self::Files,
         Self::Jobs,
@@ -438,6 +441,7 @@ impl View {
             Self::Surface => tr("Thermometer"),
             Self::Battery => tr("Battery"),
             Self::Curve => tr("I–V curve"),
+            Self::LinkTest => tr("Link test"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
             Self::Jobs => tr("Jobs"),
@@ -477,6 +481,7 @@ impl View {
             Self::Surface => "thermometer",
             Self::Battery => "battery",
             Self::Curve => "curve",
+            Self::LinkTest => "link-test",
             Self::Timeline => "timeline",
             Self::Files => "files",
             Self::Jobs => "jobs",
@@ -499,7 +504,7 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 27] = [
+pub const TILES: [View; 28] = [
     View::Dashboard,
     View::Bench,
     View::Live,
@@ -517,6 +522,7 @@ pub const TILES: [View; 27] = [
     View::Terminal,
     View::Can,
     View::Radio,
+    View::LinkTest,
     View::Fm,
     View::OnAir,
     View::Remote,
@@ -589,6 +595,7 @@ pub enum Action {
     Meter(MeterCommand),
     Rf(RfCommand),
     Curve(CurveCommand),
+    Link(LinkCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -617,6 +624,17 @@ pub enum PowerCommand {
     Dismiss,
     /// Equal packs side by side, 1 or 2.
     Packs(u8),
+}
+
+/// Requests from the link test.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkCommand {
+    Radio(mv_deck::protocol::radio::Radio),
+    /// Start counting anew, or stop.
+    Toggle,
+    /// Open Radio with the same radio, to change its settings.
+    Settings,
+    Save,
 }
 
 /// Requests from the I–V curve.
@@ -807,6 +825,7 @@ pub enum Effect {
     Meter(MeterCommand),
     Rf(RfCommand),
     Curve(CurveCommand),
+    Link(LinkCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -1299,6 +1318,7 @@ impl App {
             Action::Meter(c) => return Effect::Meter(c),
             Action::Rf(c) => return Effect::Rf(c),
             Action::Curve(c) => return Effect::Curve(c),
+            Action::Link(c) => return Effect::Link(c),
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),
             Action::Can(c) => return Effect::Can(c),
@@ -1353,6 +1373,9 @@ impl App {
             }
             Action::TogglePlay if self.view == View::OnAir => {
                 return Effect::OnAir(OnAirCommand::Toggle)
+            }
+            Action::TogglePlay if self.view == View::LinkTest => {
+                return Effect::Link(LinkCommand::Toggle)
             }
             Action::TogglePlay if self.view == View::Tilt => {
                 return Effect::Tilt(TiltCommand::From)

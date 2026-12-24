@@ -39,7 +39,7 @@ RF-FMTX,Radio,"FM transmitter for a shielded box: microphone or song, frequency,
 RF-LORA,Radio,"LoRa: activity, RSSI and SNR",IMPLEMENTED,M20,,B20,firmware/drivers/src/radio/mod.rs desktop/src/ui/radio.rs,"Listening only; 13 settings: SF7 to SF12 for private networks and LoRaWAN, and Meshtastic LongFast"
 RF-CC1101,Radio,"CC1101: sub-GHz reception and RSSI",IMPLEMENTED,M20,,B20,firmware/drivers/src/radio/mod.rs desktop/src/ui/radio.rs,"Listening only; 2-GFSK packets with one sync word. The band of the module is not known yet"
 RF-NRF24,Radio,"nRF24L01+: own nodes and busy channels",IMPLEMENTED,M20,,B20,firmware/drivers/src/radio/mod.rs desktop/src/ui/radio.rs,"Listening only; interrupt line not drawn, so it is polled"
-RF-LINK,Radio,"Link tests between two devices with LoRa, CC1101 or nRF24L01+",PLANNED,M20,,,,"Sending single packets is written; counting them at the other end is not"
+RF-LINK,Radio,"Link tests between two devices with LoRa, CC1101 or nRF24L01+",IMPLEMENTED,M20,,B34,rust/linktest.rs desktop/src/linktest.rs desktop/src/ui/linktest.rs,"The deck counts; the other device has to send text that ends in a rising number"
 RF-TXGUARD,Radio,"Transmitters off by default, with a warning and confirmation outside the permitted band and power",IMPLEMENTED,M20,,B21,protocol/src/transmit.rs firmware/drivers/src/radio/send.rs desktop/src/ui/radio.rs,"Build feature radio-transmit; 1 % power at the start. A transmit light on the case is not drawn"
 RF-WIFI,Radio,"Wi-Fi networks, channels and signal strength",PLANNED,M22,,,,Linux side
 RF-BT,Radio,"Bluetooth adapter, search and device list",IMPLEMENTED,M22,,,desktop/src/bluetooth.rs desktop/src/ui/bluetooth.rs,Through BlueZ; no real adapter tried
@@ -96,7 +96,7 @@ SW-TIMELINE,Software,"One timeline for power, radio, serial messages and positio
 SW-TRIGGER,Software,Triggers: save the seconds around an event,IMPLEMENTED,M16,,,rust/events.rs desktop/src/events.rs,Tried with simulated sources only
 SW-FILES,Software,"File Manager: open, rename, copy and delete captures, with free space shown",IMPLEMENTED,M16,,,desktop/src/files.rs desktop/src/places.rs desktop/src/ui/files.rs,A memory stick goes into the second small hub; none tried on the board yet
 SW-JOBS,Software,"Jobs: captures, notes and settings of one repair kept together",IMPLEMENTED,M16,,,desktop/src/jobs.rs desktop/src/ui/jobs.rs,Tried with simulated instruments only
-SW-MAP,Software,Signal strength along a walked route,PLANNED,M20,,,,Idea: works offline
+SW-MAP,Software,Signal strength along a walked route,IMPLEMENTED,M20,,B34,rust/linktest.rs desktop/src/ui/linktest.rs,"Works offline, without a map underneath"
 SW-CALBOOK,Software,Calibration history with date and reference instrument,PLANNED,M17,,,,"Idea; the multimeter keeps dated points, the supply only its factor"
 SW-REFLASH,Software,Controllers updated from the deck itself,PLANNED,later,HW-25,,,Idea
 ENC-UI,Enclosure and look,Graphite interface where colour only marks state,IMPLEMENTED,UI,,,desktop/src/theme.rs,

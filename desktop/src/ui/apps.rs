@@ -852,6 +852,51 @@ impl Shell {
 
     /// Advance a running sweep, and stop everything when the RF bench is
     /// left: its output is never on behind another screen.
+    pub(super) fn link_frame(&mut self) {
+        let link = match self.link_index(self.link_test.radio().subsystem()) {
+            Some(i) => &self.extra[i],
+            None => &self.live,
+        };
+        self.link_test.poll(link, &self.gps);
+    }
+
+    pub(super) fn link_command(&mut self, c: crate::model::LinkCommand) {
+        use crate::model::{LinkCommand as C, RadioCommand, View};
+        use mv_deck::protocol::field::radio_mode;
+        let radio = self.link_test.radio();
+        match c {
+            C::Radio(r) => {
+                if !self.link_test.running && r != radio {
+                    (self.link_test.radio, self.link_test.test) = (Some(r), None);
+                }
+            }
+            C::Settings => {
+                self.radio_command(RadioCommand::Tab(radio));
+                self.app.apply(crate::model::Action::Show(View::Radio));
+            }
+            C::Toggle if self.link_test.running => self.link_test.stop(),
+            C::Toggle => {
+                self.radio_command(RadioCommand::Tab(radio));
+                self.radio_command(RadioCommand::Mode(radio_mode::LISTEN));
+                if let Some(m) = self.radio.message.take() {
+                    self.link_test.message = Some(m);
+                    return;
+                }
+                let link = match self.link_index(radio.subsystem()) {
+                    Some(i) => &self.extra[i],
+                    None => &self.live,
+                };
+                self.link_test.start(link);
+            }
+            C::Save => {
+                if let Some(t) = &self.link_test.test {
+                    let (csv, hardware) = (t.csv(), self.link_test.hardware);
+                    self.save_csv("link-test", hardware, &csv);
+                }
+            }
+        }
+    }
+
     pub(super) fn curve_frame(&mut self, ctx: &egui::Context) {
         let link = match self.link_index(subsystem::DC_SUPPLY) {
             Some(i) => &mut self.extra[i],

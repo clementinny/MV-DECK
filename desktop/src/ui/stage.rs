@@ -304,6 +304,20 @@ impl Shell {
                         .unwrap_or_else(|| Art::Rows(Vec::new())),
                 }
             }
+            View::LinkTest => {
+                let Some(t) = &self.link_test.test else {
+                    return empty(tr("Nothing counted yet."));
+                };
+                Stage {
+                    seam: tr("LOST PACKETS").into(),
+                    value: super::linktest::loss(t).map(|v| (v, "%".into())),
+                    color: TEXT,
+                    art: Art::Rows(vec![
+                        (tr("Arrived").to_owned(), t.received.to_string()),
+                        (tr("Lost").to_owned(), t.lost.to_string()),
+                    ]),
+                }
+            }
             View::Curve => {
                 if !any {
                     return empty(none);

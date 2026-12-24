@@ -1454,7 +1454,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 31 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 32 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -2964,6 +2964,10 @@ fn every_control_in_every_state_has_an_explanation() {
     let dev = Action::Device;
     let answer = || std::thread::sleep(std::time::Duration::from_millis(400));
     {
+        use crate::model::LinkCommand as Lc;
+        let gps = Action::Gps(crate::model::GpsCommand::Toggle);
+        check(&mut h, View::LinkTest, &[Action::Link(Lc::Toggle), gps]);
+        check(&mut h, View::LinkTest, &[Action::Link(Lc::Toggle), gps]);
         use crate::model::CurveCommand as Cc;
         let curve = Action::Curve;
         check(&mut h, View::Curve, &[curve(Cc::Arm)]);
@@ -3837,6 +3841,54 @@ fn a_curve_is_measured_and_the_output_goes_off_again() {
     act(&mut h, C::Limit(20));
     let why = h.state().curve.blocked(&h.state().live).unwrap();
     assert!(why.contains("The battery can carry"), "{why}");
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn numbered_packets_are_counted_behind_other_screens() {
+    use crate::model::{GpsCommand, LinkCommand as C};
+    use mv_deck::protocol::radio::Radio;
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::LinkTest));
+    h.run_steps(2);
+    assert!(h.query_by_label("Start simulator").is_some());
+    start_simulator_here(&mut h);
+    let act = |h: &mut Harness<'_, Shell>, a| {
+        let ctx = h.ctx.clone();
+        h.state_mut().act(&ctx, a);
+        h.run_steps(2);
+    };
+    act(&mut h, Action::Gps(GpsCommand::Toggle));
+    h.get_by_label("Start counting").click();
+    h.run_steps(2);
+    assert!(h.state().link_test.running);
+    h.state_mut().app.apply(Action::Show(View::Gps));
+    h.run_steps(2);
+    wait_for(&mut h, 20_000, |s| {
+        let t = s.link_test.test.as_ref().unwrap();
+        t.lost > 0 && t.entries.iter().any(|e| e.place.is_some())
+    });
+    h.state_mut().app.apply(Action::Show(View::LinkTest));
+    h.run_steps(2);
+    let t = h.state().link_test.test.clone().unwrap();
+    assert_eq!(t.sender.as_deref(), Some("walk "));
+    assert_eq!(t.restarts, 0);
+    let first = t.entries[0].number;
+    let last = t.entries.last().unwrap().number;
+    assert_eq!(t.received + t.lost, last - first + 1);
+    assert!(h.query_by_label_contains("Following “walk”").is_some());
+    // Another radio only when it is not counting, and then from nothing.
+    act(&mut h, Action::Link(C::Radio(Radio::Nrf24)));
+    assert_eq!(h.state().link_test.radio(), Radio::Lora);
+    act(&mut h, Action::TogglePlay);
+    assert!(!h.state().link_test.running && h.state().link_test.test.is_some());
+    act(&mut h, Action::Link(C::Radio(Radio::Nrf24)));
+    assert!(h.state().link_test.test.is_none());
+    act(&mut h, Action::Link(C::Settings));
+    assert_eq!(
+        (h.state().app.view, h.state().radio.tab),
+        (View::Radio, Radio::Nrf24)
+    );
     h.state_mut().live.stop();
 }
 

@@ -221,6 +221,7 @@ pub struct SimDevice {
     battery: Battery,
     /// Its voltage in µV; it moves towards where the state wants it.
     pub load: Load,
+    pub walk: bool,
     battery_uv: i32,
     /// Battery readings in a row above its limit, with the output on.
     heavy: u8,
@@ -432,6 +433,7 @@ impl SimDevice {
             sending: None,
             battery: Battery::Normal,
             load: Load::default(),
+            walk: false,
             battery_uv: Battery::Normal.target().0,
             heavy: 0,
             next_battery_us: BATTERY_US,
@@ -1202,6 +1204,34 @@ impl SimDevice {
                     p.data = &data;
                     let payload = p.write(&mut buf).to_vec();
                     self.frame(Message::Packet { payload }, out);
+                }
+                if self.walk && step % 5 == 3 && s.khz == node && s.preset == 0 {
+                    // Away and back in 40 packets; far away some are lost.
+                    let n = step / 5;
+                    let far = 20 - (n % 40).abs_diff(20);
+                    let lost = n % 13 == 5 || (far > 15 && n.is_multiple_of(2));
+                    let mut data = format!("walk {n}").into_bytes();
+                    if nrf {
+                        data.resize(usize::from(NRF24_LENGTH), 0);
+                    }
+                    let rssi = 2 * dbm - 3 * far as i16 + self.noise(4) as i16;
+                    let p = Packet {
+                        radio,
+                        flags: 0,
+                        khz: s.khz as u32,
+                        rssi: if nrf { NO_RSSI } else { rssi },
+                        snr: if radio == Radio::Lora {
+                            26 - 2 * far as i8
+                        } else {
+                            NO_SNR
+                        },
+                        length: data.len() as u8,
+                        data: &data,
+                    };
+                    if !lost {
+                        let payload = p.write(&mut buf).to_vec();
+                        self.frame(Message::Packet { payload }, out);
+                    }
                 }
                 if step.is_multiple_of(2) && !nrf {
                     let on = phase < 2 && s.khz == node;

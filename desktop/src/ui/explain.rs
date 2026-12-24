@@ -16,8 +16,8 @@ use egui::{
 };
 use View::{
     Battery, Bench, Bluetooth, Can, Clock, Compare, Curve, Dashboard, Diagnostics, Files, Fm,
-    Generator, Gps, Home, Jobs, Live, Meter, Modules, OnAir, Radio, Remote, Replay, Rf, Sensors,
-    Settings, Sources, Spectrum, Supply, Surface, Tags, Terminal, Tilt, Timeline,
+    Generator, Gps, Home, Jobs, LinkTest, Live, Meter, Modules, OnAir, Radio, Remote, Replay, Rf,
+    Sensors, Settings, Sources, Spectrum, Supply, Surface, Tags, Terminal, Tilt, Timeline,
 };
 
 /// What pressing a control does beyond the screen.
@@ -324,6 +324,16 @@ pub const ENTRIES: &[Entry] = &[
     // Clock.
     e(&[Clock], "From this computer", Board, "Gives this computer's time to the deck's clock, as the next second begins. Look first whether this computer is right."),
     e(&[Clock], "From the satellites", Board, "Gives the satellites' time to the deck's clock. Start GPS first and wait for a position. The computer takes it over at the next start."),
+    // Link test.
+    e(&[LinkTest], "LoRa", Here, "Counts what the LoRa radio hears. Changing the radio clears the count."),
+    e(&[LinkTest], "CC1101", Here, "Counts what the CC1101 hears. Changing the radio clears the count."),
+    e(&[LinkTest], "nRF24", Here, "Counts what the nRF24 hears. It reports no signal strength, only what is lost. Changing the radio clears the count."),
+    e(&[LinkTest], "Change it in Radio", Here, "Opens Radio, where frequency and modulation are chosen. Both must match the sender's."),
+    e(&[LinkTest], "Start counting", Board, "Clears the count, sets the radio to listening and follows the first sender whose text ends in a number. The deck sends nothing. It goes on while you use other applications."),
+    e(&[LinkTest], "Stop counting", Here, "Ends the count. The result stays, and the radio goes on listening."),
+    e(&[LinkTest], "Save CSV", Here, "Writes every counted packet into a file in the captures folder. With the GPS running it contains the places where you were: think before you share it."),
+    e(&[LinkTest], "Open GPS", Here, "Opens GPS, to start the receiver. The count goes on."),
+    e(&[LinkTest], "GPS is running", Here, "Opens GPS. The count goes on."),
     // I–V curve.
     e(&[Curve], "− 0.5 V", Here, "Moves this end of the sweep down. Nothing is sent before you measure."),
     e(&[Curve], "+ 0.5 V", Here, "Moves this end of the sweep up. Nothing is sent before you measure."),
@@ -500,6 +510,7 @@ pub fn about(v: View) -> &'static str {
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
         Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
+        LinkTest => "Counts numbered packets from another device while you walk away with the deck. It shows how many are lost, how strong the rest are and, with the GPS, where.",
         Curve => "Raises the DC supply's voltage step by step and draws the current that a part takes. It tells a resistor, a LED and a lamp apart, and shows whether two parts behave alike.",
         Battery => "Shows the battery's voltage and current, how long it may last, and what the deck holds back so that it does not go dark.",
         Surface => "Measures how warm a surface is from a distance, for finding parts that run hot. It sees a spot, not a point, and no bare metal.",
