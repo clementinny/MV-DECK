@@ -1,6 +1,6 @@
 # MV-DECK ZERO · Controller link protocol
 
-**Status: draft 0.23, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
+**Status: draft 0.24, wire version 1. Not frozen.** Firmware and Linux must speak the same wire version. Any incompatible change increments the version byte and is recorded in the change log at the end. Pin, baud and transport choices are proposed under *Transport decisions*. The reviewed hardware notes stay authoritative.
 
 The only implementation of the format is the `no_std` crate [`protocol/`](../protocol/src/lib.rs), linked by both firmware images and by the Linux tools through [`rust/protocol.rs`](../rust/protocol.rs). The session rules are in [`rust/link.rs`](../rust/link.rs). A synthetic controller that speaks this protocol is [`rust/sim.rs`](../rust/sim.rs). The golden vectors below are checked by `cargo test` in `rust/`.
 
@@ -151,6 +151,7 @@ So no electrical limit and no control feature is assumed on the host. The number
 | 7 power | 0x01 BOARD | 1 while the battery meter (0x40) and the charger (0x6B) of MVZ-PWR both answer | |
 | | 0x02 EXTERNAL | 1 while a good charger is connected, −1 not known | |
 | | 0x03 CHARGE | CHG_STAT of the BQ25798: 0 not charging, 1 trickle, 2 pre-charge, 3 fast, 4 taper, 6 top-off, 7 done, −1 not known | |
+| | 0x05 CHARGER | What the charger says about itself, −1 not known. Bits: 0 the USB source is at its limit, 1 too cold or no sensor (charging waits), 2 cool, 3 warm, 4 too hot (charging waits), 5 a safety timer ran out, 6 the charger itself is hot, 7 no battery, 8 voltage or current fault, 9 a source that is not accepted (read-only) | |
 | | 0x04 OFF_IN | seconds until the controller switches the whole deck off, 0 for never. Writable only while the board and the expander that carries PWR_OFF both answer | s |
 | | 0x10, 0x11 | OFF_MIN, OFF_MAX of OFF_IN | s |
 | 8 LoRa, 9 CC1101, 10 nRF24 | 0x01 MODE | 0 off, 1 listen at one frequency, 2 scan the band around it. Off at boot | |
@@ -318,3 +319,4 @@ These were reviewed in the software session from the P03 pin map, the design not
 | draft 0.21, wire 1 | 24 Dec 2026 | TAG and TAG_MEMORY messages (0x18, 0x19), NFC reader (subsystem 15, capability bit 17). Additive. |
 | draft 0.22, wire 1 | 24 Dec 2026 | Sample channels 11 and 12: what the infrared thermometer sees, for a perfectly black surface, and its own temperature, both in m°C. Additive. |
 | draft 0.23, wire 1 | 24 Dec 2026 | POWER_MAX (0x16) of the DC supply, and the refusal of settings that the battery cannot carry. Additive. |
+| draft 0.24, wire 1 | 24 Dec 2026 | CHARGER (0x05) of the power subsystem: why the battery charges slowly or not at all. Additive. |

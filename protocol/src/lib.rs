@@ -400,6 +400,9 @@ pub mod field {
         /// Seconds until the controller switches the whole deck off, 0 for
         /// never. The deck's computer sets it as the last thing it does.
         pub const OFF_IN: u8 = 0x04;
+        /// What the charger says about itself: bits of
+        /// [`crate::power::charger`], −1 not known.
+        pub const CHARGER: u8 = 0x05;
         pub const OFF_MIN: u8 = 0x10;
         pub const OFF_MAX: u8 = 0x11;
     }

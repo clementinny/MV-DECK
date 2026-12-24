@@ -25,6 +25,8 @@ pub struct Power {
     pub board: bool,
     pub external: Option<bool>,
     pub charge: Option<u8>,
+    /// What the charger says about itself.
+    pub notes: Option<i32>,
     /// The expander that carries PWR_OFF answers.
     pub line: bool,
     off_at: Option<u64>,
@@ -40,6 +42,7 @@ impl Power {
         self.board = false;
         self.external = None;
         self.charge = None;
+        self.notes = None;
     }
 
     pub fn set(&mut self, field: u8, v: i32, now: u64) -> u8 {
@@ -80,13 +83,14 @@ impl Power {
     }
 
     /// (field, value, writable). −1 stands for not known.
-    pub fn fields(&self, now: u64) -> [(u8, i32, bool); 6] {
+    pub fn fields(&self, now: u64) -> [(u8, i32, bool); 7] {
         let left = self
             .off_at
             .map_or(0, |t| t.saturating_sub(now).div_ceil(1_000_000) as i32);
         [
             (f::EXTERNAL, self.external.map_or(-1, i32::from), false),
             (f::CHARGE, self.charge.map_or(-1, i32::from), false),
+            (f::CHARGER, self.notes.unwrap_or(-1), false),
             (f::OFF_MIN, power::OFF_MIN_S, false),
             (f::OFF_MAX, power::OFF_MAX_S, false),
             (f::OFF_IN, left, self.can_cut()),
@@ -115,7 +119,7 @@ mod tests {
         assert_eq!(p.set(f::BOARD, 1, 0), status::UNSUPPORTED);
         assert_eq!(p.step(100 * S), Act::Nothing);
         assert_eq!(p.set(f::OFF_IN, 10, 0), status::OK);
-        assert_eq!(p.fields(S)[4], (f::OFF_IN, 9, true));
+        assert_eq!(p.fields(S)[5], (f::OFF_IN, 9, true));
         assert_eq!(p.step(10 * S - 1), Act::Nothing);
         assert_eq!(p.step(10 * S), Act::Cut);
         assert_eq!(p.step(11 * S), Act::Nothing, "once");
@@ -151,6 +155,6 @@ mod tests {
         assert_eq!(p.step(60 * S), Act::Nothing);
         p.lost();
         assert_eq!(p.fields(0)[0], (f::EXTERNAL, -1, false));
-        assert_eq!(p.fields(0)[5], (f::BOARD, 0, false));
+        assert_eq!(p.fields(0)[6], (f::BOARD, 0, false));
     }
 }

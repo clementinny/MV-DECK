@@ -117,7 +117,7 @@ pub const ENTRIES: &[Entry] = &[
     e(&[Live], "Reboot device", Here, "Simulator only: the imaginary controller restarts, as after a power failure. A real board is never restarted from here."),
     e(&[Live], "Corrupt 5", Here, "Simulator only: damages the next five messages, to see that the errors are found and counted."),
     e(&[Live], "Drop 20", Here, "Simulator only: loses the next twenty messages, to see how a gap looks."),
-    e(&[Live], "Battery", Here, "Simulator only: takes the imaginary battery from normal to almost empty, then to charging. The low battery warning can be tried this way."),
+    e(&[Live], "Battery", Here, "Simulator only: takes the imaginary battery from normal to almost empty, then to charging, too cold to charge, and full. The low battery warning can be tried this way."),
     // DC supply.
     e(&[Supply], "{} V", Here, DC_STEP_TEXT),
     e(&[Supply], "{} mA", Here, DC_STEP_TEXT),
