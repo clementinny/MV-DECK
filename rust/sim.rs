@@ -1575,6 +1575,22 @@ impl SimDevice {
                 self.next_range_us += RANGE_PERIOD_US;
                 let t = next as f64 / 1e6;
                 let mm = 450.0 + 250.0 * (t / 6.0).sin() + self.noise(2) as f64;
+                // It passes a made-up warm part again and again.
+                let warm = (t / 4.0).sin().max(0.0).powi(4);
+                let own = 24_000 + self.noise(20) as i32;
+                let seen = 24_000 + (38_000.0 * warm) as i32 + self.noise(60) as i32;
+                for (ch, value) in [(channel::SURFACE_SENSOR, own), (channel::SURFACE, seen)] {
+                    self.frame(
+                        Message::Sample {
+                            channel: ch,
+                            unit: Unit::MilliCelsius,
+                            quality: Quality::Valid,
+                            calibration: Calibration::Synthetic,
+                            value,
+                        },
+                        out,
+                    );
+                }
                 self.frame(
                     Message::Sample {
                         channel: channel::DISTANCE,

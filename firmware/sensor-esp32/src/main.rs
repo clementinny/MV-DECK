@@ -43,6 +43,9 @@
 //!   for use in a closed shielded box only. Off at boot, after every stop the
 //!   box has to be confirmed again, and off without a host frame for 1 s.
 //!
+//! - MLX90614 on channel 7: the temperature of a surface and its own
+//!   (channels 11 and 12), four times a second.
+//!
 //! - PN532 on channel 6 (subsystem 15): NFC tags, by reading only, and only
 //!   while the host asks for it.
 //!
@@ -69,6 +72,7 @@ use mv_deck_drivers::bq25798;
 use mv_deck_drivers::dmm::Dmm;
 use mv_deck_drivers::ds3231::{self, Clock};
 use mv_deck_drivers::ina226::{self, Ina226};
+use mv_deck_drivers::mlx90614 as mlx;
 use mv_deck_drivers::mpu::{self, Mpu};
 use mv_deck_drivers::pn532::{self, News, Nfc};
 use mv_deck_drivers::power::{Act, Power};
@@ -106,6 +110,9 @@ const OUTPUT_METER: Ina226 = Ina226 {
 const CH_TH06: u8 = 0;
 const CH_INA226: u8 = 1;
 const CLIMATE_US: u64 = 1_000_000;
+const SURFACE_US: u64 = 250_000;
+/// Readings in a row that fail until the thermometer counts as gone.
+const SURFACE_FAILS: u8 = 4;
 const STATUS_US: u64 = 100_000;
 const CH_VL53L0X: u8 = 7;
 /// Protocol channel for the supply bus voltage.
@@ -499,6 +506,9 @@ fn main() -> ! {
     let mut th06_ok = false;
     let mut th06_started = false;
     let mut next_climate = CLIMATE_US;
+    let mut surface_ok = false;
+    let mut surface_fails = 0u8;
+    let mut next_surface = SURFACE_US;
     let mut motion = Mpu::default();
     let mut fm = Fm::default();
     let mut clock = Clock::default();
@@ -594,6 +604,24 @@ fn main() -> ! {
                         level::INFO,
                         core::str::from_utf8(&msg).unwrap_or("TH06 found"),
                     );
+                }
+            }
+            if mux_ok && !surface_ok {
+                let found = tca.with(&mut bus, mlx::CHANNEL, |b| {
+                    mlx::find(b).map_err(|e| match e {
+                        mlx::MlxError::Bus(e) => e,
+                        mlx::MlxError::Checksum => esp_hal::i2c::master::Error::ArbitrationLost,
+                    })
+                });
+                if let Ok(as_made) = found {
+                    (surface_ok, surface_fails) = (true, 0);
+                    link.log(level::INFO, "MLX90614 on channel 7: infrared thermometer");
+                    if !as_made {
+                        link.log(
+                            level::WARNING,
+                            "MLX90614: its emissivity is not 1, readings are wrong",
+                        );
+                    }
                 }
             }
             if mux_ok && !motion.present() {
@@ -1226,6 +1254,34 @@ fn main() -> ! {
                         value,
                     });
                 }
+            }
+        }
+        if surface_ok && mux_ok && now >= next_surface {
+            next_surface = now + SURFACE_US;
+            let r = tca.with(&mut bus, mlx::CHANNEL, |b| {
+                mlx::read(b).map_err(|e| match e {
+                    mlx::MlxError::Bus(e) => e,
+                    mlx::MlxError::Checksum => esp_hal::i2c::master::Error::ArbitrationLost,
+                })
+            });
+            surface_fails = if r.is_ok() { 0 } else { surface_fails + 1 };
+            let (quality, seen, own) = match r {
+                Ok(Some(r)) => (Quality::Valid, r.seen_mc, r.own_mc),
+                Ok(None) => (Quality::OutOfRange, 0, 0),
+                Err(_) => (Quality::SensorError, 0, 0),
+            };
+            for (ch, value) in [(channel::SURFACE_SENSOR, own), (channel::SURFACE, seen)] {
+                link.send(Message::Sample {
+                    channel: ch,
+                    unit: Unit::MilliCelsius,
+                    quality,
+                    calibration: Calibration::Factory,
+                    value,
+                });
+            }
+            if surface_fails >= SURFACE_FAILS {
+                surface_ok = false;
+                link.log(level::WARNING, "MLX90614 stopped answering");
             }
         }
         let _ = &mut gen;

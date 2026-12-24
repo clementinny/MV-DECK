@@ -1454,7 +1454,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 28 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 29 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -3061,6 +3061,18 @@ fn every_control_in_every_state_has_an_explanation() {
     check(&mut h, View::Gps, &[]);
     check(&mut h, View::Gps, &[Action::Gps(GpsCommand::Toggle)]);
     check(&mut h, View::Clock, &[]);
+    use crate::model::SurfaceCommand as Sc;
+    check(&mut h, View::Surface, &[]);
+    check(&mut h, View::Surface, &[Action::Surface(Sc::Hold)]);
+    check(
+        &mut h,
+        View::Surface,
+        &[
+            Action::Surface(Sc::Hold),
+            Action::Surface(Sc::Emissivity(-9)),
+        ],
+    );
+    h.state_mut().prefs.settings.emissivity = 0.95;
     use crate::model::TagsCommand as Tc;
     check(&mut h, View::Tags, &[]);
     check(&mut h, View::Tags, &[Action::Tags(Tc::Toggle)]);
@@ -3632,6 +3644,57 @@ fn tags_are_read_only_while_their_screen_is_open() {
     assert!(h.query_by_label("Tag 010000002A").is_none());
     h.state_mut().live.stop();
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_thermometer_corrects_holds_and_remembers_the_warmest() {
+    let mut h = home_harness();
+    h.state_mut().start_simulation();
+    h.key_press(Key::Y);
+    let now = |s: &Shell| crate::surface::now(&s.live);
+    wait_for(&mut h, 5_000, |s| now(s).is_some());
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Surface);
+    on_screen(&h, "MEASURES");
+    // The made-up warm part comes by.
+    wait_for(&mut h, 15_000, |s| {
+        now(s).is_some_and(|r| r.raw.seen > 45.0)
+    });
+    h.key_press(Key::Space);
+    h.run_steps(2);
+    on_screen(&h, "HELD");
+    let held = h.state().surface.held.unwrap();
+    let at = |e: f64| format!("{:.1} °C", held.raw.surface(e).unwrap());
+    on_screen(&h, &at(0.95));
+    // Another surface changes the held reading as well.
+    for _ in 0..3 {
+        h.get_by_label("Lower emissivity").click();
+        h.run_steps(2);
+    }
+    assert!((h.state().prefs.settings.emissivity - 0.92).abs() < 1e-9);
+    assert_ne!(at(0.95), at(0.92));
+    on_screen(&h, &at(0.92));
+    h.get_by_label("Back to 0.95").click();
+    h.run_steps(2);
+    on_screen(&h, &at(0.95));
+    let mm = mv_deck::surface::spot(held.distance.unwrap());
+    on_screen(&h, &format!("Spot: about {mm:.0} mm"));
+    // It goes on behind another application, and a reset forgets it.
+    let warm = |s: &Shell| s.surface.warmest.map(|r| r.seen);
+    assert!(warm(h.state()).unwrap() >= held.raw.seen);
+    h.get_by_label("Release").click();
+    h.run_steps(2);
+    wait_for(&mut h, 15_000, |s| {
+        now(s).is_some_and(|r| r.raw.seen < 26.0)
+    });
+    h.get_by_label("Warmest and coldest anew").click();
+    h.run_steps(2);
+    assert!(warm(h.state()).is_none_or(|w| w < 40.0));
+    // Without the link there is no reading, and none is made up.
+    h.state_mut().live.stop();
+    h.run_steps(2);
+    assert_eq!(now(h.state()), None);
+    assert!(h.query_by_label("MEASURES").is_none());
 }
 
 /// One port cannot serve two applications, and the second says why.

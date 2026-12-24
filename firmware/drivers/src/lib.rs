@@ -17,6 +17,7 @@ pub mod dmm;
 pub mod ds3231;
 pub mod expander;
 pub mod ina226;
+pub mod mlx90614;
 pub mod modules;
 pub mod mpu;
 pub mod outputs;

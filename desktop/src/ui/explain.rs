@@ -17,7 +17,7 @@ use egui::{
 use View::{
     Bench, Bluetooth, Can, Clock, Compare, Dashboard, Diagnostics, Files, Fm, Generator, Gps, Home,
     Jobs, Live, Meter, Modules, OnAir, Radio, Remote, Replay, Rf, Sensors, Settings, Sources,
-    Spectrum, Supply, Tags, Terminal, Tilt, Timeline,
+    Spectrum, Supply, Surface, Tags, Terminal, Tilt, Timeline,
 };
 
 /// What pressing a control does beyond the screen.
@@ -324,6 +324,13 @@ pub const ENTRIES: &[Entry] = &[
     // Clock.
     e(&[Clock], "From this computer", Board, "Gives this computer's time to the deck's clock, as the next second begins. Look first whether this computer is right."),
     e(&[Clock], "From the satellites", Board, "Gives the satellites' time to the deck's clock. Start GPS first and wait for a position. The computer takes it over at the next start."),
+    // Thermometer.
+    e(&[Surface], "Hold", Here, "Keeps this reading on screen. The sensor goes on measuring."),
+    e(&[Surface], "Release", Here, "Shows the present reading again."),
+    e(&[Surface], "Warmest and coldest anew", Here, "Forgets both and begins with the next reading, for example before you go over a circuit board."),
+    e(&[Surface], "Lower emissivity", Here, "For surfaces that shine a little. The temperature is worked out anew at once, held and warmest too."),
+    e(&[Surface], "Higher emissivity", Here, "For matt and dark surfaces. The temperature is worked out anew at once, held and warmest too."),
+    e(&[Surface], "Back to 0.95", Here, "The value for most surfaces."),
     // Tags.
     e(&[Tags], "Start reading", Board, "Switches both readers on until you stop them or leave this screen. They only read: nothing is written, and no keys are tried."),
     e(&[Tags], "Stop reading", Off, "Switches both readers off. The list stays."),
@@ -473,6 +480,7 @@ pub fn about(v: View) -> &'static str {
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
         Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
+        Surface => "Measures how warm a surface is from a distance, for finding parts that run hot. It sees a spot, not a point, and no bare metal.",
         Tags => "Reads NFC tags and 125 kHz cards: the number, and on open NFC tags what is written there. It cannot copy or change them.",
         Remote => "Learns the keys of your infrared remote controls and sends them, for the TV, the amplifier or the lamp.",
         Clock => "The time the deck keeps with its own small battery, without a network. Here you compare it and set it.",

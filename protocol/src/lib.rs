@@ -599,6 +599,11 @@ pub mod channel {
     /// Multimeter reading, in the unit of the selected function. Quality
     /// OutOfRange is an open circuit or an overload.
     pub const METER: u8 = 10;
+    /// What the infrared thermometer sees, m°C, for a perfectly black
+    /// surface. The host corrects it for the real one.
+    pub const SURFACE: u8 = 11;
+    /// The infrared thermometer's own temperature, m°C.
+    pub const SURFACE_SENSOR: u8 = 12;
 }
 
 /// HEARTBEAT flag bits.

@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B30, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B31, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 30] = [
+pub const CHECKS: [Check; 31] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -266,6 +266,13 @@ pub const CHECKS: [Check; 30] = [
         title: "Tag readers",
         steps: "Set the two switches of the PN532 to I2C first. Measure its current with reading off and on. In Tags press Start reading. Lay on: an NTAG with a link written by a phone, an empty one, an access card, a phone with NFC on, and a 125 kHz fob whose number is printed on it. Take each away and lay it on again ten times, also moving. Watch the readings of the other sensors meanwhile. Then take the PN532's cable off and put it back, and last pull the USB cable while it reads.",
         pass: "LOG reports the PN532. Every tag is named within a second, and its number is always the same; only the phone's may change. The link is exactly what the phone wrote. The number of the fob agrees with the printed one. The current is noted for both states and is lower with reading off. The other sensors miss no reading. The module is found again within 10 s, and without the link the field is off within 2 s.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B31",
+        title: "Infrared thermometer",
+        steps: "Fit the MLX90614 and the distance sensor side by side with the Y cable at J139. Let the deck stand for 15 min. In Thermometer look at: a matt wall, water with ice in a dark mug while you stir, and hot water in the same mug with a contact thermometer in it, each from 5 cm and at 0.95. Then look at a resistor of 10 mm that takes 1 W, from 1 cm and from 10 cm, and at a shiny metal pot of hot water with and without matt tape. Watch the distance readings meanwhile.",
+        pass: "LOG reports the MLX90614 without a warning. Ice water reads 0 °C and hot water agrees with the contact thermometer, both within 2 °C. The wall agrees with the room within 2 °C. The resistor is found from 1 cm and reads much too low from 10 cm, as the size of the spot says. The pot reads right only on the tape. Neither the distance nor the thermometer misses readings.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -587,13 +594,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 28);
+        assert_eq!(again.count(Verdict::Untested), 29);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 29);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 30);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -611,7 +618,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 29 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 30 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

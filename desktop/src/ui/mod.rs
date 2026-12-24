@@ -33,6 +33,7 @@ pub mod sources;
 pub mod spectrum;
 mod stage;
 pub mod supply;
+pub mod surface;
 pub mod tags;
 pub mod terminal;
 pub mod tilt;
@@ -97,6 +98,7 @@ pub struct Shell {
     pub onair: onair::OnAirState,
     pub remote: crate::remote::RemoteState,
     pub tags: crate::tags::Tags,
+    pub surface: crate::surface::Surface,
     pub clock: crate::clock::ClockState,
     pub can: can::CanState,
     pub radio: radio::RadioState,
@@ -172,6 +174,7 @@ impl Shell {
             onair: Default::default(),
             remote: Default::default(),
             tags: Default::default(),
+            surface: Default::default(),
             clock: Default::default(),
             can: can::CanState::default(),
             radio: radio::RadioState::default(),
@@ -272,6 +275,14 @@ impl Shell {
             Effect::Tilt(c) => self.tilt_step(Some(c)),
             Effect::OnAir(c) => self.onair_step(Some(c)),
             Effect::Tags(c) => self.tags_command(c),
+            Effect::Surface(c) => {
+                let i = self.surface_index();
+                let link = i.map_or(&self.live, |i| &self.extra[i]);
+                let e = &mut self.prefs.settings.emissivity;
+                if self.surface.command(c, link, e) {
+                    self.save_settings();
+                }
+            }
             Effect::Remote(c) => {
                 let link = match self.link_index(mv_deck::protocol::subsystem::INFRARED) {
                     Some(i) => &mut self.extra[i],
@@ -578,6 +589,20 @@ impl Shell {
         std::iter::once(&self.live).chain(self.extra.iter())
     }
 
+    /// Which link has the infrared thermometer: `None` for the main link.
+    fn surface_index(&self) -> Option<usize> {
+        let has = |l: &Live| l.running() && crate::surface::reports(l);
+        if has(&self.live) {
+            return None;
+        }
+        self.extra.iter().position(has)
+    }
+
+    pub fn surface_link(&self) -> &Live {
+        let i = self.surface_index();
+        i.map_or(&self.live, |i| &self.extra[i])
+    }
+
     /// The link whose controller reports `cap`, or the main link.
     pub fn link_for(&self, cap: u32) -> &Live {
         self.links()
@@ -869,7 +894,8 @@ impl Shell {
                 | View::Timeline
                 | View::Clock
                 | View::Remote
-                | View::Tags => 100,
+                | View::Tags
+                | View::Surface => 100,
                 _ => 250,
             };
             ctx.request_repaint_after(std::time::Duration::from_millis(ms));
@@ -897,6 +923,9 @@ impl Shell {
             None => &mut self.live,
         };
         self.remote.update(here, &root, link);
+        let i = self.surface_index();
+        self.surface
+            .update(i.map_or(&self.live, |i| &self.extra[i]));
         if self.tags.arrived(self.app.view == View::Tags) {
             self.tags.choose(&crate::live::list_ports());
         }
@@ -1136,6 +1165,13 @@ impl Shell {
             View::Spectrum => spectrum::show(ui, content, &mut self.spectrum),
             View::Fm => fm::show(ui, content, &self.fm),
             View::Gps => gps::show(ui, content, &self.gps),
+            View::Surface => surface::show(
+                ui,
+                content,
+                self.surface_link(),
+                &self.surface,
+                self.prefs.settings.emissivity,
+            ),
             View::Tags => tags::show(
                 ui,
                 content,
@@ -1718,6 +1754,20 @@ impl Shell {
                     let t = fresh(channel::TEMPERATURE, Unit::MilliCelsius)
                         .map(|x| format!("{:.1} °C", f64::from(x) / 1000.0));
                     st(origin, if sim { AMBER } else { MINT }, t)
+                }
+                View::Surface => {
+                    if !self.links().any(Live::running) {
+                        return st("NO CONTROLLER", FAINT, None);
+                    }
+                    let link = self.surface_link();
+                    let (word, color) = surface::word(&self.surface, link);
+                    let r = self.surface.shown(link);
+                    let t = r.and_then(|r| r.raw.surface(self.prefs.settings.emissivity));
+                    let t = t.map(|t| format!("{} °C", surface::degrees(t)));
+                    if t.is_some() && !link.source.is_hardware() {
+                        return st(link.source.origin_tag(), AMBER, t);
+                    }
+                    st(word, color, t)
                 }
                 View::Tags => {
                     let link = self.link_for(capability::NFC);
