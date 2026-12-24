@@ -1,6 +1,7 @@
-//! Screen: how bright it is, and when it rests.
+//! Screen: how bright it is, when it rests, and how it feels to press.
 use super::plate;
 use super::widgets::{self, button, chip, eyebrow, paragraph, toggle, Tone};
+use crate::haptics::STRENGTHS;
 use crate::i18n::t as tr;
 use crate::live::Live;
 use crate::model::{Action, ScreenCommand as Cmd};
@@ -17,7 +18,8 @@ fn at(bar: Rect, x: f32) -> u8 {
     ((part * 20.0).round() as u8 * 5).max(LEAST)
 }
 
-pub fn show(ui: &mut Ui, area: Rect, s: &Screen, link: &Live) -> Vec<Action> {
+/// `shakes`: the strength chosen, and whether there is a motor.
+pub fn show(ui: &mut Ui, area: Rect, s: &Screen, link: &Live, shakes: (u8, bool)) -> Vec<Action> {
     let mut out = Vec::new();
     let mut act = |c: Cmd| out.push(Action::Screen(c));
     let left = Rect::from_min_max(area.min, pos2(area.right() - 402.0, area.bottom()));
@@ -86,6 +88,38 @@ pub fn show(ui: &mut Ui, area: Rect, s: &Screen, link: &Live) -> Vec<Action> {
     let y = y + TOUCH + 16.0;
     let text = s.explains();
     paragraph(ui, pos2(a.left(), y), a.width(), text, 14.0, MUTED);
+
+    // How a press feels.
+    let y = a.bottom() - 2.0 * TOUCH - 14.0;
+    eyebrow(
+        ui,
+        pos2(a.left(), y),
+        tr("SHAKES WHEN SOMETHING IS PRESSED"),
+        MUTED,
+    );
+    let y = y + 20.0;
+    let size = vec2((a.width() - 18.0) / 4.0, TOUCH);
+    let names = [tr("Not at all"), tr("Light"), tr("Medium"), tr("Strong")];
+    for (k, (v, name)) in STRENGTHS.into_iter().zip(names).enumerate() {
+        let r = Rect::from_min_size(pos2(a.left() + k as f32 * (size.x + 6.0), y), size);
+        let mut u = ui.new_child(UiBuilder::new().max_rect(r));
+        if toggle(&mut u, name, shakes.0 == v, size).clicked() {
+            act(Cmd::Vibration(v));
+        }
+    }
+    let text = if shakes.1 {
+        tr("Two buzzes warn of a tripped protection or an empty battery.")
+    } else {
+        tr("No vibration motor answers.")
+    };
+    paragraph(
+        ui,
+        pos2(a.left(), y + TOUCH + 6.0),
+        a.width(),
+        text,
+        13.0,
+        FAINT,
+    );
 
     let a = widgets::card(ui, right);
     let mut y = a.top();

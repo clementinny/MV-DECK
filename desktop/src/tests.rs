@@ -853,6 +853,8 @@ fn dc_supply_end_to_end_with_the_simulator() {
     use mv_deck::protocol::field::dc;
     use mv_deck::protocol::subsystem::DC_SUPPLY;
     let mut h = home_harness();
+    // Everything sent is counted here, and a click is a request too.
+    h.state_mut().prefs.settings.vibration = 0;
     h.state_mut().app.apply(Action::Show(View::Supply));
     h.run_steps(2);
     // Nothing connected: no value, no control, an honest explanation.
@@ -1463,7 +1465,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 36 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 37 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -1522,6 +1524,8 @@ fn on_screen_width(h: &Harness<'_, Shell>, label: &str) -> f32 {
 #[test]
 fn holding_a_supply_key_raises_the_draft_and_sends_nothing() {
     let mut h = home_harness();
+    // Everything sent is counted here, and a click is a request too.
+    h.state_mut().prefs.settings.vibration = 0;
     h.state_mut().app.apply(Action::Show(View::Supply));
     h.run_steps(2);
     start_simulator_here(&mut h);
@@ -2110,6 +2114,64 @@ fn the_screen_rests_and_the_touch_that_wakes_it_presses_nothing() {
     click_at(&mut h, place);
     h.run_steps(2);
     assert_eq!(h.state().prefs.settings.screen_percent, 25);
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn presses_are_felt_but_not_where_shaking_would_spoil_something() {
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Modules));
+    h.run_steps(2);
+    start_simulator_here(&mut h);
+    let felt = |h: &Harness<'_, Shell>| h.state().live.devices.requests.sent;
+    let settle = |h: &mut Harness<'_, Shell>| {
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(250);
+        while std::time::Instant::now() < end {
+            h.run_steps(1);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        wait_for(h, 3_000, |s| s.live.devices.settled());
+    };
+    h.state_mut().app.apply(Action::Show(View::Screen));
+    settle(&mut h);
+    let n = felt(&h);
+    h.get_by_label("Strong").click();
+    h.run_steps(2);
+    settle(&mut h);
+    assert_eq!(felt(&h), n + 1, "the new strength is felt at once");
+    let r = h.state().live.devices.results.back().unwrap().clone();
+    assert_eq!(r.what, "vibration");
+    assert_eq!(r.outcome, mv_deck::hal::Outcome::Ok);
+    assert_eq!(h.state().prefs.settings.vibration, 3);
+    // Choosing nothing is not felt, and nothing is after it.
+    h.get_by_label("Not at all").click();
+    h.run_steps(2);
+    h.get_by_label("50 %").click();
+    h.run_steps(2);
+    settle(&mut h);
+    assert_eq!(felt(&h), n + 1);
+    h.get_by_label("Light").click();
+    h.run_steps(2);
+    settle(&mut h);
+    assert_eq!(felt(&h), n + 2);
+    // The spirit level stays still.
+    h.state_mut().app.apply(Action::Show(View::Tilt));
+    settle(&mut h);
+    let n = felt(&h);
+    h.key_press(Key::H);
+    h.run_steps(2);
+    h.key_press(Key::H);
+    h.run_steps(2);
+    settle(&mut h);
+    assert_eq!(felt(&h), n, "nothing shakes in Tilt");
+    // Elsewhere a key is felt like a touch.
+    h.key_press(Key::S);
+    h.run_steps(2);
+    settle(&mut h);
+    h.key_press(Key::H);
+    h.run_steps(2);
+    settle(&mut h);
+    assert!(felt(&h) > n);
     h.state_mut().live.stop();
 }
 

@@ -551,6 +551,9 @@ fn noted_at_once(sub: u8, f: u8) -> bool {
         || is_switch(sub, f) && sub != subsystem::CAN
 }
 
+/// What a click's request is called.
+const VIBRATION: &str = "vibration";
+
 /// What the host knows about the connected controller.
 #[derive(Clone, Debug, Default)]
 pub struct Devices {
@@ -644,6 +647,11 @@ impl Devices {
         self.epoch.is_some() && self.to_read.is_empty() && self.pending.is_empty()
     }
 
+    /// Somebody waits for an answer. Nobody does after a click.
+    pub fn awaited(&self) -> bool {
+        self.pending.iter().any(|p| p.what != VIBRATION)
+    }
+
     /// Take the bytes the transport should send.
     pub fn take_outbox(&mut self) -> Vec<u8> {
         std::mem::take(&mut self.outbox)
@@ -688,6 +696,7 @@ impl Devices {
                     (capability::INFRARED, subsystem::INFRARED),
                     (capability::NFC, subsystem::NFC),
                     (capability::UPDATE, subsystem::UPDATE),
+                    (capability::HAPTIC, subsystem::HAPTIC),
                 ] {
                     if ep.capabilities & cap != 0 {
                         self.to_read.push_back(sub);
@@ -1038,6 +1047,23 @@ impl Devices {
             sent_us: now_us,
         });
         correlation
+    }
+
+    /// Shake the deck once. False when nothing here can, or the last one has
+    /// not been answered yet: a click that comes late is worse than none.
+    pub fn vibrate(&mut self, now_us: u64, effect: u8, strength: u8) -> bool {
+        let there = self.value(subsystem::HAPTIC, field::haptic::PRESENT) == Some(1);
+        if self.passive || !there || self.pending.iter().any(|p| p.what == VIBRATION) {
+            return false;
+        }
+        self.request(
+            now_us,
+            command::VIBRATE,
+            &[effect, strength],
+            None,
+            VIBRATION,
+        );
+        true
     }
 
     /// Check a SET against what the controller reported, without sending.
@@ -1635,7 +1661,7 @@ mod tests {
             assert!(d.field(subsystem::DC_SUPPLY, f).is_some(), "field {f:#x}");
         }
         assert!(!d.field(subsystem::DC_SUPPLY, dc::MODE).unwrap().writable);
-        assert_eq!(d.requests.accepted, 15, "every GET_STATE answered");
+        assert_eq!(d.requests.accepted, 16, "every GET_STATE answered");
         // Set 5 V and 1 A, switch on, and watch the output follow.
         r.devices
             .set(
@@ -2052,5 +2078,29 @@ mod tests {
             d.check_set(subsystem::POWER, OFF_IN, 10),
             Err(SetError::ReadOnly)
         );
+    }
+
+    #[test]
+    fn a_click_is_dropped_rather_than_late() {
+        let mut d = Devices::default();
+        assert!(!d.vibrate(0, 1, 2), "no motor");
+        let there = Field {
+            value: 1,
+            writable: false,
+            at_us: 0,
+        };
+        d.state
+            .entry(subsystem::HAPTIC)
+            .or_default()
+            .insert(field::haptic::PRESENT, there);
+        assert!(d.vibrate(0, 1, 2));
+        assert!(!d.vibrate(50_000, 1, 2), "the last one is unanswered");
+        assert_eq!(d.requests.sent, 1);
+        assert!(!d.awaited());
+        d.request(0, command::GET_STATE, &[], None, "read state");
+        assert!(d.awaited());
+        d.pending.clear();
+        d.passive = true;
+        assert!(!d.vibrate(0, 1, 2), "a recording is only read");
     }
 }

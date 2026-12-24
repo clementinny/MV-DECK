@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B38, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B39, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 38] = [
+pub const CHECKS: [Check; 39] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -322,6 +322,13 @@ pub const CHECKS: [Check; 38] = [
         title: "Screen brightness and rest",
         steps: "On the deck with its screen. Write down the screen's maker and model. Open Screen and read whether it says SCREEN'S LIGHT or PICTURE ONLY; run ddcutil detect and keep what it prints. Measure the screen's supply current at 100, 50 and 10 %, then with the screen switched off by Switch the screen off now, once with its USB cable connected and once without. Wake it with the pad, then with a touch, ten times each. Switch it off once more and stop the program. Last, let it go off while the DC output is on.",
         pass: "The brightness follows within a second. Off takes the screen's current below 20 mA, also through its USB cable. It wakes within 5 s at the same size and place, and the touch or key that wakes it presses nothing. Without the program it comes on again within 5 s. While an output is on it does not go off by itself. The measured currents are written into hardware/loads.csv.",
+        evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B39",
+        title: "Vibration motor",
+        steps: "Before connecting the motor, measure its resistance: a 1020 coin with a turning weight has about 20 to 60 ohm. On the DRV2605L module check that EN is tied to its supply. Glue the motor to the case. In Screen choose Light, Medium and Strong and press buttons on the screen and on the panel. Measure the module's supply current at rest and while it buzzes. Trip a protection of the DC supply. Then open Tilt, and last type quickly for a minute.",
+        pass: "LOG names the DRV2605L. The three strengths can be told apart, and a click is felt within 0.1 s. At rest the current is below 0.1 mA, and while it buzzes below 150 mA. A tripped protection gives two buzzes once. In Tilt it is still. After fast typing it does not go on shaking. If the clicks feel blurred, try LIBRARY 3 to 5 in drv2605l.rs and note the best.",
         evidence: Evidence::Sensor,
     },
 ];
@@ -643,13 +650,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 36);
+        assert_eq!(again.count(Verdict::Untested), 37);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 37);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 38);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -667,7 +674,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 37 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 38 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

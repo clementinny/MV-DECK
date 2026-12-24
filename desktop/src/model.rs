@@ -333,7 +333,7 @@ pub enum View {
     Modules,
     /// The controllers' programs. Opens from Modules.
     Update,
-    /// Guided bench checklist, B1 to B38.
+    /// Guided bench checklist, B1 to B39.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -703,6 +703,8 @@ pub enum ScreenCommand {
     DarkerAfter(u16),
     OffAfter(u16),
     OffNow,
+    /// How strong the deck shakes at a press, 0 to 3.
+    Vibration(u8),
 }
 
 /// Requests from the calibration book.

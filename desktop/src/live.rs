@@ -511,6 +511,15 @@ impl Live {
         r
     }
 
+    /// Shake the deck once.
+    pub fn vibrate(&mut self, effect: u8, strength: u8) -> bool {
+        let now = self.now_us();
+        let live = self.state() == Some(LinkState::Live);
+        let done = live && self.devices.vibrate(now, effect, strength);
+        self.flush();
+        done
+    }
+
     /// Send an infrared signal.
     pub fn send_infrared(&mut self, s: &mv_deck::infrared::Signal) -> Result<(), SetError> {
         let now = self.now_us();
@@ -555,7 +564,7 @@ impl Live {
     /// Someone waits for an answer, or an output needs its keepalive on
     /// time, so [`Self::poll`] should run often.
     pub fn urgent(&self) -> bool {
-        self.running() && (!self.devices.pending.is_empty() || self.devices.something_on())
+        self.running() && (self.devices.awaited() || self.devices.something_on())
     }
 
     /// Drain queued bytes through the deframer, session and recorder, and

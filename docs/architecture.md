@@ -165,7 +165,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, files of the seconds around a fault, the File Manager and jobs are done | none |
 | **M17** | **Multimeter**: message format, simulator, application, driver, calibration and its history are written; the board remains | MVZ-DMM, check B19 |
 | **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off; the I–V sweep is written (B33) | HW-12 schematic, HW-13 |
-| **M19** | **Field sensors**: motion, clock, GPS, audio, haptics. The GPS (B24), Tilt (B25), Clock (B27) and Thermometer (B31) applications are written, and so is the sound card (B28). So is the continuity tone, on the computer's sound output and in the panel's firmware (B23) | HW-27 for haptics |
+| **M19** | **Field sensors**: motion, clock, GPS, audio, haptics. The GPS (B24), Tilt (B25), Clock (B27) and Thermometer (B31) applications are written, and so is the sound card (B28). So is the continuity tone, on the computer's sound output and in the panel's firmware (B23). A press on the screen or a key is felt through the vibration motor (B39) | HW-27 for haptics |
 | **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so are the sending of single packets, the FM radio and the FM transmitter for a shielded box (B26). So are the counted link test and the signal map (B34) | the CC1101 module's band |
 | **M21** | **Tags and infrared**: infrared (B29) and reading NFC and 125 kHz tags (B30) are written | none |
 | **M22** | **Wireless diagnostics**: Bluetooth and the list of Wi-Fi networks (B35) are done on the software side | the module on the board |
@@ -189,7 +189,7 @@ HW-01 to HW-10 are in [software-status.md](software-status.md#for-codex). Where 
 | HW-22 | External connectors, protection and termination for RS232, RS485 and CAN | M15 bench | Switchable 120 Ω on RS485 and CAN |
 | HW-23 | The screen's model: does it take its brightness over HDMI (DDC/CI), and does its USB cable keep it lit without LCD_EN? | brightness of the light itself | The picture is made darker, and the ESP32 switches the screen's power |
 | HW-25 | EN and IO0 of the ESP32 within the NanoPi's reach, for reprogramming | nothing | Not needed: new programs arrive over the link. The header J120 stays for the first programming and for a program that crashes at its start |
-| HW-27 | Haptic actuator type for the DRV2605L | M19 | Haptics stay off |
+| HW-27 | Haptic actuator type for the DRV2605L | M19 | Taken as a coin with a turning weight (ERM), 3 V, because a "1020" vibration motor is ordered. B39 measures it before it is connected |
 | HW-28 | Enclosure revision with every connector above | enclosure | |
 | HW-29 | Publish the missing files: MVZ-PSU, MVZ-DMM, power tree and parts list | review of every driver | |
 
