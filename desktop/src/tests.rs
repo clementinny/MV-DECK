@@ -1454,7 +1454,7 @@ fn bench_checklist_by_touch_and_pad_with_a_saved_report() {
     h.run_steps(2);
     let saved = h.state().bench.saved.clone().unwrap().unwrap();
     let text = std::fs::read_to_string(&saved).unwrap();
-    assert!(text.contains("1 pass · 1 fail · 0 skipped · 30 untested"));
+    assert!(text.contains("1 pass · 1 fail · 0 skipped · 31 untested"));
     assert!(text.contains("## B9 · Reboot · FAIL"));
     assert!(text.contains("MV-DECK ZERO doctor"));
     h.state_mut().live.stop();
@@ -2963,6 +2963,18 @@ fn every_control_in_every_state_has_an_explanation() {
     }
     let dev = Action::Device;
     let answer = || std::thread::sleep(std::time::Duration::from_millis(400));
+    {
+        use crate::model::CurveCommand as Cc;
+        let curve = Action::Curve;
+        check(&mut h, View::Curve, &[curve(Cc::Arm)]);
+        check(&mut h, View::Curve, &[curve(Cc::Arm), curve(Cc::Start)]);
+        h.state_mut().app.apply(Action::Show(View::Supply));
+        // Until its settings are back.
+        for _ in 0..6 {
+            answer();
+            h.run_steps(2);
+        }
+    }
     check(&mut h, View::Supply, &[dev(D::ArmOutput)]);
     check(&mut h, View::Supply, &[dev(D::Output(DC_SUPPLY, true))]);
     answer();
@@ -3745,6 +3757,87 @@ fn the_battery_limits_the_supply_and_says_so() {
     h.run_steps(2);
     assert_eq!(h.state().prefs.settings.packs, 2);
     assert_eq!(h.state().power.packs, 2);
+    h.state_mut().live.stop();
+}
+
+#[test]
+fn a_curve_is_measured_and_the_output_goes_off_again() {
+    use crate::model::CurveCommand as C;
+    use mv_deck::protocol::{field::dc, subsystem::DC_SUPPLY};
+    use mv_deck::{curve::Shape, sim::Load};
+    let mut h = home_harness();
+    h.key_press(Key::Z);
+    h.run_steps(2);
+    assert_eq!(h.state().app.view, View::Curve);
+    assert!(h.query_by_label("Start simulator").is_some());
+    start_simulator_here(&mut h);
+    let get = |s: &Shell, f| s.live.devices.value(DC_SUPPLY, f);
+    let before = (
+        get(h.state(), dc::VOLTAGE_SET),
+        get(h.state(), dc::CURRENT_SET),
+    );
+    let act = |h: &mut Harness<'_, Shell>, c| {
+        {
+            let ctx = h.ctx.clone();
+            h.state_mut().act(&ctx, Action::Curve(c));
+        }
+        h.run_steps(2);
+    };
+    // Without the confirmation nothing starts.
+    act(&mut h, C::Start);
+    assert!(h.state().curve.running.is_none());
+    act(&mut h, C::Points(11));
+    // 200 mA: 47 ohm must not come near the limit at 5 V.
+    act(&mut h, C::Limit(3));
+    act(&mut h, C::Load(Load::Resistor));
+    h.get_by_label("Measure…").click();
+    h.run_steps(2);
+    h.get_by_label("Confirm: measure").click();
+    h.run_steps(2);
+    wait_for(&mut h, 25_000, |s| {
+        s.curve.running.is_none() && s.live.devices.settled()
+    });
+    let off = |s: &Shell| {
+        get(s, dc::OUTPUT) == Some(0)
+            && (get(s, dc::VOLTAGE_SET), get(s, dc::CURRENT_SET)) == before
+    };
+    wait_for(&mut h, 5_000, off);
+    let t = h.state().curve.trace.clone().unwrap();
+    assert_eq!((t.points.len(), t.hardware), (11, false));
+    let Shape::Resistor { ohm } = t.shape() else {
+        panic!("{:?}", t.shape())
+    };
+    assert!((ohm - 47.0).abs() < 1.0, "{ohm}");
+    assert!(h.query_by_label_contains("Like a resistor of 4").is_some());
+    // Leaving the screen ends a sweep and switches off.
+    act(&mut h, C::Keep);
+    act(&mut h, C::Arm);
+    act(&mut h, C::Start);
+    wait_for(&mut h, 8_000, |s| get(s, dc::OUTPUT) == Some(1));
+    h.state_mut().app.apply(Action::Show(View::Supply));
+    h.run_steps(2);
+    assert!(h.state().curve.running.is_none());
+    wait_for(&mut h, 5_000, off);
+    // Not while the output is in use, and not beyond the battery.
+    h.state_mut().app.apply(Action::Show(View::Curve));
+    let set = |h: &mut Harness<'_, Shell>, f, v| h.state_mut().live.set(DC_SUPPLY, f, v, "test");
+    set(&mut h, dc::OUTPUT, 1).unwrap();
+    wait_for(&mut h, 3_000, |s| get(s, dc::OUTPUT) == Some(1));
+    h.run_steps(2);
+    let why = h.state().curve.blocked(&h.state().live).unwrap();
+    assert_eq!(why, "The output has to be off first.");
+    act(&mut h, C::Stop);
+    assert_eq!(
+        get(h.state(), dc::OUTPUT),
+        Some(1),
+        "not ours to switch off"
+    );
+    set(&mut h, dc::OUTPUT, 0).unwrap();
+    wait_for(&mut h, 3_000, |s| get(s, dc::OUTPUT) == Some(0));
+    act(&mut h, C::To(20));
+    act(&mut h, C::Limit(20));
+    let why = h.state().curve.blocked(&h.state().live).unwrap();
+    assert!(why.contains("The battery can carry"), "{why}");
     h.state_mut().live.stop();
 }
 

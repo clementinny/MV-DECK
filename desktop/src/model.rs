@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B32.
+    /// Guided bench checklist, B1 to B33.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
@@ -357,6 +357,8 @@ pub enum View {
     Surface,
     /// The battery, and what is held back for it.
     Battery,
+    /// Current against voltage, with the DC supply.
+    Curve,
     /// Everything heard, on one time axis.
     Timeline,
     /// Captures and memory sticks.
@@ -370,7 +372,7 @@ pub enum View {
 impl View {
     /// The Replay application's own tabs.
     pub const REPLAY_TABS: [Self; 3] = [Self::Dashboard, Self::Replay, Self::Compare];
-    pub const EVERY: [Self; 32] = [
+    pub const EVERY: [Self; 33] = [
         Self::Home,
         Self::Dashboard,
         Self::Replay,
@@ -398,6 +400,7 @@ impl View {
         Self::Clock,
         Self::Surface,
         Self::Battery,
+        Self::Curve,
         Self::Timeline,
         Self::Files,
         Self::Jobs,
@@ -434,6 +437,7 @@ impl View {
             Self::Clock => tr("Clock"),
             Self::Surface => tr("Thermometer"),
             Self::Battery => tr("Battery"),
+            Self::Curve => tr("I–V curve"),
             Self::Timeline => tr("Timeline"),
             Self::Files => tr("Files"),
             Self::Jobs => tr("Jobs"),
@@ -472,6 +476,7 @@ impl View {
             Self::Clock => "clock",
             Self::Surface => "thermometer",
             Self::Battery => "battery",
+            Self::Curve => "curve",
             Self::Timeline => "timeline",
             Self::Files => "files",
             Self::Jobs => "jobs",
@@ -494,11 +499,12 @@ impl View {
 
 /// Launcher entries, top to bottom. Compare opens from Replay; Settings has
 /// the gear in the top bar.
-pub const TILES: [View; 26] = [
+pub const TILES: [View; 27] = [
     View::Dashboard,
     View::Bench,
     View::Live,
     View::Supply,
+    View::Curve,
     View::Meter,
     View::Generator,
     View::Rf,
@@ -582,6 +588,7 @@ pub enum Action {
     Bench(BenchCommand),
     Meter(MeterCommand),
     Rf(RfCommand),
+    Curve(CurveCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -610,6 +617,25 @@ pub enum PowerCommand {
     Dismiss,
     /// Equal packs side by side, 1 or 2.
     Packs(u8),
+}
+
+/// Requests from the I–V curve.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CurveCommand {
+    /// Move an end of the sweep by this many steps.
+    From(i32),
+    To(i32),
+    /// The next smaller or larger current limit.
+    Limit(i32),
+    Points(usize),
+    Load(mv_deck::sim::Load),
+    /// First press: ask for confirmation.
+    Arm,
+    Start,
+    Stop,
+    Keep,
+    Forget,
+    Save,
 }
 
 /// Requests from the radios' view.
@@ -780,6 +806,7 @@ pub enum Effect {
     Bench(BenchCommand),
     Meter(MeterCommand),
     Rf(RfCommand),
+    Curve(CurveCommand),
     Bluetooth(BluetoothCommand),
     Terminal(TerminalCommand),
     Can(CanCommand),
@@ -1271,6 +1298,7 @@ impl App {
             Action::Bench(c) => return Effect::Bench(c),
             Action::Meter(c) => return Effect::Meter(c),
             Action::Rf(c) => return Effect::Rf(c),
+            Action::Curve(c) => return Effect::Curve(c),
             Action::Bluetooth(c) => return Effect::Bluetooth(c),
             Action::Terminal(c) => return Effect::Terminal(c),
             Action::Can(c) => return Effect::Can(c),

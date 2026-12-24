@@ -71,6 +71,7 @@ The controls are found in the accessibility tree of the last frame and the texts
 | Power monitor | Key 4. Rolling supply and load from the simulator or a real controller, latest reading with a calibration label on every value, 30 s statistics, session energy, link health counters and, for the simulator, fault injection. |
 | Sources | Demo, CSV, simulated and serial sources, recent load errors with line numbers, and the capability registry with what this build really provides. |
 | DC supply | Key 7. The programmable DC supply as its controller reports it: measured voltage, current and power, output state, regulation mode and protection, setpoints and output switch. Details below. |
+| I–V curve | Key Z. Raises the DC supply's voltage step by step and draws the current that a part takes, up to a limit you choose. It says what the curve looks like (resistor, lamp, LED, open, short), keeps one curve in grey for comparison and saves CSV. The output needs a confirmation, and goes off at the end, at the limit and when you leave the screen. Below 100 mA the converter's own limit is rough, so put a resistor in series with a small part |
 | Sensors | Key 8. Every sensor channel the controller sends, with calibration, quality, age and a 60 s sparkline. |
 | Generator | Key 9. The AD9833 waveform generator, separate from the DC supply: waveform, frequency, step and output switch, with a calculated preview of the shape. |
 | Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source or an RTL-SDR receiver. |
@@ -204,6 +205,8 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 
 ![Battery: voltage, current, use and time left, and the limits of the DC supply and the processor, with a simulated battery](screenshots/battery-view-1024x600.png)
 
+![I–V curve of an imaginary LED behind 100 ohm, ended at 20 mA](screenshots/curve-1024x600.png)
+
 ![Remote control: the keys of a remote, with the simulated receiver](screenshots/remote-1024x600.png)
 
 ![Tags: an NFC tag with a link and a text, with the simulated reader](screenshots/tags-1024x600.png)
@@ -260,6 +263,7 @@ The hardware abstraction layer behind these applications, and how a real backend
 | W | Clock |
 | Y | Thermometer |
 | S | Battery |
+| Z | I–V curve |
 | Q | Remote control |
 | U | Tags |
 | B D M R T | Bench tests, Diagnostics, Multimeter, RF bench, Terminal |
@@ -330,6 +334,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/clock.rs` | Comparing and setting the deck's clock; the start-up program is [`../rust/clock.rs`](../rust/clock.rs) |
 | `src/surface.rs` | The infrared thermometer; the correction for the surface is in [`../rust/surface.rs`](../rust/surface.rs) |
 | `src/cpu.rs` | The processor's top speed on the deck while the battery is low |
+| `src/curve.rs` | The I–V sweep's state; the sweep itself is in [`../rust/curve.rs`](../rust/curve.rs) |
 | `src/remote.rs` | Remote controls: their files, learning and sending; the signals are in [`../rust/infrared.rs`](../rust/infrared.rs) |
 | `src/tags.rs` | Both tag readers, started and stopped together; what a tag says is worked out in [`../rust/tags.rs`](../rust/tags.rs) |
 | `src/ui/tilt.rs` | The spirit level; the direction upwards is worked out in [`../rust/motion.rs`](../rust/motion.rs) |

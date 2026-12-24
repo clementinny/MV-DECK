@@ -15,9 +15,9 @@ use egui::{
     StrokeKind, Ui, UiBuilder,
 };
 use View::{
-    Battery, Bench, Bluetooth, Can, Clock, Compare, Dashboard, Diagnostics, Files, Fm, Generator,
-    Gps, Home, Jobs, Live, Meter, Modules, OnAir, Radio, Remote, Replay, Rf, Sensors, Settings,
-    Sources, Spectrum, Supply, Surface, Tags, Terminal, Tilt, Timeline,
+    Battery, Bench, Bluetooth, Can, Clock, Compare, Curve, Dashboard, Diagnostics, Files, Fm,
+    Generator, Gps, Home, Jobs, Live, Meter, Modules, OnAir, Radio, Remote, Replay, Rf, Sensors,
+    Settings, Sources, Spectrum, Supply, Surface, Tags, Terminal, Tilt, Timeline,
 };
 
 /// What pressing a control does beyond the screen.
@@ -324,6 +324,23 @@ pub const ENTRIES: &[Entry] = &[
     // Clock.
     e(&[Clock], "From this computer", Board, "Gives this computer's time to the deck's clock, as the next second begins. Look first whether this computer is right."),
     e(&[Clock], "From the satellites", Board, "Gives the satellites' time to the deck's clock. Start GPS first and wait for a position. The computer takes it over at the next start."),
+    // I–V curve.
+    e(&[Curve], "− 0.5 V", Here, "Moves this end of the sweep down. Nothing is sent before you measure."),
+    e(&[Curve], "+ 0.5 V", Here, "Moves this end of the sweep up. Nothing is sent before you measure."),
+    e(&[Curve], "Less", Here, "A smaller current limit. The sweep ends when the part takes this much, so choose what it survives: about 20 mA for a LED."),
+    e(&[Curve], "More", Here, "A larger current limit. The part may then get hot."),
+    e(&[Curve], "11", Here, "Eleven voltages: about 10 seconds."),
+    e(&[Curve], "21", Here, "Twenty-one voltages: about 20 seconds."),
+    e(&[Curve], "41", Here, "Forty-one voltages: a finer curve in about 40 seconds."),
+    e(&[Curve], "Resistor", Here, "Simulator only: measures an imaginary resistor of 47 ohm."),
+    e(&[Curve], "LED", Here, "Simulator only: measures an imaginary red LED behind 100 ohm."),
+    e(&[Curve], "Lamp", Here, "Simulator only: measures an imaginary filament lamp."),
+    e(&[Curve], "Measure…", Here, "First of two presses. The output is still off."),
+    e(&[Curve], "Confirm: measure", Real, "Switches the DC output on at the first voltage and raises it step by step. Check the part and its plus and minus first. The output goes off at the end, at the current limit, and when you leave this screen."),
+    e(&[Curve], "Stop, output off", Off, "Ends the sweep and switches the output off. What was measured stays on screen."),
+    e(&[Curve], "Save CSV", Here, "Writes voltage and current of every point into a file in the captures folder."),
+    e(&[Curve], "Keep to compare", Here, "Keeps this curve in grey, so that the next part can be compared with it: a good one with a doubtful one."),
+    e(&[Curve], "Forget the kept one", Here, "Removes the grey curve."),
     // Battery.
     e(&[Battery], "One pack", Here, "For working out the time left: one pack of 7.4 V and 3600 mAh is connected."),
     e(&[Battery], "Two packs", Here, "For working out the time left: two such packs are connected side by side, each with its own fuse."),
@@ -483,6 +500,7 @@ pub fn about(v: View) -> &'static str {
         Radio => "The three packet radios: LoRa, CC1101 and nRF24. They listen, scan a band and, after you confirm, send.",
         Fm => "An FM radio with search and your own station keys.",
         Gps => "Shows where the deck is, the exact time, and which satellites it hears. It only listens: nothing is sent to the receiver.",
+        Curve => "Raises the DC supply's voltage step by step and draws the current that a part takes. It tells a resistor, a LED and a lamp apart, and shows whether two parts behave alike.",
         Battery => "Shows the battery's voltage and current, how long it may last, and what the deck holds back so that it does not go dark.",
         Surface => "Measures how warm a surface is from a distance, for finding parts that run hot. It sees a spot, not a point, and no bare metal.",
         Tags => "Reads NFC tags and 125 kHz cards: the number, and on open NFC tags what is written there. It cannot copy or change them.",
