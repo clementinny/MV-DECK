@@ -509,7 +509,10 @@ fn sound(ui: &mut Ui, a: Rect, live: &Live, st: &OnAirState, out: &mut Vec<Actio
             AMBER,
         ),
         _ => (
-            tr("The sound leaves through this computer's sound output. A cable takes it from there to the module's input.").into(),
+            match status.as_ref().and_then(|s| s.card.as_ref()) {
+                Some(card) => crate::tf!("The sound leaves through {}. A cable takes it from there to the module's input.", card),
+                None => tr("The sound leaves through this computer's sound output. A cable takes it from there to the module's input.").into(),
+            },
             MUTED,
         ),
     };

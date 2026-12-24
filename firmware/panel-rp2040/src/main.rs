@@ -6,8 +6,9 @@
 //! - CDC ACM: status in wire format version 1 (HELLO, HEARTBEAT, LOG, ACK);
 //! - four more CDC ACM ports: RS232, RS485, GPS and the tag reader.
 //!
-//! With the build feature `speaker`, the status link also carries the
-//! continuity tone of the multimeter (subsystem 11).
+//! With the build feature `speaker` it is also a sound card with a speaker
+//! and a microphone, and the status link carries the continuity tone of the
+//! multimeter (subsystem 11).
 //!
 //! No input event is ever sent on CDC (protocol P-04). If the MCP23017
 //! stops answering, every key and button is released at once. A watchdog
@@ -60,11 +61,9 @@ bind_interrupts!(struct Irqs {
     PIO1_IRQ_0 => pio::InterruptHandler<PIO1>;
     #[cfg(feature = "speaker")]
     PIO0_IRQ_0 => pio::InterruptHandler<embassy_rp::peripherals::PIO0>;
-    #[cfg(feature = "speaker")]
-    DMA_IRQ_0 => embassy_rp::dma::InterruptHandler<embassy_rp::peripherals::DMA_CH0>;
 });
 
-const FIRMWARE: [u8; 3] = [0, 3, 0];
+const FIRMWARE: [u8; 3] = [0, 4, 0];
 const HW_REV: u8 = 3;
 
 /// MCP23017 with A0..A2 tied low (assumed; confirm on the board).
@@ -126,7 +125,7 @@ async fn main(_spawner: Spawner) {
     let mut mouse_state = hid::State::new();
     let mut cdc_state = cdc_acm::State::new();
     let mut port_states = [(); 4].map(|()| cdc_acm::State::new());
-    let mut config_descriptor = [0; 512];
+    let mut config_descriptor = [0; 640];
     let mut bos_descriptor = [0; 256];
     let mut control_buf = [0; 64];
     let mut builder = Builder::new(
@@ -168,6 +167,8 @@ async fn main(_spawner: Spawner) {
     let usb_rs485 = CdcAcmClass::new(&mut builder, st_rs485, 64);
     let usb_gps = CdcAcmClass::new(&mut builder, st_gps, 64);
     let usb_rfid = CdcAcmClass::new(&mut builder, st_rfid, 64);
+    #[cfg(feature = "speaker")]
+    let card = mv_deck_panel_logic::usb_audio::SoundCard::new(&mut builder);
     let mut usb = builder.build();
 
     // Serial ports (P04): RS232 on GP0/GP1, RS485 on GP4/GP5 with its driver
@@ -465,10 +466,10 @@ async fn main(_spawner: Spawner) {
     };
 
     #[cfg(feature = "speaker")]
-    let sound = speaker::run(
-        speaker::output(p.PIO0, p.DMA_CH0, p.PIN_11, p.PIN_8, p.PIN_9),
-        s,
-    );
+    let sound = {
+        speaker::start(p.CORE1, p.PIO0, p.PIN_8, p.PIN_9, p.PIN_10, p.PIN_11);
+        speaker::serve(card, s)
+    };
     #[cfg(not(feature = "speaker"))]
     let sound = core::future::pending::<()>();
     join(

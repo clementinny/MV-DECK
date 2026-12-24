@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B27, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B28, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 27] = [
+pub const CHECKS: [Check; 28] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -246,6 +246,13 @@ pub const CHECKS: [Check; 27] = [
         steps: "Fit the clock's battery first; with a CR2032 the module's charging resistor must be off. Deck on the network: open Clock and wait 2 min. Then take the network away, switch the deck off, disconnect its battery and charger, wait 10 min and start it again. Compare with a radio clock. Leave it for two weeks and compare again. Last, take the clock's battery out for 1 min with the deck off, and start.",
         pass: "With the network the clock is set by itself and agrees. After the start without a network the deck shows the right time within 2 s, and journalctl -u mv-deck-clock says it was set. After two weeks it is within 5 s. Without its battery the clock is shown as TIME LOST and the deck does not take its time.",
         evidence: Evidence::Sensor,
+    },
+    Check {
+        id: "B28",
+        title: "The deck's speaker and microphone",
+        steps: "Panel firmware built with speaker, after check B23. aplay -l and arecord -l name the panel controller. Choose it as output and input in the sound settings. Play music for 10 min in FM radio while turning the encoder, pressing keys and sending text over RS232. Measure the amplifier's supply current at the loudest passage. Record your voice from 0.5 m with arecord -f S16_LE -r 48000 -c 1 and listen to it. Then play and record at once, and pull and replug the USB cable while music plays.",
+        pass: "Music has no gap, click or change of pitch, and keys and serial ports lose nothing meanwhile. The peak at the speaker stays below a tenth of the amplifier's range. The voice is clear and not overdriven, and silence is below 1 % of full scale. Both directions work together. After replugging, sound works again without a restart. With nothing playing or recording the clocks stand still.",
+        evidence: Evidence::Panel,
     },
 ];
 
@@ -566,13 +573,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 25);
+        assert_eq!(again.count(Verdict::Untested), 26);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 26);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 27);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -590,7 +597,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 26 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 27 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));

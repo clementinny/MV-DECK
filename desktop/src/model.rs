@@ -331,7 +331,7 @@ pub enum View {
     Bluetooth,
     /// Every module and whether it answers. Opens from Diagnostics.
     Modules,
-    /// Guided bench checklist, B1 to B27.
+    /// Guided bench checklist, B1 to B28.
     Bench,
     /// Serial terminal with NMEA and Modbus decoders.
     Terminal,
