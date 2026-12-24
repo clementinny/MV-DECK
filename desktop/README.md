@@ -74,6 +74,7 @@ The controls are found in the accessibility tree of the last frame and the texts
 | I–V curve | Key Z. Raises the DC supply's voltage step by step and draws the current that a part takes, up to a limit you choose. It says what the curve looks like (resistor, lamp, LED, open, short), keeps one curve in grey for comparison and saves CSV. The output needs a confirmation, and goes off at the end, at the limit and when you leave the screen. Below 100 mA the converter's own limit is rough, so put a resistor in series with a small part |
 | Link test | From the launcher (every letter is taken). Another device sends text that ends in a number which rises by one, such as `node 41`; the deck counts how many are lost while you walk away. With the GPS running, a map shows the strength along the way and where packets were lost. The deck sends nothing. The CSV holds the places where you were, so think before sharing it |
 | Wi-Fi | From the launcher. The networks nearby with channel, protection and strength, drawn over the channels they fill, and the least crowded of channels 1, 6 and 11 for a router. Press a network to follow its signal while you walk. It searches only while the screen is open, joins nothing and keeps nothing. It needs NetworkManager on Linux; **Show an example** has invented networks for any computer |
+| Calibrations | From the launcher. A diary that fills itself when you calibrate in Multimeter or Settings: date, reference, what you compared with, and how far off the reading was just before. That is the drift since the last time, drawn over the years. After a year an entry is marked. Write the name of your trusted instrument once. The book is `calibration-book.csv` beside the settings; it is only ever added to and changes no reading |
 | Sensors | Key 8. Every sensor channel the controller sends, with calibration, quality, age and a 60 s sparkline. |
 | Generator | Key 9. The AD9833 waveform generator, separate from the DC supply: waveform, frequency, step and output switch, with a calculated preview of the shape. |
 | Spectrum | Key 0. Spectrum with peak hold and a waterfall, from a **synthetic** source or an RTL-SDR receiver. |
@@ -213,6 +214,8 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 
 ![Wi-Fi: invented networks over their channels, and the list with protection and strength](screenshots/wifi-1024x600.png)
 
+![Calibrations: the drift of V DC over two years, from an invented book](screenshots/calibrations-1024x600.png)
+
 ![Remote control: the keys of a remote, with the simulated receiver](screenshots/remote-1024x600.png)
 
 ![Tags: an NFC tag with a link and a text, with the simulated reader](screenshots/tags-1024x600.png)
@@ -343,6 +346,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/curve.rs` | The I–V sweep's state; the sweep itself is in [`../rust/curve.rs`](../rust/curve.rs) |
 | `src/linktest.rs` | Follows a radio and the GPS for the link test; the counting is in [`../rust/linktest.rs`](../rust/linktest.rs) |
 | `src/wifi.rs` | Asks `nmcli` for the networks nearby; reading its answer and judging the channels is in [`../rust/wifi.rs`](../rust/wifi.rs) |
+| `src/calbook.rs` | Adds to the calibration book on disk; what an entry means is in [`../rust/calbook.rs`](../rust/calbook.rs) |
 | `src/remote.rs` | Remote controls: their files, learning and sending; the signals are in [`../rust/infrared.rs`](../rust/infrared.rs) |
 | `src/tags.rs` | Both tag readers, started and stopped together; what a tag says is worked out in [`../rust/tags.rs`](../rust/tags.rs) |
 | `src/ui/tilt.rs` | The spirit level; the direction upwards is worked out in [`../rust/motion.rs`](../rust/motion.rs) |

@@ -97,7 +97,7 @@ SW-TRIGGER,Software,Triggers: save the seconds around an event,IMPLEMENTED,M16,,
 SW-FILES,Software,"File Manager: open, rename, copy and delete captures, with free space shown",IMPLEMENTED,M16,,,desktop/src/files.rs desktop/src/places.rs desktop/src/ui/files.rs,A memory stick goes into the second small hub; none tried on the board yet
 SW-JOBS,Software,"Jobs: captures, notes and settings of one repair kept together",IMPLEMENTED,M16,,,desktop/src/jobs.rs desktop/src/ui/jobs.rs,Tried with simulated instruments only
 SW-MAP,Software,Signal strength along a walked route,IMPLEMENTED,M20,,B34,rust/linktest.rs desktop/src/ui/linktest.rs,"Works offline, without a map underneath"
-SW-CALBOOK,Software,Calibration history with date and reference instrument,PLANNED,M17,,,,"Idea; the multimeter keeps dated points, the supply only its factor"
+SW-CALBOOK,Software,Calibration history with date and reference instrument,IMPLEMENTED,M17,,,rust/calbook.rs desktop/src/calbook.rs desktop/src/ui/calbook.rs,"Multimeter and power monitor; the drift is the error found before each new correction"
 SW-REFLASH,Software,Controllers updated from the deck itself,PLANNED,later,HW-25,,,Idea
 ENC-UI,Enclosure and look,Graphite interface where colour only marks state,IMPLEMENTED,UI,,,desktop/src/theme.rs,
 ENC-CASE,Enclosure and look,3D-printed enclosure in the same graphite and bone,PLANNED,hardware,HW-28,,docs/concept.png,A concept render exists

@@ -163,7 +163,7 @@ M1 to M14 are done; [software-status.md](software-status.md) has the evidence. W
 | --- | --- | --- |
 | **M15** | **Wired interfaces**: the terminal and its decoders are done; RS232, RS485 and CAN listening are written | none for the software; HW-22 for the bench |
 | **M16** | **Field timeline**: power, radio, serial messages and position on one time axis, files of the seconds around a fault, the File Manager and jobs are done | none |
-| **M17** | **Multimeter**: message format, simulator, application, driver and calibration are written; the board remains | MVZ-DMM, check B19 |
+| **M17** | **Multimeter**: message format, simulator, application, driver, calibration and its history are written; the board remains | MVZ-DMM, check B19 |
 | **M18** | **DC supply, revision A3**: measured output (written, B14 pending), independent cut-off; the I–V sweep is written (B33) | HW-12 schematic, HW-13 |
 | **M19** | **Field sensors**: motion, clock, GPS, audio, haptics. The GPS (B24), Tilt (B25), Clock (B27) and Thermometer (B31) applications are written, and so is the sound card (B28). So is the continuity tone, on the computer's sound output and in the panel's firmware (B23) | HW-27 for haptics |
 | **M20** | **Radio**: the transmit guard and LoRa, CC1101 and nRF24 reception are written, and so are the sending of single packets, the FM radio and the FM transmitter for a shielded box (B26). So are the counted link test and the signal map (B34) | the CC1101 module's band |

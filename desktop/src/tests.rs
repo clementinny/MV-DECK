@@ -608,6 +608,15 @@ fn supply_correction_needs_a_real_reading_and_stays_within_limits() {
     assert_eq!(shell.prefs.settings.correction.supply_gain, Some(g));
     shell.settings_command(C::ResetGain);
     assert_eq!(shell.prefs.settings.correction.supply_gain, None);
+    // The book keeps the correction and its removal, not the refused one.
+    let kinds: Vec<_> = shell
+        .calbook
+        .book
+        .of(mv_deck::calbook::Item::Supply)
+        .map(|e| (e.kind, e.reference))
+        .collect();
+    use mv_deck::calbook::Kind;
+    assert_eq!(kinds, [(Kind::First, 3_030_000), (Kind::Cleared, 0)]);
     // A relative captures folder is refused; an absolute one is created.
     shell.prefs.dir_text = "captures".into();
     shell.settings_command(C::CapturesFromText);
@@ -1810,6 +1819,7 @@ fn meter_says_why_there_is_no_reading() {
 
 #[test]
 fn multimeter_is_calibrated_and_remembers_it() {
+    use mv_deck::calbook::{Item, Kind};
     use mv_deck::link::{Event, Timed};
     use mv_deck::protocol::field::{meter, meter_function as mf};
     use mv_deck::protocol::{channel, Calibration, Message, Quality, Unit};
@@ -1817,6 +1827,9 @@ fn multimeter_is_calibrated_and_remembers_it() {
     let file = dir.join("settings.conf");
     let mut h = home_harness();
     h.state_mut().use_settings_file(Some(file.clone()), None);
+    h.state_mut().calbook.text = " Good meter, 5 digits ".into();
+    h.state_mut()
+        .calbook_command(crate::model::CalBookCommand::Instrument);
     h.key_press(Key::M);
     h.run_steps(2);
     // A serial link whose port is missing; the test plays the controller.
@@ -1924,6 +1937,32 @@ fn multimeter_is_calibrated_and_remembers_it() {
     again.state_mut().live.start();
     let cal = again.state().live.devices.meter_cal.clone();
     assert_eq!(cal.apply(mf::RESISTANCE, 1, 9_950_300), (9_990_000, true));
+    // The book has the zero and the point, and not the refused one. It names
+    // the instrument, which was written before.
+    let book = again.state().calbook.book.clone();
+    assert_eq!(book, h.state().calbook.book);
+    let ohms = |range| {
+        let function = mf::RESISTANCE;
+        Item::Meter(mv_deck::meter_cal::Slot { function, range })
+    };
+    assert_eq!((book.len(), book.items()), (2, vec![ohms(0), ohms(1)]));
+    let e = book.latest(ohms(1)).unwrap();
+    assert_eq!((e.kind, e.reference), (Kind::First, 9_990_000));
+    assert_eq!(e.with, "Good meter, 5 digits");
+    // Off by 0.4 % as built, with the leads taken out.
+    assert!((e.error.unwrap() + 0.4).abs() < 0.01, "{e:?}");
+    // Its screen, with an invented book and back.
+    again.state_mut().app.apply(Action::Show(View::CalBook));
+    again.run_steps(2);
+    on_screen(&again, "Good meter, 5 digits");
+    again.get_by_label("Show an example").click();
+    again.run_steps(2);
+    on_screen(&again, "History of V DC");
+    on_screen(&again, "+0.12 %");
+    again.get_by_label("Back to my book").click();
+    again.run_steps(2);
+    on_screen(&again, "History of Resistance · range 2");
+    assert_eq!(again.state().calbook.book, book);
     again.state_mut().live.stop();
     // Clearing takes two presses.
     h.get_by_label("Clear").click();
@@ -2964,6 +3003,8 @@ fn every_control_in_every_state_has_an_explanation() {
     let dev = Action::Device;
     let answer = || std::thread::sleep(std::time::Duration::from_millis(400));
     {
+        let book = Action::CalBook(crate::model::CalBookCommand::Example(true));
+        check(&mut h, View::CalBook, &[book]);
         use crate::model::WifiCommand as Wc;
         let wifi = Action::Wifi;
         check(&mut h, View::Wifi, &[wifi(Wc::Example(true))]);

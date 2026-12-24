@@ -183,6 +183,11 @@ impl MeterCal {
         self.points.is_empty()
     }
 
+    /// Every point; the latest is the last.
+    pub fn all(&self) -> &[Point] {
+        &self.points
+    }
+
     pub fn zero(&self, slot: Slot) -> Option<&Point> {
         self.points(slot.zero()).find(|p| p.reference == 0)
     }

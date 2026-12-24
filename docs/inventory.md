@@ -7,9 +7,9 @@ The one list of what the project does and will do. [Architecture, milestones and
 | Status | Features | Meaning |
 | --- | ---: | --- |
 | HARDWARE VALIDATED | 0 | Measured on the real board, with a saved bench report in `docs/bench/`. |
-| IMPLEMENTED | 85 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
+| IMPLEMENTED | 86 | Written for real use and tested off the board. Where a bench check is named, it has not run on the real part yet. |
 | SIMULATED | 4 | Works in the app, but only the simulator can feed it today. |
-| PLANNED | 8 | Agreed, not built. |
+| PLANNED | 7 | Agreed, not built. |
 | OPTIONAL | 6 | Only if the final hardware includes it. Not built. |
 
 ## Platform
@@ -164,7 +164,7 @@ The one list of what the project does and will do. [Architecture, milestones and
 | SW-FILES | File Manager: open, rename, copy and delete captures, with free space shown | IMPLEMENTED | M16 |  |  | [files.rs](../desktop/src/files.rs), [places.rs](../desktop/src/places.rs), [files.rs](../desktop/src/ui/files.rs) | A memory stick goes into the second small hub; none tried on the board yet |
 | SW-JOBS | Jobs: captures, notes and settings of one repair kept together | IMPLEMENTED | M16 |  |  | [jobs.rs](../desktop/src/jobs.rs), [jobs.rs](../desktop/src/ui/jobs.rs) | Tried with simulated instruments only |
 | SW-MAP | Signal strength along a walked route | IMPLEMENTED | M20 |  | B34 | [linktest.rs](../rust/linktest.rs), [linktest.rs](../desktop/src/ui/linktest.rs) | Works offline, without a map underneath |
-| SW-CALBOOK | Calibration history with date and reference instrument | PLANNED | M17 |  |  |  | Idea; the multimeter keeps dated points, the supply only its factor |
+| SW-CALBOOK | Calibration history with date and reference instrument | IMPLEMENTED | M17 |  |  | [calbook.rs](../rust/calbook.rs), [calbook.rs](../desktop/src/calbook.rs), [calbook.rs](../desktop/src/ui/calbook.rs) | Multimeter and power monitor; the drift is the error found before each new correction |
 | SW-REFLASH | Controllers updated from the deck itself | PLANNED | later | HW-25 |  |  | Idea |
 
 ## Enclosure and look

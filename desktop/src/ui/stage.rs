@@ -304,6 +304,23 @@ impl Shell {
                         .unwrap_or_else(|| Art::Rows(Vec::new())),
                 }
             }
+            View::CalBook => {
+                let book = &self.calbook.book;
+                if book.is_empty() {
+                    return empty(tr("Nothing calibrated yet"));
+                }
+                let row = |i: &mv_deck::calbook::Item| {
+                    let last = book.latest(*i).map(|e| crate::bench::utc(e.at));
+                    let last = last.map_or_else(|| "—".into(), |d| d[..10].to_owned());
+                    (super::calbook::item_name(*i), last)
+                };
+                Stage {
+                    seam: tr("CALIBRATED SO FAR").into(),
+                    value: None,
+                    color: TEXT,
+                    art: Art::Rows(book.items().iter().take(5).map(row).collect()),
+                }
+            }
             View::Wifi => {
                 let all = self.wifi.networks();
                 let Some(n) = all.first() else {
