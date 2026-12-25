@@ -4276,6 +4276,9 @@ fn the_camera_is_enlarged_held_and_photographed_only_on_its_page() {
             "No USB camera is connected. It appears here by itself."
         },
     );
+    h.get_by_label("Detail").click();
+    h.run_steps(2);
+    assert!(h.state().camera.detailed);
     h.get_by_label("Show an example").click();
     h.run_steps(3);
     on_screen(&h, "INVENTED PICTURE");

@@ -739,6 +739,8 @@ pub enum LightsCommand {
 pub enum CameraCommand {
     Photo,
     Hold,
+    /// Large and slow pictures, or small and quick ones.
+    Detail,
     /// A quarter turn.
     Turn,
     /// Index into the list of enlargements.

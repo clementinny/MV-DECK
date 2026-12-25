@@ -334,6 +334,7 @@ pub const ENTRIES: &[Entry] = &[
     e(&[Camera], "Hold still", Here, "Keeps this picture on the screen, for example to look at a solder joint calmly."),
     e(&[Camera], "Go on", Here, "Shows the live picture again."),
     e(&[Camera], "Turn", Here, "Turns the picture by a quarter. The deck remembers it."),
+    e(&[Camera], "Detail", Here, "Asks the camera for pictures six times as large. A solder joint stays sharp when enlarged, but only a few pictures come each second."),
     e(&[Camera], "{}×", Here, "Enlarges the middle of the picture this many times. The photo still has all of it."),
     e(&[Camera], "Next camera", Here, "Shows the next one of the connected USB cameras."),
     e(&[Camera], "Show an example", Here, "Shows an invented picture, to try this page without a camera."),
