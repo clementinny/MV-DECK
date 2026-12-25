@@ -14,10 +14,10 @@ This is a proposal for the inside of the case, not a finished case. Every purcha
 | MVZ-PWR | rear | 108 × 58 × 20 | 0, 0, 4 | drawn | USB-C at the left wall. Depth with plugs is an estimate |
 | MVZ-PSU | rear | 92 × 50 × 20 | 170, 2, 4 | drawn | Output at the right wall. Depth with plugs is an estimate |
 | MVZ-DMM | rear | 100 × 50 × 20 | 162, 55, 4 | drawn | Sockets at the right wall. Depth with plugs is an estimate |
-| Battery cassette | rear | 72.5 × 83.5 × 52 | 0.5, 64, 1.5 | estimate | Both packs, one behind the other, their two fuses and the thermistor between them, on one plug. The label says 2ICR19/66-2: four cells in a row, at most 19 mm thick and 66 mm long, so a pack is about 70 x 77 x 20.5 mm |
+| Battery cassette | rear | 72.2 × 83 × 51.6 | 0.8, 64.4, 1.9 | estimate | Both packs, one behind the other, their two fuses and the thermistor between them, on one plug. The label says 2ICR19/66-2: four cells in a row, at most 19 mm thick and 66 mm long, so a pack is about 70 x 77 x 20.5 mm |
 | NanoPi R76S | rear | 58 × 60.5 × 20 | 101, 89.5, 4 | drawing | Network sockets at the bottom wall. Outline from FriendlyElec's DXF, depth is an estimate |
 | USB hub | rear | 85 × 36 × 18 | 160.7, 110, 4 | estimate | Model not chosen |
-| RF box | middle | 90 × 62 × 26.5 | 0, 0, 27 | estimate | ADF4351 board, about 58 x 45 mm and 82 mm with its sockets, and above it the amplifier, 30 x 39 mm and 65 mm with its sockets. Sizes read from photos. Right-angle SMA plugs. Lined with metal |
+| RF box | middle | 89.2 × 57.8 × 26 | 0.4, 2.4, 27.4 | estimate | ADF4351 board, about 58 x 45 mm and 82 mm with its sockets, and above it the amplifier, 30 x 39 mm and 65 mm with its sockets. Sizes read from photos. Right-angle SMA plugs. Lined with metal |
 | MVZ-MAIN | middle | 170 × 110 × 24 | 92, 39, 29 | drawn | Screw terminals at the right wall. Depth with plugs is an estimate |
 | Radio modules | middle | 90 × 34 × 20 | 92, 2, 29 | estimate | LoRa, CC1101 and nRF24L01+ with sockets in the top wall, and the GPS receiver, whose antenna lies under the top wall |
 | RTL-SDR | middle | 75 × 28 × 16 | 185, 4, 29 | estimate | Measure the receiver |
@@ -48,10 +48,11 @@ This is a proposal for the inside of the case, not a finished case. Every purcha
 | Lights, left | front | 2 × 143 × 10 | 0, 3.5, 55.5 | estimate | WS2812B strip, 9 lights |
 | Lights, right | front | 2 × 143 × 10 | 260, 3.5, 55.5 | estimate | WS2812B strip, 9 lights |
 | BMS 2S | middle | 16 × 60 × 10 | 74.5, 64, 29 | estimate | Place kept for the owner's protection board, in case the packs have none inside |
-| USB sound card | rear | 12 × 41 × 20 | 248.5, 107, 2 | estimate | For the FM transmitter, without its case, standing on its edge. In the second hub |
+| USB sound card | front | 41 × 20 × 12 | 85.6, 3.5, 55 | estimate | For the FM transmitter, without its case. In the second hub. At the right wall the METER sockets need the room: they reach 18 mm into the case |
 | Si4713 | front | 28 × 20 × 10 | 174, 4, 55 | estimate | FM transmitter. Its short wire stays inside the case. Only for use in a shielded box |
 | ESC and FN keys | front | 37 × 22.5 × 12 | 221.5, 16, 55 | estimate | Two tactile switches on prototype board |
-| Wi-Fi antennas | middle | 72 × 2 × 14 | 186, 0, 30 | estimate | Two flexible antennas on the inside of the top wall. The case must not be metal there |
+| Wi-Fi antennas | middle | 72 × 2 × 14 | 186, 0, 30 | estimate | Two flexible antennas on the inside of the top wall, one on each side of the nRF24L01+ socket. The case must not be metal there |
+| Battery plug | middle | 14 × 16 × 8 | 75.4, 126, 43 | estimate | The cassette's one plug, on a lead long enough to follow it out |
 
 Outside, with 3 mm walls: **268 × 156 × 74 mm**, 0.146 m².
 

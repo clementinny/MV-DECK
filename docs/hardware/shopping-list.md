@@ -54,6 +54,7 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | LED strip WS2812B, 1 m | 5 V, 60 lights a metre, not waterproof (IP30), black board | 1 | 1 | WS2812B 灯带 5V 60灯/米 黑板 裸板 1米 | The running lights: 48 of its 60 are used, cut into 15, 9, 15 and 9. It must say 5 V and WS2812B, not 12 V and not WS2811 |
 | RF cable, right angle | RG316, SMA plug at a right angle to a panel SMA socket, 15 cm | 3 | 3 | SMA 公弯头 转 SMA 母 穿墙 RG316 15cm | GEN, AMP IN and AMP OUT in the top wall |
 | Round plug with wires | 5.5 x 2.1 mm, 5 V | 1 | 1 | DC 5.5*2.1 公头 带线 | Supply of the ADF4351 board. Try it in the socket first: 2.1 and 2.5 mm look alike |
+| SMA adapter at a right angle | Plug to socket, 50 ohm | 1 | 1 | SMA 弯头 公转母 转接头 90度 | In the RF box, between AOUT- and its terminator: straight, it does not fit |
 | SMA terminator, second | 50 ohm, 2 W, plug | 1 | 1 | SMA 负载 50欧 2W 公头 | For AMP OUT while nothing is connected. The ordered one stays on the generator's unused output |
 | Screws M3, nylon and steel | 6 and 8 mm | 40 | 60 | M3 尼龙螺丝 套装 | Nylon only on H2 and H4 of MVZ-DMM |
 | Thumb screws M3 | Captive, 3 pieces | 3 | 5 | M3 手拧螺丝 松不脱螺丝 | Battery cover |

@@ -35,3 +35,4 @@ Brass inserts M3,"For melting into plastic, for holes of 4.0 mm",30,50,3,Superbu
 Thumb screws M3,"Captive, 3 pieces",3,5,3,Superbuy,,M3 手拧螺丝 松不脱螺丝,Battery cover
 Copper foil tape,"20 mm wide, conductive glue",1,1,3,Superbuy,,双导铜箔胶带 20mm,Lines the RF box
 Heat sink with thermal pad,"Finned aluminium, about 120 x 58 mm, pad of 1 to 2 mm",1,1,3,Superbuy,,铝散热片 120*60 导热垫,"Only after the temperature test, and after looking on which side the NanoPi's processor sits"
+SMA adapter at a right angle,"Plug to socket, 50 ohm",1,1,3,Superbuy,,SMA 弯头 公转母 转接头 90度,"In the RF box, between AOUT- and its terminator: straight, it does not fit"

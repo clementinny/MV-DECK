@@ -165,3 +165,4 @@ later,LCSC,common,RC0603FR-0735R7L,Yageo,"Resistor 35R7, 1 %, 0.1 W",R_0603_1608
 3,Superbuy,cables and walls,Thumb screws M3,,"Captive, 3 pieces",,3,5,Buy,hand,case,,,M3 手拧螺丝 松不脱螺丝,Battery cover
 3,Superbuy,cables and walls,Copper foil tape,,"20 mm wide, conductive glue",,1,1,Buy,hand,case,,,双导铜箔胶带 20mm,Lines the RF box
 3,Superbuy,cables and walls,Heat sink with thermal pad,,"Finned aluminium, about 120 x 58 mm, pad of 1 to 2 mm",,1,1,Buy,hand,case,,,铝散热片 120*60 导热垫,"Only after the temperature test, and after looking on which side the NanoPi's processor sits"
+3,Superbuy,cables and walls,SMA adapter at a right angle,,"Plug to socket, 50 ohm",,1,1,Buy,hand,case,,,SMA 弯头 公转母 转接头 90度,"In the RF box, between AOUT- and its terminator: straight, it does not fit"

@@ -11,9 +11,9 @@
 <rect x="354" y="146" width="200" height="100" fill="#9FC4B4" stroke="#131718"/>
 <text x="454" y="194.46" font-size="8" text-anchor="middle" fill="#131718">MVZ-DMM</text>
 <text x="454" y="203.46" font-size="8" text-anchor="middle" fill="#131718">100 × 50</text>
-<rect x="31" y="164" width="145" height="167" fill="#DFE1DB" stroke="#131718"/>
-<text x="103.5" y="245.96" font-size="8" text-anchor="middle" fill="#131718">Battery cassette</text>
-<text x="103.5" y="254.96" font-size="8" text-anchor="middle" fill="#131718">72.5 × 83.5</text>
+<rect x="31.6" y="164.8" width="144.4" height="166" fill="#DFE1DB" stroke="#131718"/>
+<text x="103.8" y="246.26" font-size="8" text-anchor="middle" fill="#131718">Battery cassette</text>
+<text x="103.8" y="255.26" font-size="8" text-anchor="middle" fill="#131718">72.2 × 83</text>
 <rect x="232" y="215" width="116" height="121" fill="#9FC4B4" stroke="#131718"/>
 <text x="290" y="273.96" font-size="8" text-anchor="middle" fill="#131718">NanoPi R76S</text>
 <text x="290" y="282.96" font-size="8" text-anchor="middle" fill="#131718">58 × 60.5</text>
@@ -34,12 +34,11 @@
 <text x="313" y="140.96" font-size="8" text-anchor="middle" fill="#131718">VL53L0X</text>
 <rect x="250" y="126" width="34" height="24" fill="#DFE1DB" stroke="#131718"/>
 <text x="267" y="140.28" font-size="6.16" text-anchor="middle" fill="#131718">MLX90614</text>
-<rect x="527" y="250" width="24" height="82" fill="#DFE1DB" stroke="#131718"/>
 <text x="30" y="376" font-size="12" fill="#DFE1DB">Middle level</text>
 <rect x="30" y="384" width="524" height="300" fill="none" stroke="#DFE1DB"/>
-<rect x="30" y="384" width="180" height="124" fill="#DFE1DB" stroke="#131718"/>
-<text x="120" y="444.46" font-size="8" text-anchor="middle" fill="#131718">RF box</text>
-<text x="120" y="453.46" font-size="8" text-anchor="middle" fill="#131718">90 × 62</text>
+<rect x="30.8" y="388.8" width="178.4" height="115.6" fill="#DFE1DB" stroke="#131718"/>
+<text x="120" y="445.06" font-size="8" text-anchor="middle" fill="#131718">RF box</text>
+<text x="120" y="454.06" font-size="8" text-anchor="middle" fill="#131718">89.2 × 57.8</text>
 <rect x="214" y="462" width="340" height="220" fill="#9FC4B4" stroke="#131718"/>
 <text x="384" y="570.46" font-size="8" text-anchor="middle" fill="#131718">MVZ-MAIN</text>
 <text x="384" y="579.46" font-size="8" text-anchor="middle" fill="#131718">170 × 110</text>
@@ -53,6 +52,7 @@
 <text x="195" y="570.638" font-size="6.63" text-anchor="middle" fill="#131718">BMS 2S</text>
 <text x="195" y="578.267" font-size="6.63" text-anchor="middle" fill="#131718">16 × 60</text>
 <rect x="402" y="384" width="144" height="4" fill="#DFE1DB" stroke="#131718"/>
+<rect x="180.8" y="636" width="28" height="32" fill="#DFE1DB" stroke="#131718"/>
 <text x="30" y="724" font-size="12" fill="#DFE1DB">Front</text>
 <rect x="30" y="732" width="524" height="300" fill="none" stroke="#DFE1DB"/>
 <rect x="126" y="784" width="332" height="200" fill="#DFE1DB" stroke="#131718"/>
@@ -106,6 +106,9 @@
 <rect x="30" y="1028" width="524" height="4" fill="#DFE1DB" stroke="#131718"/>
 <rect x="30" y="739" width="4" height="286" fill="#DFE1DB" stroke="#131718"/>
 <rect x="550" y="739" width="4" height="286" fill="#DFE1DB" stroke="#131718"/>
+<rect x="201.2" y="739" width="82" height="40" fill="#DFE1DB" stroke="#131718"/>
+<text x="242.2" y="757.46" font-size="8" text-anchor="middle" fill="#131718">USB sound card</text>
+<text x="242.2" y="766.46" font-size="8" text-anchor="middle" fill="#131718">41 × 20</text>
 <rect x="378" y="740" width="56" height="40" fill="#DFE1DB" stroke="#131718"/>
 <text x="406" y="758.46" font-size="8" text-anchor="middle" fill="#131718">Si4713</text>
 <text x="406" y="767.46" font-size="8" text-anchor="middle" fill="#131718">28 × 20</text>
@@ -116,8 +119,6 @@
 <rect x="30" y="1080" width="524" height="136" fill="none" stroke="#DFE1DB"/>
 <rect x="30" y="1168" width="216" height="40" fill="#9FC4B4" stroke="#131718"/>
 <text x="138" y="1190.96" font-size="8" text-anchor="middle" fill="#131718">MVZ-PWR</text>
-<rect x="30" y="1109" width="180" height="53" fill="#DFE1DB" stroke="#131718"/>
-<text x="120" y="1138.46" font-size="8" text-anchor="middle" fill="#131718">RF box</text>
 <rect x="402" y="1128" width="144" height="28" fill="#DFE1DB" stroke="#131718"/>
 <text x="474" y="1144.96" font-size="8" text-anchor="middle" fill="#131718">Wi-Fi antennas</text>
 <rect x="370" y="1168" width="184" height="40" fill="#9FC4B4" stroke="#131718"/>
@@ -126,6 +127,8 @@
 <text x="304" y="1140.96" font-size="8" text-anchor="middle" fill="#131718">Radio modules</text>
 <rect x="254" y="1196" width="86" height="18" fill="#DFE1DB" stroke="#131718"/>
 <text x="297" y="1207.96" font-size="8" text-anchor="middle" fill="#131718">PN532</text>
+<rect x="30.8" y="1109.2" width="178.4" height="52" fill="#DFE1DB" stroke="#131718"/>
+<text x="120" y="1138.16" font-size="8" text-anchor="middle" fill="#131718">RF box</text>
 <rect x="127" y="1082" width="38" height="24" fill="#DFE1DB" stroke="#131718"/>
 <text x="146" y="1096.96" font-size="8" text-anchor="middle" fill="#131718">AD9833</text>
 <rect x="168" y="1081" width="30" height="16" fill="#DFE1DB" stroke="#131718"/>
@@ -133,6 +136,8 @@
 <rect x="340" y="1082" width="34" height="24" fill="#DFE1DB" stroke="#131718"/>
 <text x="357" y="1096.61" font-size="7.04" text-anchor="middle" fill="#131718">MCP4725</text>
 <rect x="512" y="1080.2" width="22" height="8" fill="#DFE1DB" stroke="#131718"/>
+<rect x="201.2" y="1082" width="82" height="24" fill="#DFE1DB" stroke="#131718"/>
+<text x="242.2" y="1096.96" font-size="8" text-anchor="middle" fill="#131718">USB sound card</text>
 <rect x="400" y="1126" width="150" height="32" fill="#DFE1DB" stroke="#131718"/>
 <text x="475" y="1144.96" font-size="8" text-anchor="middle" fill="#131718">RTL-SDR</text>
 <rect x="378" y="1086" width="56" height="20" fill="#DFE1DB" stroke="#131718"/>
@@ -157,21 +162,21 @@
 <text x="454" y="1190.96" font-size="8" text-anchor="middle" fill="#131718">MVZ-DMM</text>
 <rect x="199" y="1174" width="114" height="40" fill="#DFE1DB" stroke="#131718"/>
 <text x="256" y="1196.96" font-size="8" text-anchor="middle" fill="#131718">Camera</text>
-<rect x="31" y="1109" width="145" height="104" fill="#DFE1DB" stroke="#131718"/>
-<text x="103.5" y="1163.96" font-size="8" text-anchor="middle" fill="#131718">Battery cassette</text>
 <rect x="179" y="1138" width="32" height="20" fill="#DFE1DB" stroke="#131718"/>
 <text x="195" y="1150.86" font-size="7.73" text-anchor="middle" fill="#131718">BMS 2S</text>
+<rect x="31.6" y="1109" width="144.4" height="103.2" fill="#DFE1DB" stroke="#131718"/>
+<text x="103.8" y="1163.56" font-size="8" text-anchor="middle" fill="#131718">Battery cassette</text>
 <rect x="179" y="1168" width="50" height="40" fill="#DFE1DB" stroke="#131718"/>
 <text x="204" y="1189.92" font-size="5.18" text-anchor="middle" fill="#131718">Second USB hub</text>
 <rect x="232" y="1168" width="116" height="40" fill="#9FC4B4" stroke="#131718"/>
 <text x="290" y="1190.96" font-size="8" text-anchor="middle" fill="#131718">NanoPi R76S</text>
-<rect x="527" y="1172" width="24" height="40" fill="#DFE1DB" stroke="#131718"/>
 <rect x="351.4" y="1172" width="170" height="36" fill="#DFE1DB" stroke="#131718"/>
 <text x="436.4" y="1192.96" font-size="8" text-anchor="middle" fill="#131718">USB hub</text>
 <rect x="463" y="1086" width="84" height="20" fill="#DFE1DB" stroke="#131718"/>
 <text x="505" y="1098.96" font-size="8" text-anchor="middle" fill="#131718">Speaker</text>
 <rect x="37" y="1082" width="76" height="24" fill="#DFE1DB" stroke="#131718"/>
 <text x="75" y="1096.96" font-size="8" text-anchor="middle" fill="#131718">DS3231</text>
+<rect x="180.8" y="1114" width="28" height="16" fill="#DFE1DB" stroke="#131718"/>
 <rect x="127" y="1082" width="78" height="24" fill="#DFE1DB" stroke="#131718"/>
 <text x="166" y="1096.96" font-size="8" text-anchor="middle" fill="#131718">RDM6300</text>
 <rect x="208" y="1082" width="56" height="24" fill="#DFE1DB" stroke="#131718"/>

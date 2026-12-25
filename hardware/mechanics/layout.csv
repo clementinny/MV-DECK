@@ -2,10 +2,10 @@ name,level,x,y,z,width,height,depth,basis,note
 MVZ-PWR,rear,0,0,4,108,58,20,drawn,USB-C at the left wall. Depth with plugs is an estimate
 MVZ-PSU,rear,170,2,4,92,50,20,drawn,Output at the right wall. Depth with plugs is an estimate
 MVZ-DMM,rear,162,55,4,100,50,20,drawn,Sockets at the right wall. Depth with plugs is an estimate
-Battery cassette,rear,0.5,64,1.5,72.5,83.5,52,estimate,"Both packs, one behind the other, their two fuses and the thermistor between them, on one plug. The label says 2ICR19/66-2: four cells in a row, at most 19 mm thick and 66 mm long, so a pack is about 70 x 77 x 20.5 mm"
+Battery cassette,rear,0.8,64.4,1.9,72.2,83,51.6,estimate,"Both packs, one behind the other, their two fuses and the thermistor between them, on one plug. The label says 2ICR19/66-2: four cells in a row, at most 19 mm thick and 66 mm long, so a pack is about 70 x 77 x 20.5 mm"
 NanoPi R76S,rear,101,89.5,4,58,60.5,20,drawing,"Network sockets at the bottom wall. Outline from FriendlyElec's DXF, depth is an estimate"
 USB hub,rear,160.7,110,4,85,36,18,estimate,Model not chosen
-RF box,middle,0,0,27,90,62,26.5,estimate,"ADF4351 board, about 58 x 45 mm and 82 mm with its sockets, and above it the amplifier, 30 x 39 mm and 65 mm with its sockets. Sizes read from photos. Right-angle SMA plugs. Lined with metal"
+RF box,middle,0.4,2.4,27.4,89.2,57.8,26,estimate,"ADF4351 board, about 58 x 45 mm and 82 mm with its sockets, and above it the amplifier, 30 x 39 mm and 65 mm with its sockets. Sizes read from photos. Right-angle SMA plugs. Lined with metal"
 MVZ-MAIN,middle,92,39,29,170,110,24,drawn,Screw terminals at the right wall. Depth with plugs is an estimate
 Radio modules,middle,92,2,29,90,34,20,estimate,"LoRa, CC1101 and nRF24L01+ with sockets in the top wall, and the GPS receiver, whose antenna lies under the top wall"
 RTL-SDR,middle,185,4,29,75,28,16,estimate,Measure the receiver
@@ -36,7 +36,8 @@ MAX98357A,front,194.5,127.5,55,19,18,8,estimate,Beside the speaker
 "Lights, left",front,0,3.5,55.5,2,143,10,estimate,"WS2812B strip, 9 lights"
 "Lights, right",front,260,3.5,55.5,2,143,10,estimate,"WS2812B strip, 9 lights"
 BMS 2S,middle,74.5,64,29,16,60,10,estimate,"Place kept for the owner's protection board, in case the packs have none inside"
-USB sound card,rear,248.5,107,2,12,41,20,estimate,"For the FM transmitter, without its case, standing on its edge. In the second hub"
+USB sound card,front,85.6,3.5,55,41,20,12,estimate,"For the FM transmitter, without its case. In the second hub. At the right wall the METER sockets need the room: they reach 18 mm into the case"
 Si4713,front,174,4,55,28,20,10,estimate,FM transmitter. Its short wire stays inside the case. Only for use in a shielded box
 ESC and FN keys,front,221.5,16,55,37,22.5,12,estimate,Two tactile switches on prototype board
-Wi-Fi antennas,middle,186,0,30,72,2,14,estimate,Two flexible antennas on the inside of the top wall. The case must not be metal there
+Wi-Fi antennas,middle,186,0,30,72,2,14,estimate,"Two flexible antennas on the inside of the top wall, one on each side of the nRF24L01+ socket. The case must not be metal there"
+Battery plug,middle,75.4,126,43,14,16,8,estimate,"The cassette's one plug, on a lead long enough to follow it out"
