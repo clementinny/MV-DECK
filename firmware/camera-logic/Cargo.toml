@@ -1,0 +1,12 @@
+[package]
+name = "mv-deck-camera-logic"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Hardware-independent part of the MV-DECK ZERO camera: image sensors, JPEG pictures and their size"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+embedded-hal = "1.0"

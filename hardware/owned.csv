@@ -30,7 +30,7 @@ MCP4725,1,ordered,deck,MAIN J136,
 DS3231,1,ordered,deck,MAIN J133,"Blue board with AT24C32 (0x57), sold with a CR2032. 3.3 V only: at 5 V its charging circuit would charge that battery. Take out the charging resistor beside the small glass diode; compare with a photo of the real board first"
 AD9833 module,1,ordered,deck,MAIN J124,"Not in the seller's parcel on 24 December 2026, the agent is asking. Order it elsewhere if it is refunded"
 "Level converters, 4 channels",2,ordered,bench,,Every line of MVZ-MAIN is already 3.3 V
-ESP32-S3-CAM N16R8,1,ordered,deck,USB hub,In the second hub. No firmware for it yet
+ESP32-S3-CAM N16R8,1,ordered,deck,USB hub,In the second hub. Its firmware has not run on it yet
 TCA9548A module,1,ordered,bench,,"Keep it: with the ESP32 board you have, it lets the firmware read the TH06 and VL53L0X before MVZ-MAIN exists"
 INA226 module R100,1,ordered,bench,,MVZ-DMM has the chip and the shunt
 MCP23017 module,1,ordered,bench,,MVZ-MAIN has two chips

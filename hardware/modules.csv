@@ -45,7 +45,7 @@ Speaker,"4 or 8 ohm, at least 3 W",1,MAX98357A,rating not read,Speaker
 Vibration motor,1020 coin motor,1,DRV2605L,ordered; measure it first (B39),Vibration motor
 125 kHz coil,Comes with the RDM6300,1,RDM6300,ordered,125 kHz coil
 Second USB hub,"4 ports, at most 58 x 25 x 20 mm",1,USB,to buy,Second USB hub
-Camera,ESP32-S3-CAM N16R8,1,"USB, second hub",ordered; its program is not written,Camera
+Camera,ESP32-S3-CAM N16R8,1,"USB, second hub",ordered; its program has not run on it yet,Camera
 USB sound card,Two 3.5 mm sockets,1,"USB, second hub",to buy,USB sound card
 Power buttons,"12 mm, spring back: one high, one flat",2,PWR J5,ordered,wall: left
 Battery fuses,"4 A slow, 5 x 20 mm, in a wire holder",2,in the red wire of each pack,holders ordered,Battery cassette

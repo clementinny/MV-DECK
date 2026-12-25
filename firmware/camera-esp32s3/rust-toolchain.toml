@@ -1,0 +1,3 @@
+[toolchain]
+# The Xtensa fork of Rust from esp-rs (install with espup, see docs/firmware.md).
+channel = "esp"

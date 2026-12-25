@@ -1,4 +1,4 @@
-//! The bench checklist from docs/firmware.md, B1 to B41, as a guided list.
+//! The bench checklist from docs/firmware.md, B1 to B42, as a guided list.
 //!
 //! The person decides every verdict. The app only shows evidence it has
 //! counted itself, and only from links opened on a real serial port: a
@@ -57,7 +57,7 @@ pub struct Check {
     pub evidence: Evidence,
 }
 
-pub const CHECKS: [Check; 41] = [
+pub const CHECKS: [Check; 42] = [
     Check {
         id: "B1",
         title: "RP2040 enumerates on Linux",
@@ -334,7 +334,7 @@ pub const CHECKS: [Check; 41] = [
     Check {
         id: "B40",
         title: "Camera",
-        steps: "First with any USB webcam in a free port of the deck. Open Camera and wait for the picture. Time how long it takes, hold still, enlarge a solder joint, turn the picture and take a photo; open it in Files. Leave the page and watch the webcam's own light. Pull the plug while the picture is on and put it back. Read the processor's load in Diagnostics with the page open. Once the ESP32-S3-CAM has a program, do the same with it, with the RTL-SDR receiving at the same time.",
+        steps: "First with any USB webcam in a free port of the deck. Open Camera and wait for the picture. Time how long it takes, hold still, enlarge a solder joint, turn the picture and take a photo; open it in Files. Leave the page and watch the webcam's own light. Pull the plug while the picture is on and put it back. Read the processor's load in Diagnostics with the page open. Do the same with the ESP32-S3-CAM once B42 has passed, with the RTL-SDR receiving at the same time.",
         pass: "The picture comes within 6 s and is less than half a second late. The photo looks as the picture did. The webcam's light goes off when the page is left. After the plug is back the picture returns by itself within 10 s. The load rises by less than 30 % of one core, and the receiver loses nothing.",
         evidence: Evidence::None,
     },
@@ -344,6 +344,13 @@ pub const CHECKS: [Check; 41] = [
         steps: "Solder a thin wire to the point GP17 on the back of the RP2040-Zero before it goes into its place, and lead it to J154. With no strip connected measure J155 pin 3: 0 V at rest, 5 V after choosing Steady in Lights. Connect the strip in the order GND, data, 5 V, entering at the top left corner. Try every effect and every colour. Measure the strip's current with White, Steady and 100 %. Close the application. Then open Spectrum with the RTL-SDR and compare its noise with the lights running and dark. Trip a protection of the DC supply.",
         pass: "The lights run clockwise from the top left corner, and the colours are the ones named. The current stays below 0.4 A and the strip is only warm. They are dark within 4 s after the application ends and at every start. While the receiver runs they are dark by themselves. A tripped protection makes them blink red.",
         evidence: Evidence::Panel,
+    },
+    Check {
+        id: "B42",
+        title: "The deck's own camera",
+        steps: "Put the program on the board through the socket that Windows shows as a serial port, then connect the other socket. Read the camera's name in the Camera page: it ends with the image sensor's name. If it ends with no sensor, read the serial port at 115200 baud and look at the pins in main.rs. Aim at a solder joint and turn the lens until it is sharp. Measure the supply current with the page open and closed. Leave the page for ten seconds and come back. Read the frames per second that ffmpeg reports for 640 by 480, 1024 by 768 and 1600 by 1200.",
+        pass: "The picture comes within 6 s, in true colours and without torn lines, and comes back after the page was left. The current falls within 5 s after the page is closed. At least 8 pictures a second at 640 by 480. Note the sensor, the current and the three rates.",
+        evidence: Evidence::None,
     },
 ];
 
@@ -664,13 +671,13 @@ mod tests {
         assert_eq!(again.entries[6].evidence, ["/dev/ttyS6 · CRC 0   odd"]);
         assert_eq!(again.entries[6].verdict, Verdict::Pass);
         assert_eq!(again.entries[1].verdict, Verdict::Fail);
-        assert_eq!(again.count(Verdict::Untested), 39);
+        assert_eq!(again.count(Verdict::Untested), 40);
         // Back to untested drops the line.
         let mut b = again;
         b.selected = 1;
         b.mark(Verdict::Untested, vec!["ignored".into()], 1)
             .unwrap();
-        assert_eq!(Bench::open(file).count(Verdict::Untested), 40);
+        assert_eq!(Bench::open(file).count(Verdict::Untested), 41);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -688,7 +695,7 @@ mod tests {
         for c in &CHECKS {
             assert!(r.contains(&format!("## {} · {}", c.id, c.title)));
         }
-        assert!(r.contains("0 pass · 0 fail · 1 skipped · 40 untested"));
+        assert!(r.contains("0 pass · 0 fail · 1 skipped · 41 untested"));
         assert!(r.contains("## B10 · Distance · SKIPPED"));
         assert!(r.contains("- no target yet"));
         assert!(r.contains("OK    system     test host"));
