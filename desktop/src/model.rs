@@ -1250,6 +1250,8 @@ pub enum SettingsCommand {
     Language(crate::i18n::Lang),
     /// Turn the backdrop sweep and entrance animations on or off.
     Motion(bool),
+    /// The neon look.
+    Neon(bool),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -100,14 +100,14 @@ These are the realistic loads of [`hardware/scenarios.csv`](../../hardware/scena
 
 ## Two packs
 
-The owner has two equal packs from lanterns, each with a red and a black wire, and wants to use both. They go side by side to J3. No board changes.
+The owner has two equal packs from lanterns, each with a red and a black wire, and wants to use both. They lie one behind the other in one cassette and go together to J3. No board changes.
 
 1. **One fuse for each pack:** 4 A slow, 5 x 20 mm, in the red wire and close to the pack. If one pack fails, the other cannot feed it without limit. F1 on the board stays.
 2. **Before joining them for the first time:** charge both, let them rest for an hour, and join them only if their voltages differ by less than 0.05 V. After that they stay together. Never join a full pack with an empty one.
 3. **Current:** each pack gives about half. The limit of 2.4 A means about 1.2 A each, and 3.5 A about 1.75 A each. The charge of 1 A becomes about 0.5 A each.
 4. **Temperature:** MVZ-PWR reads one sensor. Put it between the two packs, touching both.
 5. **Protection:** a separate 2S protection board needs a wire to the middle of the pack. These packs have only two wires, so it cannot be added without opening them. **Not known yet: whether protection is inside.** Look for a small board under the wrap at the end where the wires come out. Do not charge them in the deck before this is clear.
-6. **Place:** without MVZ-RF, the second pack fits where the RF box is planned.
+6. **Place:** one cassette behind the cover in the back holds both, with their fuses and one plug. They are taken out, charged outside and put back only as a pair.
 
 The owner reports that the packs work well. The test below is still needed for one thing: how much current they give today. Test each pack by itself.
 

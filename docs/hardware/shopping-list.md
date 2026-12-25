@@ -47,7 +47,7 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | IPEX to SMA cable, 15 cm | SMA socket for a panel | 4 | 5 | IPEX 转 SMA 母 面板 15cm | LoRa, CC1101, nRF24 and GPS. Check the socket on each module first |
 | LED strip WS2812B, 1 m | 5 V, 60 lights a metre, not waterproof (IP30), black board | 1 | 1 | WS2812B 灯带 5V 60灯/米 黑板 裸板 1米 | The running lights: 48 of its 60 are used, cut into 15, 9, 15 and 9. It must say 5 V and WS2812B, not 12 V and not WS2811 |
 | Screws M3, nylon and steel | 6 and 8 mm | 40 | 60 | M3 尼龙螺丝 套装 | Nylon only on H2 and H4 of MVZ-DMM |
-| USB hub, small, 4 ports | USB 2.0, short cable, no supply socket needed | 1 | 1 | USB2.0 分线器 4口 迷你 HUB 短线 | In the fourth port of the main hub: the camera, and three free ports for a memory stick, keyboard and mouse. Not for a hard disk or for charging a phone |
+| USB hub, small, 4 ports | USB 2.0, at most 58 x 25 x 20 mm, short cable, no supply socket needed | 1 | 1 | USB2.0 分线器 4口 迷你 HUB 短线 | In the fourth port of the main hub: the camera, and three free ports for a memory stick, keyboard and mouse. Not for a hard disk or for charging a phone |
 | USB sound card | Separate 3.5 mm sockets for microphone and headphones, no driver needed | 1 | 1 | USB 声卡 免驱 麦克风 耳机 双孔 | Only for the FM transmitter. Its headphone output goes to the module; takes one port of the small hub. The deck's own microphone can be used instead of one on this card |
 
 ## LCSC

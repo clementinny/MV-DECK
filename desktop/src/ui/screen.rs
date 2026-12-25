@@ -64,7 +64,11 @@ pub fn show(ui: &mut Ui, area: Rect, s: &Screen, link: &Live, shakes: (u8, bool)
     let p = ui.painter();
     p.rect_filled(bar, 0, CARD_HI);
     let to = bar.left() + bar.width() * f32::from(s.percent) / 100.0;
-    p.rect_filled(Rect::from_min_max(bar.min, pos2(to, bar.bottom())), 0, TEXT);
+    p.rect_filled(
+        Rect::from_min_max(bar.min, pos2(to, bar.bottom())),
+        0,
+        ACCENT,
+    );
     p.rect_filled(
         Rect::from_center_size(pos2(to - 3.0, bar.center().y), vec2(6.0, 34.0)),
         0,

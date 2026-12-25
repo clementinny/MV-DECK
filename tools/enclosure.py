@@ -71,7 +71,10 @@ def draw(rows):
 
     def box(x, y, bw, bh, label, fill, stroke="#131718"):
         out.append(f'<rect x="{x * s:g}" y="{y * s:g}" width="{bw * s:g}" height="{bh * s:g}" fill="{fill}" stroke="{stroke}"/>')
-        out.extend(f'<text x="{(x + bw / 2) * s:g}" y="{(y + bh / 2) * s + 9 * (i - (len(label) - 1) / 2) + 3:g}" text-anchor="middle" fill="#131718">{t}</text>'
+        small = min(8, bw * s / max(map(len, label), default=1) * 1.45)
+        if small < 4 or bh < 6:  # a thin strip carries no text
+            return
+        out.extend(f'<text x="{(x + bw / 2) * s:g}" y="{(y + bh / 2) * s + (small + 1) * (i - (len(label) - 1) / 2) + small * .37:g}" font-size="{small:.3g}" text-anchor="middle" fill="#131718">{t}</text>'
                    for i, t in enumerate(label))
 
     def title(text, y):
@@ -85,11 +88,12 @@ def draw(rows):
             if r["level"] == level:
                 (x, y, _), (bw, bh, _) = r["at"], r["size"]
                 name = r["name"].split(" and ") if len(r["name"]) > 22 else [r["name"]]
-                box(15 + x, top + y, bw, bh, [*name, f"{bw:g} × {bh:g}"], FILLS[r["basis"]])
+                size = [f"{bw:g} × {bh:g}"] if bh > 14 else []
+                box(15 + x, top + y, bw, bh, [*name, *size], FILLS[r["basis"]])
         top += h + 24
     title("From below: the back wall is at the bottom", top - 4)
     box(15, top, w, d, [], "none", "#DFE1DB")
-    for r in sorted(rows, key=lambda r: r["at"][1]):
+    for r in sorted((r for r in rows if not r["name"].startswith("Lights")), key=lambda r: r["at"][1]):
         (x, _, z), (bw, _, bd) = r["at"], r["size"]
         box(15 + x, top + d - z - bd, bw, bd, [re.split(",| and ", r["name"])[0]], FILLS[r["basis"]])
     out.append(f'<text x="30" y="{(top + d + 12) * s:g}" fill="#DFE1DB">Green: size from a drawing. Light: estimate, measure the part first. Millimetres.</text></svg>')

@@ -26,6 +26,10 @@ The launcher keeps the dust moving at 24 frames per second. **Settings → Anima
 
 ![The launcher on Spectrum](screenshots/home-spectrum-1024x600.png)
 
+**Two looks.** Settings has *Graphite*, described above, and *Neon*: night blue with cyan, magenta and yellow, like the deck itself. The colours are exchanged in the finished picture ([`neon.rs`](src/neon.rs)), so every screen has both looks and each colour keeps its meaning. Pictures from the camera and from files keep their own.
+
+![The launcher in the neon look](screenshots/home-neon-1024x600.png)
+
 ## Run it
 
 On Windows, without installing Rust: open the latest [CI run on `main`](https://github.com/clementinny/MV-DECK-ZERO/actions?query=branch%3Amain), sign in to GitHub, download **MV-DECK-ZERO-windows** under *Artifacts*, unzip it and double-click `MV-DECK-ZERO.exe`. It is not signed, so Windows may ask first. Release builds on Windows have no console, so command-line messages are not shown there.
@@ -364,6 +368,7 @@ According to the [FriendlyELEC wiki](https://wiki.friendlyelec.com/wiki/index.ph
 | `src/fm.rs` | FM radio: IQ from the receiver or the simulated band, and search; the demodulator is [`../rust/fm.rs`](../rust/fm.rs) |
 | `src/gps.rs` | State of the satellite receiver, over the terminal's port reader; satellites and the GPX file are in [`../rust/gnss.rs`](../rust/gnss.rs), the time zone in [`../sdr/src/zone.rs`](../sdr/src/zone.rs) |
 | `src/haptics.rs` | When the deck shakes: a click for a press, two buzzes for an alarm |
+| `src/neon.rs` | The neon look: the colours exchanged just before they are drawn |
 | `src/onair.rs` | Sound for the FM transmitter: WAV, ffmpeg and the microphone |
 | `src/clock.rs` | Comparing and setting the deck's clock; the start-up program is [`../rust/clock.rs`](../rust/clock.rs) |
 | `src/surface.rs` | The infrared thermometer; the correction for the surface is in [`../rust/surface.rs`](../rust/surface.rs) |

@@ -73,6 +73,8 @@ const LEVEL_STEP_TEXT: &str = "Moves the value your reference shows by this much
 pub const ENTRIES: &[Entry] = &[
     // The bar at the top.
     e(&[], "Home", Here, "Goes back to the list of applications. What you started, such as a link or a recording, keeps running; the RF generator is the exception and switches off."),
+    e(&[Settings], "Graphite", Here, "The quiet look: grey, with colour only where it means something."),
+    e(&[Settings], "Neon", Here, "The bright look: night blue with cyan, magenta and yellow, like the deck itself. Red still means alarm and yellow attention."),
     e(&[Settings], "Settings", Here, "You are in the settings now."),
     e(&[], "Settings", Here, "Opens the settings: calibration, language, animations, connection speed, captures folder and start-up."),
     e(&[], "Full screen", Here, "Fills the whole screen with this program. F11 does the same."),

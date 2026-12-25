@@ -205,10 +205,16 @@ pub fn show(ui: &mut Ui, area: Rect, s: &mut SpectrumState) -> Vec<Action> {
     if s.dirty || s.texture.is_none() {
         let w = s.rows.front().map_or(1, Vec::len).max(1);
         let h = s.rows.len().max(1);
+        let neon = crate::neon::on(ui.ctx());
         let mut img = ColorImage::filled([w, h], BG);
         for (r, row) in s.rows.iter().enumerate() {
             for (c, v) in row.iter().enumerate().take(w) {
-                img[(c, r)] = heat(*v);
+                let color = heat(*v);
+                img[(c, r)] = if neon {
+                    crate::neon::neon(color)
+                } else {
+                    color
+                };
             }
         }
         match &mut s.texture {

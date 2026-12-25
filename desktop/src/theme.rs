@@ -23,6 +23,9 @@ pub const FOG: Color32 = Color32::from_rgb(0x2b, 0x35, 0x39);
 pub const FOG_LOW: Color32 = Color32::from_rgb(0x1b, 0x21, 0x23);
 /// Bone: text, and the block behind the main action.
 pub const TEXT: Color32 = Color32::from_rgb(0xdf, 0xe1, 0xdb);
+/// The main key and the mark under a chosen one. Bone as well, one step off,
+/// so that the neon look can give it a colour of its own.
+pub const ACCENT: Color32 = Color32::from_rgb(0xdf, 0xe1, 0xda);
 pub const MUTED: Color32 = Color32::from_rgb(0x9a, 0xa3, 0xa3);
 pub const FAINT: Color32 = Color32::from_rgb(0x74, 0x7e, 0x80);
 /// Verdigris: supply trace, received reports, good.
