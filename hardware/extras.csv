@@ -1,7 +1,7 @@
 item,spec,need,buy,priority,shop,lcsc,search_1688,note
 Fuse 1.6 A fast,"5 x 20 mm glass, 250 V",1,10,2,LCSC,C142725,021701.6MXP 保险丝 5x20 1.6A 快断,DC supply output. Littelfuse 021701.6MXP
 Fuse 630 mA fast,"5 x 20 mm glass, 250 V",1,10,2,LCSC,C142814,0217.630MXP 保险丝 5x20 630mA 快断,Multimeter mA socket. Littelfuse 0217.630MXP
-Temperature sensor 103AT-2,"NTC 10 kohm at 25 C, B 3435, 1 %",0,0,1,Superbuy,C5346323,103AT-2 NTC 10K B3435 1% 热敏电阻,"Only if the owner's thermistor is not a 10 kohm NTC. Without it the battery does not charge. Not in stock at LCSC on the check date"
+Temperature sensor 103AT-2,"NTC 10 kohm at 25 C, B 3435, 1 %",0,0,1,Superbuy,C5346323,103AT-2 NTC 10K B3435 1% 热敏电阻,Only if the owner's thermistor is not a 10 kohm NTC. Without it the battery does not charge. Not in stock at LCSC on the check date
 Housing XHP-6,"JST XH 2.50 mm, 6 ways",7,20,1,LCSC,C144405,XH2.54 胶壳 6P,
 Housing XHP-8,"JST XH 2.50 mm, 8 ways",3,20,1,LCSC,C144407,XH2.54 胶壳 8P,
 Housing XHP-12,"JST XH 2.50 mm, 12 ways",3,10,1,LCSC,C157888,XH2.54 胶壳 12P,
@@ -14,7 +14,7 @@ USB-C plug with wires,"Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm",1,2,1,Super
 Fuse 4 A slow,"5 x 20 mm glass, T4A 250 V",2,5,1,LCSC,C142750,0218004.MXP 保险丝 5x20 4A 慢断,One in the plus wire of each battery pack. Littelfuse 0218004.MXP
 "IPEX to SMA cable, 15 cm",SMA socket for a panel,4,5,3,Superbuy,,IPEX 转 SMA 母 面板 15cm,"LoRa, CC1101, nRF24 and GPS. Check the socket on each module first"
 BNC socket with cable,"Panel, 50 ohm, 15 cm",1,1,3,Superbuy,,BNC 母座 面板 带线,AD9833 output
-"USB hub, small, 4 ports","USB 2.0, at most 58 x 25 x 20 mm, short cable, no supply socket needed",1,1,3,Superbuy,,USB2.0 分线器 4口 迷你 HUB 短线,"In the fourth port of the main hub: the camera, and three free ports for a memory stick, keyboard and mouse. Not for a hard disk or for charging a phone"
+"USB hub, small, 4 ports","USB 2.0, at most 58 x 25 x 20 mm, short cable, no supply socket needed",1,1,3,Superbuy,,USB2.0 分线器 4口 迷你 HUB 短线,"In the fourth port of the main hub: the camera, the FM transmitter's sound card, and two free ports for a memory stick, keyboard or mouse. Without the sound card three are free. Not for a hard disk or for charging a phone"
 "HDMI cable, right angle","Flat, 20 to 30 cm",1,1,3,Superbuy,,HDMI 弯头 软排线 30cm,Choose the direction after measuring
 "Screws M3, nylon and steel",6 and 8 mm,40,60,3,Superbuy,,M3 尼龙螺丝 套装,Nylon only on H2 and H4 of MVZ-DMM
 Flux and solder wick,"No-clean gel, 2 mm wick",1,1,1,Superbuy,,免洗助焊膏 吸锡带 2mm,For the parts with 0.65 mm pitch
@@ -22,3 +22,17 @@ FM transmitter module Si4713,"76 to 108 MHz, 3.3 V, I2C, 3.5 mm audio input",1,1
 USB sound card,"Separate 3.5 mm sockets for microphone and headphones, no driver needed",1,1,3,Superbuy,,USB 声卡 免驱 麦克风 耳机 双孔,Only for the FM transmitter. Its headphone output goes to the module; takes one port of the small hub. The deck's own microphone can be used instead of one on this card
 "LED strip WS2812B, 1 m","5 V, 60 lights a metre, not waterproof (IP30), black board",1,1,3,Superbuy,,WS2812B 灯带 5V 60灯/米 黑板 裸板 1米,"The running lights: 48 of its 60 are used, cut into 15, 9, 15 and 9. It must say 5 V and WS2812B, not 12 V and not WS2811"
 "Cable 3.5 mm to 3.5 mm, 20 cm",Stereo plugs on both ends,1,1,3,Superbuy,,3.5mm 公对公 音频线 20cm,Only for the FM transmitter. From the sound card to the module
+"Antenna 868 MHz, SMA","Rod, SMA plug with a pin, 5 to 10 cm",1,1,3,Superbuy,,868MHz 胶棒天线 SMA 公头 内针,"For LoRa, on the top wall. Read the CC1101's band before buying the one for it"
+"Antenna 2.4 GHz, SMA","Rod, SMA plug with a pin",1,1,3,Superbuy,,2.4G 胶棒天线 SMA 公头 内针,"For the nRF24L01+. If its module has its own antenna, nothing is needed"
+Antenna for Wi-Fi and Bluetooth,"Flexible, 2.4 and 5 GHz, 10 to 15 cm of cable",2,2,3,Superbuy,,2.4G 5.8G 双频 FPC 软天线 IPEX,"For the NanoPi's M.2 module, inside the case. Look first which plug it has: IPEX 1 or the smaller IPEX 4"
+"RF cable, right angle","RG316, SMA plug at a right angle to a panel SMA socket, 15 cm",3,3,3,Superbuy,,SMA 公弯头 转 SMA 母 穿墙 RG316 15cm,"GEN, AMP IN and AMP OUT in the top wall"
+"SMA terminator, second","50 ohm, 2 W, plug",1,1,3,Superbuy,,SMA 负载 50欧 2W 公头,For AMP OUT while nothing is connected. The ordered one stays on the generator's unused output
+Round plug with wires,"5.5 x 2.1 mm, 5 V",1,1,3,Superbuy,,DC 5.5*2.1 公头 带线,Supply of the ADF4351 board. Try it in the socket first: 2.1 and 2.5 mm look alike
+"USB cable, USB-C at a right angle","USB-A to USB-C with data lines, 20 to 30 cm",2,2,3,Superbuy,,USB 转 Type-C 弯头 数据线 25cm,RP2040-Zero and camera
+USB extension for the wall,"USB 2.0, panel socket with two screw holes, 20 cm",3,3,3,Superbuy,,USB2.0 延长线 带螺丝孔 面板安装 20cm,The ports in the bottom wall. The third is free only without the sound card
+"USB extension, short","USB 2.0, plug to socket, 15 cm",1,1,3,Superbuy,,USB2.0 延长线 公对母 15cm,For the RTL-SDR
+Brass inserts M3,"For melting into plastic, for holes of 4.0 mm",30,50,3,Superbuy,,M3 热熔铜螺母 孔径4.0,Case screws. Try one in a test print
+Thumb screws M3,"Captive, 3 pieces",3,5,3,Superbuy,,M3 手拧螺丝 松不脱螺丝,Battery cover
+Copper foil tape,"20 mm wide, conductive glue",1,1,3,Superbuy,,双导铜箔胶带 20mm,Lines the RF box
+Heat sink with thermal pad,"Finned aluminium, about 120 x 58 mm, pad of 1 to 2 mm",1,1,3,Superbuy,,铝散热片 120*60 导热垫,"Only after the temperature test, and after looking on which side the NanoPi's processor sits"
+SMA adapter at a right angle,"Plug to socket, 50 ohm",1,1,3,Superbuy,,SMA 弯头 公转母 转接头 90度,"In the RF box, between AOUT- and its terminator: straight, it does not fit"

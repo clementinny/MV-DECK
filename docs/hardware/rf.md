@@ -19,6 +19,18 @@ A small passive and switching board between the ADF4351 module, the 20 dB amplif
 
 A relay was the other choice. The switch was preferred because its data sheet gives its limits over the whole range, DC to 6 GHz: about 1 dB of loss up to 4 GHz, and +31 dBm through at 3 V, 6 dB above the highest level here. Its unused input is terminated, up to +26.5 dBm.
 
+## The first prototype, without this board
+
+MVZ-RF is not ordered yet. The generator and the amplifier are in the deck all the same, each on sockets of its own in the top wall:
+
+| Socket | Goes to |
+| --- | --- |
+| GEN | AOUT+ of the ADF4351 board. AOUT− carries a 50 Ω terminator |
+| AMP IN | RFin of the amplifier |
+| AMP OUT | RFout of the amplifier |
+
+A short cable from GEN to AMP IN puts the amplifier into the path. The amplifier gets 5 V from J126, pin 2, and GND from pin 1. It has no power until the firmware asks for it, and the firmware does not before the RF checks have passed. **Before it gets power, AMP OUT needs a load:** the 20 dB attenuator with the next device, or a terminator. The 20 dB attenuator then does the work of the guard in front of the SDR. No antenna on any of the three.
+
 ## Levels
 
 The generator module gives at most +5 dBm. The 20 dB of the amplifier is its nominal gain. Losses of switches and cables are not counted, so real levels are lower.

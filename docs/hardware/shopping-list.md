@@ -40,14 +40,28 @@ For **one** MV-DECK ZERO: MVZ-MAIN, MVZ-PSU, MVZ-DMM and MVZ-PWR. MVZ-RF is left
 | --- | --- | --- | --- | --- | --- |
 | Flux and solder wick | No-clean gel, 2 mm wick | 1 | 1 | 免洗助焊膏 吸锡带 2mm | For the parts with 0.65 mm pitch |
 | USB-C plug with wires | Two wires, 5 V 5 A, 20 AWG or thicker, 15 cm | 1 | 2 | Type-C 公头 两线 5A 供电线 20AWG | Only if the owner's plug has thin wires. NanoPi supply. Measure 5 V and its polarity first |
+| Antenna 2.4 GHz, SMA | Rod, SMA plug with a pin | 1 | 1 | 2.4G 胶棒天线 SMA 公头 内针 | For the nRF24L01+. If its module has its own antenna, nothing is needed |
+| Antenna 868 MHz, SMA | Rod, SMA plug with a pin, 5 to 10 cm | 1 | 1 | 868MHz 胶棒天线 SMA 公头 内针 | For LoRa, on the top wall. Read the CC1101's band before buying the one for it |
+| Antenna for Wi-Fi and Bluetooth | Flexible, 2.4 and 5 GHz, 10 to 15 cm of cable | 2 | 2 | 2.4G 5.8G 双频 FPC 软天线 IPEX | For the NanoPi's M.2 module, inside the case. Look first which plug it has: IPEX 1 or the smaller IPEX 4 |
 | BNC socket with cable | Panel, 50 ohm, 15 cm | 1 | 1 | BNC 母座 面板 带线 | AD9833 output |
+| Brass inserts M3 | For melting into plastic, for holes of 4.0 mm | 30 | 50 | M3 热熔铜螺母 孔径4.0 | Case screws. Try one in a test print |
 | Cable 3.5 mm to 3.5 mm, 20 cm | Stereo plugs on both ends | 1 | 1 | 3.5mm 公对公 音频线 20cm | Only for the FM transmitter. From the sound card to the module |
+| Copper foil tape | 20 mm wide, conductive glue | 1 | 1 | 双导铜箔胶带 20mm | Lines the RF box |
 | FM transmitter module Si4713 | 76 to 108 MHz, 3.3 V, I2C, 3.5 mm audio input | 1 | 1 | Si4713 FM 发射模块 调频 I2C | Only for the FM transmitter, inside a closed shielded box. The chip must be an Si4713 (Si4712, Si4711 and Si4710 work too); a KT0803 or QN8027 does not. RST needs 10 kohm to 3.3 V and 100 nF to ground |
 | HDMI cable, right angle | Flat, 20 to 30 cm | 1 | 1 | HDMI 弯头 软排线 30cm | Choose the direction after measuring |
+| Heat sink with thermal pad | Finned aluminium, about 120 x 58 mm, pad of 1 to 2 mm | 1 | 1 | 铝散热片 120*60 导热垫 | Only after the temperature test, and after looking on which side the NanoPi's processor sits |
 | IPEX to SMA cable, 15 cm | SMA socket for a panel | 4 | 5 | IPEX 转 SMA 母 面板 15cm | LoRa, CC1101, nRF24 and GPS. Check the socket on each module first |
 | LED strip WS2812B, 1 m | 5 V, 60 lights a metre, not waterproof (IP30), black board | 1 | 1 | WS2812B 灯带 5V 60灯/米 黑板 裸板 1米 | The running lights: 48 of its 60 are used, cut into 15, 9, 15 and 9. It must say 5 V and WS2812B, not 12 V and not WS2811 |
+| RF cable, right angle | RG316, SMA plug at a right angle to a panel SMA socket, 15 cm | 3 | 3 | SMA 公弯头 转 SMA 母 穿墙 RG316 15cm | GEN, AMP IN and AMP OUT in the top wall |
+| Round plug with wires | 5.5 x 2.1 mm, 5 V | 1 | 1 | DC 5.5*2.1 公头 带线 | Supply of the ADF4351 board. Try it in the socket first: 2.1 and 2.5 mm look alike |
+| SMA adapter at a right angle | Plug to socket, 50 ohm | 1 | 1 | SMA 弯头 公转母 转接头 90度 | In the RF box, between AOUT- and its terminator: straight, it does not fit |
+| SMA terminator, second | 50 ohm, 2 W, plug | 1 | 1 | SMA 负载 50欧 2W 公头 | For AMP OUT while nothing is connected. The ordered one stays on the generator's unused output |
 | Screws M3, nylon and steel | 6 and 8 mm | 40 | 60 | M3 尼龙螺丝 套装 | Nylon only on H2 and H4 of MVZ-DMM |
-| USB hub, small, 4 ports | USB 2.0, at most 58 x 25 x 20 mm, short cable, no supply socket needed | 1 | 1 | USB2.0 分线器 4口 迷你 HUB 短线 | In the fourth port of the main hub: the camera, and three free ports for a memory stick, keyboard and mouse. Not for a hard disk or for charging a phone |
+| Thumb screws M3 | Captive, 3 pieces | 3 | 5 | M3 手拧螺丝 松不脱螺丝 | Battery cover |
+| USB cable, USB-C at a right angle | USB-A to USB-C with data lines, 20 to 30 cm | 2 | 2 | USB 转 Type-C 弯头 数据线 25cm | RP2040-Zero and camera |
+| USB extension for the wall | USB 2.0, panel socket with two screw holes, 20 cm | 3 | 3 | USB2.0 延长线 带螺丝孔 面板安装 20cm | The ports in the bottom wall. The third is free only without the sound card |
+| USB extension, short | USB 2.0, plug to socket, 15 cm | 1 | 1 | USB2.0 延长线 公对母 15cm | For the RTL-SDR |
+| USB hub, small, 4 ports | USB 2.0, at most 58 x 25 x 20 mm, short cable, no supply socket needed | 1 | 1 | USB2.0 分线器 4口 迷你 HUB 短线 | In the fourth port of the main hub: the camera, the FM transmitter's sound card, and two free ports for a memory stick, keyboard or mouse. Without the sound card three are free. Not for a hard disk or for charging a phone |
 | USB sound card | Separate 3.5 mm sockets for microphone and headphones, no driver needed | 1 | 1 | USB 声卡 免驱 麦克风 耳机 双孔 | Only for the FM transmitter. Its headphone output goes to the module; takes one port of the small hub. The deck's own microphone can be used instead of one on this card |
 
 ## LCSC
@@ -227,7 +241,7 @@ At the shop's prices of 2026-12-23, the electronic parts to buy cost about **124
 
 **The camera stays.** It needs a USB port and no pins. No board changes.
 
-**A second, small USB hub.** The main hub's four ports go to the touchscreen, the RP2040, the RTL-SDR and this second hub. The second one takes the camera and leaves three free ports for a memory stick, a keyboard and a mouse. The SDR stays on the main hub, because it sends the most data. Both hubs and everything on them share the 1.5 A of switch U51. That covers a stick, a keyboard and a mouse, not a hard disk or a phone being charged. The small hub also passes on only what one port of the main hub gives, which is not known until that hub is measured.
+**A second, small USB hub.** The main hub's four ports go to the touchscreen, the RP2040, the RTL-SDR and this second hub. The second one takes the camera and the FM transmitter's sound card and leaves two free ports, three without the sound card. The SDR stays on the main hub, because it sends the most data. Both hubs and everything on them share the 1.5 A of switch U51. That covers a stick, a keyboard and a mouse, not a hard disk or a phone being charged. The small hub also passes on only what one port of the main hub gives, which is not known until that hub is measured.
 
 **Known kinds instead of unknown ones.** The owner's encoder, buttons and fuses are not at hand and their kinds are unknown, so the list buys the exact kinds. The three glass fuses come from LCSC, where the exact Littelfuse codes are sold in small numbers. The TH06 and the motion sensor are not bought again.
 
