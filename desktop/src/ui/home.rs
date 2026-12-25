@@ -564,7 +564,7 @@ fn paint_stage(
     let label = crate::tf!("Open {}", tile_title(view));
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label.clone()));
     let down = resp.is_pointer_button_down_on();
-    p.rect_filled(r, 2, if down { MUTED } else { TEXT });
+    p.rect_filled(r, 2, if down { MUTED } else { ACCENT });
     p.text(
         pos2(r.center().x - 2.0, r.center().y),
         Align2::CENTER_CENTER,

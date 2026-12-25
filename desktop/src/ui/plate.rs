@@ -27,6 +27,25 @@ pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     Color32::from_rgb(c(a.r(), b.r()), c(a.g(), b.g()), c(a.b(), b.b()))
 }
 
+/// The line under the header in the neon look: cyan into magenta, glowing.
+/// These colours are not in the palette, so the exchange leaves them.
+pub fn neon_line(p: &Painter, a: Pos2, b: Pos2) {
+    let (cyan, pink) = (
+        Color32::from_rgb(0, 230, 255),
+        Color32::from_rgb(255, 0, 130),
+    );
+    for (half, part) in [(6.0, 0.05), (3.0, 0.12), (0.75, 1.0)] {
+        let mut m = egui::epaint::Mesh::default();
+        for (x, color) in [(a.x, cyan), (b.x, pink)] {
+            m.colored_vertex(pos2(x, a.y - half), color.gamma_multiply(part));
+            m.colored_vertex(pos2(x, a.y + half), color.gamma_multiply(part));
+        }
+        m.add_triangle(0, 1, 2);
+        m.add_triangle(1, 3, 2);
+        p.add(Shape::mesh(m));
+    }
+}
+
 /// Fine diagonal lines clipped to `r`: "nothing here" or "synthetic".
 pub fn hatch(p: &Painter, r: Rect, step: f32, width: f32, color: Color32) {
     let p = p.with_clip_rect(r.intersect(p.clip_rect()));

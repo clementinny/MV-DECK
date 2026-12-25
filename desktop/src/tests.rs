@@ -4172,6 +4172,48 @@ fn numbered_packets_are_counted_behind_other_screens() {
 }
 
 #[test]
+fn the_neon_look_changes_every_colour_and_can_be_left() {
+    use crate::theme::{ACCENT, BG, CARD, TEXT};
+    let mut h = home_harness();
+    h.state_mut().app.apply(Action::Show(View::Settings));
+    h.run_steps(2);
+    let fills = |h: &Harness<'_, Shell>| {
+        fn all(s: &egui::Shape, out: &mut Vec<egui::Color32>) {
+            match s {
+                egui::Shape::Vec(v) => v.iter().for_each(|s| all(s, out)),
+                egui::Shape::Rect(r) => out.push(r.fill),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        h.output()
+            .shapes
+            .iter()
+            .for_each(|s| all(&s.shape, &mut out));
+        out
+    };
+    assert!(fills(&h).contains(&CARD));
+    h.get_by_label("Neon").click();
+    h.run_steps(3);
+    assert!(h.state().prefs.settings.neon);
+    let new = fills(&h);
+    for old in [CARD, ACCENT, TEXT, BG] {
+        assert!(!new.contains(&old), "{old:?} is still there");
+    }
+    assert!(new.contains(&crate::neon::neon(CARD)));
+    assert!(new.contains(&crate::neon::neon(ACCENT)));
+    for v in View::EVERY {
+        h.state_mut().app.apply(Action::Show(v));
+        h.run_steps(2);
+    }
+    h.state_mut().app.apply(Action::Show(View::Settings));
+    h.run_steps(2);
+    h.get_by_label("Graphite").click();
+    h.run_steps(3);
+    assert!(fills(&h).contains(&CARD) && !h.state().prefs.settings.neon);
+}
+
+#[test]
 fn the_lights_follow_the_page_and_go_dark_for_the_battery() {
     use mv_deck::protocol::lights::{colour, effect};
     use mv_deck::protocol::{field::lights as f, subsystem::LIGHTS};

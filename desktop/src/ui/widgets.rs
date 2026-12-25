@@ -66,7 +66,7 @@ fn paint_button(ui: &Ui, rect: Rect, r: &Response, tone: Tone) {
     let fill = match tone {
         Tone::Primary if !enabled => CARD_HI,
         Tone::Primary if down => MUTED,
-        Tone::Primary => TEXT,
+        Tone::Primary => ACCENT,
         _ if down => BORDER,
         Tone::Normal if hover => BORDER,
         Tone::Normal if !enabled => CARD_HI.gamma_multiply(0.5),
@@ -74,7 +74,20 @@ fn paint_button(ui: &Ui, rect: Rect, r: &Response, tone: Tone) {
         Tone::Quiet if hover => CARD_HI,
         Tone::Quiet => return,
     };
+    if fill == ACCENT {
+        glow(ui, rect);
+    }
     ui.painter().rect_filled(rect, 2, fill);
+}
+
+/// Light round something lit, in the neon look only.
+fn glow(ui: &Ui, r: Rect) {
+    if crate::neon::on(ui.ctx()) {
+        for (wide, part) in [(7.0, 0.05), (4.0, 0.09), (2.0, 0.14)] {
+            let color = ACCENT.gamma_multiply(part);
+            ui.painter().rect_filled(r.expand(wide), wide, color);
+        }
+    }
 }
 
 /// How many presses a key has made this frame: one for a click, and more
@@ -268,11 +281,12 @@ pub fn toggle(ui: &mut Ui, text: &str, on: bool, size: Vec2) -> Response {
         ui.painter().rect_filled(rect, 2, CARD_HI);
     }
     if on {
-        ui.painter().rect_filled(
-            Rect::from_min_max(pos2(rect.left(), rect.bottom() - 2.0), rect.max),
-            0,
-            if enabled { TEXT } else { FAINT },
-        );
+        let mark = Rect::from_min_max(pos2(rect.left(), rect.bottom() - 2.0), rect.max);
+        if enabled {
+            glow(ui, mark);
+        }
+        ui.painter()
+            .rect_filled(mark, 0, if enabled { ACCENT } else { FAINT });
     }
     let color = if on { TEXT } else { MUTED };
     ui.painter().text(

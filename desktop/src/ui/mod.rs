@@ -540,6 +540,7 @@ impl Shell {
                 crate::i18n::set(l);
             }
             C::Motion(on) => st.settings.motion = on,
+            C::Neon(on) => st.settings.neon = on,
             C::Autostart(on) => {
                 let Some(path) = st.autostart.clone() else {
                     return;
@@ -946,6 +947,11 @@ impl Shell {
         }
         self.sync_browser();
 
+        if crate::neon::on(&ctx) != self.prefs.settings.neon {
+            crate::neon::set(&ctx, self.prefs.settings.neon);
+            // The waterfall's picture is painted once.
+            self.spectrum.dirty = true;
+        }
         let now = ctx.input(|i| i.time);
         if ctx.input(|i| !i.events.is_empty()) {
             self.dust.1 = now;
@@ -1631,6 +1637,9 @@ impl Shell {
             [bar.left_bottom(), bar.right_bottom()],
             egui::Stroke::new(1.0, GRID),
         );
+        if crate::neon::on(ui.ctx()) {
+            plate::neon_line(p, bar.left_bottom(), bar.right_bottom());
+        }
         let mark = Rect::from_min_max(bar.min, pos2(bar.left() + 200.0, bar.bottom()));
         widgets::logo(ui, pos2(bar.left() + 16.0, bar.center().y - 8.0), TEXT);
         let name = p.text(
@@ -2494,7 +2503,7 @@ impl Shell {
             pos2(full.center().x, full.bottom() - replay::TRANSPORT_H - 46.0),
             size,
         );
-        ui.painter().rect_filled(r, 2, TEXT);
+        ui.painter().rect_filled(r, 2, ACCENT);
         ui.painter().galley(r.min + vec2(14.0, 8.0), g, BG);
     }
 

@@ -29,6 +29,8 @@ pub struct Settings {
     pub language: crate::i18n::Lang,
     /// Backdrop sweep and entrance animations. Off saves CPU.
     pub motion: bool,
+    /// The neon look instead of graphite and bone.
+    pub neon: bool,
     /// FM radio: last station, volume steps, kept stations and source.
     pub fm_khz: i32,
     pub fm_volume: u8,
@@ -76,6 +78,7 @@ impl Default for Settings {
             start_view: View::Home,
             language: crate::i18n::Lang::En,
             motion: true,
+            neon: false,
             fm_khz: fm.khz,
             fm_volume: fm.volume,
             fm_favourites: Vec::new(),
@@ -222,6 +225,13 @@ impl Settings {
                     .map(|n| s.job = Some(n))
                     .is_ok(),
                 "motion" => on_off(value).map(|v| s.motion = v).is_some(),
+                "look" => match value {
+                    "neon" | "graphite" => {
+                        s.neon = value == "neon";
+                        true
+                    }
+                    _ => false,
+                },
                 "reference_instrument" => {
                     s.instrument = mv_deck::calbook::clean(value);
                     !s.instrument.is_empty()
@@ -307,6 +317,8 @@ impl Settings {
         let _ = writeln!(t, "language = {}", self.language.key());
         let word = |on| if on { "on" } else { "off" };
         let _ = writeln!(t, "motion = {}", word(self.motion));
+        let look = if self.neon { "neon" } else { "graphite" };
+        let _ = writeln!(t, "look = {look}");
         let _ = writeln!(t, "meter_sound = {}", word(self.meter_sound));
         if !self.instrument.is_empty() {
             let _ = writeln!(t, "reference_instrument = {}", self.instrument);
@@ -415,6 +427,7 @@ mod tests {
             start_view: View::Live,
             language: crate::i18n::Lang::Ro,
             motion: false,
+            neon: true,
             fm_khz: 104_300,
             fm_volume: 7,
             fm_favourites: vec![91_200, 104_300],

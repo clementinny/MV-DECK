@@ -30,6 +30,7 @@ mod live;
 mod loader;
 mod lock;
 mod model;
+mod neon;
 mod onair;
 mod places;
 mod power;

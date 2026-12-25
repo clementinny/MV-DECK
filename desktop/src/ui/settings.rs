@@ -460,6 +460,25 @@ pub fn show(ui: &mut Ui, area: Rect, st: &mut SettingsState, live: &Live) -> Vec
     ui.painter()
         .text(pos2(b.left(), y), Align2::LEFT_TOP, note, body(12.0), FAINT);
 
+    y += 17.0;
+    let lab = ui.painter().text(
+        pos2(b.left(), y + TOUCH / 2.0),
+        Align2::LEFT_CENTER,
+        tr("Look"),
+        body(13.5),
+        MUTED,
+    );
+    let look = Rect::from_min_max(pos2(lab.right() + 12.0, y), pos2(b.right(), y + TOUCH));
+    row(ui, look, |u| {
+        u.spacing_mut().item_spacing.x = 4.0;
+        for (name, neon) in [(tr("Graphite"), false), (tr("Neon"), true)] {
+            let on = st.settings.neon == neon;
+            if toggle(u, name, on, vec2(110.0, TOUCH)).clicked() && !on {
+                out.push(Action::Settings(Cmd::Neon(neon)));
+            }
+        }
+    });
+
     // Interface language, beside the keys button.
     let ly = b.bottom() - 26.0 - TOUCH;
     eyebrow(ui, pos2(b.left(), ly - 18.0), tr("LANGUAGE"), MUTED);
