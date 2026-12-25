@@ -1030,6 +1030,7 @@ impl Shell {
         let cam = &mut self.camera;
         match c {
             C::Hold => cam.hold(),
+            C::Detail => self.camera.detail(),
             C::Zoom(z) => cam.zoom_to(z.into()),
             C::ZoomBy(n) => cam.zoom_by(n),
             C::Move(x, y) => cam.move_by([x, y].map(|v| f32::from(v) / 1000.0)),

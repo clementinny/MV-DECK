@@ -12,9 +12,17 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-/// Size of every picture here; others are fitted into it.
-pub const W: usize = 640;
-pub const H: usize = 480;
+/// Width and height of a picture. The camera is asked for this size, and what
+/// comes in another is fitted into it.
+pub type Size = [usize; 2];
+/// Quick, and always possible over a full-speed USB port.
+pub const PLAIN: Size = [640, 480];
+/// Few pictures a second, but a solder joint stays sharp when enlarged. The
+/// largest that the deck's own module can do.
+pub const DETAILED: Size = [1600, 1200];
+/// Of the invented picture.
+const W: usize = PLAIN[0];
+const H: usize = PLAIN[1];
 /// Between two looks for cameras, and before a camera is tried again.
 const LOOK_EVERY: Duration = Duration::from_secs(2);
 /// A picture older than this is not live any more.
@@ -24,10 +32,11 @@ const PATIENCE: Duration = Duration::from_secs(6);
 pub const ZOOMS: [f32; 6] = [1.0, 1.5, 2.0, 3.0, 4.0, 6.0];
 const DEVICES: &str = "/sys/class/video4linux";
 
-/// One picture, [`W`] by [`H`], three bytes each.
+/// One picture, three bytes for each point.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Picture {
     pub rgb: Vec<u8>,
+    pub size: Size,
     pub taken: Instant,
     pub example: bool,
 }
@@ -70,9 +79,9 @@ fn find(devices: &Path) -> Vec<Found> {
 }
 
 /// What ffmpeg is asked to do with this input.
-fn arguments(input: &[&str]) -> Vec<String> {
+fn arguments(input: &[&str], [w, h]: Size) -> Vec<String> {
     let fit = format!(
-        "scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2"
+        "scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2"
     );
     ["-v", "error", "-nostdin", "-fflags", "nobuffer"]
         .iter()
@@ -103,7 +112,7 @@ fn open(m: &Mutex<Shared>) -> std::sync::MutexGuard<'_, Shared> {
 }
 
 impl Stream {
-    fn start(program: &str, args: &[String]) -> std::io::Result<Self> {
+    fn start(program: &str, args: &[String], size: Size) -> std::io::Result<Self> {
         let mut child = Command::new(program)
             .args(args)
             .env("LC_ALL", "C")
@@ -116,17 +125,19 @@ impl Stream {
         if let Some(mut out) = child.stdout.take() {
             let shared = Arc::clone(&shared);
             threads.push(std::thread::spawn(move || {
-                let mut rgb = vec![0u8; W * H * 3];
+                let bytes = size[0] * size[1] * 3;
+                let mut rgb = vec![0u8; bytes];
                 while out.read_exact(&mut rgb).is_ok() {
                     let next = Picture {
                         rgb,
+                        size,
                         taken: Instant::now(),
                         example: false,
                     };
                     // The one nobody fetched gives its memory back.
                     rgb = match open(&shared).newest.replace(next) {
                         Some(old) => old.rgb,
-                        None => vec![0u8; W * H * 3],
+                        None => vec![0u8; bytes],
                     };
                 }
                 open(&shared).ended = true;
@@ -187,6 +198,8 @@ pub struct Camera {
     pub example: bool,
     /// The picture stands still.
     pub held: bool,
+    /// [`DETAILED`] pictures instead of [`PLAIN`] ones.
+    pub detailed: bool,
     pub picture: Option<Picture>,
     /// Counts the pictures shown, for the drawing.
     pub count: u64,
@@ -211,6 +224,7 @@ impl Default for Camera {
             chosen: 0,
             example: false,
             held: false,
+            detailed: false,
             picture: None,
             count: 0,
             zoom: 0,
@@ -272,7 +286,8 @@ impl Camera {
             match self.found.get(self.chosen) {
                 Some(f) => {
                     let device = f.device.to_string_lossy().into_owned();
-                    let size = format!("{W}x{H}");
+                    let [w, h] = self.size();
+                    let size = format!("{w}x{h}");
                     self.start(&["-f", "v4l2", "-video_size", &size, "-i", &device]);
                 }
                 None => self.failure = None,
@@ -292,7 +307,7 @@ impl Camera {
     }
 
     fn start(&mut self, input: &[&str]) {
-        match Stream::start(self.program, &arguments(input)) {
+        match Stream::start(self.program, &arguments(input, self.size()), self.size()) {
             Ok(s) => self.stream = Some(s),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 self.failure = Some(tr("The program ffmpeg is not installed.").into());
@@ -346,6 +361,23 @@ impl Camera {
         }
     }
 
+    fn size(&self) -> Size {
+        if self.detailed {
+            DETAILED
+        } else {
+            PLAIN
+        }
+    }
+
+    /// The camera begins anew in the other size. The last picture stays until
+    /// the first new one.
+    pub fn detail(&mut self) {
+        self.detailed = !self.detailed;
+        self.held = false;
+        self.stream = None;
+        self.looked = None;
+    }
+
     pub fn hold(&mut self) {
         self.held = !self.held && self.picture.is_some();
     }
@@ -383,13 +415,14 @@ impl Camera {
         use eframe::icon_data::IconDataExt;
         let p = self.picture.as_ref()?;
         let sideways = self.turn % 2 == 1;
-        let (w, h) = if sideways { (H, W) } else { (W, H) };
-        let mut rgba = Vec::with_capacity(W * H * 4);
+        let [pw, ph] = p.size;
+        let (w, h) = if sideways { (ph, pw) } else { (pw, ph) };
+        let mut rgba = Vec::with_capacity(pw * ph * 4);
         for y in 0..h {
             for x in 0..w {
                 let at = [(x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32];
                 let [u, v] = turned_back(at, self.turn);
-                let k = ((v * H as f32) as usize * W + (u * W as f32) as usize) * 3;
+                let k = ((v * ph as f32) as usize * pw + (u * pw as f32) as usize) * 3;
                 rgba.extend_from_slice(&p.rgb[k..k + 3]);
                 rgba.push(255);
             }
@@ -462,6 +495,7 @@ fn example(count: u64) -> Picture {
     }
     Picture {
         rgb,
+        size: PLAIN,
         taken: Instant::now(),
         example: true,
     }
@@ -563,7 +597,8 @@ mod tests {
             "echo $$ > \"${0%/*}/pid\"; echo \"$@\" > \"${0%/*}/args\"\n\
              head -c 300000 /dev/zero | tr '\\0' 'x' >&2; echo >&2\n\
              head -c 921600 /dev/zero | tr '\\0' 'a'\n\
-             head -c 921600 /dev/zero | tr '\\0' 'b'\nexec sleep 60",
+             head -c 921600 /dev/zero | tr '\\0' 'b'\n\
+             case \"$*\" in *1600x1200*) head -c 5760000 /dev/zero;; esac\nexec sleep 60",
         );
         let mut c = Camera::with(run, leak(&class));
         assert_eq!(c.state(Instant::now()), State::Off);
@@ -575,6 +610,18 @@ mod tests {
         assert!(args.contains("-video_size 640x480 -i /dev/video10 -an"));
         let later = Instant::now() + Duration::from_secs(20);
         assert_eq!(c.state(later), State::Silent);
+        // In detail the camera begins anew, and larger pictures come.
+        c.detail();
+        assert!(c.picture.is_some(), "the last one stays meanwhile");
+        until(&mut c, |c| {
+            c.picture.as_ref().is_some_and(|p| p.size == DETAILED)
+        });
+        let args = std::fs::read_to_string(dir.join("args")).unwrap();
+        assert!(args.contains("-video_size 1600x1200 ") && args.contains("pad=1600:1200:"));
+        assert_eq!(
+            c.png().unwrap().unwrap()[16..24],
+            [0, 0, 6, 64, 0, 0, 4, 176]
+        );
         // Held, the same picture stays.
         c.hold();
         assert_eq!(c.state(later), State::Live);

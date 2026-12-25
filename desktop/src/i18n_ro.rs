@@ -2366,6 +2366,8 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("Go on", "Continuă"),
     ("Hold still", "Îngheață"),
     ("Turn", "Rotește"),
+    ("Detail", "Detaliat"),
+    ("Asks the camera for pictures six times as large. A solder joint stays sharp when enlarged, but only a few pictures come each second.", "Cere camerei imagini de șase ori mai mari. O lipitură rămâne clară când o mărești, dar vin doar câteva imagini pe secundă."),
     ("LARGER", "MĂRIRE"),
     ("The dial does this too. Drag the picture to see another part of it.", "Merge și din butonul rotativ. Trage de imagine ca să vezi altă parte din ea."),
     ("The camera is on only while this page is open. Nothing is kept unless you take a photo.", "Camera e pornită doar cât e deschisă pagina asta. Nu se păstrează nimic dacă nu faci o poză."),

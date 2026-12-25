@@ -1,6 +1,6 @@
 //! Camera: the picture, larger or turned, held still or saved.
 use super::widgets::{self, button, chip, eyebrow, paragraph, toggle, Tone};
-use crate::camera::{Camera, State, H, W, ZOOMS};
+use crate::camera::{Camera, State, PLAIN, ZOOMS};
 use crate::i18n::t as tr;
 use crate::model::{Action, CameraCommand as Cmd};
 use crate::theme::*;
@@ -28,7 +28,8 @@ fn zoom_name(z: f32) -> String {
 /// The picture inside `area`, as large as it fits. Returns where it is.
 fn picture(ui: &mut Ui, area: Rect, c: &Camera) -> Rect {
     let sideways = c.turn % 2 == 1;
-    let (w, h) = if sideways { (H, W) } else { (W, H) };
+    let [w, h] = c.picture.as_ref().map_or(PLAIN, |p| p.size);
+    let (w, h) = if sideways { (h, w) } else { (w, h) };
     let size = vec2(w as f32, h as f32);
     let r = Rect::from_center_size(
         area.center(),
@@ -41,7 +42,7 @@ fn picture(ui: &mut Ui, area: Rect, c: &Camera) -> Rect {
     let texture = match known {
         Some((n, t)) if n == c.count => t,
         old => {
-            let image = egui::ColorImage::from_rgb([W, H], &p.rgb);
+            let image = egui::ColorImage::from_rgb(p.size, &p.rgb);
             let how = egui::TextureOptions::LINEAR;
             let t = match old {
                 Some((_, mut t)) => {
@@ -144,24 +145,32 @@ pub fn show(ui: &mut Ui, area: Rect, c: &Camera) -> Vec<Action> {
         act(Cmd::Photo);
     }
     y += TOUCH + 6.0;
-    let half = (a.width() - 6.0) / 2.0;
+    // Three in a row, as the enlargements below.
+    let size = vec2((a.width() - 12.0) / 3.0, TOUCH);
     let hold = if c.held {
         tr("Go on")
     } else {
         tr("Hold still")
     };
-    let r = Rect::from_min_size(pos2(a.left(), y), vec2(half, TOUCH));
+    let r = Rect::from_min_size(pos2(a.left(), y), size);
     if key(ui, r, hold, Tone::Normal, has) {
         act(Cmd::Hold);
     }
-    let r = r.translate(vec2(half + 6.0, 0.0));
+    let r = r.translate(vec2(size.x + 6.0, 0.0));
     if key(ui, r, tr("Turn"), Tone::Normal, has) {
         act(Cmd::Turn);
+    }
+    let r = r.translate(vec2(size.x + 6.0, 0.0));
+    let mut u = ui.new_child(UiBuilder::new().max_rect(r));
+    if c.example {
+        u.disable();
+    }
+    if toggle(&mut u, tr("Detail"), c.detailed, size).clicked() {
+        act(Cmd::Detail);
     }
     y += TOUCH + 14.0;
     eyebrow(ui, pos2(a.left(), y), tr("LARGER"), MUTED);
     y += 20.0;
-    let size = vec2((a.width() - 12.0) / 3.0, TOUCH);
     for (k, z) in ZOOMS.into_iter().enumerate() {
         let at = pos2(
             a.left() + (k % 3) as f32 * (size.x + 6.0),
