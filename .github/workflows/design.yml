@@ -232,6 +232,28 @@ jobs:
         with:
           name: mv-deck-sensor-esp32
           path: esp32/
+      - name: Camera tests
+        working-directory: firmware/camera-logic
+        run: |
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets -- -D warnings
+          cargo +stable test --locked
+      - name: Camera firmware
+        working-directory: firmware/camera-esp32s3
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --release -- -D warnings -A linker_messages
+          cargo build --locked --release
+          mkdir -p out
+          elf=target/xtensa-esp32s3-none-elf/release/mv-deck-camera
+          "$RUNNER_TEMP/espflash" save-image --chip esp32s3 --flash-size 16mb --merge --skip-padding "$elf" out/mv-deck-camera-merged.bin
+          cp "$elf" out/mv-deck-camera.elf
+          # The bootloader of this chip begins at 0.
+          python3 -c "d=open('out/mv-deck-camera-merged.bin','rb').read(); assert d[0]==0xE9 and d[0x8000:0x8002]==bytes([0xAA,0x50]) and d[0x10000]==0xE9"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mv-deck-camera-esp32s3
+          path: firmware/camera-esp32s3/out/
 
   package:
     needs: [firmware-rp2040, firmware-esp32]

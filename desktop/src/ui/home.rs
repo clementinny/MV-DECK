@@ -72,7 +72,7 @@ pub fn subtitle(v: View) -> &'static str {
         View::Bluetooth => tr("Bluetooth on this computer"),
         View::Modules => tr("Every module, found or missing"),
         View::Update => tr("The programs of the ESP32 and RP2040"),
-        View::Bench => tr("Guided board checks, B1 to B41"),
+        View::Bench => tr("Guided board checks, B1 to B42"),
         View::Terminal => tr("Serial ports, with NMEA and Modbus"),
         View::Can => tr("Listens on a CAN bus, never sends"),
         View::Radio => tr("Hears LoRa, CC1101 and nRF24"),

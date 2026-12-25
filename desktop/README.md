@@ -235,7 +235,7 @@ All of this is in `job.txt`, plain text that can be edited by hand. It is read a
 
 ![Lights: comets running round a drawing of the deck, with the simulated controller](screenshots/lights-1024x600.png)
 
-**Camera** shows any USB camera that Linux knows, for a close look at a solder joint. `ffmpeg` reads it, so nothing else has to be installed. It is on only while the page is open: leaving the page, the lock and a dark screen switch it off, and nothing is kept unless you take a photo. The deck's own module, an ESP32-S3-CAM, still needs a program before it is such a camera. Under Windows only the example works.
+**Camera** shows any USB camera that Linux knows, for a close look at a solder joint. `ffmpeg` reads it, so nothing else has to be installed. It is on only while the page is open: leaving the page, the lock and a dark screen switch it off, and nothing is kept unless you take a photo. The deck's own module, an ESP32-S3-CAM, is such a camera once it has [its program](../docs/firmware.md#camera-esp32-s3-cam). Under Windows only the example works.
 
 ![Camera: an invented circuit board, not a real camera](screenshots/camera-1024x600.png)
 

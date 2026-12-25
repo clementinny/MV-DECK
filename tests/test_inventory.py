@@ -23,7 +23,7 @@ class InventoryTests(unittest.TestCase):
             verify(self.rows)
 
     def test_built_features_need_evidence(self):
-        self.row("PLT-CAMFW")["status"] = "IMPLEMENTED"
+        self.row("DMM-ISO")["status"] = "IMPLEMENTED"
         with self.assertRaisesRegex(ValueError, "needs evidence"):
             verify(self.rows)
 

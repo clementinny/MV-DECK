@@ -1,0 +1,30 @@
+[package]
+name = "mv-deck-camera"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "MV-DECK ZERO camera firmware for the ESP32-S3-CAM: a USB camera that Linux knows without a driver"
+
+[[bin]]
+name = "mv-deck-camera"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+mv-deck-camera-logic = { path = "../camera-logic" }
+esp-hal = { version = "1.3", features = ["esp32s3", "unstable"] }
+esp-bootloader-esp-idf = { version = "0.7", features = ["esp32s3", "unstable-hal"] }
+embassy-usb = "0.7"
+embassy-futures = "0.1"
+embassy-time-driver = { version = "0.2", features = ["tick-hz-1_000_000"] }
+static_cell = "2.1"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = 2
+
+[profile.dev]
+opt-level = "s"

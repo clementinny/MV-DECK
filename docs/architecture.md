@@ -44,7 +44,7 @@ Taken on 22 December 2026, in two rounds. They settle the direction. **Nothing b
 | HW-19 | Wi-Fi 5 and Bluetooth 5.0 on the M.2 SDIO module "AC200". FriendlyELEC's wiki names one supported SDIO module, the **RTL8822CS** | Read the chip on the board |
 | HW-20 | NanoPi R76S with 4 GB RAM and 64 GB eMMC | |
 | HW-21 | The Core1262-HF needs RXEN and TXEN, so **GPIO26 is not free**. The module's switch takes one line high to receive and the other to transmit, its TCXO runs at 1.8 V, and DIO2 goes to a module pin only | |
-| HW-24 | The camera stays: the ESP32-S3-CAM takes no pins. It hangs on a second small hub in the main hub's fourth port, beside three free ports. The Camera application is written and takes any USB camera (B40). The module's own program is not written yet | Which image sensor the module carries |
+| HW-24 | The camera stays: the ESP32-S3-CAM takes no pins. It hangs on a second small hub in the main hub's fourth port, beside three free ports. The Camera application is written and takes any USB camera (B40). The module's own program is written and recognises its image sensor by itself, out of three (B42) | Nothing |
 | HW-30 | ADF4351: LE, CE and lock detect through the expander at 0x21, a pull-down on CE, SPI shared one transfer at a time | Contacts: below; the `rf-generator` firmware uses them. The board has a 25 MHz oscillator and a 5 V input, read from photos; [wiring](hardware/rf.md#the-adf4351-board) |
 | HW-31 | 20 and 30 dB attenuators and a 50 Ω terminator are being bought. The amplifier stays, with a bypass. The −20 dBm limit applies to the estimated level at the SDR's input, after attenuation, and does not replace physical protection | |
 
