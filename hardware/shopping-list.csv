@@ -144,7 +144,7 @@ later,LCSC,common,RC0603FR-0735R7L,Yageo,"Resistor 35R7, 1 %, 0.1 W",R_0603_1608
 1,LCSC,cables and walls,Fuse 4 A slow,,"5 x 20 mm glass, T4A 250 V",,2,5,Buy,hand,case,C142750,,0218004.MXP 保险丝 5x20 4A 慢断,One in the plus wire of each battery pack. Littelfuse 0218004.MXP
 3,Superbuy,cables and walls,"IPEX to SMA cable, 15 cm",,SMA socket for a panel,,4,5,Buy,hand,case,,,IPEX 转 SMA 母 面板 15cm,"LoRa, CC1101, nRF24 and GPS. Check the socket on each module first"
 3,Superbuy,cables and walls,BNC socket with cable,,"Panel, 50 ohm, 15 cm",,1,1,Buy,hand,case,,,BNC 母座 面板 带线,AD9833 output
-3,Superbuy,cables and walls,"USB hub, small, 4 ports",,"USB 2.0, at most 58 x 25 x 20 mm, short cable, no supply socket needed",,1,1,Buy,hand,case,,,USB2.0 分线器 4口 迷你 HUB 短线,"In the fourth port of the main hub: the camera, and three free ports for a memory stick, keyboard and mouse. Not for a hard disk or for charging a phone"
+3,Superbuy,cables and walls,"USB hub, small, 4 ports",,"USB 2.0, at most 58 x 25 x 20 mm, short cable, no supply socket needed",,1,1,Buy,hand,case,,,USB2.0 分线器 4口 迷你 HUB 短线,"In the fourth port of the main hub: the camera, the FM transmitter's sound card, and two free ports for a memory stick, keyboard or mouse. Without the sound card three are free. Not for a hard disk or for charging a phone"
 3,Superbuy,cables and walls,"HDMI cable, right angle",,"Flat, 20 to 30 cm",,1,1,Buy,hand,case,,,HDMI 弯头 软排线 30cm,Choose the direction after measuring
 3,Superbuy,cables and walls,"Screws M3, nylon and steel",,6 and 8 mm,,40,60,Buy,hand,case,,,M3 尼龙螺丝 套装,Nylon only on H2 and H4 of MVZ-DMM
 1,Superbuy,cables and walls,Flux and solder wick,,"No-clean gel, 2 mm wick",,1,1,Buy,hand,case,,,免洗助焊膏 吸锡带 2mm,For the parts with 0.65 mm pitch
@@ -152,3 +152,16 @@ later,LCSC,common,RC0603FR-0735R7L,Yageo,"Resistor 35R7, 1 %, 0.1 W",R_0603_1608
 3,Superbuy,cables and walls,USB sound card,,"Separate 3.5 mm sockets for microphone and headphones, no driver needed",,1,1,Buy,hand,case,,,USB 声卡 免驱 麦克风 耳机 双孔,Only for the FM transmitter. Its headphone output goes to the module; takes one port of the small hub. The deck's own microphone can be used instead of one on this card
 3,Superbuy,cables and walls,"LED strip WS2812B, 1 m",,"5 V, 60 lights a metre, not waterproof (IP30), black board",,1,1,Buy,hand,case,,,WS2812B 灯带 5V 60灯/米 黑板 裸板 1米,"The running lights: 48 of its 60 are used, cut into 15, 9, 15 and 9. It must say 5 V and WS2812B, not 12 V and not WS2811"
 3,Superbuy,cables and walls,"Cable 3.5 mm to 3.5 mm, 20 cm",,Stereo plugs on both ends,,1,1,Buy,hand,case,,,3.5mm 公对公 音频线 20cm,Only for the FM transmitter. From the sound card to the module
+3,Superbuy,cables and walls,"Antenna 868 MHz, SMA",,"Rod, SMA plug with a pin, 5 to 10 cm",,1,1,Buy,hand,case,,,868MHz 胶棒天线 SMA 公头 内针,"For LoRa, on the top wall. Read the CC1101's band before buying the one for it"
+3,Superbuy,cables and walls,"Antenna 2.4 GHz, SMA",,"Rod, SMA plug with a pin",,1,1,Buy,hand,case,,,2.4G 胶棒天线 SMA 公头 内针,"For the nRF24L01+. If its module has its own antenna, nothing is needed"
+3,Superbuy,cables and walls,Antenna for Wi-Fi and Bluetooth,,"Flexible, 2.4 and 5 GHz, 10 to 15 cm of cable",,2,2,Buy,hand,case,,,2.4G 5.8G 双频 FPC 软天线 IPEX,"For the NanoPi's M.2 module, inside the case. Look first which plug it has: IPEX 1 or the smaller IPEX 4"
+3,Superbuy,cables and walls,"RF cable, right angle",,"RG316, SMA plug at a right angle to a panel SMA socket, 15 cm",,3,3,Buy,hand,case,,,SMA 公弯头 转 SMA 母 穿墙 RG316 15cm,"GEN, AMP IN and AMP OUT in the top wall"
+3,Superbuy,cables and walls,"SMA terminator, second",,"50 ohm, 2 W, plug",,1,1,Buy,hand,case,,,SMA 负载 50欧 2W 公头,For AMP OUT while nothing is connected. The ordered one stays on the generator's unused output
+3,Superbuy,cables and walls,Round plug with wires,,"5.5 x 2.1 mm, 5 V",,1,1,Buy,hand,case,,,DC 5.5*2.1 公头 带线,Supply of the ADF4351 board. Try it in the socket first: 2.1 and 2.5 mm look alike
+3,Superbuy,cables and walls,"USB cable, USB-C at a right angle",,"USB-A to USB-C with data lines, 20 to 30 cm",,2,2,Buy,hand,case,,,USB 转 Type-C 弯头 数据线 25cm,RP2040-Zero and camera
+3,Superbuy,cables and walls,USB extension for the wall,,"USB 2.0, panel socket with two screw holes, 20 cm",,3,3,Buy,hand,case,,,USB2.0 延长线 带螺丝孔 面板安装 20cm,The ports in the bottom wall. The third is free only without the sound card
+3,Superbuy,cables and walls,"USB extension, short",,"USB 2.0, plug to socket, 15 cm",,1,1,Buy,hand,case,,,USB2.0 延长线 公对母 15cm,For the RTL-SDR
+3,Superbuy,cables and walls,Brass inserts M3,,"For melting into plastic, for holes of 4.0 mm",,30,50,Buy,hand,case,,,M3 热熔铜螺母 孔径4.0,Case screws. Try one in a test print
+3,Superbuy,cables and walls,Thumb screws M3,,"Captive, 3 pieces",,3,5,Buy,hand,case,,,M3 手拧螺丝 松不脱螺丝,Battery cover
+3,Superbuy,cables and walls,Copper foil tape,,"20 mm wide, conductive glue",,1,1,Buy,hand,case,,,双导铜箔胶带 20mm,Lines the RF box
+3,Superbuy,cables and walls,Heat sink with thermal pad,,"Finned aluminium, about 120 x 58 mm, pad of 1 to 2 mm",,1,1,Buy,hand,case,,,铝散热片 120*60 导热垫,"Only after the temperature test, and after looking on which side the NanoPi's processor sits"

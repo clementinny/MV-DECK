@@ -1,41 +1,59 @@
-item,model,quantity,connects,state
-Computer,"FriendlyElec NanoPi R76S, 4 GB RAM, 64 GB eMMC",1,PWR J6,confirmed by the owner
-Wireless module,"M.2 SDIO module sold as AC200",1,NanoPi M.2,read the chip's marking
-Screen,"7 inch IPS touchscreen, 1024 x 600",1,"MAIN J112, HDMI, USB",exact model unknown
-USB hub,"4 ports, supply input separate from the upstream port",1,"MAIN J111, USB",exact model unknown
-Panel controller,Waveshare RP2040-Zero,1,MAIN U14,plugs in on pin headers
-SDR receiver,"RTL-SDR V4 or compatible",1,USB,read the marking; bought as a copy
-LoRa radio,Waveshare Core1262-HF,1,MAIN J121,compare the pin order
-Sub-GHz radio,CC1101 module,1,MAIN J122,exact model unknown
-2.4 GHz radio,nRF24L01+ module,1,MAIN J123,exact model unknown
-Low frequency generator,AD9833 module,1,MAIN J124,exact model and clock unknown
-RF generator,ADF4351 EVAL Board V1.5,1,MAIN J125,"board read: 5 V round socket, 25 MHz clock"
-RF amplifier,"5 to 6000 MHz, 20 dB, 5 V",1,RF J8,label read; chip under the shield unknown
-RF attenuators,"20 dB and 30 dB, SMA, 2 W",2,cable,in the cart
-RF terminator,"50 ohm, SMA, 2 W",1,cable,in the cart
-Climate sensor,TH06 module,1,MAIN J131,exact model unknown
-Clock,"DS3231 module, blue board with AT24C32 and CR2032",1,MAIN J133,seen in the shop only
-Motion sensor,MPU6500 module,1,MAIN J134,exact model unknown
-Converter,ADS1115 module,1,MAIN J135,exact model unknown
-Analogue output,MCP4725 module,1,MAIN J136,exact model unknown
-Haptic driver,DRV2605L module,1,MAIN J137,exact model unknown
-NFC reader,PN532 module,1,MAIN J138,exact model unknown
-Distance sensor,VL53L0X module,1,MAIN J139,exact model unknown
-Infrared thermometer,MLX90614-BCC,1,"MAIN J139, shared with the distance sensor",ordered
-FM transmitter,Si4713 module,1,"MAIN J133, shared with the clock",to be bought; only inside a shielded box
-GPS receiver,MAX-M10S module,1,MAIN J115,exact model unknown
-125 kHz tag reader,RDM6300,1,MAIN J147,exact model unknown
-Microphone,INMP441 module,1,MAIN J143,exact model unknown
-Speaker amplifier,MAX98357A module,1,MAIN J144,exact model unknown
-Infrared receiver,HX1838,1,MAIN J145,exact model unknown
-Infrared LED,Vishay TSAL6200,1,MAIN J146,exact code
-Running lights,"WS2812B strip, 48 lights",1,MAIN J155,"60 a metre, 5 V"
-Battery,"Great Power ICR18650, 2S2P, 7.4 V, 3600 mAh, two packs side by side",2,PWR J3,cell data and protection board unknown
-Battery temperature sensor,"103AT-2, 10 kohm",1,PWR J2,exact code
-DC supply output fuse,"1.6 A fast, 5 x 20 mm, Littelfuse 021701.6MXP, in a panel holder",1,output cable,to buy
-Multimeter current fuse,"630 mA fast, 5 x 20 mm, Littelfuse 0217.630MXP, in a panel holder",1,mA cable,to buy
-DC supply terminals,"4 mm shrouded sockets, red and black",2,PSU J2,to buy
-Multimeter sockets,"4 mm shrouded panel sockets: V, COM, mA",3,DMM J2,to buy
-Joystick,Analogue joystick with switch,1,MAIN J1,exact model unknown
-Navigation switch,5-way switch,1,MAIN J2,exact model unknown
-Dial,EC11 rotary encoder with switch,1,MAIN J3,exact model unknown
+item,model,quantity,connects,state,place
+Computer,"FriendlyElec NanoPi R76S, 4 GB RAM, 64 GB eMMC",1,PWR J6,confirmed by the owner,NanoPi R76S
+Wireless module,M.2 SDIO module sold as AC200,1,NanoPi M.2,read the chip's marking,NanoPi R76S
+Screen,"7 inch IPS touchscreen, 1024 x 600",1,"MAIN J112, HDMI, USB",exact model unknown,Screen
+USB hub,"4 ports, supply input separate from the upstream port",1,"MAIN J111, USB",exact model unknown,USB hub
+Panel controller,Waveshare RP2040-Zero,1,MAIN U14,plugs in on pin headers,MVZ-MAIN
+SDR receiver,RTL-SDR V4 or compatible,1,USB,read the marking; bought as a copy,RTL-SDR
+LoRa radio,Waveshare Core1262-HF,1,MAIN J121,compare the pin order,Radio modules
+Sub-GHz radio,CC1101 module,1,MAIN J122,exact model unknown,Radio modules
+2.4 GHz radio,nRF24L01+ module,1,MAIN J123,exact model unknown,Radio modules
+Low frequency generator,AD9833 module,1,MAIN J124,exact model and clock unknown,AD9833
+RF generator,ADF4351 EVAL Board V1.5,1,MAIN J125,"board read: 5 V round socket, 25 MHz clock",RF box
+RF amplifier,"5 to 6000 MHz, 20 dB, 5 V",1,"MAIN J126, pins 1 and 2",label read: 5 V. Stays without power until the RF checks have passed,RF box
+RF attenuators,"20 dB and 30 dB, SMA, 2 W",2,cable,ordered,outside: screwed onto the cables when needed
+RF terminator,"50 ohm, SMA, 2 W",1,cable,ordered; sits on the unused output AOUT-,RF box
+Climate sensor,TH06 module,1,MAIN J131,exact model unknown,TH06
+Clock,"DS3231 module, blue board with AT24C32 and CR2032",1,MAIN J133,seen in the shop only,DS3231
+Motion sensor,MPU6500 module,1,MAIN J134,exact model unknown,MPU6500
+Converter,ADS1115 module,1,MAIN J135,exact model unknown,ADS1115
+Analogue output,MCP4725 module,1,MAIN J136,exact model unknown,MCP4725
+Haptic driver,DRV2605L module,1,MAIN J137,exact model unknown,DRV2605L
+NFC reader,PN532 module,1,MAIN J138,exact model unknown,PN532
+Distance sensor,VL53L0X module,1,MAIN J139,exact model unknown,VL53L0X
+Infrared thermometer,MLX90614-BCC,1,"MAIN J139, shared with the distance sensor",ordered,MLX90614
+FM transmitter,Si4713 module,1,"MAIN J133, shared with the clock",to be bought; only inside a shielded box,Si4713
+GPS receiver,MAX-M10S module,1,MAIN J115,exact model unknown,Radio modules
+125 kHz tag reader,RDM6300,1,MAIN J147,exact model unknown,RDM6300
+Microphone,INMP441 module,1,MAIN J143,exact model unknown,INMP441
+Speaker amplifier,MAX98357A module,1,MAIN J144,exact model unknown,MAX98357A
+Infrared receiver,HX1838,1,MAIN J145,exact model unknown,Infrared
+Infrared LED,Vishay TSAL6200,1,MAIN J146,exact code,Infrared
+Running lights,"WS2812B strip, 48 lights",1,MAIN J155,"60 a metre, 5 V","Lights, top"
+Battery,"Great Power ICR18650, 2S2P, 7.4 V, 3600 mAh, two packs side by side",2,PWR J3,cell data and protection board unknown,Battery cassette
+Battery temperature sensor,"103AT-2, 10 kohm",1,PWR J2,exact code,Battery cassette
+DC supply output fuse,"1.6 A fast, 5 x 20 mm, Littelfuse 021701.6MXP, in a panel holder",1,output cable,to buy,wall: right
+Multimeter current fuse,"630 mA fast, 5 x 20 mm, Littelfuse 0217.630MXP, in a panel holder",1,mA cable,to buy,wall: right
+DC supply terminals,"4 mm shrouded sockets, red and black",2,PSU J2,to buy,wall: right
+Multimeter sockets,"4 mm shrouded panel sockets: V, COM, mA",3,DMM J2,to buy,wall: right
+Joystick,Analogue joystick with switch,1,MAIN J1,exact model unknown,Joystick and mouse keys
+Navigation switch,5-way switch,1,MAIN J2,exact model unknown,"Dial, 5-way and function keys"
+Dial,EC11 rotary encoder with switch,1,MAIN J3,exact model unknown,"Dial, 5-way and function keys"
+Mouse keys,Tactile switches 12 x 12 mm,2,MAIN J4,ordered,Joystick and mouse keys
+ESC and FN keys,Tactile switches 12 x 12 mm,2,MAIN J5,ordered,ESC and FN keys
+Speaker,"4 or 8 ohm, at least 3 W",1,MAX98357A,rating not read,Speaker
+Vibration motor,1020 coin motor,1,DRV2605L,ordered; measure it first (B39),Vibration motor
+125 kHz coil,Comes with the RDM6300,1,RDM6300,ordered,125 kHz coil
+Second USB hub,"4 ports, at most 58 x 25 x 20 mm",1,USB,to buy,Second USB hub
+Camera,ESP32-S3-CAM N16R8,1,"USB, second hub",ordered; its program is not written,Camera
+USB sound card,Two 3.5 mm sockets,1,"USB, second hub",to buy,USB sound card
+Power buttons,"12 mm, spring back: one high, one flat",2,PWR J5,ordered,wall: left
+Battery fuses,"4 A slow, 5 x 20 mm, in a wire holder",2,in the red wire of each pack,holders ordered,Battery cassette
+Protection board,BMS 2S,1,"PWR J4, or between pack and fuse",only if the packs have none inside,BMS 2S
+Wi-Fi antennas,"Flexible, 2.4 and 5 GHz, IPEX",2,NanoPi M.2 module,to buy,Wi-Fi antennas
+Antennas on the top wall,"SMA: 868 MHz, one for the CC1101's band, 2.4 GHz",3,Radio modules,to buy,wall: top
+SDR antenna,3 m cable with a suction cup,1,SDR socket in the top wall,ordered,"outside: too long, plugged in when needed"
+GPS antenna,Comes with the receiver,1,GPS receiver,ordered,wall: top
+Heat sink,"Finned aluminium, about 120 x 58 mm, with a thermal pad",1,NanoPi processor,to buy,wall: back
+Lead holder,"Printed, for the probes and their cables",1,slides onto the left wall,to print,wall: left
+Host link,Cable to CON7 of the NanoPi,1,MAIN J110,to make,MVZ-MAIN

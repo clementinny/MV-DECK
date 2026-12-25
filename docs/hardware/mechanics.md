@@ -14,10 +14,10 @@ This is a proposal for the inside of the case, not a finished case. Every purcha
 | MVZ-PWR | rear | 108 × 58 × 20 | 0, 0, 4 | drawn | USB-C at the left wall. Depth with plugs is an estimate |
 | MVZ-PSU | rear | 92 × 50 × 20 | 170, 2, 4 | drawn | Output at the right wall. Depth with plugs is an estimate |
 | MVZ-DMM | rear | 100 × 50 × 20 | 162, 55, 4 | drawn | Sockets at the right wall. Depth with plugs is an estimate |
-| Battery 1 | rear | 70 × 80 × 22 | 2, 66, 2 | estimate | 2S2P pack, the first behind the battery cover. Measure the pack |
-| Battery 2 | middle | 70 × 80 × 22 | 2, 66, 26 | estimate | The same pack, right behind the first one: both come out through one cover in the back |
+| Battery cassette | rear | 72.5 × 83.5 × 52 | 0.5, 64, 1.5 | estimate | Both packs, one behind the other, their two fuses and the thermistor between them, on one plug. The label says 2ICR19/66-2: four cells in a row, at most 19 mm thick and 66 mm long, so a pack is about 70 x 77 x 20.5 mm |
 | NanoPi R76S | rear | 58 × 60.5 × 20 | 101, 89.5, 4 | drawing | Network sockets at the bottom wall. Outline from FriendlyElec's DXF, depth is an estimate |
 | USB hub | rear | 85 × 36 × 18 | 160.7, 110, 4 | estimate | Model not chosen |
+| RF box | middle | 90 × 62 × 26.5 | 0, 0, 27 | estimate | ADF4351 board, about 58 x 45 mm and 82 mm with its sockets, and above it the amplifier, 30 x 39 mm and 65 mm with its sockets. Sizes read from photos. Right-angle SMA plugs. Lined with metal |
 | MVZ-MAIN | middle | 170 × 110 × 24 | 92, 39, 29 | drawn | Screw terminals at the right wall. Depth with plugs is an estimate |
 | Radio modules | middle | 90 × 34 × 20 | 92, 2, 29 | estimate | LoRa, CC1101 and nRF24L01+ with sockets in the top wall, and the GPS receiver, whose antenna lies under the top wall |
 | RTL-SDR | middle | 75 × 28 × 16 | 185, 4, 29 | estimate | Measure the receiver |
@@ -27,7 +27,7 @@ This is a proposal for the inside of the case, not a finished case. Every purcha
 | Speaker | front | 42 × 28 × 10 | 216.5, 118, 55 | estimate | Behind a grille |
 | PN532 | rear | 43 × 41 × 9 | 112, 2, 1 | estimate | Reads tags at the back, between the top wall and the heat sink. 19 mm of air before MVZ-MAIN, as its antenna needs |
 | Camera | rear | 57 × 28 × 20 | 84.5, 59.5, 1 | estimate | ESP32-S3-CAM. Its lens looks out of the back between the battery cover and the heat sink. Measure the board and where its lens sits |
-| Second USB hub | rear | 25 × 58 × 20 | 74.5, 89, 4 | estimate | Choose one of at most 58 x 25 mm. Its three free ports reach the bottom wall over short extensions |
+| Second USB hub | rear | 25 × 58 × 20 | 74.5, 89, 4 | estimate | Choose one of at most 58 x 25 mm. Its free ports reach the bottom wall over short extensions: two beside the camera and the sound card |
 | 125 kHz coil | front | 42 × 34 × 4 | 3.5, 7.5, 62 | estimate | Of the RDM6300, against the front's top left corner. Metal lies about 9 mm behind it, which shortens its range: try it with a ferrite sheet |
 | AD9833 | front | 19 × 16 × 12 | 48.5, 3.5, 55 | estimate | Short cable to the BNC in the top wall |
 | INMP441 | front | 15 × 15 × 8 | 69, 3.5, 59.5 | estimate | Hole of 1.5 mm in the front |
@@ -47,6 +47,11 @@ This is a proposal for the inside of the case, not a finished case. Every purcha
 | Lights, bottom | front | 262 × 2 × 10 | 0, 148, 55.5 | estimate | WS2812B strip, 15 lights |
 | Lights, left | front | 2 × 143 × 10 | 0, 3.5, 55.5 | estimate | WS2812B strip, 9 lights |
 | Lights, right | front | 2 × 143 × 10 | 260, 3.5, 55.5 | estimate | WS2812B strip, 9 lights |
+| BMS 2S | middle | 16 × 60 × 10 | 74.5, 64, 29 | estimate | Place kept for the owner's protection board, in case the packs have none inside |
+| USB sound card | rear | 12 × 41 × 20 | 248.5, 107, 2 | estimate | For the FM transmitter, without its case, standing on its edge. In the second hub |
+| Si4713 | front | 28 × 20 × 10 | 174, 4, 55 | estimate | FM transmitter. Its short wire stays inside the case. Only for use in a shielded box |
+| ESC and FN keys | front | 37 × 22.5 × 12 | 221.5, 16, 55 | estimate | Two tactile switches on prototype board |
+| Wi-Fi antennas | middle | 72 × 2 × 14 | 186, 0, 30 | estimate | Two flexible antennas on the inside of the top wall. The case must not be metal there |
 
 Outside, with 3 mm walls: **268 × 156 × 74 mm**, 0.146 m².
 
@@ -65,21 +70,17 @@ Outside, with 3 mm walls: **268 × 156 × 74 mm**, 0.146 m².
 3. The generator, the amplifier and MVZ-RF share one closed metal box. The multimeter is on the other side of the case.
 4. Instruments and terminals are on the right, charging on the left, antennas on top, network at the bottom.
 
-The RF bench is a separate box on a cable in the first prototype. Above the second battery the middle level has a free place of about 86 × 48 mm.
+The first prototype carries the ADF4351 board and the amplifier in the RF box, without MVZ-RF. That board, 80 × 58 mm, does not fit above them: the case would have to grow by about 14 mm in depth.
 
 ## What looks where
 
 The camera, the thermometer and the distance sensor look out of the back, in the same direction and close together. The person points the deck at a part and sees it on the screen, with its temperature. The infrared LED and receiver look the same way, towards the television. Only the microphone faces the person.
 
-## What stays outside the deck
+## Nothing may be forgotten
 
-| Part | Why |
-| --- | --- |
-| Modules replaced by chips on our boards: INA226, MCP23017, TCA9548A, MAX3485, SN65HVD230, MAX3232, the MP1584EN converters, the level converters | Kept for tests on the bench |
-| CH343P and the ESP32 development board | Tools for programming and for tests |
-| ADF4351 board, amplifier and MVZ-RF | On the bench until MVZ-RF is built: the second battery pack has their place |
-| Si4713 transmitter with its sound card | Used only inside a closed shielded box |
-| Attenuators, terminator, coaxial cables, probes, clips | Accessories |
+Every part has its place in the column `place` of [`modules.csv`](../../hardware/modules.csv). `tools/enclosure.py` refuses a part without a place, a block in the case that is no part, and a connector on our boards that nothing is plugged into.
+
+**Outside the deck:** attenuators, coaxial cables, probes and clips are accessories. The modules that chips on our boards replace (INA226, MCP23017, TCA9548A, MAX3485, SN65HVD230, MAX3232, MP1584EN, level converters), the ESP32 development board and the CH343P stay as tools and for tests on the bench.
 
 ## Connectors in the walls
 
@@ -91,10 +92,10 @@ The camera, the thermometer and the distance sensor look out of the back, in the
 | Left | USB-C, charging only | PWR J1 |
 | Left | Power button, and a recessed button for a forced switch-off | PWR J5 |
 | Top | Antennas: LoRa, CC1101, nRF24, SDR, GPS | short coaxial cables |
-| Top | RF generator output, guard input, guard output | RF J5, J6, J7 |
+| Top | GEN, AMP IN and AMP OUT: the RF generator's output, and the amplifier's input and output. Mark all three: no antenna | ADF4351 board, amplifier |
 | Top | AD9833 output, BNC | its module |
 | Bottom | Two 2.5 Gbit network ports | NanoPi |
-| Bottom | Three free USB ports | second hub, [why](shopping-list.md#decisions) |
+| Bottom | Three USB ports. Two are free; the third works only while the FM transmitter's sound card is not plugged into the second hub | second hub, [why](shopping-list.md#decisions) |
 | Front | Screen, keys, dial, joystick, speaker | |
 | Front, above the screen | Hole for the microphone | |
 | Front, top left | Mark for 125 kHz tags | RDM6300's coil |
@@ -130,7 +131,7 @@ Label the SDR's antenna socket and the guard's output clearly. **Never connect t
 
 ## Fuses, battery and repair
 
-- **Both battery packs** sit one behind the other in one cassette with one plug, and come out together through the cover in the back. Two packs in parallel must never be plugged in one by one, see [Two packs](power.md#two-packs). Switch the deck off first. The place of the RF box is theirs in the first prototype, and MVZ-RF needs another place later.
+- **Both battery packs** sit one behind the other in one cassette with one plug, and come out together through the cover in the back. Two packs in parallel must never be plugged in one by one, see [Two packs](power.md#two-packs). Switch the deck off first. Their two fuses and the thermistor travel in the cassette.
 - **Multimeter leads:** about 1 m of cable each does not fit inside. A holder for the probes and the wound cables slides onto the outside of the left wall, and comes off when the deck is held in the hands.
 - The two replaceable 5 × 20 mm fuses sit in panel holders on the right wall, next to their own sockets: 1.6 A for the DC supply, 630 mA for the multimeter's mA socket. They are part of the cables, so no board changes. Label them with the value and "fast".
 - Give the battery its own cover with screws, so that it can be unplugged without opening the deck. **Unplug it before any other work.**

@@ -2,10 +2,10 @@ name,level,x,y,z,width,height,depth,basis,note
 MVZ-PWR,rear,0,0,4,108,58,20,drawn,USB-C at the left wall. Depth with plugs is an estimate
 MVZ-PSU,rear,170,2,4,92,50,20,drawn,Output at the right wall. Depth with plugs is an estimate
 MVZ-DMM,rear,162,55,4,100,50,20,drawn,Sockets at the right wall. Depth with plugs is an estimate
-Battery 1,rear,2,66,2,70,80,22,estimate,"2S2P pack, the first behind the battery cover. Measure the pack"
-Battery 2,middle,2,66,26,70,80,22,estimate,"The same pack, right behind the first one: both come out through one cover in the back"
+Battery cassette,rear,0.5,64,1.5,72.5,83.5,52,estimate,"Both packs, one behind the other, their two fuses and the thermistor between them, on one plug. The label says 2ICR19/66-2: four cells in a row, at most 19 mm thick and 66 mm long, so a pack is about 70 x 77 x 20.5 mm"
 NanoPi R76S,rear,101,89.5,4,58,60.5,20,drawing,"Network sockets at the bottom wall. Outline from FriendlyElec's DXF, depth is an estimate"
 USB hub,rear,160.7,110,4,85,36,18,estimate,Model not chosen
+RF box,middle,0,0,27,90,62,26.5,estimate,"ADF4351 board, about 58 x 45 mm and 82 mm with its sockets, and above it the amplifier, 30 x 39 mm and 65 mm with its sockets. Sizes read from photos. Right-angle SMA plugs. Lined with metal"
 MVZ-MAIN,middle,92,39,29,170,110,24,drawn,Screw terminals at the right wall. Depth with plugs is an estimate
 Radio modules,middle,92,2,29,90,34,20,estimate,"LoRa, CC1101 and nRF24L01+ with sockets in the top wall, and the GPS receiver, whose antenna lies under the top wall"
 RTL-SDR,middle,185,4,29,75,28,16,estimate,Measure the receiver
@@ -15,7 +15,7 @@ Joystick and mouse keys,front,3.5,43,55,42,72,12,estimate,Left hand
 Speaker,front,216.5,118,55,42,28,10,estimate,Behind a grille
 PN532,rear,112,2,1,43,41,9,estimate,"Reads tags at the back, between the top wall and the heat sink. 19 mm of air before MVZ-MAIN, as its antenna needs"
 Camera,rear,84.5,59.5,1,57,28,20,estimate,ESP32-S3-CAM. Its lens looks out of the back between the battery cover and the heat sink. Measure the board and where its lens sits
-Second USB hub,rear,74.5,89,4,25,58,20,estimate,Choose one of at most 58 x 25 mm. Its three free ports reach the bottom wall over short extensions
+Second USB hub,rear,74.5,89,4,25,58,20,estimate,Choose one of at most 58 x 25 mm. Its free ports reach the bottom wall over short extensions: two beside the camera and the sound card
 125 kHz coil,front,3.5,7.5,62,42,34,4,estimate,"Of the RDM6300, against the front's top left corner. Metal lies about 9 mm behind it, which shortens its range: try it with a ferrite sheet"
 AD9833,front,48.5,3.5,55,19,16,12,estimate,Short cable to the BNC in the top wall
 INMP441,front,69,3.5,59.5,15,15,8,estimate,Hole of 1.5 mm in the front
@@ -35,3 +35,8 @@ MAX98357A,front,194.5,127.5,55,19,18,8,estimate,Beside the speaker
 "Lights, bottom",front,0,148,55.5,262,2,10,estimate,"WS2812B strip, 15 lights"
 "Lights, left",front,0,3.5,55.5,2,143,10,estimate,"WS2812B strip, 9 lights"
 "Lights, right",front,260,3.5,55.5,2,143,10,estimate,"WS2812B strip, 9 lights"
+BMS 2S,middle,74.5,64,29,16,60,10,estimate,"Place kept for the owner's protection board, in case the packs have none inside"
+USB sound card,rear,248.5,107,2,12,41,20,estimate,"For the FM transmitter, without its case, standing on its edge. In the second hub"
+Si4713,front,174,4,55,28,20,10,estimate,FM transmitter. Its short wire stays inside the case. Only for use in a shielded box
+ESC and FN keys,front,221.5,16,55,37,22.5,12,estimate,Two tactile switches on prototype board
+Wi-Fi antennas,middle,186,0,30,72,2,14,estimate,Two flexible antennas on the inside of the top wall. The case must not be metal there

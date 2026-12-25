@@ -52,6 +52,29 @@ def problems(rows):
     return out
 
 
+def forgotten(rows, modules=None, cables=None):
+    """Every part of modules.csv needs a place, and every connector of the boards a part. So nothing can be left out unnoticed."""
+    def read(name):
+        with (ROOT / "hardware" / name).open(encoding="utf-8", newline="") as stream:
+            return list(csv.DictReader(stream))
+    modules, cables = modules or read("modules.csv"), cables or read("cables.csv")
+    names, used, out = {r["name"] for r in rows}, set(), []
+    for m in modules:
+        kind, _, why = m["place"].partition(": ")
+        if m["place"] in names:
+            used.add(m["place"])
+        elif kind == "wall" and why not in ("left", "right", "top", "bottom", "back", "front") or kind == "outside" and not why or kind not in ("wall", "outside"):
+            out.append(f"{m['item']} has no place: {m['place']!r}")
+    lone = {n for n in names - used if n not in BOARDS and not n.startswith("Lights")}
+    out += [f"{n} is in the case but not in modules.csv" for n in sorted(lone)]
+    said = " ".join(m["connects"] for m in modules)
+    for c in cables:
+        own = c["other_end"].split()[0] in ("MAIN", "PWR", "PSU", "DMM", "RF")
+        if not own and c["board"] != "RF" and not re.search(rf"\b{c['connector']}\b", said):
+            out.append(f"{c['board']} {c['connector']} ({c['name']}) has no part")
+    return sorted(set(out))
+
+
 def surface():
     w, h, d = (v + 2 * WALL for v in INSIDE)
     return 2 * (w * h + w * d + h * d) / 1e6
@@ -117,7 +140,7 @@ def table(rows):
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
     rows = items()
-    if found := problems(rows):
+    if found := problems(rows) + forgotten(rows):
         sys.exit("\n".join(found))
     text = DOC.read_text(encoding="utf-8")
     head, rest = text.split(START)
